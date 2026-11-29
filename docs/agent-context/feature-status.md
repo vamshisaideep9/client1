@@ -1,5 +1,7 @@
 # Feature implementation status
 
+**Client feedback round 3 (slice 7 of 7: public banner video).** Video fills the campaign area and keeps playback controls and accessible destination links. Carousel videos advance at completion. Browser verification covered mobile, desktop, reduced motion, last-slide wrap and inactive-slide events. Web lint, typecheck, 1,188 unit tests and four Chromium journeys passed. Local production packaging remains unverified after a disk-space failure. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
+
 **Client feedback round 3 (slice 6 of 7: Department labels).** Every
 dashboard now says "Department" where it said "Business line" or "Line",
 including filters, table columns, forms, analytics ("Leads by department")
