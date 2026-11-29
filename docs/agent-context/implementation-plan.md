@@ -1,5 +1,7 @@
 # Living implementation plan
 
+**Vehicle pickup demo data.** Base the synthetic driver details on transport status, including arranged pickups waiting for an Officer. The seed integration test reads an unassigned arranged pickup and checks both driver fields. Hosted dev showed a successful completion after the targeted data repair. The next fresh demo seed uses the same fixture rule. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details).
+
 **Attendance controls, calendar and review.** Updated staff punch controls, monthly legends and history, management filters and request review stages. The scoped review read uses the same RLS context as the inbox and checks current reviewer eligibility. Generated API and web contracts include the review action and optional note. Next step after review is hosted dev verification with staff, Team Manager and Admin accounts.
 
 Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).

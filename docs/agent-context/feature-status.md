@@ -1,5 +1,7 @@
 # Feature implementation status
 
+**Vehicle pickup demo data.** Arranged coverage pickups include a synthetic driver name and number before the scheduler assigns an Officer. Eleven existing pickups in the hosted Real Estate demo employee queue received their missing details through the Admin workflow. One previously blocked pickup subsequently reached Completed. The remaining eleven were verified in the hosted employee UI. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details).
+
 **Attendance controls and review.** Staff use green Login and red Logout on Home and Attendance. Both monthly views explain their codes above the dates, including SD for short days. Daily history expands on demand. Management filters keep secondary choices under More filters. The review dialog reads the next permitted action from the API and accepts an empty note. Recommendations still require an independent Admin decision under the session policy.
 
 Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
