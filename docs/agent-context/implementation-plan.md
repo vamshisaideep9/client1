@@ -171,7 +171,7 @@ Slice 7 — public banner video (branch `feat/round3-7-banner-video`, from upstr
 
 - Public carousel videos fill the slide; sponsored videos fill their card. Campaign copy and badges are hidden for video. An icon retains the accessible campaign destination. Uploaded videos advance on natural completion. A clicked YouTube player can advance only its own selected slide.
 - The image timer, manual navigation, reduced-motion and Save-Data behavior are retained. The single sponsor card has no next slide. No CSP, upload limit, dashboard placement or API changes.
-- Web lint and typecheck passed; 1,188 unit tests and all four opt-in Chromium journeys passed, including a seven-second MP4 at 390 and 1,440 px. The YouTube embed was simulated. The Windows production build exhausted local disk space; review the Linux CI result before merging.
+- Web lint and typecheck passed; 1,188 unit tests and all four opt-in Chromium journeys passed, including a seven-second MP4 at 390 and 1,440 px. The YouTube embed was simulated. The Windows production build exhausted local disk space; review the Linux CI result before merging. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
 
 **Merged upstream 2026-11-26 — Product specialists for Telecallers and
 Officers, with dashboards** (#409–#412, mirror #109–#112; `main` a3e09ce1)
