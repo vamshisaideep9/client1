@@ -1,5 +1,9 @@
 # Feature implementation status
 
+**Attendance controls and review.** Staff use green Login and red Logout on Home and Attendance. Both monthly views explain their codes above the dates, including SD for short days. Daily history expands on demand. Management filters keep secondary choices under More filters. The review dialog reads the next permitted action from the API and accepts an empty note. Recommendations still require an independent Admin decision under the session policy.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
 **Client feedback round 3 (slice 7 of 7: public banner video).** Video fills the campaign area and keeps playback controls and accessible destination links. Carousel videos advance at completion. Browser verification covered mobile, desktop, reduced motion, last-slide wrap and inactive-slide events. Web lint, typecheck, 1,188 unit tests and four Chromium journeys passed. Local production packaging remains unverified after a disk-space failure. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
 
 **Client feedback round 3 (slice 6 of 7: Department labels).** Every
