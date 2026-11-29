@@ -348,10 +348,16 @@ async def prepare_payout(
     maker_user_uuid: uuid.UUID,
     actor_role: str | None = None,
     allow_standalone: bool = True,
+    run_item_id: uuid.UUID | None = None,
 ) -> Payout:
     """Prepare a payout in the caller's bypass transaction without initiating it."""
     if not 0 < amount_paise <= 10_000_000_000:
         raise PayoutAmountExceeded("Amount must be greater than 0 and within the payout bound.")
+    from app.services.payment_reservations import domain_key, reserved
+
+    source_key = domain_key(idempotency_key)
+    if source_key and await reserved(db, source_key, own_item=run_item_id):
+        raise DuplicatePayout("This earning is reserved by a payment run.")
     provider = _provider_for_destination(destination_type)
 
     # Serialize the daily-cap read+insert against concurrent creates: a
@@ -1361,6 +1367,7 @@ async def _payout_released_hook(payout: Payout) -> None:
 
 def _ledger_description(payout_type: PayoutType) -> str:
     return {
+        PayoutType.SALARY: "Monthly salary",
         PayoutType.CASHBACK: "Cashback payout",
         PayoutType.REFERRAL_BONUS: "Referral bonus payout",
         PayoutType.COMMISSION: "Commission payout",

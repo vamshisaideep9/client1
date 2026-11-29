@@ -95,6 +95,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
 
     expect(navKeys(context("client", null, "real_estate"))).toEqual([
@@ -108,6 +109,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
   });
 
@@ -115,6 +117,7 @@ describe("role-aware dashboard navigation", () => {
     expect(navKeys(context("agent", "loans"))).toEqual([
       "home",
       "agent-leads",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -124,6 +127,7 @@ describe("role-aware dashboard navigation", () => {
       "home",
       "agent-leads",
       "agent-listings",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -134,6 +138,7 @@ describe("role-aware dashboard navigation", () => {
       "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -141,6 +146,7 @@ describe("role-aware dashboard navigation", () => {
       "home",
       "staff-attendance",
       "employee-tasks",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -149,6 +155,7 @@ describe("role-aware dashboard navigation", () => {
       "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -160,6 +167,7 @@ describe("role-aware dashboard navigation", () => {
       "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -167,6 +175,7 @@ describe("role-aware dashboard navigation", () => {
       "home",
       "staff-attendance",
       "employee-tasks",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -175,6 +184,7 @@ describe("role-aware dashboard navigation", () => {
       "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -188,6 +198,7 @@ describe("role-aware dashboard navigation", () => {
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-referral-rules",
       "commission-rates",
@@ -204,6 +215,7 @@ describe("role-aware dashboard navigation", () => {
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-payouts",
       "sub-admin-referral-rules",
@@ -288,6 +300,8 @@ describe("role-aware dashboard navigation", () => {
       "admin-contests",
       "admin-agents",
       "admin-support-tickets",
+      "payment-runs",
+      "my-pay",
       "commission-rates",
       "admin-payouts",
       "admin-commissions",

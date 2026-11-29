@@ -11,6 +11,7 @@ export const TRANSACTION_SOURCE: Record<TransactionType, string> = {
   cashback: "Cashback",
   referral_bonus: "Referral bonus",
   commission: "Commission",
+  salary: "Monthly salary",
   contest_reward: "Contest reward",
 };
 

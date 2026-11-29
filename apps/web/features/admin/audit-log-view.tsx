@@ -559,7 +559,7 @@ export function AuditLogView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (entry) => (
           <StatusBadge tone={entry.business_line ? "info" : "neutral"}>
             {entry.business_line

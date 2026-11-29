@@ -41,6 +41,7 @@ from app.schemas.attendance import (
     AttendancePolicyInput,
     AttendancePolicyState,
     AttendanceRequestRead,
+    AttendanceReviewRead,
     AttendanceRole,
     AttendanceRosterMember,
     AttendanceRosterRead,
@@ -246,6 +247,16 @@ async def get_requests(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/requests/{request_id}/review", response_model=AttendanceReviewRead)
+async def review_request(request_id: UUID, user: Reviewer, db: DB, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    await _check_team_review(db, user, None)
+    request = await attendance_views.reviewable_request(db, request_id)
+    # Release the caller-scoped read connection before checking live reviewer assignments.
+    await db.close()
+    return await attendance_requests.review_details(user, request)
 
 
 @router.post("/requests/{request_id}/decision", response_model=AttendanceRequestRead)

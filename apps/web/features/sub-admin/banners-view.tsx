@@ -258,8 +258,8 @@ export function BannersView({
       },
       {
         key: "line",
-        header: "Line",
-        render: (banner) => banner.business_line === "both" ? "Both lines" : banner.business_line === "real_estate" ? "Real Estate" : "Loans",
+        header: "Department",
+        render: (banner) => banner.business_line === "both" ? "Both departments" : banner.business_line === "real_estate" ? "Real Estate" : "Loans",
       },
       { key: "priority", header: "Priority", align: "right", render: (banner) => banner.priority },
       {
