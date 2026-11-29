@@ -97,7 +97,7 @@ export function CommissionsView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (deal) => LINE_LABEL[deal.business_line] ?? deal.business_line,
       },
       {
@@ -139,7 +139,7 @@ export function CommissionsView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (commission) => LINE_LABEL[commission.business_line] ?? commission.business_line,
       },
       {

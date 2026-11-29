@@ -177,7 +177,7 @@ export function UserProvisioningView() {
     if (lastNameError) next.last_name = lastNameError;
     if (mobileError) next.mobile = mobileError;
     if (nextEmailError) next.email = nextEmailError;
-    if (needsLine && !form.business_line) next.business_line = "Choose a business line.";
+    if (needsLine && !form.business_line) next.business_line = "Choose a department.";
     setFieldErrors(next);
     if (Object.keys(next).length > 0) {
       requestAnimationFrame(() => {
@@ -231,7 +231,7 @@ export function UserProvisioningView() {
     <DashboardPage>
       <DashboardHeader
         title="Users & staff"
-        description="Provision operational accounts, assign business-line scope, and manage delegated access."
+        description="Provision operational accounts, assign department scope, and manage delegated access."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -248,7 +248,7 @@ export function UserProvisioningView() {
           icon={DASHBOARD_ICONS.usersAndStaff}
         />
         <MetricCard
-          label="Line-scoped roles"
+          label="Department-scoped roles"
           value="2"
           hint="Telecaller and Officer"
           icon={DASHBOARD_ICONS.accessControl}
@@ -284,7 +284,7 @@ export function UserProvisioningView() {
             description={
               result
                 ? "Share the one-use setup link below. The account remains available if link creation needs a retry."
-                : "Assign the narrowest role and business-line scope needed for this account."
+                : "Assign the narrowest role and department scope needed for this account."
             }
             closeLabel="Close staff creation"
           />
@@ -397,7 +397,7 @@ export function UserProvisioningView() {
 
                   {needsLine ? (
                     <div>
-                        <Label htmlFor="business_line">Business line<RequiredIndicator /></Label>
+                        <Label htmlFor="business_line">Department<RequiredIndicator /></Label>
                       <Select
                         name="business_line"
                         value={form.business_line}
@@ -409,7 +409,7 @@ export function UserProvisioningView() {
                         }
                       >
                           <SelectTrigger id="business_line" aria-required="true" aria-invalid={Boolean(fieldErrors.business_line)} aria-describedby={fieldErrors.business_line ? "business-line-error" : undefined}>
-                          <SelectValue placeholder="Choose a line" />
+                          <SelectValue placeholder="Choose a department" />
                         </SelectTrigger>
                         <SelectContent>
                           {LINE_OPTIONS.map((option) => (

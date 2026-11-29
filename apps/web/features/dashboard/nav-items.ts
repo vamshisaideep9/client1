@@ -437,7 +437,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Admin operations.
   {
     key: "commission-rates",
-    label: "Agent commission rates",
+    label: "Agent Commission",
     href: "/dashboard/commission-rates",
     icon: DASHBOARD_ICONS.commissions,
     capability: "commissionRates",
