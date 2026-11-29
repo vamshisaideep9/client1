@@ -1,5 +1,11 @@
 # Feature implementation status
 
+**Client feedback round 3 (slice 6 of 7: Department labels).** Every
+dashboard now says "Department" where it said "Business line" or "Line",
+including filters, table columns, forms, analytics ("Leads by department")
+and attendance, and "Agent commission rates" is "Agent Commission". The
+values stay "Loans" and "Real Estate"; nothing in the API changes. The web lint and type checks passed. Chromium exercised the Department filter, mobile analytics and attendance month close. Hosted Linux packaging remains to verify.
+
 **Client feedback round 3 (slice 5 of 7: attendance web).** The attendance
 grid and roster share one filter bar with a From/To range of up to 31 days
 (the grid opens on this month so far), department, product, role (such as

@@ -96,7 +96,7 @@ export function FeeCashbacksView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (application) =>
           LINE_LABEL[application.business_line] ?? application.business_line,
       },
@@ -147,7 +147,7 @@ export function FeeCashbacksView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (cashback) => LINE_LABEL[cashback.business_line] ?? cashback.business_line,
       },
       {
