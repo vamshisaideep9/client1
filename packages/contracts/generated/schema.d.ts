@@ -4162,6 +4162,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/beneficiaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Beneficiaries */
+        get: operations["beneficiaries_api_v1_finance_beneficiaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/beneficiaries/{user_id}/verify/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify */
+        post: operations["verify_api_v1_finance_beneficiaries__user_id__verify__version__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Employees */
+        get: operations["employees_api_v1_finance_employees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Managers */
+        get: operations["managers_api_v1_finance_managers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Destination */
+        get: operations["my_destination_api_v1_finance_me_destination_get"];
+        /** Save Destination */
+        put: operations["save_destination_api_v1_finance_me_destination_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents */
+        get: operations["documents_api_v1_finance_me_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_api_v1_finance_runs_get"];
+        put?: never;
+        /** Claim Run */
+        post: operations["claim_run_api_v1_finance_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Run */
+        get: operations["read_run_api_v1_finance_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act */
+        post: operations["act_api_v1_finance_runs__run_id__actions__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/eligible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eligibility */
+        get: operations["eligibility_api_v1_finance_runs__run_id__eligible_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Run */
+        put: operations["edit_run_api_v1_finance_runs__run_id__items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/retry/{payout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_v1_finance_runs__run_id__retry__payout_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/salaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Salary */
+        post: operations["salary_api_v1_finance_salaries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads": {
         parameters: {
             query?: never;
@@ -10198,6 +10421,31 @@ export interface components {
             /** Youtube Url */
             youtube_url?: string | null;
         };
+        /** BeneficiaryInput */
+        BeneficiaryInput: {
+            destination: components["schemas"]["PayoutDestinationInput"];
+            method: components["schemas"]["PayoutDestination"];
+        };
+        /** BeneficiaryRead */
+        BeneficiaryRead: {
+            /** Hint */
+            hint: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            method: components["schemas"]["PayoutDestination"];
+            /** Name */
+            name: string;
+            /** Verified */
+            verified: boolean;
+            /**
+             * Version
+             * Format: uuid
+             */
+            version: string;
+        };
         /** Body_attach_certificate_api_v1_attendance_requests__request_id__certificate_post */
         Body_attach_certificate_api_v1_attendance_requests__request_id__certificate_post: {
             /** File */
@@ -10440,6 +10688,78 @@ export interface components {
             uploaded_at: string;
             /** Url */
             url: string;
+        };
+        /** Candidate */
+        Candidate: {
+            /**
+             * Adjustment Reason
+             * @default
+             */
+            adjustment_reason: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Calendar Days
+             * @default 0
+             */
+            calendar_days: number;
+            /** Corrects Payslip */
+            corrects_payslip?: string | null;
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            };
+            /**
+             * Destination
+             * @default
+             */
+            destination: string;
+            /** Destination Version */
+            destination_version?: string | null;
+            /** Earned Awards */
+            earned_awards?: {
+                [key: string]: number;
+            };
+            /**
+             * Employment Days
+             * @default 0
+             */
+            employment_days: number;
+            /** Fixed */
+            fixed?: {
+                [key: string]: number;
+            };
+            /** Incentives */
+            incentives?: {
+                [key: string]: number;
+            };
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /** Key */
+            key: string;
+            /**
+             * Loss Units
+             * @default 0
+             */
+            loss_units: number;
+            /** Name */
+            name: string;
+            /** Payout Id */
+            payout_id?: string | null;
+            /** Recipient Id */
+            recipient_id: string | null;
+            /**
+             * Retryable
+             * @default false
+             */
+            retryable: boolean;
+            /** Simulate Events */
+            simulate_events?: string[];
+            /** Transfer Status */
+            transfer_status?: string | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -12074,6 +12394,16 @@ export interface components {
          * @enum {string}
          */
         FeeOutcome: "waived" | "cashback" | "none";
+        /** FinancePerson */
+        FinancePerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** FinancialServiceEnquiryCreate */
         FinancialServiceEnquiryCreate: {
             /** Answers */
@@ -13683,6 +14013,83 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** PayDocument */
+        PayDocument: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Calendar Days
+             * @default 0
+             */
+            calendar_days: number;
+            /** Category */
+            category: string;
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            };
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Department */
+            department: string;
+            /**
+             * Destination
+             * @default
+             */
+            destination: string;
+            /** Earnings */
+            earnings?: {
+                [key: string]: number;
+            };
+            /**
+             * Employment Days
+             * @default 0
+             */
+            employment_days: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Loss Units
+             * @default 0
+             */
+            loss_units: number;
+            /**
+             * Method
+             * @default
+             */
+            method: string;
+            /** Month */
+            month?: string | null;
+            /** Recipient */
+            recipient: string;
+            /** Reference */
+            reference: string;
+            /** Related Payslip */
+            related_payslip?: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Ytd Deductions */
+            ytd_deductions?: number | null;
+            /** Ytd Earnings */
+            ytd_earnings?: number | null;
+            /** Ytd From */
+            ytd_from?: string | null;
+        };
         /** PayoutCreate */
         PayoutCreate: {
             /** Amount Paise */
@@ -13891,7 +14298,7 @@ export interface components {
          * PayoutType
          * @enum {string}
          */
-        PayoutType: "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        PayoutType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
         /**
          * PendingApprovalItem
          * @description An own-authored banner or property listing still awaiting Admin review.
@@ -15813,6 +16220,162 @@ export interface components {
             /** Teams */
             teams?: components["schemas"]["ProfileTeamRead"][];
         };
+        /** RunAction */
+        RunAction: {
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** RunDetail */
+        RunDetail: {
+            /**
+             * Approval Blocked Reason
+             * @default
+             */
+            approval_blocked_reason: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** History */
+            history: components["schemas"]["RunEvent"][];
+            /** Items */
+            items: components["schemas"]["Candidate"][];
+            run: components["schemas"]["RunSummary"];
+        };
+        /** RunEvent */
+        RunEvent: {
+            /** Action */
+            action: string;
+            /**
+             * Actor
+             * Format: uuid
+             */
+            actor: string;
+            /**
+             * Actor Name
+             * @default
+             */
+            actor_name: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** RunPeriod */
+        RunPeriod: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "salary" | "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Supplemental
+             * @default false
+             */
+            supplemental: boolean;
+        };
+        /** RunSelection */
+        RunSelection: {
+            /** Rows */
+            rows: components["schemas"]["Selection"][];
+            /** Version */
+            version: number;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "salary" | "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /** Count */
+            count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mine */
+            mine: boolean;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /** Owner Name */
+            owner_name: string;
+            /** State */
+            state: string;
+            /**
+             * Supplemental
+             * @default false
+             */
+            supplemental: boolean;
+            /** Total Paise */
+            total_paise: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** SalaryInput */
+        SalaryInput: {
+            /** Components */
+            components: {
+                [key: string]: number;
+            };
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Opening Deductions */
+            opening_deductions?: number | null;
+            /** Opening Earnings */
+            opening_earnings?: number | null;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+        };
         /**
          * SaleType
          * @description New-vs-resale, meaningful only for a sale listing.
@@ -15861,6 +16424,24 @@ export interface components {
             id: string;
             /** Status */
             status: string;
+        };
+        /** Selection */
+        Selection: {
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            };
+            /** Incentives */
+            incentives?: {
+                [key: string]: number;
+            };
+            /** Key */
+            key: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** SetPasswordRequest */
         SetPasswordRequest: {
@@ -16319,7 +16900,7 @@ export interface components {
         /** SubAdminGrant */
         SubAdminGrant: {
             /** Actions */
-            actions: ("view" | "edit" | "review" | "prepare" | "follow_up")[];
+            actions: ("view" | "edit" | "review" | "prepare" | "follow_up" | "payroll")[];
             /** Agent Profile Ids */
             agent_profile_ids?: string[];
             /**
@@ -17787,7 +18368,7 @@ export interface components {
          * TransactionType
          * @enum {string}
          */
-        TransactionType: "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        TransactionType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
         /** TrendPoint */
         TrendPoint: {
             /**
@@ -26705,6 +27286,487 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EnquiryRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beneficiaries_api_v1_finance_beneficiaries_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeneficiaryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_v1_finance_beneficiaries__user_id__verify__version__post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeneficiaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    employees_api_v1_finance_employees_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePerson"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    managers_api_v1_finance_managers_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                payroll?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePerson"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_destination_api_v1_finance_me_destination_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeneficiaryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_destination_api_v1_finance_me_destination_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeneficiaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    documents_api_v1_finance_me_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    list_runs_api_v1_finance_runs_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                payroll?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_run_api_v1_finance_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPeriod"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_run_api_v1_finance_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_api_v1_finance_runs__run_id__actions__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                action: "submit" | "return" | "approve" | "handoff";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eligibility_api_v1_finance_runs__run_id__eligible_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_run_api_v1_finance_runs__run_id__items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_finance_runs__run_id__retry__payout_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                payout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    salary_api_v1_finance_salaries_post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

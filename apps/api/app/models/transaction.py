@@ -34,6 +34,7 @@ from app.models.user import business_line_enum
 
 
 class TransactionType(enum.StrEnum):
+    SALARY = "salary"
     CASHBACK = "cashback"
     REFERRAL_BONUS = "referral_bonus"
     COMMISSION = "commission"
