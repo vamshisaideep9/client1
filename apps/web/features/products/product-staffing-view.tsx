@@ -44,7 +44,7 @@ import {
   type StaffingFilters,
 } from "./product-coverage";
 
-const LINE_LABEL: Record<string, string> = { loans: "Loans", both: "Both lines", real_estate: "Real Estate" };
+const LINE_LABEL: Record<string, string> = { loans: "Loans", both: "Both departments", real_estate: "Real Estate" };
 
 function People({ people, role }: { people: readonly ProductStaffPerson[]; role: string }) {
   if (people.length === 0) return <span className="text-text-secondary">No {role}</span>;
@@ -178,7 +178,7 @@ export function ProductStaffingView() {
           </MetricGrid>
 
           {(data.summary.unspecialised ?? []).length > 0 ? (
-            <DashboardPanel title="Unspecialised staff" description="Active people without a product. They keep covering every product on their line.">
+            <DashboardPanel title="Unspecialised staff" description="Active people without a product. They keep covering every product in their department.">
               <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 {(data.summary.unspecialised ?? []).map((item) => (
                   <li key={item.business_line} className="text-text-secondary">

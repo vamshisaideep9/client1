@@ -2619,6 +2619,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/requests/{request_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Request */
+        get: operations["review_request_api_v1_attendance_requests__request_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/roster": {
         parameters: {
             query?: never;
@@ -9220,7 +9237,10 @@ export interface components {
         AttendanceDecisionInput: {
             /** Expected Decisions */
             expected_decisions: number;
-            /** Note */
+            /**
+             * Note
+             * @default
+             */
             note: string;
             /**
              * Stage
@@ -9594,6 +9614,15 @@ export interface components {
              * @default false
              */
             two_stage: boolean;
+        };
+        /** AttendanceReviewRead */
+        AttendanceReviewRead: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "recommendation" | "decision" | "awaiting_recommendation" | "awaiting_admin" | "read_only";
+            request: components["schemas"]["AttendanceRequestRead"];
         };
         /** AttendanceRosterMember */
         AttendanceRosterMember: {
@@ -23342,6 +23371,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_request_api_v1_attendance_requests__request_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReviewRead"];
                 };
             };
             /** @description Validation Error */

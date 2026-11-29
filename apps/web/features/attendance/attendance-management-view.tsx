@@ -11,18 +11,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListLoadingState } from "@/features/dashboard/list-states";
-import { useMe } from "@/features/dashboard/me-provider";
+import { ChevronDown } from "lucide-react";
 import {
-  decideAttendanceRequest, exportAttendance, getAttendanceInbox, getAttendancePolicy, getAttendanceRoster,
-  type AttendanceDecision, type AttendanceInbox, type AttendanceRequest, type AttendanceRoster,
+  decideAttendanceRequest, exportAttendance, getAttendanceInbox, getAttendanceReview, getAttendancePolicy, getAttendanceRoster,
+  type AttendanceReview, type AttendanceDecision, type AttendanceInbox, type AttendanceRequest, type AttendanceRoster,
 } from "@/lib/attendance-api";
 import { getMyTeams, listTeams } from "@/lib/staff-teams-api";
 import { roleLabel } from "@/lib/role-label";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import {
-  ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceLegend, attendanceTime, datesBetween,
+  ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceTime, datesBetween,
   duration, istDay, leaveLabel, monthStart, rangeError, requestLabel,
 } from "./attendance-display";
+import { AttendanceLegend } from "./attendance-legend";
 import { AttendancePolicyPanel } from "./attendance-policy-panel";
 import { AttendanceEmploymentDialog } from "./attendance-employment-dialog";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
@@ -52,8 +53,6 @@ const DEFAULT_LEAVE_TYPES = ["casual", "sick"];
 
 export function AttendanceManagementView() {
   const { session } = useAuth();
-  const { me } = useMe();
-  const recommendationsOnly = Boolean(me?.subAdminAccess);
   const role = session?.role;
   const admin = role === "admin";
   const [mode, setMode] = useState<Mode>("daily");
@@ -158,6 +157,7 @@ export function AttendanceManagementView() {
     setError(null);
     setInbox(null);
   };
+  const extraCount = [product, roleFilter, leaveType].filter(Boolean).length;
   const members = new Map(roster?.members.map((member) => [member.staff_profile_id, member]));
   const total = mode === "requests" ? inbox?.total ?? 0 : roster?.total ?? 0;
   async function download() {
@@ -184,7 +184,7 @@ export function AttendanceManagementView() {
           <DashboardPanel title="Filters" action={admin && mode !== "requests" && roster?.configured ? (
             <Button variant="outline" disabled={exporting} onClick={() => void download()}>Export CSV</Button>
           ) : null}>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 [&>*]:min-w-0">
               {mode !== "requests" ? <>
                 <div><Label htmlFor="roster-from">From</Label>
                   <Input id="roster-from" type="date" value={period.start} max={period.end || undefined}
@@ -204,23 +204,6 @@ export function AttendanceManagementView() {
                     <option value="loans">Loans</option>
                     <option value="real_estate">Real Estate</option>
                   </select></div>
-                <div><Label htmlFor="roster-product">Product</Label>
-                  <select id="roster-product" className={selectClass} value={product} disabled={department === "real_estate"} onChange={(event) => {
-                    setProduct(event.target.value); setOffset(0);
-                  }}>
-                    <option value="">All products</option>
-                    {catalogue.products.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-                  </select></div>
-                <div><Label htmlFor="roster-role">Role</Label>
-                  <select id="roster-role" className={selectClass} value={roleFilter} onChange={(event) => {
-                    const value = event.target.value;
-                    setRoleFilter(value); setOffset(0);
-                    const line = value.split(":")[1];
-                    if (line) setDepartment(line);
-                  }}>
-                    <option value="">All roles</option>
-                    {ROLE_OPTIONS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-                  </select></div>
               </> : null}
               <div><Label htmlFor="roster-team">{mode === "requests" ? "Team" : "Team-wise"}</Label>
                 <select id="roster-team" className={selectClass} value={team} onChange={(event) => {
@@ -235,13 +218,6 @@ export function AttendanceManagementView() {
                   </optgroup> : null}
                 </select>
               </div>
-              {mode !== "requests" ? <div><Label htmlFor="roster-leave">Leave type</Label>
-                <select id="roster-leave" className={selectClass} value={leaveType} onChange={(event) => {
-                  setLeaveType(event.target.value); setOffset(0);
-                }}>
-                  <option value="">All leave types</option>
-                  {leaveTypes.map((kind) => <option key={kind} value={kind}>{leaveLabel(kind)} leave</option>)}
-                </select></div> : null}
               <div><Label htmlFor="roster-staff">Staff member</Label>
                 <select id="roster-staff" className={selectClass} value={staff} onChange={(event) => {
                   setStaff(event.target.value); setOffset(0);
@@ -265,6 +241,39 @@ export function AttendanceManagementView() {
                 </select>}
               </div>
             </div>
+            {mode !== "requests" ? <details className="group mt-2">
+              <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                More filters{extraCount ? ` (${extraCount})` : ""}
+                <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+              </summary>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div><Label htmlFor="roster-product">Product</Label>
+                  <select id="roster-product" className={selectClass} value={product} disabled={department === "real_estate"} onChange={(event) => {
+                    setProduct(event.target.value); setOffset(0);
+                  }}>
+                    <option value="">All products</option>
+                    {catalogue.products.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
+                  </select></div>
+                <div><Label htmlFor="roster-role">Role</Label>
+                  <select id="roster-role" className={selectClass} value={roleFilter} onChange={(event) => {
+                    const value = event.target.value;
+                    setRoleFilter(value); setOffset(0);
+                    const line = value.split(":")[1];
+                    if (line) setDepartment(line);
+                    if (line === "real_estate") setProduct("");
+                  }}>
+                    <option value="">All roles</option>
+                    {ROLE_OPTIONS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
+                  </select></div>
+                <div><Label htmlFor="roster-leave">Leave type</Label>
+                  <select id="roster-leave" className={selectClass} value={leaveType} onChange={(event) => {
+                    setLeaveType(event.target.value); setOffset(0);
+                  }}>
+                    <option value="">All leave types</option>
+                    {leaveTypes.map((kind) => <option key={kind} value={kind}>{leaveLabel(kind)} leave</option>)}
+                  </select></div>
+              </div>
+            </details> : null}
             {periodError ? <p id="roster-range-error" role="alert" className="mt-2 text-sm text-destructive">{periodError}</p> : null}
             {teamsFailed ? <p role="status" className="mt-2 text-sm text-text-secondary">Team choices could not load. <Button variant="link" onClick={() => refresh((value) => value + 1)}>Retry</Button></p> : null}
             {notice ? <p role="status" className="mt-2 text-sm text-text-secondary">{notice}</p> : null}
@@ -288,8 +297,8 @@ export function AttendanceManagementView() {
                 </ul> : <p className="text-sm text-text-secondary">No requests match these filters.</p>
               ) : <>
                 {!roster.configured ? <p className="mb-3 text-sm text-text-secondary">Admin setup is pending. Attendance will appear after the policy is configured.</p> : null}
+                {mode === "month" && roster.members.length ? <AttendanceLegend days={roster.days} /> : null}
                 <RosterTable roster={roster} dates={dates} daily={mode === "daily"} edit={admin && mode === "daily" ? (member, trigger) => setAssignment({ member, trigger }) : undefined} />
-                {mode === "month" && roster.members.length ? <BadgeLegend roster={roster} /> : null}
               </>}
             {total > PAGE_SIZE ? (
               <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -304,8 +313,8 @@ export function AttendanceManagementView() {
         </TabsContent>
       </Tabs>
       {review ? <ReviewDialog entry={review} name={members.get(review.staff_profile_id)?.name}
-        admin={admin} recommendationsOnly={recommendationsOnly} close={() => setReview(null)}
-        saved={() => { setNotice(recommendationsOnly ? "Attendance recommendation saved." : "Attendance decision saved."); refresh((value) => value + 1); }} /> : null}
+        admin={admin} close={() => setReview(null)}
+        saved={(stage) => { setNotice(stage === "recommendation" ? "Attendance recommendation saved." : "Attendance decision saved."); refresh((value) => value + 1); }} /> : null}
       {assignment ? <AttendanceEmploymentDialog {...assignment} close={() => setAssignment(null)}
         saved={() => { setNotice("Attendance assignment saved."); refresh((value) => value + 1); }} /> : null}
     </DashboardPage>
@@ -378,32 +387,26 @@ function RosterTable({ roster, dates, daily, edit }: {
   );
 }
 
-/** What every grid code means, including other leave types in view. */
-function BadgeLegend({ roster }: { roster: AttendanceRoster }) {
-  const legend = attendanceLegend(roster.days);
-  return <section aria-labelledby="attendance-legend-title" className="mt-4">
-    <h3 id="attendance-legend-title" className="mb-2 text-sm font-semibold text-text-primary">Legend</h3>
-    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label="Attendance codes">
-      {legend.map(({ code, label, tone }) => <li key={code} className="flex items-center gap-1.5">
-        <span className={`rounded px-1 font-medium ${tone}`} aria-hidden="true">{code}</span><span>{label}</span>
-        <span className="sr-only">({code})</span>
-      </li>)}
-    </ul>
-  </section>;
-}
-
-function ReviewDialog({ entry, name, admin, recommendationsOnly, close, saved }: {
-  entry: AttendanceRequest; name?: string; admin: boolean; recommendationsOnly: boolean;
-  close: () => void; saved: () => void;
+function ReviewDialog({ entry: initial, name, admin, close, saved }: {
+  entry: AttendanceRequest; name?: string; admin: boolean;
+  close: () => void; saved: (stage: "decision" | "recommendation") => void;
 }) {
-  const last = entry.decisions.at(-1);
-  const stage = entry.two_stage && (!admin || last?.stage !== "recommendation")
-    ? "recommendation"
-    : "decision";
+  const [review, setReview] = useState<AttendanceReview | null>(null);
+  const [reload, setReload] = useState(0);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    let current = true;
+    void getAttendanceReview(initial.id).then((res) => {
+      if (!current) return;
+      setLoadError(res.ok ? "" : res.error);
+      setReview(res.ok ? res.data : null);
+    });
+    return () => { current = false; };
+  }, [initial.id, reload]);
+  const entry = review?.request ?? initial;
+  const stage = review?.action;
   const reversing = entry.two_stage && entry.status === "approved";
-  const canDecide = entry.two_stage
-    ? entry.status === "pending" || reversing
-    : admin || (!recommendationsOnly && entry.status === "pending");
+  const canDecide = stage === "recommendation" || stage === "decision";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -411,15 +414,22 @@ function ReviewDialog({ entry, name, admin, recommendationsOnly, close, saved }:
     const values = new FormData(event.currentTarget);
     const status = values.get("status") as AttendanceDecision["status"];
     const note = String(values.get("note") ?? "").trim();
-    if (note.length < 3) { setError("Enter a review note of at least three characters."); return; }
+    if (!canDecide) return;
     setBusy(true);
     setError("");
     const response = await decideAttendanceRequest(entry.id, {
       note, status, expected_decisions: entry.decisions.length, stage,
     });
     setBusy(false);
-    if (!response.ok) { setError(response.error); return; }
-    saved();
+    if (!response.ok) {
+      setError(response.error);
+      if ([403, 404, 409].includes(response.status)) {
+        setReview(null);
+        setReload((value) => value + 1);
+      }
+      return;
+    }
+    saved(stage);
     close();
   }
   return (
@@ -436,10 +446,15 @@ function ReviewDialog({ entry, name, admin, recommendationsOnly, close, saved }:
           {admin && entry.certificate_required ? <AttendanceCertificateControl requestId={entry.id} /> : null}
           {entry.decisions.length ? <ol className="list-decimal space-y-1 pl-5" aria-label="Decision history">
             {entry.decisions.map((decision, index) => <li key={index} className="[overflow-wrap:anywhere]">
-              {decision.stage === "recommendation" ? "Recommended " : ""}{leaveLabel(decision.status)} · {roleLabel(decision.actor_role)} · {attendanceDate(istDay(new Date(decision.at)))} at {attendanceTime(decision.at)} · {decision.note}
+              {decision.stage === "recommendation" ? "Recommended " : ""}{leaveLabel(decision.status)} · {roleLabel(decision.actor_role)} · {attendanceDate(istDay(new Date(decision.at)))} at {attendanceTime(decision.at)}{decision.note ? ` · ${decision.note}` : ""}
             </li>)}
           </ol> : null}
         </div>
+        {loadError ? <p role="alert">{loadError} <Button variant="link" onClick={() => setReload((value) => value + 1)}>Retry</Button></p>
+          : !review ? <p role="status">Loading review…</p>
+          : stage === "awaiting_admin" ? <p role="status">Recommendation recorded. Awaiting a separate Admin decision.</p>
+          : stage === "awaiting_recommendation" ? <p role="status">Awaiting a recommendation from an eligible reviewer.</p> : null}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {canDecide ? <form onSubmit={(event) => void submit(event)} className="space-y-3">
           <div><Label htmlFor="review-decision">{stage === "recommendation" ? "Recommendation" : "Decision"}</Label>
             <select id="review-decision" name="status" className={selectClass} required defaultValue="">
@@ -448,8 +463,7 @@ function ReviewDialog({ entry, name, admin, recommendationsOnly, close, saved }:
               {!reversing && entry.status !== "rejected" && entry.status !== "cancelled" ? <option value="rejected">Reject</option> : null}
               {reversing || (!entry.two_stage && admin && entry.status !== "cancelled") ? <option value="cancelled">Cancel request</option> : null}
             </select></div>
-          <div><Label htmlFor="review-note">Review note</Label><Textarea id="review-note" name="note" required maxLength={500} /></div>
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+          <div><Label htmlFor="review-note">Review note (optional)</Label><Textarea id="review-note" name="note" maxLength={500} /></div>
           <DialogFooter><Button variant="outline" type="button" onClick={close} disabled={busy}>Close</Button>
             <Button type="submit" disabled={busy}>{busy ? "Saving…" : stage === "recommendation" ? "Save recommendation" : "Save decision"}</Button></DialogFooter>
         </form> : <DialogFooter><Button variant="outline" onClick={close}>Close</Button></DialogFooter>}

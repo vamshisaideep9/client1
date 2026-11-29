@@ -138,7 +138,7 @@ function TeamFormDialog({
             <DialogDescription>
               {editing
                 ? `${TEAM_LINE_LABEL[editing.business_line]} · ${TEAM_ROLE_LABEL[editing.member_role]}. The line and role of a team cannot change.`
-                : "A manager can supervise one Telecaller team and one Officer team in each business line."}
+                : "A manager can supervise one Telecaller team and one Officer team in each department."}
             </DialogDescription>
           </DialogHeader>
 
@@ -156,7 +156,7 @@ function TeamFormDialog({
             {editing ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="team-line">Business line</Label>
+                  <Label htmlFor="team-line">Department</Label>
                   <Select
                     value={line}
                     onValueChange={(value) => {

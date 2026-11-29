@@ -1,6 +1,11 @@
 # Living implementation plan
 
-**In progress — Client feedback round 3: Agent leads, Relationship Managers,
+**Attendance controls, calendar and review.** Updated staff punch controls, monthly legends and history, management filters and request review stages. The scoped review read uses the same RLS context as the inbox and checks current reviewer eligibility. Generated API and web contracts include the review action and optional note. Next step after review is hosted dev verification with staff, Team Manager and Admin accounts.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
+
+**Implemented, final slice in review — Client feedback round 3: Agent leads, Relationship Managers,
 Department naming, attendance and banner video** (2026-11-26; user-approved
 plan; seven stacked slices, each PR against `main` on both repositories)
 
@@ -123,6 +128,8 @@ slice 3):
 - The "SD" and "WOH" codes are display codes computed by the web (slice 5);
   the API keeps the raw `early_exit` and `holiday_work` fields.
 
+- Recurring holiday verification: the two exact RLS inventories now include the read policy. Both original assertions failed on a freshly migrated PostgreSQL 18 database before the correction. All 11 policy tests passed afterwards, including seven role/scope cases. No grants or migrations changed. Next: verify the correction in both repositories and refresh the Department and banner mirror PRs. [Upstream #420](https://github.com/brollysolutions/client1/pull/420) and [mirror #120](https://github.com/vamshisaideep9/client1/pull/120).
+
 Slice 5 — attendance web (branch `feat/round3-5-attendance-web`, stacked on
 slice 4):
 
@@ -143,6 +150,35 @@ slice 4):
 - Policy: shift, half-day and full-day thresholds are hours and minutes with
   a "9h 0m" readout; grace stays in minutes. Holidays have a Month/Year view,
   a "Repeat every year" option, "Yearly" markers and "Stop repeating".
+- PRs: slice 3 [upstream #415](https://github.com/brollysolutions/client1/pull/415)
+  · [mirror #115](https://github.com/vamshisaideep9/client1/pull/115); slice 4
+  [upstream #416](https://github.com/brollysolutions/client1/pull/416) ·
+  [mirror #116](https://github.com/vamshisaideep9/client1/pull/116); slice 5
+  [upstream #417](https://github.com/brollysolutions/client1/pull/417) ·
+  [mirror #117](https://github.com/vamshisaideep9/client1/pull/117).
+
+Slice 6 — "Department" labels (branch `feat/round3-6-department-labels`,
+stacked on slice 5; web copy only):
+
+- Every dashboard label, column, filter, placeholder, validation message
+  and description that said "Business line", "Line", "Line scope",
+  "Line-scoped roles", "Both lines" or "business line(s)" now says
+  "Department" (for example "Leads by department", "Both departments",
+  "Department-scoped roles"); the filter bar's default label is
+  "Department". "Agent commission rates" is "Agent Commission" (navigation
+  and page title). Values stay "Loans" and "Real Estate" (attendance and
+  analytics now spell "Real Estate" the same way). The API enum
+  `business_line`, code identifiers and comments are unchanged; the public
+  site, cookie notice and agent application are out of scope.
+- Verification: web lint and typecheck passed. One full Vitest run passed all 1,187 tests; subsequent runs hit five-second timeouts in the source scan and workbook export. Chromium passed the analytics and attendance month-close journeys. The Windows build generated 124 pages before standalone symlink creation failed with EPERM.
+- All changed browser assertions passed. The broader mobile run stopped at the missing Relationship Manager fixture after 76 passes. The full browser run stopped at a navigation timeout on the loan configuration page after four passes (557 unrun).
+- [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118). Next: review the final banner video slice.
+
+Slice 7 — public banner video (branch `feat/round3-7-banner-video`, from upstream Department merge `026cde74`):
+
+- Public carousel videos fill the slide; sponsored videos fill their card. Campaign copy and badges are hidden for video. An icon retains the accessible campaign destination. Uploaded videos advance on natural completion. A clicked YouTube player can advance only its own selected slide.
+- The image timer, manual navigation, reduced-motion and Save-Data behavior are retained. The single sponsor card has no next slide. No CSP, upload limit, dashboard placement or API changes.
+- Web lint and typecheck passed; 1,188 unit tests and all four opt-in Chromium journeys passed, including a seven-second MP4 at 390 and 1,440 px. The YouTube embed was simulated. The Windows production build exhausted local disk space; review the Linux CI result before merging. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
 
 **Merged upstream 2026-11-26 — Product specialists for Telecallers and
 Officers, with dashboards** (#409–#412, mirror #109–#112; `main` a3e09ce1)
