@@ -378,6 +378,19 @@ async def roster(
     )
 
 
+async def reviewable_request(db: AsyncSession, request_id: UUID) -> AttendanceRequest:
+    row = await db.scalar(
+        select(AttendanceRequest).where(
+            AttendanceRequest.id == request_id,
+            AttendanceRequest.staff_profile_id.in_(select(_ROSTER.c.staff_profile_id)),
+        ),
+        {"team_id": None},
+    )
+    if row is None:
+        raise clock.AttendanceNotFound("Attendance request not found.")
+    return row
+
+
 async def inbox(
     db: AsyncSession,
     *,

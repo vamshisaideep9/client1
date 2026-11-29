@@ -424,7 +424,7 @@ export function PayoutsView() {
         description={
           canReview
             ? "Approve, reject, and settle cashback, referral, and commission disbursements."
-            : scoped ? "Review payouts in your assigned business lines." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
+            : scoped ? "Review payouts in your assigned departments." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
         }
         actions={canPrepare ? <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button> : undefined}
       />
@@ -450,7 +450,7 @@ export function PayoutsView() {
       ) : (
         <DashboardPanel
           title={canReview || scoped ? "Payout ledger" : "My requests"}
-          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned business lines." : "Maker-side status for requests raised by your account."}
+          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned departments." : "Maker-side status for requests raised by your account."}
           bodyClassName="p-0"
         >
           {status === "loading" ? (
