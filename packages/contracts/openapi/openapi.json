@@ -7205,8 +7205,8 @@
             "type": "integer"
           },
           "note": {
+            "default": "",
             "maxLength": 500,
-            "minLength": 3,
             "title": "Note",
             "type": "string"
           },
@@ -7231,7 +7231,6 @@
         },
         "required": [
           "status",
-          "note",
           "expected_decisions"
         ],
         "title": "AttendanceDecisionInput",
@@ -8212,6 +8211,30 @@
           "created_at"
         ],
         "title": "AttendanceRequestRead",
+        "type": "object"
+      },
+      "AttendanceReviewRead": {
+        "properties": {
+          "action": {
+            "enum": [
+              "recommendation",
+              "decision",
+              "awaiting_recommendation",
+              "awaiting_admin",
+              "read_only"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AttendanceRequestRead"
+          }
+        },
+        "required": [
+          "request",
+          "action"
+        ],
+        "title": "AttendanceReviewRead",
         "type": "object"
       },
       "AttendanceRosterMember": {
@@ -45399,6 +45422,54 @@
           }
         ],
         "summary": "Decide Request",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
+    "/api/v1/attendance/requests/{request_id}/review": {
+      "get": {
+        "operationId": "review_request_api_v1_attendance_requests__request_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReviewRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Review Request",
         "tags": [
           "attendance"
         ]

@@ -1,5 +1,10 @@
 # Living implementation plan
 
+**Attendance controls, calendar and review.** Updated staff punch controls, monthly legends and history, management filters and request review stages. The scoped review read uses the same RLS context as the inbox and checks current reviewer eligibility. Generated API and web contracts include the review action and optional note. Next step after review is hosted dev verification with staff, Team Manager and Admin accounts.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
+
 **In progress — Client feedback round 3: Agent leads, Relationship Managers,
 Department naming, attendance and banner video** (2026-11-26; user-approved
 plan; seven stacked slices, each PR against `main` on both repositories)

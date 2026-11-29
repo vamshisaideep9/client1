@@ -74,7 +74,7 @@ export function AttendanceMonthPanel({ manageable = false }: { manageable?: bool
     }
   }
 
-  return <DashboardPanel title="Monthly attendance report" description="Review work, leave, and loss of pay by business line.">
+  return <DashboardPanel title="Monthly attendance report" description="Sandwich days are holidays or weekly days off charged between working days in the same approved leave request when its policy allows.">
     <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
       <div><Label htmlFor="month-report-period">Attendance month (IST)</Label>
         <Input id="month-report-period" type="month" min="2000-01" max={istDay().slice(0, 7)} value={month} disabled={busy || exporting} onChange={(event) => {

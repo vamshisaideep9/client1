@@ -1,5 +1,9 @@
 # Feature implementation status
 
+**Attendance controls and review.** Staff use green Login and red Logout on Home and Attendance. Both monthly views explain their codes above the dates, including SD for short days. Daily history expands on demand. Management filters keep secondary choices under More filters. The review dialog reads the next permitted action from the API and accepts an empty note. Recommendations still require an independent Admin decision under the session policy.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
 **Client feedback round 3 (slice 5 of 7: attendance web).** The attendance
 grid and roster share one filter bar with a From/To range of up to 31 days
 (the grid opens on this month so far), department, product, role (such as
