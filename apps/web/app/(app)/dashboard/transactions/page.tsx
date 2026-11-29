@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const TYPE_ICON: Record<TransactionType, LucideIcon> = {
+  salary: Wallet,
   cashback: ArrowDownLeft,
   referral_bonus: Gift,
   commission: Coins,

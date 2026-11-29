@@ -26,7 +26,13 @@ from app.models.attendance import AttendanceRecurringHoliday
 # it also catches owner/line-scoped Sub Admin branches that share a policy
 # with an independent platform-Admin disjunct. Any new entry here must be a
 # deliberate, reviewed policy change.
+# f214c8ed507c adds restrictive salary filters alongside the existing policies.
+# Only a platform Admin uses the platform bypass. Sub Admins need an active,
+# line-matching Account Manager payroll grant. Recipients can see their own ledger.
+_PAYROLL_READ_POLICIES = {("payouts", "payroll_read"), ("transactions", "payroll_read")}
+
 _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
+    *_PAYROLL_READ_POLICIES,
     # Live: sub_admin actually reads through the platform_scope branch itself.
     ("transactions", "transactions_rls"),
     ("payouts", "payouts_rls"),
@@ -85,6 +91,7 @@ _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
 # f5a6b7c8d9e0 added the loan-document policies later; keep this ledger aligned
 # with those additive migrations rather than the earlier policy names.
 _ALL_PLATFORM_SCOPE_POLICIES = {
+    *_PAYROLL_READ_POLICIES,
     # The platform branch requires Admin. Telecallers use the assigned-lead branch.
     ("chat_inquiries", "chat_inquiries_read"),
     ("property_catalog_types", "property_catalog_type_admin"),

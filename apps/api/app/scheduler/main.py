@@ -29,6 +29,7 @@ from app.jobs.backfill_customer_codes import backfill_customer_codes
 from app.jobs.backfill_referral_codes import backfill_referral_codes
 from app.jobs.cms_activation import cms_activation
 from app.jobs.contest_lifecycle import contest_lifecycle
+from app.jobs.dispatch_payment_runs import dispatch_payment_runs
 from app.jobs.expire_agent_leads import expire_agent_leads
 from app.jobs.managed_media import process_pending_media, purge_expired_private_media
 from app.jobs.purge_agent_application_orphans import purge_agent_application_orphans
@@ -172,6 +173,15 @@ def build_scheduler() -> AsyncIOScheduler:
         hours=6,  # safety net; GET /referrals/me self-heals on visit, so hits
         # trend toward 0 as the active client population opens the page
         id="backfill_referral_codes",
+        max_instances=1,
+        coalesce=True,
+        replace_existing=True,
+    )
+    add_operational_job(
+        dispatch_payment_runs,
+        trigger="interval",
+        seconds=30,
+        id="dispatch_payment_runs",
         max_instances=1,
         coalesce=True,
         replace_existing=True,
