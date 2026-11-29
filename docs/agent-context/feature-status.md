@@ -9,6 +9,8 @@ holiday as "Work on holiday" (WOH), every badge explains itself and a legend
 sits under the grid. Policy durations are entered as hours and minutes, and
 holidays can be viewed by year and set to repeat every year.
 
+**Recurring holiday access verification.** The recurring holiday read policy belongs to both exact platform-scope policy inventories. All 11 tests in the policy module passed on PostgreSQL 18, including seven direct API-role visibility cases. The production policy is unchanged.
+
 **Client feedback round 3 (slice 4 of 7: attendance API).** Attendance
 reviewers can filter the roster and export by department, product, role,
 Sub Admin group (Team, Account and Relationship Managers) and leave type,
