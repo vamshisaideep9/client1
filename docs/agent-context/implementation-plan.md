@@ -123,6 +123,8 @@ slice 3):
 - The "SD" and "WOH" codes are display codes computed by the web (slice 5);
   the API keeps the raw `early_exit` and `holiday_work` fields.
 
+- Recurring holiday verification: the two exact RLS inventories now include the read policy. Both original assertions failed on a freshly migrated PostgreSQL 18 database before the correction. All 11 policy tests passed afterwards, including seven role/scope cases. No grants or migrations changed. Next: verify the correction in both repositories and refresh the Department and banner mirror PRs. [Upstream #420](https://github.com/brollysolutions/client1/pull/420) and [mirror #120](https://github.com/vamshisaideep9/client1/pull/120).
+
 Slice 5 — attendance web (branch `feat/round3-5-attendance-web`, stacked on
 slice 4):
 
