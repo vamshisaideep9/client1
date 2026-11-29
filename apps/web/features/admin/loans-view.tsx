@@ -204,7 +204,7 @@ export function AdminLoansView() {
     },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       render: (application) => (
         <span className="text-text-secondary">
           {LINE_LABEL[application.business_line] ?? application.business_line}

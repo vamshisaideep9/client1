@@ -34,7 +34,7 @@ type DiscountType = "percentage" | "flat" | "cashback-tie";
 const LINE_OPTIONS = [
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
 ] as const;
 const DISCOUNT_TYPE_OPTIONS = [
   { value: "percentage", label: "Percentage" },
@@ -256,7 +256,7 @@ export function OfferForm({
 
         <DashboardFormSection title="Benefit and artwork" description="Use clear, text-light artwork that remains readable on small dashboard cards.">
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="min-w-0"><Label htmlFor="offer-line">Business line</Label><Select name="business_line" value={businessLine} disabled={editing} onValueChange={(value) => setBusinessLine(value as typeof businessLine)}><SelectTrigger id="offer-line" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
+            <div className="min-w-0"><Label htmlFor="offer-line">Department</Label><Select name="business_line" value={businessLine} disabled={editing} onValueChange={(value) => setBusinessLine(value as typeof businessLine)}><SelectTrigger id="offer-line" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
             <div className="min-w-0"><Label htmlFor="offer-discount-type">Discount type</Label><Select name="discount_type" value={discountType} onValueChange={(value) => setDiscountType(value as typeof discountType)}><SelectTrigger id="offer-discount-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{DISCOUNT_TYPE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
             <div className="min-w-0"><Label htmlFor="offer-discount-value">Discount value <RequiredIndicator /></Label><Input id="offer-discount-value" name="discount_value" inputMode="decimal" value={discountValue} onChange={(event) => setDiscountValue(event.target.value.replace(/[^0-9.]/g, ""))} aria-invalid={Boolean(errors.discount)} aria-describedby={errors.discount ? "offer-discount-error" : undefined} /><FieldError id="offer-discount-error">{errors.discount}</FieldError></div>
           </div>
