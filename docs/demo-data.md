@@ -199,7 +199,7 @@ Open **Payments**, choose **April 2024**, then select the department. This fixed
 | Real Estate bulk queue | Earned Agent commission submitted for approval |
 | My pay and payments | Approved original payslip, masked destination and reference, settlement receipt, reversal status, and separation between recipients |
 
-The two training Account Managers use the standard demo password and mobiles ending in **8501** and **8502**, starting with `+91900000`. The Loans recipients use endings **8503–8506**, and Real Estate recipients **8507–8510**, in the order shown by their training role names. The ordinary demo Admin checker can approve. The seed creates its own loan cashback and property commission. A previously settled demo payment keeps its original earning record.
+On loopback installations the training accounts use the standard demo password. Hosted training identities receive individual random passwords and inactive staff profiles. The two historical manager identities have suspended logins and pending grants. Existing authorized Finance users can inspect the seeded runs, and an Admin can hand a draft to an active Account Manager. The two training Account Managers have mobiles ending in **8501** and **8502**, starting with `+91900000`. The Loans recipients use endings **8503–8506**, and Real Estate recipients **8507–8510**, in the order shown by their training role names. The ordinary demo Admin checker can approve. The seed creates its own loan cashback and property commission. A previously settled demo payment keeps its original earning record.
 
 ### RazorpayX Test Mode
 

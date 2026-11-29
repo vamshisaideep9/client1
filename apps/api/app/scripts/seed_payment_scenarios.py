@@ -29,6 +29,7 @@ from app.scripts.payment_demo_roster import (
     destination,
     directory,
     fixture_id,
+    restrict_hosted_accounts,
 )
 from app.services import payment_runs as runs
 from app.services import payments
@@ -413,6 +414,11 @@ async def scenarios(*, verify_only=False):
                 ],
             )
             await action(db, extra, maker, "submit")
+        if not count:
+            # Historical actors support a full rehearsal inside this transaction.
+            # Only existing authorized Finance staff operate the hosted queue after commit.
+            await restrict_hosted_accounts(db)
+            await db.flush()
         batches = (await db.scalars(select(PaymentRun).where(PaymentRun.id.in_(ids)))).all()
         items = (
             await db.execute(

@@ -1,9 +1,12 @@
 """Fictional payment actors and an isolated historical attendance period."""
 
 from datetime import UTC, date, datetime, timedelta
+from secrets import token_urlsafe
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.core.security import hash_password
 from app.models.attendance import (
@@ -54,10 +57,14 @@ def as_staff(user, staff):
     )
 
 
+def local_logins():
+    return urlsplit(settings.PUBLIC_WEB_ORIGIN).hostname in {"localhost", "127.0.0.1", "::1"}
+
+
 async def directory(db):
     now = datetime.now(UTC)
     people = {}
-    password = await hash_password(DEMO_PASSWORD)
+    local_hash = await hash_password(DEMO_PASSWORD) if local_logins() else None
     for index, (key, name, role, line) in enumerate(ROSTER, start=1):
         user = User(
             id=fixture_id("user:" + key),
@@ -68,7 +75,7 @@ async def directory(db):
             gender="prefer_not_to_say",
             occupation="Payment training",
             location="Demo",
-            password_hash=password,
+            password_hash=local_hash or await hash_password(token_urlsafe(32)),
             status="active",
             phone_verified_at=now,
             email_verified_at=now,
@@ -105,6 +112,19 @@ async def directory(db):
         people[key] = as_staff(user, staff)
     await db.flush()
     return people
+
+
+async def restrict_hosted_accounts(db):
+    if local_logins():
+        return
+    for key, _name, _role, line in ROSTER:
+        staff = await db.get(StaffProfile, fixture_id("staff:" + key))
+        staff.status = "inactive"
+        if not line:
+            access = await db.get(SubAdminAccessProfile, staff.id)
+            access.status, access.grants = "pending", []
+            user = await db.get(User, staff.auth_user_uuid)
+            user.status = "suspended"
 
 
 async def destination(db, person, admin, line, *, method="vpa", verify=True):
