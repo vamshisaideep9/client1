@@ -55,7 +55,7 @@ test("platform Admin closes and reopens a month, then sees revisions in Analytic
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/analytics", { waitUntil: "domcontentloaded" });
   await page.getByRole("tab", { name: "Attendance", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Monthly totals by business line" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Monthly totals by department" })).toBeVisible();
   await page.getByLabel("Report version").selectOption("1");
   await expect(page.getByText("Closed revision 1", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close month", exact: true })).toHaveCount(0);

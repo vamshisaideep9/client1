@@ -104,7 +104,7 @@ export function CommissionPayoutGroups({ onCreated, revision }: { onCreated: () 
   const groupName = group ? group.agent_name ?? group.agent_code : "";
 
   return (
-    <DashboardPanel title="Pending commission payouts" description="Select commissions for one Agent and business line." bodyClassName="space-y-3">
+    <DashboardPanel title="Pending commission payouts" description="Select commissions for one Agent and department." bodyClassName="space-y-3">
       {group ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-semibold">{groupName} · {lineLabel(group.business_line)}</h3>

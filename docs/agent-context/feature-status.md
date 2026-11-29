@@ -1,5 +1,13 @@
 # Feature implementation status
 
+**Client feedback round 3 (slice 6 of 7: Department labels).** Every
+dashboard now says "Department" where it said "Business line" or "Line",
+including filters, table columns, forms, analytics ("Leads by department")
+and attendance, and "Agent commission rates" is "Agent Commission". The
+values stay "Loans" and "Real Estate"; nothing in the API changes.
+Web lint, typecheck and the changed browser assertions passed. Full-suite and
+standalone packaging gaps are recorded in the implementation plan. [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118).
+
 **Client feedback round 3 (slice 5 of 7: attendance web).** The attendance
 grid and roster share one filter bar with a From/To range of up to 31 days
 (the grid opens on this month so far), department, product, role (such as
