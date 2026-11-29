@@ -163,7 +163,9 @@ stacked on slice 5; web copy only):
   analytics now spell "Real Estate" the same way). The API enum
   `business_line`, code identifiers and comments are unchanged; the public
   site, cookie notice and agent application are out of scope.
-- Verification: web lint and typecheck passed. One full Vitest run passed all 1,187 tests; subsequent runs hit five-second timeouts in the source scan and workbook export. Chromium passed the analytics and attendance month-close journeys. The Windows build generated 124 pages before standalone symlink creation failed with EPERM. Next: review this slice on both repositories, then continue with banner video.
+- Verification: web lint and typecheck passed. One full Vitest run passed all 1,187 tests; subsequent runs hit five-second timeouts in the source scan and workbook export. Chromium passed the analytics and attendance month-close journeys. The Windows build generated 124 pages before standalone symlink creation failed with EPERM.
+- All changed browser assertions passed. The broader mobile run stopped at the missing Relationship Manager fixture after 76 passes. The full browser run stopped at a navigation timeout on the loan configuration page after four passes (557 unrun).
+- [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118). Next: review this slice, then continue with banner video.
 
 **Merged upstream 2026-11-26 — Product specialists for Telecallers and
 Officers, with dashboards** (#409–#412, mirror #109–#112; `main` a3e09ce1)
