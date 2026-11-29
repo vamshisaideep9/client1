@@ -6,15 +6,20 @@ except for the documented Sub Admin exceptions. This introspects
 pg_policies directly (no seeding, no api_user context) so it fails the moment
 any future migration reintroduces the bare copy-paste bypass on a new table.
 
-Requires the Docker stack with migrations applied; auto-skips without Redis
-(via the shared `client` fixture import).
+Requires PostgreSQL with migrations applied. The row-visibility cases use the API role.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import text
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select, text
 
 import app.db.session as _session_mod
+from app.core.deps import _set_rls_context
+from app.models.attendance import AttendanceRecurringHoliday
 
 # Policies whose predicate mentions BOTH app.platform_scope and 'sub_admin'
 # somewhere in the same USING/WITH CHECK string — a coarse substring check, so
@@ -67,6 +72,7 @@ _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
     # through a separate role disjunct. Staff records use scoped policies.
     ("attendance_policies", "attendance_policies_read"),
     ("attendance_holidays", "attendance_holidays_read"),
+    ("attendance_recurring_holidays", "attendance_recurring_holidays_read"),
     # Scoped access combines a self-read or Sub Admin target check with an
     # independent Main Admin check. No Sub Admin receives a platform bypass.
     ("sub_admin_access", "sub_admin_access_select"),
@@ -180,6 +186,7 @@ _ALL_PLATFORM_SCOPE_POLICIES = {
     ("product_commission_rates", "product_commission_rates_select"),
     ("attendance_policies", "attendance_policies_read"),
     ("attendance_holidays", "attendance_holidays_read"),
+    ("attendance_recurring_holidays", "attendance_recurring_holidays_read"),
     ("sub_admin_access", "sub_admin_access_select"),
     ("sub_admin_access", "sub_admin_access_insert"),
     ("sub_admin_access", "sub_admin_access_update"),
@@ -276,3 +283,53 @@ async def test_provider_offer_select_policy_keeps_drafts_admin_only() -> None:
     assert "published" in predicate
     assert "app.platform_scope" in predicate
     assert "app.role" in predicate
+
+
+@pytest.mark.parametrize(
+    ("role", "line", "scope", "visible"),
+    [
+        ("admin", "", "true", {None, "loans", "real_estate"}),
+        ("admin", "", "false", set()),
+        ("sub_admin", "", "true", {None}),
+        ("sub_admin", "", "false", {None}),
+        ("employee", "loans", "false", {None, "loans"}),
+        ("telecaller", "real_estate", "false", {None, "real_estate"}),
+        ("client", "", "true", set()),
+    ],
+)
+async def test_recurring_holiday_read_scope(
+    role: str, line: str, scope: str, visible: set[str | None]
+) -> None:
+    # Closed series avoid the unique open-series index. Closing the session
+    # rolls back the fixture rows and the transaction-local api_user context.
+    day = date(2030, 1, 1)
+    async with _session_mod.AsyncSessionLocal() as db:
+        holidays = [
+            AttendanceRecurringHoliday(
+                business_line=department,
+                month=1,
+                day=1,
+                name="RLS test",
+                starts_on=day,
+                ends_on=day,
+            )
+            for department in (None, "loans", "real_estate")
+        ]
+        db.add_all(holidays)
+        await db.flush()
+        await _set_rls_context(
+            db,
+            user_uuid=str(uuid4()),
+            role=role,
+            business_line=line,
+            platform_scope=scope,
+            client_profile_uuid="",
+            agent_profile_uuid="",
+            staff_profile_uuid="",
+        )
+        rows = await db.scalars(
+            select(AttendanceRecurringHoliday.business_line).where(
+                AttendanceRecurringHoliday.id.in_([holiday.id for holiday in holidays])
+            )
+        )
+        assert set(rows) == visible
