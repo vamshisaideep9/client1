@@ -76,7 +76,7 @@ export function JourneyDetailsCard() {
       <section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-text-primary">Journey details</h2>
         <p className="mt-2 text-sm text-text-secondary">
-          {error ?? "No journey details are available for this business line."}
+          {error ?? "No journey details are available for this department."}
         </p>
         <Button type="button" variant="outline" className="mt-4" onClick={() => void load()}>
           Try again

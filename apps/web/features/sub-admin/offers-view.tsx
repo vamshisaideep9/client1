@@ -124,7 +124,7 @@ export function OffersView({
   const columns = React.useMemo<readonly DataColumn<Offer>[]>(() => [
     { key: "offer", header: "Campaign", render: (item) => <DataTablePrimaryCell title={item.title} subtitle={`${item.partner_name ?? "Partner not set"} · ${audienceSummary(item.audience_rules)}`} /> },
     { key: "discount", header: "Benefit", render: discountText },
-    { key: "line", header: "Line", render: (item) => item.business_line === "both" ? "Both lines" : item.business_line === "real_estate" ? "Real Estate" : "Loans" },
+    { key: "line", header: "Department", render: (item) => item.business_line === "both" ? "Both departments" : item.business_line === "real_estate" ? "Real Estate" : "Loans" },
     { key: "starts", header: "Start", render: (item) => item.starts_at ? new Date(item.starts_at).toLocaleDateString("en-IN") : "Manual" },
     { key: "state", header: "State", render: (item) => <StatusBadge tone={STATUS_TONE[item.status]}>{STATUS_LABEL[item.status]}</StatusBadge> },
   ], []);
@@ -302,7 +302,7 @@ export function OffersView({
                   <ReadOnlyField label="Terms summary" value={active.terms_summary} />
                   <ReadOnlyField label="Full terms URL" value={active.terms_url} />
                   {active.review_note ? <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning"><strong>Reviewer note:</strong> {active.review_note}</p> : null}
-                  <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-text-secondary">Audience</dt><dd className="font-medium">{audienceSummary(active.audience_rules)}</dd></div><div><dt className="text-text-secondary">Line</dt><dd className="font-medium">{active.business_line === "both" ? "Both lines" : active.business_line}</dd></div></dl>
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-text-secondary">Audience</dt><dd className="font-medium">{audienceSummary(active.audience_rules)}</dd></div><div><dt className="text-text-secondary">Department</dt><dd className="font-medium">{active.business_line === "both" ? "Both departments" : active.business_line}</dd></div></dl>
                 </section>
                 {isAdmin && reviewAction ? <div><Label htmlFor="offer-review-note">{reviewAction === "remove" ? "Removal reason" : "Change request"}</Label><Textarea id="offer-review-note" name="review_note" maxLength={1000} aria-describedby="offer-review-note-hint" value={reviewNote} placeholder={reviewAction === "remove" ? "Explain why this campaign must be removed" : "Explain exactly what the Sub Admin should change"} onChange={(event) => setReviewNote(event.target.value)} /><p id="offer-review-note-hint" className="mt-1 text-xs text-text-secondary">Required; this note is sent to the campaign author and retained in the audit trail.</p></div> : null}
                 <DialogFooter>

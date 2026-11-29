@@ -55,7 +55,7 @@ export const EMPTY_FILTERS: FilterBarValue = {
 export const DEFAULT_LINE_OPTIONS: readonly FilterOption[] = [
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
 ];
 
 export function filtersAreActive(value: FilterBarValue): boolean {
@@ -83,7 +83,7 @@ export function FilterBar({
   statusLabel = "Status",
   kindOptions,
   kindLabel = "Type",
-  lineLabel = "Business line",
+  lineLabel = "Department",
   lineOptions = DEFAULT_LINE_OPTIONS,
   showSearch = true,
   showStatus = true,

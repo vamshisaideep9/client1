@@ -103,7 +103,7 @@ export function CommissionRatesView({ productId, embedded = false }: { productId
   }
   const shown = products.filter((product) => (!productId || product.loan_type_id === productId) && (!onlyPending || product.pending));
   const content = <>
-    {!embedded ? <DashboardHeader title="Agent commission rates" description="Approved loan-product rates for agents. Proposals need a different Admin's approval." /> : null}
+    {!embedded ? <DashboardHeader title="Agent Commission" description="Approved loan-product rates for agents. Proposals need a different Admin's approval." /> : null}
     {!embedded ? <Button variant={onlyPending ? "default" : "outline"} onClick={() => setOnlyPending((value) => !value)}>
       {onlyPending ? "Show all products" : `Awaiting approval (${products.filter((product) => product.pending).length})`}
     </Button> : null}
