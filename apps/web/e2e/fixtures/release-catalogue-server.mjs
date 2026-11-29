@@ -15,6 +15,12 @@ const externalCta = process.argv.includes("--external-cta");
 const externalCtaHero = [
   { id: "40000000-0000-4000-8000-000000000011", title: "Compare partner home loans", subtitle: "Synthetic external campaign.", image_url: "/banner-templates/homepage/loans.webp", cta_label: "Visit the partner", deep_link: "https://partner.example/home-loans", rera_verified: false },
   { id: "40000000-0000-4000-8000-000000000012", title: "Take the video tour", subtitle: "Synthetic YouTube campaign without a destination.", image_url: "/banner-templates/homepage/general.webp", cta_label: null, deep_link: null, rera_verified: false, youtube_video_id: "dQw4w9WgXcQ", video_url: null },
+  {
+    id: "40000000-0000-4000-8000-000000000014", title: "Uploaded tour",
+    subtitle: "Uploaded campaign subtitle", image_url: "/banner-templates/homepage/general.webp",
+    cta_label: null, deep_link: null, rera_verified: false, youtube_video_id: null,
+    video_url: "/banner-templates/test/video.mp4",
+  },
 ];
 const externalCtaSponsor = {
   id: "40000000-0000-4000-8000-000000000013",
