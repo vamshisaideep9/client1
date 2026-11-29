@@ -74,7 +74,7 @@ export function AttendanceMonthPanel({ manageable = false }: { manageable?: bool
     }
   }
 
-  return <DashboardPanel title="Monthly attendance report" description="Review work, leave, and loss of pay by business line.">
+  return <DashboardPanel title="Monthly attendance report" description="Review work, leave, and loss of pay by department.">
     <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
       <div><Label htmlFor="month-report-period">Attendance month (IST)</Label>
         <Input id="month-report-period" type="month" min="2000-01" max={istDay().slice(0, 7)} value={month} disabled={busy || exporting} onChange={(event) => {
@@ -92,13 +92,13 @@ export function AttendanceMonthPanel({ manageable = false }: { manageable?: bool
         <StatusBadge tone={saved || closed ? "success" : "neutral"}>{saved ? "Closed revision " + saved.version : closed ? "Closed" : "Live preview"}</StatusBadge>
         {saved?.reopened_at ? <span className="text-sm text-text-secondary">Reopened {attendanceDate(istDay(new Date(saved.reopened_at)))}</span> : null}
       </div>
-      {rows.length ? <div className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Monthly totals by business line">
+      {rows.length ? <div className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Monthly totals by department">
         <table className="w-full min-w-max text-left text-sm">
           <thead className="bg-muted text-text-secondary"><tr>
-            {["Business line", "Recorded days", "Worked", "Leave days", "Sandwich days", "LOP days", "Late days", "Absences"].map((label) => <th scope="col" className="p-2" key={label}>{label}</th>)}
+            {["Department", "Recorded days", "Worked", "Leave days", "Sandwich days", "LOP days", "Late days", "Absences"].map((label) => <th scope="col" className="p-2" key={label}>{label}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-border">{rows.map((row) => <tr key={row.business_line ?? "unassigned"}>
-            <th scope="row" className="p-2 font-medium">{row.business_line === "loans" ? "Loans" : row.business_line === "real_estate" ? "Real estate" : "Unassigned"}</th>
+            <th scope="row" className="p-2 font-medium">{row.business_line === "loans" ? "Loans" : row.business_line === "real_estate" ? "Real Estate" : "Unassigned"}</th>
             <td className="p-2">{row.recorded_days}</td><td className="p-2">{duration(row.worked_minutes)}</td>
             <td className="p-2">{row.leave_units / 2}</td><td className="p-2">{(row.sandwich_units ?? 0) / 2}</td><td className="p-2">{row.lop_units / 4}</td>
             <td className="p-2">{row.late_days}</td><td className="p-2">{row.absences}</td>
