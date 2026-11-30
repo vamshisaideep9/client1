@@ -167,3 +167,42 @@ The output from `--verify` is the authoritative quick check: all eleven accounts
 must report a successful login, their expected role and line, and non-empty
 representative data from their primary RLS-backed APIs. A skipped or failed
 verification is not a passing demo-data setup.
+
+## Walk through payroll and bulk payments
+
+In the Payments workspace open **Help** and choose **Practice a transfer** for an interactive browser walkthrough with two fictional recipients. Submit as the Account Manager, release as the independent Admin, then simulate settlement, failure and retry. For the full API and scheduler rehearsal, use a local development database with fictional recipients. Enable `PAYOUT_GATEWAY_SIMULATOR=true` with empty provider credentials. Start the API, its dedicated scheduler and the web app. Keep the simulator and provider Test Mode in separate environments.
+
+1. Give two synthetic Sub Admins Account Manager **View** and **Prepare** for Loans. Add **Access employee payroll** for the managers responsible for salaries. Use a separate platform Admin for release.
+2. Enroll an Officer and a Telecaller in attendance. Close a completed month after resolving attendance exceptions. In **Payments → Payment settings**, enter a salary structure for each employee, effective by their employment date in that month.
+3. Sign in as each employee. Open **My pay and payments**, submit a synthetic payment destination, then have Finance verify it against its approved test records.
+4. In **Payments → Prepare salaries**, both managers choose Loans and the same month. The first claim owns the draft. The other manager sees the same run and its named owner. As Admin, reassign the draft to the second manager with a reason.
+5. The new owner reviews attendance and eligible awards, enters named adjustments, saves the selection, and submits. In **Needs your approval**, the independent Admin reviews the recipients, destinations, total and handoff history and releases the run.
+6. Watch the individual transfers after the scheduler dispatches them. In the development **Payouts** simulator, settle one transfer and fail another. An approved payslip is available before settlement. A payment receipt is available for the settled transfer. Open the recipient document and choose **Print or save PDF**.
+7. Repeat with an earned commission, accrued referral bonus, fee cashback or finalized agent prize using **Prepare other payments**. Verify each source and department.
+
+### Load the payment training scenarios
+
+Run the following commands after the standard demo roster exists. The seed requires the development payout simulator. It rejects configured provider credentials and live batch release. Both commands print an inventory of states with no bank details.
+
+```bash
+infra/dev-droplet/dc.sh exec -T api uv run python -m app.scripts.seed_payment_scenarios
+infra/dev-droplet/dc.sh exec -T api uv run python -m app.scripts.seed_payment_scenarios --verify-only
+```
+
+Open **Payments**, choose **April 2024**, then select the department. This fixed training month keeps payroll practice separate from the current attendance close. The first seed refuses a month containing existing employment, attendance, or a close. A fresh development database receives a sample attendance policy if no policy exists. Reruns preserve operator edits.
+
+| Where to look | Scenario |
+| --- | --- |
+| Loans payroll | Account Manager handoff, Officer settlement with contest prize, Telecaller failure eligible for retry, zero-net payslip, a recipient excluded pending destination verification, and a supplemental arrears correction awaiting approval |
+| Real Estate payroll | Mid-month joiner with a failed attempt followed by a settled retry, reversed salary and compensating ledger entry, queued transfer, and cheque awaiting issuance |
+| Loans bulk queue | Cashback draft, referral returned for correction, and finalized Agent prize submitted for approval |
+| Real Estate bulk queue | Earned Agent commission submitted for approval |
+| My pay and payments | Approved original payslip, masked destination and reference, settlement receipt, reversal status, and separation between recipients |
+
+On loopback installations the training accounts use the standard demo password. Hosted training identities receive individual random passwords and inactive staff profiles. The two historical manager identities have suspended logins and pending grants. Existing authorized Finance users can inspect the seeded runs, and an Admin can hand a draft to an active Account Manager. The two training Account Managers have mobiles ending in **8501** and **8502**, starting with `+91900000`. The Loans recipients use endings **8503–8506**, and Real Estate recipients **8507–8510**, in the order shown by their training role names. The ordinary demo Admin checker can approve. The seed creates its own loan cashback and property commission. A previously settled demo payment keeps its original earning record.
+
+### RazorpayX Test Mode
+
+Use a separate development instance and a RazorpayX account authorized for Test Mode. Select Test Mode in RazorpayX and provision only its test credentials, test source account, webhook signing secret and synthetic beneficiaries through the existing server-side configuration. Disable the local simulator. Configure the provider to deliver signed payout events to the existing Razorpay webhook. Set test payout and daily caps. Verify a provider reference, amount, status, settlement and any reversal in both systems. Availability of individual banking rails depends on the test account. [RazorpayX payouts](https://razorpay.com/x/payouts/) · [RazorpayX test experience](https://razorpay.com/blog/business-banking/razorpayx-payouts-experience/)
+
+Finance reconciles a closed shadow month with its approved payroll before authorizing live batch release. Real transfers require explicit server configuration and operational sign-off.
