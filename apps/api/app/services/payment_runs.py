@@ -38,6 +38,7 @@ from app.services.payroll_calculation import (
     TDS_KEY,
     reserved_alias,
 )
+from app.services.tds import Withholding
 
 GENERATED = "Generated"
 
@@ -582,12 +583,21 @@ async def authorize_item(db, run, item, actor, *, retry_key=None):
     if category == "salary" and dest.method == "bank_account" and data.get("ifsc"):
         # The branch code is public; the account number stays encrypted and masked.
         item.snapshot = {**item.snapshot, "ifsc": str(data["ifsc"]).upper()}
+    withholding = None
+    if category != "salary" and item.snapshot.get("gross_paise"):
+        # CS-034: the reviewed split; validate_items already re-derived it from current rates.
+        withholding = Withholding(
+            gross=item.snapshot["gross_paise"],
+            bps=item.snapshot.get("tds_bps", 0),
+            tds=item.snapshot["gross_paise"] - item.amount_paise,
+        )
     payout = await payments.prepare_payout(
         db,
         recipient_user_uuid=item.user_id,
         payout_type=PayoutType(category),
         business_line=run.business_line,
         amount_paise=item.amount_paise,
+        withholding=withholding,
         destination_type=PayoutDestination(dest.method),
         destination=data,
         idempotency_key=retry_key or key,
@@ -603,7 +613,10 @@ async def authorize_item(db, run, item, actor, *, retry_key=None):
         if category == "commission":
             db.add(
                 CommissionPayoutItem(
-                    payout_uuid=payout.id, commission_uuid=source.id, amount_paise=item.amount_paise
+                    # The commission is settled in full: net paid plus TDS withheld.
+                    payout_uuid=payout.id,
+                    commission_uuid=source.id,
+                    amount_paise=source.agreed_amount_paise,
                 )
             )
     for reward in awards:

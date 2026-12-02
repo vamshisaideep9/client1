@@ -1209,6 +1209,27 @@ amends CS-019, which kept payouts away from Team Managers.
 
 Evidence is listed in `feature-status.md` under "Team payroll requests".
 
+### CS-034 — TDS on Agent and Client payouts
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 4):** Replaces
+the earlier position that tax handling (GST/TDS) was outside the functional
+scope (supplied Agent dashboard design, "Tax handling (GST/TDS) is out of
+functional scope (SRS 5.5, CA sign-off)"), for TDS on Agent and Client
+payouts only. GST remains out of scope.
+
+- Finance (an Account Manager for the department, or an Admin) enters a TDS
+  rate per department for commission, cashback, referral bonus and Agent
+  contest prize, and may set an individual's rate with a reason.
+- Every Agent or Client payout pays the Net Income = Gross Income − TDS,
+  whichever screen creates it, and records the Gross Income, rate and TDS.
+  Labels are Gross Income, TDS and Net Income. Payouts made before this
+  change keep their amounts and show no TDS.
+- Rates are user-entered. The system encodes no statutory thresholds,
+  sections, PAN rules or filings; confirming rates and remitting TDS with a
+  chartered accountant is the business's responsibility.
+
+Evidence is listed in `feature-status.md` under "Agent and Client TDS".
+
 ## 3. Previously open items settled by current behavior
 
 The following entries may still be labelled “open,” “assumed,” or “pending” in

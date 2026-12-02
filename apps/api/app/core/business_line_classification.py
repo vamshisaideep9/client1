@@ -108,6 +108,8 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "payment_run_items": ClassificationMode.DERIVED,
     "payroll_opening_balances": ClassificationMode.DERIVED,
     "payroll_requests": ClassificationMode.OPERATIONAL,
+    "tds_rates": ClassificationMode.OPERATIONAL,
+    "tds_overrides": ClassificationMode.OPERATIONAL,
     "salary_structures": ClassificationMode.OPERATIONAL,
     "payouts": ClassificationMode.OPERATIONAL,
     "personalization_preferences": ClassificationMode.IDENTITY,

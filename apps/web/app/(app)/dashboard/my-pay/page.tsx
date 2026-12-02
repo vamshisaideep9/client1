@@ -12,7 +12,7 @@ import {
   type FinanceSchema,
   type Line,
 } from "@/features/payments/finance-client";
-import { PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
+import { IncomeReceipt, PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
 import { formatPaise } from "@/lib/format";
 
 type Doc = FinanceSchema["PayDocument"];
@@ -91,6 +91,8 @@ export default function MyPayPage() {
         </div>
         {selected.kind === "payslip" ? (
           <Payslip doc={selected} />
+        ) : selected.category !== "salary" ? (
+          <IncomeReceipt doc={selected} />
         ) : (
           <article className="pay-document space-y-4 rounded-lg border bg-background p-6">
             <header>
@@ -150,7 +152,12 @@ export default function MyPayPage() {
               >
                 <div>
                   <strong>
-                    {d.title} · {d.kind === "payslip" ? "Net Salary " : ""}
+                    {d.title} ·{" "}
+                    {d.kind === "payslip"
+                      ? "Net Salary "
+                      : d.category !== "salary"
+                        ? "Net Income "
+                        : ""}
                     {formatPaise(d.amount_paise)}
                   </strong>
                   <p>

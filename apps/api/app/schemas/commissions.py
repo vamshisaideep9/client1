@@ -123,6 +123,12 @@ class AgentEarningsRow(BaseModel):
     agreed_amount_paise: int
     status: CommissionStatusLiteral
     payout_txn_uuid: UUID | None
+    # CS-034: the paying transaction's Gross Income, TDS and Net Income (a grouped
+    # payout covers several commissions). Null until paid or for pre-TDS rows.
+    payout_gross_paise: int | None = None
+    payout_tds_bps: int | None = None
+    payout_tds_paise: int | None = None
+    payout_net_paise: int | None = None
     created_at: datetime
     lead_uuid: UUID | None
     lead_ref: LeadRef | None = None
@@ -213,6 +219,10 @@ class AgentTransactionDetail(BaseModel):
     currency: str
     description: str
     created_at: datetime
+    # CS-034 Gross Income / TDS; null on rows recorded before TDS (gross = amount).
+    gross_amount_paise: int | None = None
+    tds_bps: int | None = None
+    tds_paise: int | None = None
     payout: AgentPayoutTrail | None
     items: list[AgentTransactionItem]
     # Agent field rules the Admin switched off ("client_name", "deal_amount",

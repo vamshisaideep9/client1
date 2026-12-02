@@ -203,6 +203,9 @@ class AuditAction(enum.StrEnum):
     # services/payroll_requests.py: request id, member profile id, kind, paise, status.
     PAYROLL_REQUEST_CREATED = "payroll_request_created"
     PAYROLL_REQUEST_DECIDED = "payroll_request_decided"
+    # CS-034 TDS rates (migration f218c8e2a6b3), written by services/tds.py:
+    # category or recipient id and the previous and new basis points.
+    TDS_RATE_UPDATED = "tds_rate_updated"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

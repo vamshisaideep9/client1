@@ -6,6 +6,7 @@ import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
 import { percentToBps, rupeesToPaise } from "@/lib/payroll";
 import { finance, message, selectClass, type FinanceSchema, type Line } from "./finance-client";
+import { TdsSettingsPanel } from "./tds-settings";
 
 const ROLE_LABELS: Record<string, string> = {
   employee: "Officer",
@@ -145,6 +146,7 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
   }
   return (
     <>
+      <TdsSettingsPanel line={line} />
       {salary && (
         <DashboardPanel title="Employee salary structure">
           <form onSubmit={save} className="space-y-3">
