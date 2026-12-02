@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
 import { rebaseRequested } from "@/lib/payroll";
+import { IncomeSplit } from "./income-split";
 import { ACCESS_LINES } from "@/lib/sub-admin-access";
 import {
   categories,
@@ -291,7 +292,7 @@ export function RunReview({
                   <strong>{item.name}</strong>
                 </label>
                 <strong>
-                  {salary ? "Net Salary " : ""}
+                  {salary ? "Net Salary " : "Net Income "}
                   {formatPaise(
                     salary && editable && selection[item.key]
                       ? selectionTotals(item, selection[item.key]).net
@@ -299,6 +300,14 @@ export function RunReview({
                   )}
                 </strong>
               </div>
+              {!salary && (
+                <IncomeSplit
+                  gross={item.gross_paise || item.amount_paise}
+                  tds={item.deductions?.tds ?? 0}
+                  bps={item.tds_bps}
+                  net={item.amount_paise}
+                />
+              )}
               <p>
                 {item.issue || item.destination || "No transfer required"}
                 {item.transfer_status ? " · " + item.transfer_status.replaceAll("_", " ") : ""}

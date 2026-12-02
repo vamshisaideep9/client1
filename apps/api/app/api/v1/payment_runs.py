@@ -27,12 +27,18 @@ from app.schemas.payment_runs import (
     RunSelection,
     RunSummary,
     SalaryInput,
+    TdsCategory,
+    TdsCategoryRate,
+    TdsOverrideInput,
+    TdsOverrideRead,
+    TdsRateInput,
+    TdsSettings,
 )
 from app.schemas.payroll_requests import PayrollRequestDecision, PayrollRequestRead, RequestStatus
 from app.schemas.sub_admin_access import AccessLine
 from app.services import payment_runs as runs
 from app.services import payment_setup as setup
-from app.services import payments, payroll_requests
+from app.services import payments, payroll_requests, tds
 from app.services.finance_access import finance_access
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
@@ -147,6 +153,49 @@ async def decide_payroll_request(
     db: AsyncSession = DB,
 ):
     return await payroll_requests.decide(db, actor, request_id, data, tasks)
+
+
+@router.get("/tds", response_model=TdsSettings)
+async def tds_settings(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
+    await finance_access(db, actor, line, prepare=True)
+    rates, overrides = await tds.settings_for(db, line)
+    return TdsSettings(
+        rates=[TdsCategoryRate(category=c, rate_bps=r) for c, r in rates.items()],
+        overrides=[
+            TdsOverrideRead(
+                user_id=row.user_id,
+                name=name,
+                rate_bps=row.rate_bps,
+                note=row.note,
+                updated_at=row.updated_at,
+            )
+            for row, name in overrides
+        ],
+    )
+
+
+@router.put("/tds/rates/{category}", status_code=204)
+async def tds_rate(
+    category: TdsCategory,
+    line: AccessLine,
+    data: TdsRateInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True)
+    await tds.set_rate(db, actor, line, category, data.rate_bps)
+
+
+@router.put("/tds/overrides/{user_id}", status_code=204)
+async def tds_override(
+    user_id: UUID,
+    line: AccessLine,
+    data: TdsOverrideInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True)
+    await tds.set_override(db, actor, line, user_id, data.rate_bps, data.note)
 
 
 @router.get("/managers", response_model=list[FinancePerson])

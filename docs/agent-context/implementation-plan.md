@@ -117,6 +117,44 @@ stacked on slice 2; security-sensitive):
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests).
 - Next: slice 4 (Agent and Client TDS).
 
+Slice 4 — Agent and Client TDS (branch `feat/agent-client-tds`, stacked on
+slice 3; security-sensitive):
+
+- `services/tds.py` is the one rule: for commission, cashback, referral bonus
+  and Agent contest prize payouts the net is gross − round-half-up(gross ×
+  rate); the rate is the recipient's department override, else the
+  department default for the category, else zero. It runs in payment-run
+  candidates (the review and run totals show Net Income), at run
+  authorization (the reviewed split is recorded), in the generic
+  `payments.create_payout` used by the cashback, referral, contest-prize and
+  Admin payout routes, and in grouped commission payouts. Salary is never
+  withheld here (payroll TDS is CS-031).
+- Payouts and their ledger transactions record `gross_amount_paise`,
+  `tds_bps` and `tds_paise` (`gross = amount + tds`); clawbacks mirror them
+  negatively; legacy rows stay NULL and read as gross = amount, no TDS.
+  Commission payout items keep the full commission amount.
+- `GET /finance/tds`, `PUT /finance/tds/rates/{category}` and
+  `PUT /finance/tds/overrides/{user_id}` (Account Manager with the
+  department's prepare grant, or Admin; overrides need a reason, cannot target
+  the editor and only an Agent or Client of the department), audited as
+  `tds_rate_updated`. A run item with nothing payable after TDS is blocked.
+- Web: TDS panel in Payment setup; Net Income with the split in bulk run
+  review; Gross Income / TDS / Net Income on Agent commission and
+  transaction details, Client transaction details and Agent/Client receipts
+  (receipt layout with Indian-numbered words).
+- Additive migration `f218c8e2a6b3`: `tds_rates`, `tds_overrides` (RLS
+  enabled, deny-all for `api_user`), split columns with CHECKs on `payouts`
+  and `transactions`, audit label. Downgrade refuses once any TDS was
+  withheld.
+- Verification: host Ruff/format, pure TDS and legacy-receipt tests, contract
+  inventories; web lint, typecheck, unit tests and mocked Chromium journeys.
+  PostgreSQL `test_agent_client_tds.py` runs in hosted CI.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fagent-client-tds)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fagent-client-tds).
+- Next priority after the stack merges: Finance reconciles a closed shadow
+  month (payroll and TDS) on dev before live release; rates need the
+  business's accountant sign-off.
+
 **Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
 
 **Pickup assignment readiness.** Immediate and scheduled assignment share the transport check with Admin status transitions. The scheduler filters incomplete pickups before applying the batch limit. A PostgreSQL test reproduced the old assignment and exercised a one-item batch followed by Admin repair. The vehicle API, RLS, state-machine and employee assignment checks passed. The Admin transport form supports repairing incomplete Arranged and Assigned pickups. A browser regression covers both statuses and verifies that saving repairs only the edited details. The next verification is the hosted web build and API and scheduler health. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).

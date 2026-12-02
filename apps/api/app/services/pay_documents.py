@@ -105,6 +105,27 @@ def destination_parts(method: str, hint: str) -> tuple[str, str, str]:
     return "", "", ""
 
 
+def income_lines(payout) -> dict:
+    """Gross Income, TDS and Net Income for an Agent or Client receipt (CS-034).
+
+    Legacy payouts without a recorded split read as gross = amount and no TDS.
+    """
+    if str(getattr(payout.type, "value", payout.type)) == "salary":
+        return {}
+    gross = payout.amount_paise if payout.gross_amount_paise is None else payout.gross_amount_paise
+    tax = payout.tds_paise or 0
+    rate = (payout.tds_bps or 0) / 100
+    return {
+        "gross_paise": gross,
+        "deductions_paise": tax,
+        "tds_bps": payout.tds_bps or 0,
+        "earning_lines": [PayLine(key="gross", label="Gross Income", paid=gross)],
+        "deduction_lines": (
+            [PayLine(key=TDS_KEY, label=f"TDS ({rate:g}%)", paid=tax)] if tax else []
+        ),
+    }
+
+
 async def personal_documents(db, actor):
     name = await person_name(db, actor.id)
     rows = (
@@ -189,8 +210,17 @@ async def personal_documents(db, actor):
         )
     ).all()
     for payout, settled, item in receipts:
+        income = income_lines(payout)
+        mode, bank, account = destination_parts(
+            str(getattr(payout.destination_type, "value", payout.destination_type)),
+            payout.destination_hint or "",
+        )
         result.append(
             PayDocument(
+                **income,
+                payment_mode=mode,
+                bank=bank,
+                bank_account=account,
                 id=payout.id,
                 demo=item.snapshot.get("demo", False)
                 if item

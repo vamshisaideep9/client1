@@ -4147,6 +4147,50 @@
             ],
             "title": "Paid At"
           },
+          "payout_gross_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Gross Paise"
+          },
+          "payout_net_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Net Paise"
+          },
+          "payout_tds_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Tds Bps"
+          },
+          "payout_tds_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Tds Paise"
+          },
           "payout_txn_uuid": {
             "anyOf": [
               {
@@ -6275,6 +6319,17 @@
             "title": "Description",
             "type": "string"
           },
+          "gross_amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Amount Paise"
+          },
           "hidden_fields": {
             "items": {
               "type": "string"
@@ -6306,6 +6361,28 @@
           },
           "status": {
             "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "tds_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Bps"
+          },
+          "tds_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Paise"
           },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
@@ -8625,7 +8702,8 @@
           "commission_rate_withdrawn",
           "staff_designation_updated",
           "payroll_request_created",
-          "payroll_request_decided"
+          "payroll_request_decided",
+          "tds_rate_updated"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -31104,6 +31182,133 @@
         "title": "TaskType",
         "type": "string"
       },
+      "TdsCategoryRate": {
+        "properties": {
+          "category": {
+            "enum": [
+              "commission",
+              "cashback",
+              "referral_bonus",
+              "contest_reward"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "rate_bps"
+        ],
+        "title": "TdsCategoryRate",
+        "type": "object"
+      },
+      "TdsOverrideInput": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Bps"
+          }
+        },
+        "required": [
+          "rate_bps"
+        ],
+        "title": "TdsOverrideInput",
+        "type": "object"
+      },
+      "TdsOverrideRead": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "rate_bps",
+          "note",
+          "updated_at"
+        ],
+        "title": "TdsOverrideRead",
+        "type": "object"
+      },
+      "TdsRateInput": {
+        "properties": {
+          "rate_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Rate Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate_bps"
+        ],
+        "title": "TdsRateInput",
+        "type": "object"
+      },
+      "TdsSettings": {
+        "description": "User-entered TDS for Agent and Client payouts in one department (CS-034).",
+        "properties": {
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/TdsOverrideRead"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/TdsCategoryRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rates",
+          "overrides"
+        ],
+        "title": "TdsSettings",
+        "type": "object"
+      },
       "TeamAssignee": {
         "properties": {
           "first_name": {
@@ -33564,6 +33769,17 @@
             "title": "Display Id",
             "type": "string"
           },
+          "gross_amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Amount Paise"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -33581,6 +33797,28 @@
           },
           "status": {
             "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "tds_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Bps"
+          },
+          "tds_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Paise"
           },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
@@ -33726,6 +33964,17 @@
             "title": "Description",
             "type": "string"
           },
+          "gross_amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Amount Paise"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -33733,6 +33982,28 @@
           },
           "status": {
             "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "tds_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Bps"
+          },
+          "tds_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Paise"
           },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
@@ -53352,6 +53623,190 @@
           }
         ],
         "summary": "Salary",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/tds": {
+      "get": {
+        "operationId": "tds_settings_api_v1_finance_tds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TdsSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Tds Settings",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/tds/overrides/{user_id}": {
+      "put": {
+        "operationId": "tds_override_api_v1_finance_tds_overrides__user_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TdsOverrideInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Tds Override",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/tds/rates/{category}": {
+      "put": {
+        "operationId": "tds_rate_api_v1_finance_tds_rates__category__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "commission",
+                "cashback",
+                "referral_bonus",
+                "contest_reward"
+              ],
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TdsRateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Tds Rate",
         "tags": [
           "finance"
         ]

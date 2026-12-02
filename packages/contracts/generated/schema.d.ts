@@ -4439,6 +4439,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/tds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tds Settings */
+        get: operations["tds_settings_api_v1_finance_tds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tds/overrides/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tds Override */
+        put: operations["tds_override_api_v1_finance_tds_overrides__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tds/rates/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tds Rate */
+        put: operations["tds_rate_api_v1_finance_tds_rates__category__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads": {
         parameters: {
             query?: never;
@@ -8593,6 +8644,14 @@ export interface components {
             lead_uuid: string | null;
             /** Paid At */
             paid_at: string | null;
+            /** Payout Gross Paise */
+            payout_gross_paise?: number | null;
+            /** Payout Net Paise */
+            payout_net_paise?: number | null;
+            /** Payout Tds Bps */
+            payout_tds_bps?: number | null;
+            /** Payout Tds Paise */
+            payout_tds_paise?: number | null;
             /** Payout Txn Uuid */
             payout_txn_uuid: string | null;
             /** Product Label */
@@ -9245,6 +9304,8 @@ export interface components {
             currency: string;
             /** Description */
             description: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
             /** Hidden Fields */
             hidden_fields: string[];
             /**
@@ -9256,6 +9317,10 @@ export interface components {
             items: components["schemas"]["AgentTransactionItem"][];
             payout: components["schemas"]["AgentPayoutTrail"] | null;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /**
@@ -10049,7 +10114,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -17891,6 +17956,60 @@ export interface components {
          * @enum {string}
          */
         TaskType: "document_collection" | "property_visit" | "background_check";
+        /** TdsCategoryRate */
+        TdsCategoryRate: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /** TdsOverrideInput */
+        TdsOverrideInput: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+        };
+        /** TdsOverrideRead */
+        TdsOverrideRead: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** TdsRateInput */
+        TdsRateInput: {
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /**
+         * TdsSettings
+         * @description User-entered TDS for Agent and Client payouts in one department (CS-034).
+         */
+        TdsSettings: {
+            /** Overrides */
+            overrides: components["schemas"]["TdsOverrideRead"][];
+            /** Rates */
+            rates: components["schemas"]["TdsCategoryRate"][];
+        };
         /** TeamAssignee */
         TeamAssignee: {
             /** First Name */
@@ -18746,6 +18865,8 @@ export interface components {
             description: string;
             /** Display Id */
             display_id: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
             /**
              * Id
              * Format: uuid
@@ -18753,6 +18874,10 @@ export interface components {
             id: string;
             payment: components["schemas"]["TransactionPaymentTrail"] | null;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /** TransactionListResponse */
@@ -18795,12 +18920,18 @@ export interface components {
             currency: string;
             /** Description */
             description: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /** TransactionSearchResponse */
@@ -28318,6 +28449,107 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SalaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_settings_api_v1_finance_tds_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_override_api_v1_finance_tds_overrides__user_id__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsOverrideInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_rate_api_v1_finance_tds_rates__category__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                category: "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsRateInput"];
             };
         };
         responses: {

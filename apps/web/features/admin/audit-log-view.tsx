@@ -81,6 +81,7 @@ const ACTION_META: Record<AuditAction, { label: string; icon: LucideIcon; tone: 
   staff_designation_updated: { label: "Payslip designation updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   payroll_request_created: { label: "Payroll request created", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   payroll_request_decided: { label: "Payroll request decided", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  tds_rate_updated: { label: "TDS rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   sub_admin_access_updated: { label: "Sub Admin access updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   staff_feature_granted: {
     label: "Staff access granted",

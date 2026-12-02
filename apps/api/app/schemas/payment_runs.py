@@ -166,6 +166,45 @@ class RunAction(BaseModel):
     owner_id: UUID | None = None
 
 
+TdsCategory = Literal["commission", "cashback", "referral_bonus", "contest_reward"]
+
+
+class TdsCategoryRate(BaseModel):
+    category: TdsCategory
+    rate_bps: int
+
+
+class TdsOverrideRead(BaseModel):
+    user_id: UUID
+    name: str
+    rate_bps: int
+    note: str
+    updated_at: datetime
+
+
+class TdsSettings(BaseModel):
+    """User-entered TDS for Agent and Client payouts in one department (CS-034)."""
+
+    rates: list[TdsCategoryRate]
+    overrides: list[TdsOverrideRead]
+
+
+class TdsRateInput(BaseModel):
+    rate_bps: TdsBps
+
+
+class TdsOverrideInput(BaseModel):
+    # Null removes the override so the category default applies again.
+    rate_bps: TdsBps | None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+
+    @model_validator(mode="after")
+    def needs_reason(self):
+        if self.rate_bps is not None and not self.note:
+            raise ValueError("Give a reason for this person's TDS rate.")
+        return self
+
+
 class FinancePerson(BaseModel):
     id: UUID
     name: str
