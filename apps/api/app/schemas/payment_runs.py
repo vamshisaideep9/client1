@@ -13,6 +13,8 @@ Category = Literal["salary", "commission", "cashback", "referral_bonus", "contes
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Amount = Annotated[int, Field(strict=True, ge=0, le=10_000_000_000)]
 Components = Annotated[dict[Label, Amount], Field(max_length=35)]
+TdsBps = Annotated[int, Field(strict=True, ge=0, le=10_000)]
+Designation = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 class SalaryInput(BaseModel):
@@ -21,6 +23,23 @@ class SalaryInput(BaseModel):
     components: Components = Field(min_length=1)
     opening_earnings: Amount | None = None
     opening_deductions: Amount | None = None
+    # Standing monthly deductions (CS-031), pre-filled in every payroll run.
+    provident_fund_paise: Amount = 0
+    gratuity_paise: Amount = 0
+    professional_tax_paise: Amount = 0
+    tds_bps: TdsBps = 0
+
+
+class DesignationInput(BaseModel):
+    designation: Designation | None = None
+
+
+class PayrollEmployee(BaseModel):
+    id: UUID
+    name: str
+    role: str
+    staff_code: str
+    designation: str | None = None
 
 
 class BeneficiaryInput(BaseModel):
@@ -89,6 +108,20 @@ class Candidate(BaseModel):
     loss_units: int = 0
     employment_days: int = 0
     calendar_days: int = 0
+    # Payroll rules (CS-031). Gross = fixed + earned_awards + incentives;
+    # deductions include the computed TDS; amount_paise is the net.
+    role: str = ""
+    staff_code: str = ""
+    designation: str = ""
+    joined_on: date | None = None
+    working_days: int = 0
+    payable_days: int = 0
+    actual: Components = Field(default_factory=dict)
+    gross_paise: int = 0
+    tds_bps: int = 0
+    standard_deductions: Components = Field(default_factory=dict)
+    standard_tds_bps: int = 0
+    destination_method: str = ""
     issue: str = ""
     adjustment_reason: str = ""
     corrects_payslip: UUID | None = None
@@ -110,8 +143,10 @@ class RunDetail(BaseModel):
 
 class Selection(BaseModel):
     key: str
-    incentives: Components = Field(default_factory=dict)
-    deductions: Components = Field(default_factory=dict)
+    # Omitted incentives, deductions or TDS rate keep the run's pre-filled values.
+    incentives: Components | None = None
+    deductions: Components | None = None
+    tds_bps: TdsBps | None = None
     reason: str = Field(default="", max_length=240)
 
 

@@ -9,8 +9,9 @@ from app.models.payment_run import PaymentRun, PaymentRunItem, PayrollOpeningBal
 from app.models.payout import Payout
 from app.models.profile import StaffProfile
 from app.models.transaction import Transaction
-from app.schemas.pay_documents import PayDocument
+from app.schemas.pay_documents import PayDocument, PayLine
 from app.services.finance_access import person_name
+from app.services.payroll_calculation import INCENTIVE_KINDS, STATUTORY_DEDUCTIONS, TDS_KEY
 
 
 async def freeze_totals(db, item, run):
@@ -55,6 +56,55 @@ async def freeze_totals(db, item, run):
     }
 
 
+def payslip_lines(snap: dict) -> tuple[list[PayLine], list[PayLine]]:
+    """Ordered payslip rows from a frozen payroll snapshot (legacy snapshots included)."""
+    actual = snap.get("actual") or {}
+    earnings = [
+        PayLine(key=f"salary:{label}", label=label, paid=paid, actual=actual.get(label))
+        for label, paid in snap["fixed"].items()
+    ]
+    if prize := sum(snap["earned_awards"].values()):
+        earnings.append(PayLine(key="contest_prize", label="Contest Prize", paid=prize))
+    incentives = snap["incentives"]
+    for key, label in INCENTIVE_KINDS.items():
+        if incentives.get(key):
+            earnings.append(PayLine(key=key, label=label, paid=incentives[key]))
+    earnings += [
+        PayLine(key=f"other:{label}", label=label, paid=paid)
+        for label, paid in incentives.items()
+        if label not in INCENTIVE_KINDS and paid
+    ]
+    deductions_map = snap["deductions"]
+    deductions = [
+        PayLine(key=key, label=label, paid=deductions_map[key])
+        for key, label in STATUTORY_DEDUCTIONS.items()
+        if deductions_map.get(key)
+    ]
+    if deductions_map.get(TDS_KEY):
+        rate = snap.get("tds_bps", 0) / 100
+        deductions.append(
+            PayLine(key=TDS_KEY, label=f"TDS ({rate:g}%)", paid=deductions_map[TDS_KEY])
+        )
+    deductions += [
+        PayLine(key=f"other:{label}", label=label, paid=paid)
+        for label, paid in deductions_map.items()
+        if label not in STATUTORY_DEDUCTIONS and label != TDS_KEY and paid
+    ]
+    return earnings, deductions
+
+
+def destination_parts(method: str, hint: str) -> tuple[str, str, str]:
+    """Payment mode, bank and masked account from the stored destination hint."""
+    if method == "cheque" or hint.startswith("Cheque"):
+        return "Cheque", "", ""
+    if method == "vpa" or "@" in hint:
+        return "UPI", "", hint
+    if method == "bank_account" or "****" in hint:
+        bank, _, tail = hint.partition(" ")
+        return "Bank Transfer", bank, "XXXX" + tail.lstrip("*") if tail else ""
+    return "", "", ""
+
+
 async def personal_documents(db, actor):
     name = await person_name(db, actor.id)
     rows = (
@@ -81,8 +131,27 @@ async def personal_documents(db, actor):
                 snap["earned_awards"].values()
             )
         issued = next(e["at"] for e in run.history if e["action"] == "Approved for release")
+        earning_lines, deduction_lines = payslip_lines(snap)
+        gross = sum(line.paid for line in earning_lines)
+        mode, bank, account = destination_parts(
+            snap.get("destination_method", ""), snap["destination"]
+        )
         result.append(
             PayDocument(
+                employee_code=snap.get("staff_code", ""),
+                designation=snap.get("designation", ""),
+                date_joined=snap.get("joined_on"),
+                payment_mode=mode,
+                bank=bank,
+                ifsc=snap.get("ifsc", ""),
+                bank_account=account,
+                working_days=snap.get("working_days", 0),
+                payable_days=snap.get("payable_days", 0),
+                tds_bps=snap.get("tds_bps", 0),
+                gross_paise=gross,
+                deductions_paise=sum(line.paid for line in deduction_lines),
+                earning_lines=earning_lines,
+                deduction_lines=deduction_lines,
                 id=item.id,
                 demo=snap.get("demo", False),
                 kind="payslip",

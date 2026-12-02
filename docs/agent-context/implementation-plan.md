@@ -1,5 +1,45 @@
 # Living implementation plan
 
+**In progress — Payroll gap-fill on top of #424 (CS-031)** (2026-12-02;
+user-approved plan; four stacked slices, each PR against `main` on both
+repositories; recommended `tier-deep`, Opus extra-high, for money flow, RLS
+and migrations). Order: `feat/payroll-rules` → `feat/payroll-autodraft` →
+`feat/team-payroll-requests` → `feat/agent-client-tds`.
+
+Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):
+
+- Sub Admins enrolled in attendance join the department payroll roster with
+  Officers and Telecallers; they can save a payment destination for that
+  department. Admins stay off payroll and #424 self-protection is unchanged.
+- `payroll_calculation.calculate_month` divides by working days (calendar
+  days minus Sundays). Unpaid quarter-days and working days outside the
+  employment window reduce pay; a full month without loss of pay equals the
+  structure exactly.
+- Named incentives `performance_bonus`, `allowance` and `petrol_allowance`
+  (Officers only); free labels stay for one-off items but may not imitate a
+  named field. Standing PF, Gratuity, PT (paise) and TDS (basis points) are
+  stored on the salary structure, pre-filled in each run and editable with a
+  reason. TDS is calculated on Gross Salary; a negative Net Salary blocks
+  save and submit.
+- Payslip print view in the standard Indian layout, with an amount-in-words
+  helper and staff designation (`PUT /finance/employees/{id}/designation`).
+  The IFSC is frozen into the item at approval from the already-decrypted
+  destination; the account number stays masked.
+- Additive migration `f215d9e3a6b1`: four `salary_structures` columns,
+  `staff_profiles.designation`, audit label `staff_designation_updated`. No
+  table, grant or policy change.
+- Rollout: apply the migration before the API. A salary run submitted before
+  the deploy fails its approval check against the new arithmetic; return it to
+  draft and save again.
+- Verification: host Ruff/format and 23 pure calculation tests; web lint,
+  typecheck, unit tests and four mocked Chromium journeys. PostgreSQL tests
+  (`test_payroll_rules.py`, `test_payroll_release.py`,
+  `test_seed_payment_scenarios.py`, `test_rls_coverage.py`) run in the mirror
+  PR's hosted CI because the local Docker engine was unresponsive.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-rules)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
+- Next: slice 2 (Account Manager attendance close and automatic drafts).
+
 **Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
 
 **Pickup assignment readiness.** Immediate and scheduled assignment share the transport check with Admin status transitions. The scheduler filters incomplete pickups before applying the batch limit. A PostgreSQL test reproduced the old assignment and exercised a one-item batch followed by Admin repair. The vehicle API, RLS, state-machine and employee assignment checks passed. The Admin transport form supports repairing incomplete Arranged and Assigned pickups. A browser regression covers both statuses and verifies that saving repairs only the edited details. The next verification is the hosted web build and API and scheduler health. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).

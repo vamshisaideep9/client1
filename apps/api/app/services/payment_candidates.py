@@ -17,7 +17,13 @@ from app.models.profile import StaffProfile
 from app.models.referral import Referral
 from app.models.user import User
 from app.schemas.payment_runs import Candidate
-from app.services.payroll_calculation import calculate_month
+from app.services.payroll_calculation import (
+    calculate_month,
+    eligible_working_days,
+    structure_for_month,
+    totals,
+    working_days,
+)
 
 
 async def closed_revision(db: AsyncSession, month: date) -> int:
@@ -53,28 +59,46 @@ def award_query(line: str):
     )
 
 
+PAYROLL_ROLES = ("employee", "telecaller", "sub_admin")
+
+
+def settle(
+    item: Candidate,
+    incentives: dict[str, int],
+    deductions: dict[str, int],
+    tds_bps: int,
+) -> Candidate:
+    """Apply incentives and deductions and derive gross, TDS and net pay."""
+    item.incentives = dict(incentives)
+    item.tds_bps = tds_bps
+    item.gross_paise, item.deductions, item.amount_paise = totals(
+        item.fixed, item.earned_awards, item.incentives, deductions, tds_bps
+    )
+    return item
+
+
+def payroll_roster(line: str, first: date, last: date):
+    return (
+        select(AttendanceEmployment, StaffProfile, User)
+        .join(StaffProfile, StaffProfile.id == AttendanceEmployment.staff_profile_id)
+        .join(User, User.id == StaffProfile.auth_user_uuid)
+        .where(
+            AttendanceEmployment.business_line == line,
+            AttendanceEmployment.start_day <= last,
+            or_(AttendanceEmployment.end_day.is_(None), AttendanceEmployment.end_day >= first),
+            StaffProfile.role.in_(PAYROLL_ROLES),
+        )
+    )
+
+
 async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
     await closed_revision(db, run.month)
     days = monthrange(run.month.year, run.month.month)[1]
     last = run.month.replace(day=days)
-    roster = (
-        await db.execute(
-            select(AttendanceEmployment, StaffProfile, User)
-            .join(StaffProfile, StaffProfile.id == AttendanceEmployment.staff_profile_id)
-            .join(User, User.id == StaffProfile.auth_user_uuid)
-            .where(
-                AttendanceEmployment.business_line == run.business_line,
-                AttendanceEmployment.start_day <= last,
-                or_(
-                    AttendanceEmployment.end_day.is_(None),
-                    AttendanceEmployment.end_day >= run.month,
-                ),
-                StaffProfile.role.in_(("employee", "telecaller")),
-            )
-        )
-    ).all()
+    roster = (await db.execute(payroll_roster(run.business_line, run.month, last))).all()
     staff_ids = [staff.id for _, staff, _ in roster]
     rates = defaultdict(dict)
+    standing = defaultdict(dict)
     for row in await db.scalars(
         select(SalaryStructure).where(
             SalaryStructure.staff_id.in_(staff_ids),
@@ -83,6 +107,7 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
         )
     ):
         rates[row.staff_id][row.effective_from] = row.components
+        standing[row.staff_id][row.effective_from] = (row.statutory(), row.tds_bps or 0)
     losses = defaultdict(dict)
     for row in await db.scalars(
         select(AttendanceDay).where(
@@ -114,21 +139,33 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
                 fixed = calculate_month(run.month, first, end, rates[staff.id], loss)
             except ValueError as exc:
                 issue = str(exc)
-        prizes = awards[staff.id]
-        result.append(
-            Candidate(
-                key=f"salary:{user.id}:{run.month}",
-                recipient_id=user.id,
-                name=f"{user.first_name} {user.last_name}".strip(),
-                fixed=fixed,
-                earned_awards=prizes,
-                amount_paise=sum(fixed.values()) + sum(prizes.values()),
-                calendar_days=days,
-                employment_days=(end - first).days + 1,
-                loss_units=sum(x or 0 for x in loss.values()),
-                issue=issue,
-            )
+        current = structure_for_month(rates[staff.id], run.month, end)
+        statutory, tds_bps = ({}, 0)
+        if current:
+            statutory, tds_bps = standing[staff.id][current[0]]
+        standard = {key: value for key, value in statutory.items() if value}
+        candidate = Candidate(
+            key=f"salary:{user.id}:{run.month}",
+            recipient_id=user.id,
+            name=f"{user.first_name} {user.last_name}".strip(),
+            fixed=fixed,
+            earned_awards=awards[staff.id],
+            amount_paise=0,
+            calendar_days=days,
+            employment_days=(end - first).days + 1,
+            loss_units=sum(x or 0 for x in loss.values()),
+            role=str(getattr(staff.role, "value", staff.role)),
+            staff_code=staff.staff_code,
+            designation=staff.designation or "",
+            joined_on=employment.start_day,
+            working_days=working_days(run.month),
+            payable_days=eligible_working_days(run.month, first, end),
+            actual=current[1] if current else {},
+            standard_deductions=standard,
+            standard_tds_bps=tds_bps,
+            issue=issue,
         )
+        result.append(settle(candidate, {}, standard, tds_bps))
     return result
 
 
@@ -204,7 +241,10 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
                 item.corrects_payslip = original
                 item.key = f"adjust:{run.id}:{item.recipient_id}"
                 item.fixed = {}
-                item.amount_paise = sum(item.earned_awards.values())
+                # Standing deductions were applied on the original payslip.
+                item.standard_deductions = {}
+                item.standard_tds_bps = 0
+                settle(item, {}, {}, 0)
                 item.issue = ""
     destinations = {
         row.user_id: row
@@ -235,6 +275,7 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
         dest = destinations.get(item.recipient_id)
         if dest and dest.verified_by:
             item.destination_version, item.destination = dest.version, dest.hint
+            item.destination_method = dest.method
         elif not item.issue and item.amount_paise:
             item.issue = "Verify a payment destination."
     return sorted(result, key=lambda x: (x.name.casefold(), x.key))

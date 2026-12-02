@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core import field_crypto
 from app.models.attendance import AttendanceEmployment
+from app.models.audit_log import AuditAction
 from app.models.payment_run import (
     PaymentDestination,
     PaymentRun,
@@ -17,6 +18,8 @@ from app.models.payment_run import (
 from app.models.profile import AgentProfile, ClientProfile, StaffProfile, SubAdminAccessProfile
 from app.models.user import User
 from app.schemas.payment_runs import BeneficiaryRead, FinancePerson
+from app.services.audit_log import record
+from app.services.payment_candidates import PAYROLL_ROLES
 from app.services.payments import _mask_destination
 from app.services.sub_admin_access import read_access
 
@@ -55,8 +58,36 @@ def roster(line):
         .join(AttendanceEmployment, AttendanceEmployment.staff_profile_id == StaffProfile.id)
         .where(
             AttendanceEmployment.business_line == line,
-            StaffProfile.role.in_(("employee", "telecaller")),
+            StaffProfile.role.in_(PAYROLL_ROLES),
         )
+        .order_by(User.first_name, User.last_name, StaffProfile.staff_code)
+    )
+
+
+async def set_designation(db, actor, line, staff_id, designation):
+    row = (
+        await db.execute(
+            roster(line).where(StaffProfile.id == staff_id).with_for_update(of=StaffProfile)
+        )
+    ).first()
+    if not row:
+        raise HTTPException(404, "Employee unavailable in this department.")
+    staff, user = row
+    if user.id == actor.id:
+        raise HTTPException(403, "Someone else must set your designation.")
+    before = staff.designation
+    if before == designation:
+        return
+    staff.designation = designation
+    await record(
+        db,
+        action=AuditAction.STAFF_DESIGNATION_UPDATED,
+        entity_type="staff_profile",
+        entity_uuid=staff.id,
+        actor_uuid=actor.id,
+        actor_role=actor.role,
+        business_line=line,
+        detail={"before": before, "after": designation},
     )
 
 
@@ -74,6 +105,10 @@ async def add_salary(db, actor, line, data):
             business_line=line,
             components=data.components,
             entered_by=actor.id,
+            provident_fund_paise=data.provident_fund_paise,
+            gratuity_paise=data.gratuity_paise,
+            professional_tax_paise=data.professional_tax_paise,
+            tds_bps=data.tds_bps,
         )
         .on_conflict_do_nothing()
         .returning(SalaryStructure.staff_id)
@@ -139,6 +174,24 @@ async def save_destination(db, actor, line, data):
         ):
             eligible = True
             break
+    if not eligible and actor.staff_profile_uuid:
+        # Platform-scoped Sub Admins are paid in the department of their payroll enrollment.
+        eligible = bool(
+            await db.scalar(
+                select(StaffProfile.id)
+                .join(
+                    AttendanceEmployment,
+                    AttendanceEmployment.staff_profile_id == StaffProfile.id,
+                )
+                .where(
+                    StaffProfile.id == actor.staff_profile_uuid,
+                    StaffProfile.auth_user_uuid == actor.id,
+                    StaffProfile.role.in_(PAYROLL_ROLES),
+                    StaffProfile.status == "active",
+                    AttendanceEmployment.business_line == line,
+                )
+            )
+        )
     if not eligible:
         raise HTTPException(403, "Choose a department on your active profile.")
     if not field_crypto.is_available():

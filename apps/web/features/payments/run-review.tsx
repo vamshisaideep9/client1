@@ -15,8 +15,8 @@ import {
   type Detail,
   type FinanceSchema,
 } from "./finance-client";
+import { SalaryBreakdown, rowFromItem, selectionTotals, type Selection } from "./salary-breakdown";
 
-type Selection = FinanceSchema["Selection"];
 export function RunReview({
   initial,
   admin,
@@ -60,19 +60,7 @@ export function RunReview({
         .catch((e) => {
           if (live) setError(message(e));
         });
-    select(
-      Object.fromEntries(
-        detail.items.map((i) => [
-          i.key,
-          {
-            key: i.key,
-            incentives: i.incentives,
-            deductions: i.deductions,
-            reason: i.adjustment_reason ?? "",
-          },
-        ]),
-      ),
-    );
+    select(Object.fromEntries(detail.items.map((i) => [i.key, rowFromItem(i)])));
     setDirty(false);
     return () => {
       live = false;
@@ -130,6 +118,12 @@ export function RunReview({
           transferState(item) === transferFilter,
       );
   const eligibleRows = options.filter((item) => !item.issue);
+  const salary = run.category === "salary";
+  const negative = salary
+    ? options.filter(
+        (item) => selection[item.key] && selectionTotals(item, selection[item.key]).net < 0,
+      )
+    : [];
   const recipients = new Set(detail.items.map((i) => i.recipient_id)).size;
   return (
     <>
@@ -158,7 +152,8 @@ export function RunReview({
                 ? "Awaiting independent Admin approval"
                 : "Approved for release"}
           </strong>{" "}
-          · {formatPaise(run.total_paise)} · {recipients} recipients
+          · {salary ? "Net Salary total " : ""}
+          {formatPaise(run.total_paise)} · {recipients} recipients
         </p>
         <p>
           {run.state === "draft"
@@ -237,17 +232,10 @@ export function RunReview({
                   <strong>{item.name}</strong>
                 </label>
                 <strong>
+                  {salary ? "Net Salary " : ""}
                   {formatPaise(
-                    editable && selection[item.key]
-                      ? item.amount_paise +
-                          Object.values(selection[item.key].incentives ?? {}).reduce(
-                            (a, b) => a + b,
-                            0,
-                          ) -
-                          Object.values(selection[item.key].deductions ?? {}).reduce(
-                            (a, b) => a + b,
-                            0,
-                          )
+                    salary && editable && selection[item.key]
+                      ? selectionTotals(item, selection[item.key]).net
                       : item.amount_paise,
                   )}
                 </strong>
@@ -295,64 +283,15 @@ export function RunReview({
               {run.category === "salary" && (
                 <details>
                   <summary>Salary calculation</summary>
-                  {item.corrects_payslip && (
-                    <p>
-                      Adjustment to issued payslip {item.corrects_payslip}. Enter the difference and
-                      a reason.
-                    </p>
-                  )}
-                  <p>
-                    {item.employment_days} eligible calendar days · {(item.loss_units ?? 0) / 4}{" "}
-                    days loss of pay
-                  </p>
-                  {Object.entries(item.fixed ?? {}).map(([k, v]) => (
-                    <p key={k}>
-                      {k}: {formatPaise(v)}
-                    </p>
-                  ))}
-                  {Object.entries(item.earned_awards ?? {}).map(([k, v]) => (
-                    <p key={k}>Earned contest prize: {formatPaise(v)}</p>
-                  ))}
-                  {(["incentives", "deductions"] as const).map((kind) => (
-                    <div key={kind}>
-                      <strong className="capitalize">{kind}</strong>
-                      {Object.entries(
-                        (editable ? selection[item.key]?.[kind] : item[kind]) ?? {},
-                      ).map(([k, v]) => (
-                        <p key={k}>
-                          {k}: {formatPaise(v)}
-                        </p>
-                      ))}
-                      {editable && selection[item.key] && (
-                        <Adjustment
-                          label={kind}
-                          apply={(k, v) => {
-                            const row = selection[item.key];
-                            select({
-                              ...selection,
-                              [item.key]: { ...row, [kind]: { ...row[kind], [k]: v } },
-                            });
-                            setDirty(true);
-                          }}
-                        />
-                      )}
-                    </div>
-                  ))}
-                  {editable && selection[item.key] && (
-                    <label>
-                      Adjustment reason
-                      <Input
-                        value={selection[item.key].reason ?? ""}
-                        onChange={(e) => {
-                          select({
-                            ...selection,
-                            [item.key]: { ...selection[item.key], reason: e.target.value },
-                          });
-                          setDirty(true);
-                        }}
-                      />
-                    </label>
-                  )}
+                  <SalaryBreakdown
+                    item={item}
+                    row={selection[item.key]}
+                    editable={editable}
+                    onChange={(row) => {
+                      select({ ...selection, [item.key]: row });
+                      setDirty(true);
+                    }}
+                  />
                 </details>
               )}
             </li>
@@ -364,7 +303,12 @@ export function RunReview({
               {Object.keys(selection).length} selected ·{" "}
               {rows.filter((r) => !selection[r.key]).length} excluded
             </span>
-            <Button disabled={busy} onClick={() => void action("save")}>
+            {negative.length > 0 && (
+              <p role="alert" className="w-full text-destructive">
+                Net Salary is below zero for {negative.map((item) => item.name).join(", ")}.
+              </p>
+            )}
+            <Button disabled={busy || negative.length > 0} onClick={() => void action("save")}>
               Save reviewed selection
             </Button>
             <Button
@@ -444,39 +388,5 @@ export function RunReview({
       </DashboardPanel>
       {error && <p role="alert">{error}</p>}
     </>
-  );
-}
-function Adjustment({ label, apply }: { label: string; apply: (k: string, v: number) => void }) {
-  const [name, setName] = React.useState("");
-  const [rupees, setRupees] = React.useState("");
-  return (
-    <div className="my-2 flex flex-wrap items-end gap-2">
-      <label>
-        Name
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-      </label>
-      <label>
-        Amount (₹)
-        <Input
-          type="number"
-          min="0"
-          step=".01"
-          value={rupees}
-          onChange={(e) => setRupees(e.target.value)}
-        />
-      </label>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={!name.trim() || !rupees || Number(rupees) < 0}
-        onClick={() => {
-          apply(name.trim(), Math.round(Number(rupees) * 100));
-          setName("");
-          setRupees("");
-        }}
-      >
-        Add to {label}
-      </Button>
-    </div>
   );
 }
