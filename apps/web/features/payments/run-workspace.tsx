@@ -19,6 +19,7 @@ import {
   type Line,
   type Run,
 } from "./finance-client";
+import { AttendanceMonthPanel } from "./attendance-month";
 import { RunReview } from "./run-review";
 import { FinanceSetup } from "./setup";
 import { TransferDemo } from "./transfer-demo";
@@ -153,16 +154,23 @@ function Queue({
       live = false;
     };
   }, [line, payroll, revision]);
-  async function open(run?: Run, supplemental = false) {
+  async function open(run?: Run, supplemental = false, claim = false) {
     setBusy(true);
     setError("");
     try {
       setDetail(
-        run
+        run && !claim
           ? await finance<Detail>("/runs/" + run.id)
           : await finance<Detail>("/runs", {
               method: "POST",
-              body: { category, business_line: line, month: month + "-01", supplemental },
+              body: run
+                ? {
+                    category: run.category,
+                    business_line: run.business_line,
+                    month: run.month,
+                    supplemental: run.supplemental,
+                  }
+                : { category, business_line: line, month: month + "-01", supplemental },
             }),
       );
     } catch (e) {
@@ -187,16 +195,21 @@ function Queue({
   const visible = list.filter(
     (r) =>
       filter === "all" ||
-      (filter === "mine" ? r.mine && r.state === "draft" : r.state === "submitted"),
+      (filter === "mine"
+        ? (r.mine || !r.owner_id) && r.state === "draft"
+        : r.state === "submitted"),
   );
   return (
     <>
+      {payroll && prepare && (
+        <AttendanceMonthPanel month={month} onChanged={() => setRevision((x) => x + 1)} />
+      )}
       {prepare && (
         <DashboardPanel
           title="Available to claim"
           description={
             payroll
-              ? "Choose a completed attendance month. An existing monthly run opens with its current owner."
+              ? "Choose a completed attendance month. A generated draft becomes yours when you claim it; an owned run opens with its current owner."
               : "Choose the earning category and accounting period. A shared draft opens with its current owner."
           }
         >
@@ -281,15 +294,24 @@ function Queue({
                       ? "Awaiting Admin approval"
                       : run.state === "approved"
                         ? "Authorized for release"
-                        : "Draft"}
+                        : run.owner_id
+                          ? "Draft"
+                          : "Generated draft awaiting a manager"}
                   </p>
                   <small>
                     {run.count} payment items · {formatPaise(run.total_paise)}
                   </small>
                 </div>
-                <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
-                  View run
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {prepare && !run.owner_id && run.state === "draft" && (
+                    <Button disabled={busy} onClick={() => void open(run, false, true)}>
+                      Claim draft
+                    </Button>
+                  )}
+                  <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
+                    View run
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

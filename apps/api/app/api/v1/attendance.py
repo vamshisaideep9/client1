@@ -4,7 +4,16 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
 from sqlalchemy import select, text
@@ -57,6 +66,7 @@ from app.services import (
     attendance_month_close,
     attendance_requests,
     attendance_views,
+    payroll_drafts,
 )
 from app.services.audit_log import record
 from app.services.csv_export import csv_chunks
@@ -93,6 +103,11 @@ Reviewer = Annotated[
     CurrentUser, Depends(require_assignment("team_manager", "review", include_admin=True))
 ]
 Admin = Annotated[CurrentUser, Depends(require_platform_admin)]
+# Month close and reopen: platform Admin, or an Account Manager whose live payroll
+# grant covers every department in the month (re-checked in the service).
+MonthCloser = Annotated[
+    CurrentUser, Depends(require_assignment("account_manager", "payroll", include_admin=True))
+]
 DB = Annotated[AsyncSession, Depends(get_db)]
 PageSize = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
@@ -350,18 +365,23 @@ async def put_employment(staff_id: UUID, payload: AttendanceEmploymentInput, use
 
 
 @router.get("/months/{month}", response_model=AttendanceMonthRead)
-async def get_month_report(month: date, _: Admin, db: DB, response: Response):
+async def get_month_report(month: date, user: MonthCloser, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
-    return await attendance_month_close.report(db, month)
+    return await attendance_month_close.view(user, month)
 
 
 @router.post("/months/{month}/close", response_model=AttendanceMonthRead)
-async def close_month(month: date, payload: AttendanceMonthAction, user: Admin):
-    return await attendance_month_close.change(user, month, payload, reopening=False)
+async def close_month(
+    month: date, payload: AttendanceMonthAction, user: MonthCloser, tasks: BackgroundTasks
+):
+    result = await attendance_month_close.change(user, month, payload, reopening=False)
+    # CS-032: closing a month drafts each department's payroll after the close commits.
+    tasks.add_task(payroll_drafts.generate_after_close, month, user.id)
+    return result
 
 
 @router.post("/months/{month}/reopen", response_model=AttendanceMonthRead)
-async def reopen_month(month: date, payload: AttendanceMonthAction, user: Admin):
+async def reopen_month(month: date, payload: AttendanceMonthAction, user: MonthCloser):
     return await attendance_month_close.change(user, month, payload, reopening=True)
 
 

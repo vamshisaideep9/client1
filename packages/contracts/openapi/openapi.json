@@ -20328,6 +20328,7 @@
           "contest_updated",
           "attendance_request_updated",
           "contest_won",
+          "payroll_updated",
           "commission_rate_submitted",
           "commission_rate_reviewed"
         ],
@@ -27292,9 +27293,16 @@
             "type": "string"
           },
           "actor": {
-            "format": "uuid",
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
           },
           "actor_name": {
             "default": "",
@@ -27407,6 +27415,11 @@
             "title": "Count",
             "type": "integer"
           },
+          "generated": {
+            "default": false,
+            "title": "Generated",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -27422,9 +27435,16 @@
             "type": "string"
           },
           "owner_id": {
-            "format": "uuid",
-            "title": "Owner Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
           },
           "owner_name": {
             "title": "Owner Name",

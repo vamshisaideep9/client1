@@ -66,7 +66,8 @@ class PaymentRun(Base):
     business_line: Mapped[str] = mapped_column(String(12))
     supplemental: Mapped[bool] = mapped_column(default=False)
     month: Mapped[date]
-    owner_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    # Null only for a generated regular payroll draft awaiting its first claim (CS-032).
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("auth_users.id"))
     state: Mapped[str] = mapped_column(String(16), default="draft")
     version: Mapped[int] = mapped_column(default=1)
     attendance_revision: Mapped[int | None]

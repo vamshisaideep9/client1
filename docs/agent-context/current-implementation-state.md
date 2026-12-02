@@ -1171,6 +1171,25 @@ upstream #424):** Narrowly amends the #424 payroll calculation.
 
 Evidence is listed in `feature-status.md` under "Payroll rules".
 
+### CS-032 — Automatic payroll drafts and Account Manager month close
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 2):** Amends
+the #424 Admin-only attendance close and manual claim.
+
+- On the 1st (Asia/Kolkata) the scheduler drafts each department's regular
+  payroll for the previous month when its attendance is closed and notifies
+  the department's Account Managers; otherwise it reminds them and the Admins
+  to close attendance. Closing attendance drafts immediately. Drafts are
+  unowned until the first Account Manager claims one; generation never moves
+  money and is idempotent.
+- An Account Manager with the payroll grant may close or reopen the month
+  only when the grant covers every department in it, because the close is
+  month-wide. Their reopen is refused once that month's regular salary run is
+  submitted or approved. Platform Admin powers are unchanged, so released
+  months are corrected through supplemental payroll.
+
+Evidence is listed in `feature-status.md` under "Automatic payroll drafts".
+
 ## 3. Previously open items settled by current behavior
 
 The following entries may still be labelled “open,” “assumed,” or “pending” in
