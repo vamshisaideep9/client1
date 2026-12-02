@@ -37,7 +37,10 @@ Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):
   `test_seed_payment_scenarios.py`, `test_rls_coverage.py`) run in the mirror
   PR's hosted CI because the local Docker engine was unresponsive. Synthetic
   payroll employment is bounded to its month so the training seed and
-  month-close suites never see it.
+  month-close suites never see it. Hosted CI run 46834919708 (3,079 passed)
+  caught one regression, fixed here: submit and approval recalculated bulk
+  (non-salary) earnings as payroll and refused them; only salary items are
+  re-settled now.
 - Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-rules)
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
 - Next: slice 2 (Account Manager attendance close and automatic drafts).
