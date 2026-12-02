@@ -41,6 +41,18 @@ ROSTER = (
 )
 
 
+DESIGNATIONS = {
+    "sub_admin": "Account Manager",
+    "employee": "Field Officer",
+    "telecaller": "Telecaller",
+}
+# Standing monthly deductions (CS-031): PF and Professional Tax in paise, TDS in bps.
+STANDING = {
+    "employee": {"provident_fund_paise": 180000, "professional_tax_paise": 20000, "tds_bps": 100},
+    "telecaller": {"professional_tax_paise": 20000},
+}
+
+
 def fixture_id(key):
     return demo_uuid("payment-training-v1:" + key)
 
@@ -90,6 +102,7 @@ async def directory(db):
             business_line=line,
             staff_code=f"PAY-DEMO{index:02}",
             status="active",
+            designation=DESIGNATIONS[role],
         )
         db.add(staff)
         await db.flush()
@@ -214,6 +227,7 @@ async def attendance(db, people, checker):
                     "House rent allowance": 400000,
                     "Travel allowance": 100000,
                 },
+                **STANDING[role],
             )
         )
         await db.flush()

@@ -12,6 +12,7 @@ import {
   type FinanceSchema,
   type Line,
 } from "@/features/payments/finance-client";
+import { PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
 import { formatPaise } from "@/lib/format";
 
 type Doc = FinanceSchema["PayDocument"];
@@ -88,74 +89,45 @@ export default function MyPayPage() {
           </Button>
           <Button onClick={() => window.print()}>Print or save PDF</Button>
         </div>
-        <article className="pay-document space-y-4 rounded-lg border bg-background p-6">
-          <header>
-            {selected.demo && <strong>Demo · No real money</strong>}
-            <p>Dhanadhara</p>
-            <h1 className="text-2xl font-semibold">{selected.title}</h1>
-            <p>
-              {selected.recipient} · {selected.department === "loans" ? "Loans" : "Real Estate"}
+        {selected.kind === "payslip" ? (
+          <Payslip doc={selected} />
+        ) : (
+          <article className="pay-document space-y-4 rounded-lg border bg-background p-6">
+            <header>
+              {selected.demo && <strong>Demo · No real money</strong>}
+              <p>Dhanadhara</p>
+              <h1 className="text-2xl font-semibold">{selected.title}</h1>
+              <p>
+                {selected.recipient} · {selected.department === "loans" ? "Loans" : "Real Estate"}
+              </p>
+            </header>
+            <dl className="grid gap-2">
+              <div>
+                <dt>Payment category</dt>
+                <dd>{categories[selected.category as Category]}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{selected.status.replaceAll("_", " ")}</dd>
+              </div>
+              <div>
+                <dt>Issued</dt>
+                <dd>{new Date(selected.issued_at).toLocaleDateString("en-IN")}</dd>
+              </div>
+            </dl>
+            <p className="text-lg font-semibold">
+              Transfer amount · {formatPaise(selected.amount_paise)}
             </p>
-          </header>
-          <dl className="grid gap-2">
-            <div>
-              <dt>Payment category</dt>
-              <dd>{categories[selected.category as Category]}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{selected.status.replaceAll("_", " ")}</dd>
-            </div>
-            <div>
-              <dt>Issued</dt>
-              <dd>{new Date(selected.issued_at).toLocaleDateString("en-IN")}</dd>
-            </div>
-          </dl>
-          {selected.kind === "payslip" && (
-            <>
-              <h2 className="font-semibold">Salary for {selected.month?.slice(0, 7)}</h2>
-              <p>
-                {selected.employment_days} eligible days of {selected.calendar_days} ·{" "}
-                {(selected.loss_units ?? 0) / 4} days loss of pay
-              </p>
-              {(["earnings", "deductions"] as const).map((k) => (
-                <section key={k}>
-                  <h3 className="font-semibold capitalize">{k}</h3>
-                  {Object.entries(selected[k] ?? {}).map(([name, amount]) => (
-                    <p key={name}>
-                      {name} · {formatPaise(amount)}
-                    </p>
-                  ))}
-                  <p>
-                    Total {k}:{" "}
-                    {formatPaise(Object.values(selected[k] ?? {}).reduce((a, b) => a + b, 0))}
-                  </p>
-                </section>
-              ))}
-              <p>
-                Recorded earnings since {selected.ytd_from}:{" "}
-                {formatPaise(selected.ytd_earnings ?? 0)} · deductions{" "}
-                {formatPaise(selected.ytd_deductions ?? 0)}
-              </p>
-            </>
-          )}
-          <p className="text-lg font-semibold">
-            {selected.kind === "payslip" ? "Net pay" : "Transfer amount"} ·{" "}
-            {formatPaise(selected.amount_paise)}
-          </p>
-          <p>
-            {selected.method?.replaceAll("_", " ")} {selected.destination}
-          </p>
-          <p className="break-all">Reference {selected.reference}</p>
-          {selected.related_payslip && (
-            <p className="break-all">Related payslip {selected.related_payslip}</p>
-          )}
-        </article>
-        <style media="print">
-          {
-            "body * {visibility:hidden} .pay-document,.pay-document * {visibility:visible} .pay-document {position:absolute;inset:0 auto auto 0;width:100%;border:0}"
-          }
-        </style>
+            <p>
+              {selected.method?.replaceAll("_", " ")} {selected.destination}
+            </p>
+            <p className="break-all">Reference {selected.reference}</p>
+            {selected.related_payslip && (
+              <p className="break-all">Related payslip {selected.related_payslip}</p>
+            )}
+          </article>
+        )}
+        <style media="print">{PAY_DOCUMENT_PRINT_CSS}</style>
       </DashboardPage>
     );
   return (
@@ -178,7 +150,8 @@ export default function MyPayPage() {
               >
                 <div>
                   <strong>
-                    {d.title} · {formatPaise(d.amount_paise)}
+                    {d.title} · {d.kind === "payslip" ? "Net Salary " : ""}
+                    {formatPaise(d.amount_paise)}
                   </strong>
                   <p>
                     {d.month?.slice(0, 7) ?? new Date(d.issued_at).toLocaleDateString("en-IN")} ·{" "}

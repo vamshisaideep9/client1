@@ -21,6 +21,7 @@ from app.services import payment_runs as runs
 from app.services import payment_setup, payments
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
+from app.services.payroll_calculation import working_days
 from app.tests.contest_support import seed_staff
 from app.tests.test_payment_runs import actor
 
@@ -39,7 +40,11 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
         exp=0,
     )
     month = date(1200 + uuid4().int % 700, 4, 1)
+    while date(month.year, 4, 30).weekday() == 6:  # keep the joining day a working day
+        month = month.replace(year=month.year + 1)
     last = month.replace(day=30)
+    # One working day with one lost quarter at the working-day rate (CS-031).
+    base = (3000000 * 3 + 2 * working_days(month)) // (4 * working_days(month))
     async with database.AsyncSessionLocal() as db, db.begin():
         policy = AttendancePolicy(
             version=month.year,
@@ -111,7 +116,8 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
         )
         run = await runs.locked(db, start.run.id, manager, prepare=True)
         eligible = next(x for x in await candidates(db, run) if x.recipient_id == person.id)
-        assert not eligible.issue and eligible.amount_paise == 75000
+        assert not eligible.issue and eligible.amount_paise == base
+        assert eligible.working_days == working_days(month) and eligible.payable_days == 1
         saved = await runs.save(
             db,
             run,
@@ -128,7 +134,7 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
                 ],
             ),
         )
-        assert saved.run.total_paise == 79000
+        assert saved.run.total_paise == base + 4000
         await runs.change(db, run, manager, "submit", RunAction(version=run.version))
     async with database.AsyncSessionLocal() as db, db.begin():
         run = await runs.locked(db, start.run.id, checker, admin_only=True)
@@ -140,9 +146,12 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
     await dispatch_payment_runs()
     async with database.AsyncSessionLocal() as db:
         (slip,) = await personal_documents(db, person)
-        assert slip.amount_paise == 79000 and slip.status == "initiated"
+        assert slip.amount_paise == base + 4000 and slip.status == "initiated"
         assert not await personal_documents(db, manager)
-        assert slip.ytd_earnings == 80000 and slip.ytd_deductions == 1000
+        assert slip.ytd_earnings == base + 5000 and slip.ytd_deductions == 1000
+        assert slip.gross_paise == base + 5000 and slip.deductions_paise == 1000
+        assert slip.working_days == working_days(month) and slip.payable_days == 1
+        assert slip.payment_mode == "UPI" and slip.bank_account
         original_id = slip.id
     await payments.simulate_gateway_event(
         payout_id=payout_id, event="payout.failed", actor_user_uuid=checker.id
@@ -159,7 +168,7 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
     async with database.AsyncSessionLocal() as db:
         docs = await personal_documents(db, person)
         assert {x.kind for x in docs} == {"payslip", "receipt"}
-        assert all(x.amount_paise == 79000 and x.status == "paid" for x in docs)
+        assert all(x.amount_paise == base + 4000 and x.status == "paid" for x in docs)
         receipt = next(x for x in docs if x.kind == "receipt")
         assert receipt.related_payslip == original_id and receipt.demo
     async with database.AsyncSessionLocal() as db, db.begin():
@@ -185,6 +194,6 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
         await runs.change(db, run, manager, "submit", RunAction(version=run.version))
         await runs.change(db, run, checker, "approve", RunAction(version=run.version))
         by_id = {x.id: x for x in await personal_documents(db, person)}
-        assert by_id[original_id].ytd_earnings == 80000
+        assert by_id[original_id].ytd_earnings == base + 5000
         updated = next(x for x in by_id.values() if x.kind == "payslip" and x.id != original_id)
-        assert updated.ytd_earnings == 82000 and updated.related_payslip == original_id
+        assert updated.ytd_earnings == base + 7000 and updated.related_payslip == original_id

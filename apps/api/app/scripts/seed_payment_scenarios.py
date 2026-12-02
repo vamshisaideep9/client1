@@ -34,6 +34,7 @@ from app.scripts.payment_demo_roster import (
 from app.services import payment_runs as runs
 from app.services import payments
 from app.services.payment_candidates import candidates
+from app.services.payroll_calculation import totals
 
 CASES = {
     "settled": "paid",
@@ -139,7 +140,7 @@ async def payroll(db, people, admin, checker):
         )
         options = {c.recipient_id: c for c in await candidates(db, run)}
         rows = []
-        for key, _name, _role, department in ROSTER:
+        for key, _name, role, department in ROSTER:
             if department != line:
                 continue
             candidate = options[people[key].id]
@@ -147,14 +148,24 @@ async def payroll(db, people, admin, checker):
                 if not candidate.issue:
                     raise RuntimeError("The unverified demo beneficiary should be blocked.")
                 continue
+            incentives = {"performance_bonus": 20000}
+            if role == "employee":
+                incentives["petrol_allowance"] = 15000
+            standard = dict(candidate.standard_deductions)
+            *_, net = totals(
+                candidate.fixed,
+                candidate.earned_awards,
+                incentives,
+                standard,
+                candidate.standard_tds_bps,
+            )
             rows.append(
                 {
                     "key": candidate.key,
-                    "incentives": {"Performance": 20000},
+                    "incentives": incentives,
                     "deductions": {
-                        "Accountant deduction": candidate.amount_paise + 20000
-                        if key == "zero"
-                        else 10000
+                        **standard,
+                        "Accountant deduction": net if key == "zero" else 10000,
                     },
                     "reason": "Approved training adjustment",
                 }

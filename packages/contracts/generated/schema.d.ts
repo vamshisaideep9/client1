@@ -4213,6 +4213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/employees/{staff_id}/designation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Designation */
+        put: operations["designation_api_v1_finance_employees__staff_id__designation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/managers": {
         parameters: {
             query?: never;
@@ -9944,7 +9961,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -10691,6 +10708,10 @@ export interface components {
         };
         /** Candidate */
         Candidate: {
+            /** Actual */
+            actual?: {
+                [key: string]: number;
+            };
             /**
              * Adjustment Reason
              * @default
@@ -10710,10 +10731,20 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * Designation
+             * @default
+             */
+            designation: string;
+            /**
              * Destination
              * @default
              */
             destination: string;
+            /**
+             * Destination Method
+             * @default
+             */
+            destination_method: string;
             /** Destination Version */
             destination_version?: string | null;
             /** Earned Awards */
@@ -10729,6 +10760,11 @@ export interface components {
             fixed?: {
                 [key: string]: number;
             };
+            /**
+             * Gross Paise
+             * @default 0
+             */
+            gross_paise: number;
             /** Incentives */
             incentives?: {
                 [key: string]: number;
@@ -10738,6 +10774,8 @@ export interface components {
              * @default
              */
             issue: string;
+            /** Joined On */
+            joined_on?: string | null;
             /** Key */
             key: string;
             /**
@@ -10747,6 +10785,11 @@ export interface components {
             loss_units: number;
             /** Name */
             name: string;
+            /**
+             * Payable Days
+             * @default 0
+             */
+            payable_days: number;
             /** Payout Id */
             payout_id?: string | null;
             /** Recipient Id */
@@ -10756,10 +10799,39 @@ export interface components {
              * @default false
              */
             retryable: boolean;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
             /** Simulate Events */
             simulate_events?: string[];
+            /**
+             * Staff Code
+             * @default
+             */
+            staff_code: string;
+            /** Standard Deductions */
+            standard_deductions?: {
+                [key: string]: number;
+            };
+            /**
+             * Standard Tds Bps
+             * @default 0
+             */
+            standard_tds_bps: number;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
             /** Transfer Status */
             transfer_status?: string | null;
+            /**
+             * Working Days
+             * @default 0
+             */
+            working_days: number;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -11893,6 +11965,11 @@ export interface components {
             converted: number;
             /** Total */
             total: number;
+        };
+        /** DesignationInput */
+        DesignationInput: {
+            /** Designation */
+            designation?: string | null;
         };
         /** DocumentSubjectListResponse */
         DocumentSubjectListResponse: {
@@ -14018,16 +14095,32 @@ export interface components {
             /** Amount Paise */
             amount_paise: number;
             /**
+             * Bank
+             * @default
+             */
+            bank: string;
+            /**
+             * Bank Account
+             * @default
+             */
+            bank_account: string;
+            /**
              * Calendar Days
              * @default 0
              */
             calendar_days: number;
             /** Category */
             category: string;
+            /** Date Joined */
+            date_joined?: string | null;
+            /** Deduction Lines */
+            deduction_lines?: components["schemas"]["PayLine"][];
             /** Deductions */
             deductions?: {
                 [key: string]: number;
             };
+            /** Deductions Paise */
+            deductions_paise?: number | null;
             /**
              * Demo
              * @default false
@@ -14036,24 +14129,43 @@ export interface components {
             /** Department */
             department: string;
             /**
+             * Designation
+             * @default
+             */
+            designation: string;
+            /**
              * Destination
              * @default
              */
             destination: string;
+            /** Earning Lines */
+            earning_lines?: components["schemas"]["PayLine"][];
             /** Earnings */
             earnings?: {
                 [key: string]: number;
             };
             /**
+             * Employee Code
+             * @default
+             */
+            employee_code: string;
+            /**
              * Employment Days
              * @default 0
              */
             employment_days: number;
+            /** Gross Paise */
+            gross_paise?: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Ifsc
+             * @default
+             */
+            ifsc: string;
             /**
              * Issued At
              * Format: date-time
@@ -14073,6 +14185,16 @@ export interface components {
             method: string;
             /** Month */
             month?: string | null;
+            /**
+             * Payable Days
+             * @default 0
+             */
+            payable_days: number;
+            /**
+             * Payment Mode
+             * @default
+             */
+            payment_mode: string;
             /** Recipient */
             recipient: string;
             /** Reference */
@@ -14081,14 +14203,35 @@ export interface components {
             related_payslip?: string | null;
             /** Status */
             status: string;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
             /** Title */
             title: string;
+            /**
+             * Working Days
+             * @default 0
+             */
+            working_days: number;
             /** Ytd Deductions */
             ytd_deductions?: number | null;
             /** Ytd Earnings */
             ytd_earnings?: number | null;
             /** Ytd From */
             ytd_from?: string | null;
+        };
+        /** PayLine */
+        PayLine: {
+            /** Actual */
+            actual?: number | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Paid */
+            paid: number;
         };
         /** PayoutCreate */
         PayoutCreate: {
@@ -14299,6 +14442,22 @@ export interface components {
          * @enum {string}
          */
         PayoutType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        /** PayrollEmployee */
+        PayrollEmployee: {
+            /** Designation */
+            designation?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Staff Code */
+            staff_code: string;
+        };
         /**
          * PendingApprovalItem
          * @description An own-authored banner or property listing still awaiting Admin review.
@@ -16366,15 +16525,35 @@ export interface components {
              * Format: date
              */
             effective_from: string;
+            /**
+             * Gratuity Paise
+             * @default 0
+             */
+            gratuity_paise: number;
             /** Opening Deductions */
             opening_deductions?: number | null;
             /** Opening Earnings */
             opening_earnings?: number | null;
             /**
+             * Professional Tax Paise
+             * @default 0
+             */
+            professional_tax_paise: number;
+            /**
+             * Provident Fund Paise
+             * @default 0
+             */
+            provident_fund_paise: number;
+            /**
              * Staff Id
              * Format: uuid
              */
             staff_id: string;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
         };
         /**
          * SaleType
@@ -16430,11 +16609,11 @@ export interface components {
             /** Deductions */
             deductions?: {
                 [key: string]: number;
-            };
+            } | null;
             /** Incentives */
             incentives?: {
                 [key: string]: number;
-            };
+            } | null;
             /** Key */
             key: string;
             /**
@@ -16442,6 +16621,8 @@ export interface components {
              * @default
              */
             reason: string;
+            /** Tds Bps */
+            tds_bps?: number | null;
         };
         /** SetPasswordRequest */
         SetPasswordRequest: {
@@ -27382,8 +27563,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FinancePerson"][];
+                    "application/json": components["schemas"]["PayrollEmployee"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    designation_api_v1_finance_employees__staff_id__designation_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

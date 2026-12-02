@@ -17,7 +17,9 @@ from app.schemas.payment_runs import (
     BeneficiaryInput,
     BeneficiaryRead,
     Candidate,
+    DesignationInput,
     FinancePerson,
+    PayrollEmployee,
     RunAction,
     RunDetail,
     RunPeriod,
@@ -129,13 +131,31 @@ async def managers(
     return await setup.managers(db, line, payroll)
 
 
-@router.get("/employees", response_model=list[FinancePerson])
+@router.get("/employees", response_model=list[PayrollEmployee])
 async def employees(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
     await finance_access(db, actor, line, prepare=True, payroll=True)
     return [
-        FinancePerson(id=staff.id, name=f"{user.first_name} {user.last_name} · {staff.staff_code}")
+        PayrollEmployee(
+            id=staff.id,
+            name=f"{user.first_name} {user.last_name} · {staff.staff_code}",
+            role=str(getattr(staff.role, "value", staff.role)),
+            staff_code=staff.staff_code,
+            designation=staff.designation,
+        )
         for staff, user in (await db.execute(setup.roster(line))).all()
     ]
+
+
+@router.put("/employees/{staff_id}/designation", status_code=204)
+async def designation(
+    staff_id: UUID,
+    line: AccessLine,
+    data: DesignationInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    await setup.set_designation(db, actor, line, staff_id, data.designation)
 
 
 @router.post("/salaries", status_code=204)

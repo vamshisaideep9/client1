@@ -18,6 +18,18 @@ class SalaryStructure(Base):
     business_line: Mapped[str] = mapped_column(String(12))
     components: Mapped[dict[str, int]] = mapped_column(JSONB)
     entered_by: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    # Standing monthly deductions (CS-031): fixed paise plus a TDS rate in basis points.
+    provident_fund_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    gratuity_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    professional_tax_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    tds_bps: Mapped[int] = mapped_column(default=0, server_default="0")
+
+    def statutory(self) -> dict[str, int]:
+        return {
+            "provident_fund": self.provident_fund_paise or 0,
+            "gratuity": self.gratuity_paise or 0,
+            "professional_tax": self.professional_tax_paise or 0,
+        }
 
 
 class PayrollOpeningBalance(Base):

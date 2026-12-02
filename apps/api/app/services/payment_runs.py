@@ -29,7 +29,15 @@ from app.services import payments
 from app.services.audit_log import record
 from app.services.finance_access import finance_access, person_name
 from app.services.pay_documents import freeze_totals
-from app.services.payment_candidates import candidates, closed_revision
+from app.services.payment_candidates import candidates, closed_revision, settle
+from app.services.payroll_calculation import (
+    INCENTIVE_KINDS,
+    OFFICER_ONLY_INCENTIVES,
+    RESERVED_KEYS,
+    STATUTORY_DEDUCTIONS,
+    TDS_KEY,
+    reserved_alias,
+)
 
 
 def provider_mode():
@@ -235,6 +243,42 @@ def require_owner(run, actor):
         raise conflict("Only the current owner can edit this draft.")
 
 
+def apply_selection(run, candidate: Candidate, row) -> bool:
+    """Apply a reviewed row to its candidate; return whether it departs from the defaults."""
+    if run.category != "salary":
+        if row.incentives or row.deductions or row.tds_bps:
+            raise conflict("Payroll adjustments must include a reason.")
+        return False
+    incentives = candidate.incentives if row.incentives is None else row.incentives
+    deductions = candidate.standard_deductions if row.deductions is None else row.deductions
+    tds_bps = candidate.standard_tds_bps if row.tds_bps is None else row.tds_bps
+    if TDS_KEY in deductions:
+        raise conflict("TDS is calculated from the TDS rate. Change the rate instead.")
+    misplaced = (set(incentives) - set(INCENTIVE_KINDS)) | (
+        set(deductions) - set(STATUTORY_DEDUCTIONS)
+    )
+    if misplaced & RESERVED_KEYS:
+        raise conflict("Enter each named pay field in its own section.")
+    for label in [*incentives, *deductions]:
+        if alias := reserved_alias(label):
+            raise conflict(f"Use the named {alias.replace('_', ' ')} field instead of a label.")
+    if OFFICER_ONLY_INCENTIVES & {k for k, v in incentives.items() if v} and (
+        candidate.role != "employee"
+    ):
+        raise conflict("Petrol allowance applies to Officers only.")
+    defaults = (candidate.incentives, candidate.standard_deductions, candidate.standard_tds_bps)
+    settle(candidate, incentives, deductions, tds_bps)
+    return (
+        {k: v for k, v in incentives.items() if v},
+        {k: v for k, v in deductions.items() if v},
+        tds_bps,
+    ) != (
+        {k: v for k, v in defaults[0].items() if v},
+        {k: v for k, v in defaults[1].items() if v},
+        defaults[2],
+    )
+
+
 async def save(db, run, actor, body: RunSelection):
     current_version(run, body.version)
     require_owner(run, actor)
@@ -250,19 +294,19 @@ async def save(db, run, actor, body: RunSelection):
             raise conflict(candidate.issue)
         if candidate.recipient_id in preparers(run) | {actor.id}:
             raise conflict("A preparer's payment needs a separate run.")
+        adjusted = apply_selection(run, candidate, row)
         if candidate.corrects_payslip and not (
-            row.reason.strip() and (row.incentives or row.deductions or candidate.earned_awards)
+            row.reason.strip()
+            and (candidate.incentives or candidate.deductions or candidate.earned_awards)
         ):
             raise conflict("Enter the correction and a reason for this supplemental payslip.")
-        if row.incentives or row.deductions:
-            if run.category != "salary" or not row.reason.strip():
-                raise conflict("Payroll adjustments must include a reason.")
-            candidate.incentives = row.incentives
-            candidate.deductions = row.deductions
-            candidate.amount_paise += sum(row.incentives.values()) - sum(row.deductions.values())
-        if candidate.amount_paise < 0 or (
-            candidate.amount_paise and not candidate.destination_version
-        ):
+        if adjusted and not row.reason.strip():
+            raise conflict("Payroll adjustments must include a reason.")
+        if candidate.amount_paise < 0:
+            raise conflict(
+                f"Net salary for {candidate.name} is below zero. Reduce deductions with a reason."
+            )
+        if candidate.amount_paise and not candidate.destination_version:
             raise conflict("Resolve the net amount and payment destination before saving.")
         for key in [row.key, *sorted(f"award:{aid}" for aid in candidate.earned_awards)]:
             await transaction_lock(db, key)
@@ -308,6 +352,9 @@ async def validate_items(db, run, items):
     for item in items:
         current = available.get(item.source_key)
         saved = Candidate.model_validate(item.snapshot)
+        if current and run.category == "salary":
+            # Bulk earnings carry no payroll adjustments; their amount is the source amount.
+            settle(current, saved.incentives, saved.deductions, saved.tds_bps)
         if (
             not current
             or current.issue
@@ -317,10 +364,9 @@ async def validate_items(db, run, items):
             or current.loss_units != saved.loss_units
             or current.earned_awards != saved.earned_awards
             or current.recipient_id != item.user_id
-            or current.amount_paise
-            + sum(saved.incentives.values())
-            - sum(saved.deductions.values())
-            != item.amount_paise
+            or current.deductions != saved.deductions
+            or current.amount_paise != item.amount_paise
+            or current.amount_paise < 0
         ):
             raise conflict(
                 "An earning, attendance figure or verified destination changed. Refresh the draft."
@@ -483,6 +529,9 @@ async def authorize_item(db, run, item, actor, *, retry_key=None):
         raise conflict("The recipient's verified destination changed.")
     associated = f"finance:{item.user_id}:{run.business_line}:{dest.version}".encode()
     data = json.loads(field_crypto.decrypt(dest.encrypted, associated_data=associated))
+    if category == "salary" and dest.method == "bank_account" and data.get("ifsc"):
+        # The branch code is public; the account number stays encrypted and masked.
+        item.snapshot = {**item.snapshot, "ifsc": str(data["ifsc"]).upper()}
     payout = await payments.prepare_payout(
         db,
         recipient_user_uuid=item.user_id,

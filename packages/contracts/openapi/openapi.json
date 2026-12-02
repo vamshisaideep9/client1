@@ -8622,7 +8622,8 @@
           "commission_rate_set",
           "commission_rate_approved",
           "commission_rate_rejected",
-          "commission_rate_withdrawn"
+          "commission_rate_withdrawn",
+          "staff_designation_updated"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -10988,6 +10989,20 @@
       },
       "Candidate": {
         "properties": {
+          "actual": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Actual",
+            "type": "object"
+          },
           "adjustment_reason": {
             "default": "",
             "title": "Adjustment Reason",
@@ -11028,9 +11043,19 @@
             "title": "Deductions",
             "type": "object"
           },
+          "designation": {
+            "default": "",
+            "title": "Designation",
+            "type": "string"
+          },
           "destination": {
             "default": "",
             "title": "Destination",
+            "type": "string"
+          },
+          "destination_method": {
+            "default": "",
+            "title": "Destination Method",
             "type": "string"
           },
           "destination_version": {
@@ -11071,6 +11096,11 @@
             "title": "Fixed",
             "type": "object"
           },
+          "gross_paise": {
+            "default": 0,
+            "title": "Gross Paise",
+            "type": "integer"
+          },
           "incentives": {
             "additionalProperties": {
               "maximum": 10000000000.0,
@@ -11090,6 +11120,18 @@
             "title": "Issue",
             "type": "string"
           },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -11102,6 +11144,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "payable_days": {
+            "default": 0,
+            "title": "Payable Days",
+            "type": "integer"
           },
           "payout_id": {
             "anyOf": [
@@ -11132,12 +11179,46 @@
             "title": "Retryable",
             "type": "boolean"
           },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
           "simulate_events": {
             "items": {
               "type": "string"
             },
             "title": "Simulate Events",
             "type": "array"
+          },
+          "staff_code": {
+            "default": "",
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "standard_deductions": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Standard Deductions",
+            "type": "object"
+          },
+          "standard_tds_bps": {
+            "default": 0,
+            "title": "Standard Tds Bps",
+            "type": "integer"
+          },
+          "tds_bps": {
+            "default": 0,
+            "title": "Tds Bps",
+            "type": "integer"
           },
           "transfer_status": {
             "anyOf": [
@@ -11149,6 +11230,11 @@
               }
             ],
             "title": "Transfer Status"
+          },
+          "working_days": {
+            "default": 0,
+            "title": "Working Days",
+            "type": "integer"
           }
         },
         "required": [
@@ -14337,6 +14423,25 @@
           "converted"
         ],
         "title": "DealsReportRow",
+        "type": "object"
+      },
+      "DesignationInput": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          }
+        },
+        "title": "DesignationInput",
         "type": "object"
       },
       "DocumentSubjectListResponse": {
@@ -20992,6 +21097,16 @@
             "title": "Amount Paise",
             "type": "integer"
           },
+          "bank": {
+            "default": "",
+            "title": "Bank",
+            "type": "string"
+          },
+          "bank_account": {
+            "default": "",
+            "title": "Bank Account",
+            "type": "string"
+          },
           "calendar_days": {
             "default": 0,
             "title": "Calendar Days",
@@ -21001,12 +21116,42 @@
             "title": "Category",
             "type": "string"
           },
+          "date_joined": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Joined"
+          },
+          "deduction_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "title": "Deduction Lines",
+            "type": "array"
+          },
           "deductions": {
             "additionalProperties": {
               "type": "integer"
             },
             "title": "Deductions",
             "type": "object"
+          },
+          "deductions_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deductions Paise"
           },
           "demo": {
             "default": false,
@@ -21017,10 +21162,22 @@
             "title": "Department",
             "type": "string"
           },
+          "designation": {
+            "default": "",
+            "title": "Designation",
+            "type": "string"
+          },
           "destination": {
             "default": "",
             "title": "Destination",
             "type": "string"
+          },
+          "earning_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "title": "Earning Lines",
+            "type": "array"
           },
           "earnings": {
             "additionalProperties": {
@@ -21029,14 +21186,35 @@
             "title": "Earnings",
             "type": "object"
           },
+          "employee_code": {
+            "default": "",
+            "title": "Employee Code",
+            "type": "string"
+          },
           "employment_days": {
             "default": 0,
             "title": "Employment Days",
             "type": "integer"
           },
+          "gross_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Paise"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "ifsc": {
+            "default": "",
+            "title": "Ifsc",
             "type": "string"
           },
           "issued_at": {
@@ -21070,6 +21248,16 @@
             ],
             "title": "Month"
           },
+          "payable_days": {
+            "default": 0,
+            "title": "Payable Days",
+            "type": "integer"
+          },
+          "payment_mode": {
+            "default": "",
+            "title": "Payment Mode",
+            "type": "string"
+          },
           "recipient": {
             "title": "Recipient",
             "type": "string"
@@ -21094,9 +21282,19 @@
             "title": "Status",
             "type": "string"
           },
+          "tds_bps": {
+            "default": 0,
+            "title": "Tds Bps",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "working_days": {
+            "default": 0,
+            "title": "Working Days",
+            "type": "integer"
           },
           "ytd_deductions": {
             "anyOf": [
@@ -21146,6 +21344,40 @@
           "reference"
         ],
         "title": "PayDocument",
+        "type": "object"
+      },
+      "PayLine": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "paid"
+        ],
+        "title": "PayLine",
         "type": "object"
       },
       "PayoutCreate": {
@@ -21736,6 +21968,46 @@
         ],
         "title": "PayoutType",
         "type": "string"
+      },
+      "PayrollEmployee": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "staff_code"
+        ],
+        "title": "PayrollEmployee",
+        "type": "object"
       },
       "PendingApprovalItem": {
         "description": "An own-authored banner or property listing still awaiting Admin review.",
@@ -27220,6 +27492,13 @@
             "title": "Effective From",
             "type": "string"
           },
+          "gratuity_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Gratuity Paise",
+            "type": "integer"
+          },
           "opening_deductions": {
             "anyOf": [
               {
@@ -27246,10 +27525,31 @@
             ],
             "title": "Opening Earnings"
           },
+          "professional_tax_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Professional Tax Paise",
+            "type": "integer"
+          },
+          "provident_fund_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Provident Fund Paise",
+            "type": "integer"
+          },
           "staff_id": {
             "format": "uuid",
             "title": "Staff Id",
             "type": "string"
+          },
+          "tds_bps": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Tds Bps",
+            "type": "integer"
           }
         },
         "required": [
@@ -27359,32 +27659,46 @@
       "Selection": {
         "properties": {
           "deductions": {
-            "additionalProperties": {
-              "maximum": 10000000000.0,
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "maxProperties": 35,
-            "propertyNames": {
-              "maxLength": 60,
-              "minLength": 1
-            },
-            "title": "Deductions",
-            "type": "object"
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 10000000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxProperties": 35,
+                "propertyNames": {
+                  "maxLength": 60,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deductions"
           },
           "incentives": {
-            "additionalProperties": {
-              "maximum": 10000000000.0,
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "maxProperties": 35,
-            "propertyNames": {
-              "maxLength": 60,
-              "minLength": 1
-            },
-            "title": "Incentives",
-            "type": "object"
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 10000000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxProperties": 35,
+                "propertyNames": {
+                  "maxLength": 60,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incentives"
           },
           "key": {
             "title": "Key",
@@ -27395,6 +27709,19 @@
             "maxLength": 240,
             "title": "Reason",
             "type": "string"
+          },
+          "tds_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Bps"
           }
         },
         "required": [
@@ -51705,7 +52032,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FinancePerson"
+                    "$ref": "#/components/schemas/PayrollEmployee"
                   },
                   "title": "Response Employees Api V1 Finance Employees Get",
                   "type": "array"
@@ -51731,6 +52058,70 @@
           }
         ],
         "summary": "Employees",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/employees/{staff_id}/designation": {
+      "put": {
+        "operationId": "designation_api_v1_finance_employees__staff_id__designation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Designation",
         "tags": [
           "finance"
         ]
