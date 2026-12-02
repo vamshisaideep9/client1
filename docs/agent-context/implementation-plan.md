@@ -148,7 +148,9 @@ slice 3; security-sensitive):
   withheld.
 - Verification: host Ruff/format, pure TDS and legacy-receipt tests, contract
   inventories; web lint, typecheck, unit tests and mocked Chromium journeys.
-  PostgreSQL `test_agent_client_tds.py` runs in hosted CI.
+  PostgreSQL `test_agent_client_tds.py` runs in hosted CI; run 46855977803
+  (3,087 passed) found bulk candidates withheld from a zero gross, fixed here
+  by taking the Gross Income from the source amount.
 - Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fagent-client-tds)
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fagent-client-tds).
 - Next priority after the stack merges: Finance reconciles a closed shadow

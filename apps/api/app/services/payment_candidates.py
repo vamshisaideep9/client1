@@ -230,6 +230,7 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
         ]
         for item in result:
             # CS-034: Agent and Client earnings pay the net after the recipient's TDS rate.
+            item.gross_paise = item.amount_paise  # the source amount is the Gross Income
             split = await tds.withhold(
                 db, item.recipient_id, run.business_line, run.category, item.gross_paise
             )
