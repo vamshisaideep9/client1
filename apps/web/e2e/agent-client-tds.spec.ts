@@ -113,7 +113,7 @@ test("Finance sets a department TDS rate and sees Net Income in a bulk run", asy
     return route.fulfill({ json: [] });
   });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Payment setup", exact: true }).click();
+  await page.getByRole("button", { name: "Payment settings" }).click();
   const panel = page.getByRole("region", { name: "TDS for Agents and Clients" });
   await panel.getByLabel("Agent commission TDS (%)").fill("10");
   await panel.getByRole("button", { name: "Save rate" }).first().click();
@@ -121,8 +121,8 @@ test("Finance sets a department TDS rate and sees Net Income in a bulk run", asy
   expect(saved).toEqual([
     { path: "/api/v1/finance/tds/rates/commission", body: { rate_bps: 1_000 } },
   ]);
-  await page.getByRole("button", { name: "Bulk payments", exact: true }).click();
-  await page.getByRole("button", { name: "View run" }).click();
+  await page.getByRole("button", { name: "Back to payments" }).click();
+  await page.getByRole("button", { name: "Review", exact: true }).first().click();
   const row = page.getByRole("listitem").filter({ hasText: "Demo Agent" });
   await expect(row.getByText("Net Income ₹900")).toBeVisible();
   await expect(row.getByText("Gross Income")).toBeVisible();

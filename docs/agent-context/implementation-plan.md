@@ -66,7 +66,7 @@ on slice 1; security-sensitive):
   task), and the `payroll_autodraft` cron at 06:00 IST on the 1st for the
   previous month, which also reminds Account Managers and Admins while
   attendance is open. Notifications use the new `payroll_updated` type.
-- Web: an attendance month panel and "Claim draft" in Payments → Payroll.
+- Web: an attendance month panel and "Claim draft" in Payments → Prepare salaries.
 - Additive migration `f216a4c8e2d7`: `payment_runs.owner_id` nullable with
   `ck_payment_runs_owned_unless_draft`, notification type `payroll_updated`.
   Tables stay deny-all for `api_user`. Rollback refuses while an unowned
@@ -138,7 +138,7 @@ slice 3; security-sensitive):
   department's prepare grant, or Admin; overrides need a reason, cannot target
   the editor and only an Agent or Client of the department), audited as
   `tds_rate_updated`. A run item with nothing payable after TDS is blocked.
-- Web: TDS panel in Payment setup; Net Income with the split in bulk run
+- Web: TDS panel in Payment settings; Net Income with the split in bulk run
   review; Gross Income / TDS / Net Income on Agent commission and
   transaction details, Client transaction details and Agent/Client receipts
   (receipt layout with Indian-numbered words).
@@ -156,6 +156,8 @@ slice 3; security-sensitive):
 - Next priority after the stack merges: Finance reconciles a closed shadow
   month (payroll and TDS) on dev before live release; rates need the
   business's accountant sign-off.
+
+**Payments workspace.** The department home groups submissions for review and recent payments. Salary and other payment preparation, settings and practice each open separately. Local Chromium verified the independent review and mobile preparation flows. Next step is hosted verification of the two preparation paths and independent release control. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments).
 
 **Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
 
