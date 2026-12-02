@@ -47,7 +47,6 @@ export function RunWorkspace() {
   const line = chosen && lines.includes(chosen) ? chosen : lines[0];
   const salary = admin || assignedLines(access, "account_manager", "payroll").includes(line);
   const prepare = admin || assignedLines(access, "account_manager", "prepare").includes(line);
-  const [area, setArea] = React.useState<"bulk" | "salary" | "setup" | "demo">("bulk");
   if (isLoading || status === "loading")
     return <p role="status">Loading your payment permissions…</p>;
   if (!line)
@@ -58,80 +57,38 @@ export function RunWorkspace() {
         <Link href="/dashboard/my-pay">View my pay and payments</Link>
       </DashboardPage>
     );
-  const tab = area === "salary" && !salary ? "bulk" : area;
   return (
-    <DashboardPage>
-      <DashboardHeader
-        title="Payments"
-        description="Prepare payment runs, review approvals and follow each transfer."
-        actions={<Link href="/dashboard/my-pay">My pay and payments</Link>}
-      />
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm">
-          Department
-          <select
-            className={selectClass}
-            value={line}
-            onChange={(e) => setLine(e.target.value as Line)}
-          >
-            {lines.map((l) => (
-              <option key={l} value={l}>
-                {ACCESS_LINES[l]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(["bulk", "salary", "setup", "demo"] as const)
-          .filter((t) => t === "bulk" || t === "demo" || (t === "salary" ? salary : prepare))
-          .map((t) => (
-            <Button
-              key={t}
-              variant={tab === t ? "default" : "outline"}
-              aria-pressed={tab === t}
-              onClick={() => setArea(t)}
-            >
-              {t === "bulk"
-                ? "Bulk payments"
-                : t === "salary"
-                  ? "Payroll"
-                  : t === "demo"
-                    ? "Transfer demo"
-                    : "Payment setup"}
-            </Button>
-          ))}
-      </div>
-      {tab === "demo" ? (
-        <TransferDemo />
-      ) : tab === "setup" ? (
-        <FinanceSetup key={line} line={line} salary={salary} />
-      ) : (
-        <Queue
-          key={line + tab}
-          line={line}
-          payroll={tab === "salary"}
-          admin={admin}
-          prepare={prepare}
-        />
-      )}
-    </DashboardPage>
+    <PaymentWorkspace
+      key={line + salary + prepare + admin}
+      {...{ line, lines, salary, prepare, admin }}
+      onLine={setLine}
+    />
   );
 }
-function Queue({
+
+type Area = "home" | "salary" | "bulk" | "setup" | "demo";
+
+function PaymentWorkspace({
   line,
-  payroll,
-  admin,
+  lines,
+  salary,
   prepare,
+  admin,
+  onLine,
 }: {
   line: Line;
-  payroll: boolean;
-  admin: boolean;
+  lines: Line[];
+  salary: boolean;
   prepare: boolean;
+  admin: boolean;
+  onLine: (line: Line) => void;
 }) {
+  const [area, setArea] = React.useState<Area>("home");
+  const payroll = area === "salary";
   const [list, setList] = React.useState<Run[]>([]);
   const [detail, setDetail] = React.useState<Detail>();
-  const [category, setCategory] = React.useState<Category>(payroll ? "salary" : "commission");
+  const [category, setCategory] = React.useState<Category>("commission");
   const [month, setMonth] = React.useState(lastMonth);
-  const [filter, setFilter] = React.useState<"all" | "mine" | "review">("all");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [revision, setRevision] = React.useState(0);
@@ -139,9 +96,15 @@ function Queue({
   React.useEffect(() => {
     let live = true;
     setLoading(true);
-    finance<Run[]>("/runs?line=" + line + "&payroll=" + payroll)
-      .then((v) => {
-        if (live) setList(v);
+    setError("");
+    const fetchRuns = (payroll: boolean) =>
+      finance<Run[]>("/runs?line=" + line + "&payroll=" + payroll);
+    Promise.all(salary ? [fetchRuns(false), fetchRuns(true)] : [fetchRuns(false)])
+      .then((groups) => {
+        if (live)
+          setList(
+            groups.flat().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)),
+          );
       })
       .catch((e) => {
         if (live) setError(message(e));
@@ -152,7 +115,8 @@ function Queue({
     return () => {
       live = false;
     };
-  }, [line, payroll, revision]);
+  }, [line, salary, revision]);
+
   async function open(run?: Run, supplemental = false) {
     setBusy(true);
     setError("");
@@ -162,7 +126,12 @@ function Queue({
           ? await finance<Detail>("/runs/" + run.id)
           : await finance<Detail>("/runs", {
               method: "POST",
-              body: { category, business_line: line, month: month + "-01", supplemental },
+              body: {
+                category: payroll ? "salary" : category,
+                business_line: line,
+                month: month + "-01",
+                supplemental,
+              },
             }),
       );
     } catch (e) {
@@ -171,131 +140,215 @@ function Queue({
       setBusy(false);
     }
   }
-  if (detail)
+
+  function rows(items: Run[], review = false) {
     return (
-      <RunReview
-        key={detail.run.id}
-        initial={detail}
-        admin={admin}
-        prepare={prepare}
-        back={() => {
-          setDetail(undefined);
-          setRevision((x) => x + 1);
-        }}
-      />
+      <ul className="divide-y">
+        {items.map((run) => (
+          <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div>
+              <p className="font-semibold">
+                {categories[run.category]} ·{" "}
+                {new Intl.DateTimeFormat("en-IN", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }).format(new Date(run.month))}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {formatPaise(run.total_paise)} · {run.count} payment{" "}
+                {run.count === 1 ? "item" : "items"} ·{" "}
+                {run.state === "draft"
+                  ? "Draft"
+                  : run.state === "submitted"
+                    ? "Waiting for approval"
+                    : "Approved for release"}
+              </p>
+            </div>
+            <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
+              {review ? "Review" : "View details"}
+            </Button>
+          </li>
+        ))}
+      </ul>
     );
-  const visible = list.filter(
-    (r) =>
-      filter === "all" ||
-      (filter === "mine" ? r.mine && r.state === "draft" : r.state === "submitted"),
-  );
+  }
+  const [showAll, setShowAll] = React.useState(false);
+  const pending = list.filter((run) => run.state === "submitted" && !run.mine);
+  const recent = admin ? list.filter((run) => run.state !== "submitted" || run.mine) : list;
   return (
-    <>
-      {prepare && (
-        <DashboardPanel
-          title="Available to claim"
-          description={
-            payroll
-              ? "Choose a completed attendance month. An existing monthly run opens with its current owner."
-              : "Choose the earning category and accounting period. A shared draft opens with its current owner."
-          }
-        >
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void open();
-            }}
-          >
-            {!payroll && (
-              <label className="grid gap-1">
-                Category
-                <select
-                  className={selectClass}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as Category)}
-                >
-                  {Object.entries(categories)
-                    .filter(([v]) => v !== "salary")
-                    .map(([v, label]) => (
-                      <option key={v} value={v}>
-                        {label}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
-            <label className="grid gap-1">
-              Pay month
-              <Input
-                type="month"
-                required
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-              />
-            </label>
-            <Button disabled={busy} type="submit">
-              Claim or open run
-            </Button>
-            {payroll && list.some((r) => r.month === month + "-01" && r.state === "approved") && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void open(undefined, true)}
-              >
-                Open supplemental payroll
-              </Button>
-            )}
-          </form>
-        </DashboardPanel>
-      )}
-      <DashboardPanel title="Payment runs">
-        <div className="mb-4 flex flex-wrap gap-2">
-          {(["mine", "review", "all"] as const).map((v) => (
-            <Button
-              size="sm"
-              variant={filter === v ? "default" : "outline"}
-              key={v}
-              onClick={() => setFilter(v)}
+    <DashboardPage>
+      <DashboardHeader
+        title="Payments"
+        actions={
+          <label className="flex items-center gap-2 text-sm">
+            Department
+            <select
+              className={selectClass}
+              value={line}
+              disabled={busy}
+              onChange={(e) => onLine(e.target.value as Line)}
             >
-              {v === "mine" ? "My drafts" : v === "review" ? "Awaiting approval" : "Team activity"}
-            </Button>
-          ))}
-        </div>
-        {loading ? (
-          <p role="status">Loading payment runs…</p>
-        ) : !visible.length ? (
-          <p>No runs in this queue.</p>
-        ) : (
-          <ul className="divide-y">
-            {visible.map((run) => (
-              <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={run.id}>
-                <div>
-                  <strong>
-                    {categories[run.category]} · {run.month.slice(0, 7)}
-                  </strong>
-                  <p>
-                    {run.owner_name} ·{" "}
-                    {run.state === "submitted"
-                      ? "Awaiting Admin approval"
-                      : run.state === "approved"
-                        ? "Authorized for release"
-                        : "Draft"}
-                  </p>
-                  <small>
-                    {run.count} payment items · {formatPaise(run.total_paise)}
-                  </small>
-                </div>
-                <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
-                  View run
+              {lines.map((l) => (
+                <option key={l} value={l}>
+                  {ACCESS_LINES[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+      />
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <Button variant="outline" onClick={() => setRevision((x) => x + 1)}>
+            Reload payments
+          </Button>
+        </p>
+      )}
+      {detail ? (
+        <RunReview
+          key={detail.run.id}
+          initial={detail}
+          admin={admin}
+          prepare={prepare}
+          back={() => {
+            setDetail(undefined);
+            setArea("home");
+            setRevision((x) => x + 1);
+          }}
+        />
+      ) : area === "home" ? (
+        <>
+          {prepare && (
+            <div className="flex flex-wrap gap-3">
+              {salary && (
+                <Button disabled={busy} onClick={() => setArea("salary")}>
+                  Prepare salaries
                 </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DashboardPanel>
-      {error && <p role="alert">{error}</p>}
-    </>
+              )}
+              <Button
+                variant={salary ? "outline" : "default"}
+                disabled={busy}
+                onClick={() => setArea("bulk")}
+              >
+                Prepare other payments
+              </Button>
+            </div>
+          )}
+          {loading ? (
+            <p role="status">Loading payments…</p>
+          ) : (
+            !error && (
+              <>
+                {admin && (
+                  <DashboardPanel title="Needs your approval">
+                    {pending.length ? rows(pending, true) : <p>No payments waiting for review.</p>}
+                  </DashboardPanel>
+                )}
+                <DashboardPanel title="Recent payments">
+                  {recent.length ? (
+                    rows(showAll ? recent : recent.slice(0, 5))
+                  ) : (
+                    <p>No other payments yet.</p>
+                  )}
+                  {recent.length > 5 && (
+                    <Button variant="outline" onClick={() => setShowAll(!showAll)}>
+                      {showAll ? "Show fewer payments" : "Show all payments"}
+                    </Button>
+                  )}
+                </DashboardPanel>
+              </>
+            )
+          )}
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-3 text-sm">
+            {prepare && (
+              <button className="underline" disabled={busy} onClick={() => setArea("setup")}>
+                Payment settings
+              </button>
+            )}
+            <Link className="underline" href="/dashboard/my-pay">
+              My pay and payments
+            </Link>
+            <details>
+              <summary className="cursor-pointer">Help</summary>
+              <button className="mt-3 underline" disabled={busy} onClick={() => setArea("demo")}>
+                Practice a transfer
+              </button>
+            </details>
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            <Button variant="outline" disabled={busy} onClick={() => setArea("home")}>
+              Back to payments
+            </Button>
+          </div>
+          {area === "setup" ? (
+            <FinanceSetup line={line} salary={salary} />
+          ) : area === "demo" ? (
+            <TransferDemo />
+          ) : (
+            <DashboardPanel title={payroll ? "Prepare salaries" : "Prepare other payments"}>
+              <form
+                className="grid max-w-sm gap-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void open();
+                }}
+              >
+                {!payroll && (
+                  <label className="grid gap-2">
+                    What are you paying?
+                    <select
+                      className={selectClass}
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as Category)}
+                    >
+                      {Object.entries(categories)
+                        .filter(([v]) => v !== "salary")
+                        .map(([v, label]) => (
+                          <option key={v} value={v}>
+                            {label}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                <label className="grid gap-2">
+                  {payroll ? "Completed attendance month" : "Payment month"}
+                  <Input
+                    type="month"
+                    required
+                    value={month}
+                    onChange={(e) => setMonth(e.target.value)}
+                  />
+                </label>
+                <Button disabled={busy} type="submit">
+                  Review payments
+                </Button>
+                {payroll &&
+                  list.some(
+                    (r) =>
+                      r.category === "salary" &&
+                      r.month === month + "-01" &&
+                      r.state === "approved",
+                  ) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void open(undefined, true)}
+                    >
+                      Prepare additional salaries
+                    </Button>
+                  )}
+              </form>
+            </DashboardPanel>
+          )}
+        </>
+      )}
+    </DashboardPage>
   );
 }

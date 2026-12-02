@@ -135,7 +135,7 @@ export function RunReview({
     <>
       <div className="flex gap-3">
         <Button variant="outline" onClick={back}>
-          Back to queue
+          Back to payments
         </Button>
         <Button disabled={busy} variant="outline" onClick={() => void action("refresh")}>
           Refresh run
@@ -372,7 +372,7 @@ export function RunReview({
               disabled={busy || dirty || !run.count}
               onClick={() => void action("submit")}
             >
-              Submit for approval
+              Send for approval
             </Button>
           </div>
         )}
