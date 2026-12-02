@@ -148,6 +148,7 @@ async def auto_assign_locked_vehicle(
         arrangement.business_line not in _VALID_LINES
         or arrangement.assigned_employee_profile_uuid is not None
         or arrangement.status != VehicleArrangementStatus.ARRANGED
+        or not arrangement.has_transport_details
     ):
         return None
     await _lock_line(db, arrangement.business_line)
@@ -318,6 +319,7 @@ async def assign_employee_work_batch(
                 .where(
                     VehicleArrangement.assigned_employee_profile_uuid.is_(None),
                     VehicleArrangement.status == VehicleArrangementStatus.ARRANGED,
+                    VehicleArrangement.has_transport_details,
                 )
                 .order_by(VehicleArrangement.created_at, VehicleArrangement.id)
                 .limit(limit)

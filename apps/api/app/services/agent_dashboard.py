@@ -218,6 +218,23 @@ async def list_earnings(
         )
         for r in records
     ]
+    # CS-034: the paying transaction's split, read on the Agent's own RLS session.
+    txn_ids = {row.payout_txn_uuid for row in rows if row.payout_txn_uuid}
+    if txn_ids:
+        paid_by = {
+            txn.id: txn
+            for txn in await db.scalars(select(Transaction).where(Transaction.id.in_(txn_ids)))
+        }
+        for row in rows:
+            txn = paid_by.get(row.payout_txn_uuid)
+            if txn is None:
+                continue
+            row.payout_net_paise = txn.amount_paise
+            row.payout_gross_paise = (
+                txn.amount_paise if txn.gross_amount_paise is None else txn.gross_amount_paise
+            )
+            row.payout_tds_bps = txn.tds_bps or 0
+            row.payout_tds_paise = txn.tds_paise or 0
 
     first_day, last_day, start, end = previous_month(_utcnow())
     pending = sum(r.agreed_amount_paise for r in rows if r.status == "pending")
@@ -349,6 +366,9 @@ async def transaction_detail(
         type=txn.type.value,
         status=txn.status.value,
         amount_paise=txn.amount_paise,
+        gross_amount_paise=txn.gross_amount_paise,
+        tds_bps=txn.tds_bps,
+        tds_paise=txn.tds_paise,
         currency=txn.currency,
         description=txn.description,
         created_at=txn.created_at,

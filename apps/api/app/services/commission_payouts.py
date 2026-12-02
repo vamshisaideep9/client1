@@ -19,7 +19,7 @@ from app.schemas.commissions import (
     CommissionPayoutRequest,
     CoveredCommission,
 )
-from app.services import payments
+from app.services import payments, tds
 from app.services.commissions import CommissionAlreadyResolved, CommissionNotFound
 
 
@@ -53,6 +53,11 @@ async def create_for_commissions(
                 raise CommissionNotFound("One or more commissions were not found.")
             raise CommissionAlreadyResolved("A selected commission is not awaiting payout.")
 
+        from app.services.payment_reservations import reserved
+
+        for row in rows:
+            if await reserved(db, f"commission:{row.id}"):
+                raise CommissionAlreadyResolved("A selected commission belongs to a payment run.")
         first = rows[0]
         for row in rows:
             if (
@@ -67,12 +72,20 @@ async def create_for_commissions(
         # PostgreSQL orders UUIDs consistently across all overlapping requests.
         # Keep the single-route key so legacy retries use the same natural key.
         digest = sha256(b"".join(row.id.bytes for row in rows)).hexdigest()[:59]
+        withholding = await tds.withhold(
+            db,
+            first.agent_auth_user_uuid,
+            first.business_line,
+            PayoutType.COMMISSION,
+            sum(row.agreed_amount_paise for row in rows),
+        )
         payout = await payments.prepare_payout(
             db,
             recipient_user_uuid=first.agent_auth_user_uuid,
             payout_type=PayoutType.COMMISSION,
             business_line=first.business_line,
-            amount_paise=sum(row.agreed_amount_paise for row in rows),
+            amount_paise=withholding.net,
+            withholding=withholding,
             destination_type=request.destination_type,
             destination=request.destination.model_dump(),
             idempotency_key=f"comb-{digest}" if bulk else f"com-{first.id.hex}",

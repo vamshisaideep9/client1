@@ -58,6 +58,7 @@ export const NOTIFICATION_TYPE_ICON: Record<NotificationType, LucideIcon> = {
   contest_won: Trophy,
   commission_rate_submitted: Wallet,
   commission_rate_reviewed: Wallet,
+  payroll_updated: Wallet,
 };
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
@@ -96,6 +97,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   contest_won: "Contest won",
   commission_rate_submitted: "Commission rate awaiting approval",
   commission_rate_reviewed: "Commission rate reviewed",
+  payroll_updated: "Payroll update",
 };
 
 export function formatNotificationTime(iso: string): string {

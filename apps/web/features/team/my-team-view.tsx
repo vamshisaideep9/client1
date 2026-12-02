@@ -14,25 +14,14 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMetric } from "@/features/analytics/analytics-format";
-import {
-  AnalyticsLoading,
-  AnalyticsReport,
-} from "@/features/analytics/staff-analytics-view";
-import {
-  DashboardHeader,
-  DashboardPage,
-  DashboardPanel,
-} from "@/features/dashboard/dashboard-ui";
+import { AnalyticsLoading, AnalyticsReport } from "@/features/analytics/staff-analytics-view";
+import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
 import { productDashboardHref } from "@/features/products/product-coverage";
-import {
-  formatRangeLabel,
-  resolveRangePreset,
-  type DateRangeValue,
-} from "@/lib/analytics-range";
+import { formatRangeLabel, resolveRangePreset, type DateRangeValue } from "@/lib/analytics-range";
 import {
   getMyTeams,
   getTeamOverview,
@@ -45,8 +34,13 @@ import {
 
 import { TeamContestsPanel } from "@/features/contests/team-contests-panel";
 
-import { TeamAnalyticsFilterBar, useHiddenFilters, useTeamAnalyticsRequest } from "./team-analytics-filter-bar";
+import {
+  TeamAnalyticsFilterBar,
+  useHiddenFilters,
+  useTeamAnalyticsRequest,
+} from "./team-analytics-filter-bar";
 import { filterMembersBySpecialty, memberSpecialtyOptions } from "./member-specialty";
+import { TeamPayrollPanel } from "./team-payroll";
 import { TeamWorkList } from "./team-work-list";
 import { useLoad } from "./use-load";
 
@@ -69,7 +63,10 @@ function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverv
   const href = (memberId: string) => `/dashboard/team/${team.id}/members/${memberId}`;
   const loans = team.business_line === "loans";
   const [specialty, setSpecialty] = React.useState("all");
-  const specialtyOptions = React.useMemo(() => memberSpecialtyOptions(overview.members), [overview.members]);
+  const specialtyOptions = React.useMemo(
+    () => memberSpecialtyOptions(overview.members),
+    [overview.members],
+  );
   const members = loans ? filterMembersBySpecialty(overview.members, specialty) : overview.members;
 
   if (overview.members.length === 0) {
@@ -99,7 +96,9 @@ function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverv
         </div>
       ) : null}
       {members.length === 0 ? (
-        <p className="py-6 text-center text-sm text-text-secondary">No members with this specialty.</p>
+        <p className="py-6 text-center text-sm text-text-secondary">
+          No members with this specialty.
+        </p>
       ) : null}
       {/* Phones: one card per member. */}
       <ul className="space-y-3 md:hidden" aria-label="Team members">
@@ -127,7 +126,9 @@ function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverv
                 {kpis.map((kpi) => (
                   <div key={kpi.key} className="min-w-0">
                     <dt className="truncate text-xs text-text-secondary">{kpi.label}</dt>
-                    <dd className="tabular-nums text-text-primary">{formatMetric(kpi.value, kpi.unit)}</dd>
+                    <dd className="tabular-nums text-text-primary">
+                      {formatMetric(kpi.value, kpi.unit)}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -251,7 +252,7 @@ export function MyTeamView() {
   const { state, retry } = useLoad(getMyTeams, []);
   const teams = state.status === "ready" ? state.data.teams : null;
   const [selected, setSelected] = React.useState<string | null>(null);
-  const [section, setSection] = React.useState<"overview" | "work">("overview");
+  const [section, setSection] = React.useState<"overview" | "work" | "payroll">("overview");
   const team = teams?.find((candidate) => candidate.id === selected) ?? teams?.[0] ?? null;
 
   return (
@@ -295,16 +296,23 @@ export function MyTeamView() {
             </p>
           </div>
           <TeamContestsPanel teamName={team.name} />
-          <Tabs value={section} onValueChange={(value) => setSection(value as "overview" | "work")}>
+          <Tabs
+            value={section}
+            onValueChange={(value) => setSection(value as "overview" | "work" | "payroll")}
+          >
             <TabsList aria-label="Team sections">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="work">Work</TabsTrigger>
+              <TabsTrigger value="payroll">Payroll</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="mt-5">
               <TeamOverviewPanel key={team.id} team={team} />
             </TabsContent>
             <TabsContent value="work" className="mt-5">
               <TeamWorkList key={team.id} team={team} />
+            </TabsContent>
+            <TabsContent value="payroll" className="mt-5">
+              <TeamPayrollPanel key={team.id} teamId={team.id} />
             </TabsContent>
           </Tabs>
         </div>
