@@ -1,5 +1,29 @@
 # Feature implementation status
 
+**Payroll rules (gap-fill slice 1 of 4).** Team Managers, Media, Relationship and Account Managers are now paid through department payroll alongside Officers and Telecallers. Daily pay is the monthly salary divided by the month's working days, so Sundays, holidays and approved leave are paid and a full month equals the salary exactly. Gross Salary adds the contest prize, performance bonus, allowance and an Officer-only petrol allowance. Net Salary subtracts Provident Fund, Gratuity, Professional Tax and a TDS percentage, all pre-filled from the salary structure and changeable with a reason. A negative Net Salary cannot be saved. Payslips follow the standard Indian layout with the designation, masked bank details, working days and the net amount in words. PostgreSQL payroll checks run in the mirror review's hosted CI, where they also confirmed bulk Agent and Client payments still submit unchanged. No requirement-percentage change. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-rules) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
+
+**Payments workspace.** The department home groups submissions for review and recent payments. Salary and other payment preparation, settings and practice each open separately. Two Chromium journeys passed, covering an ineligible reviewer, both preparation forms, and transfer practice. Web lint and type checking passed. The unit suite passed 1,186 tests on the first run; the two timeout cases passed on a focused rerun. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments).
+
+**Payroll and bulk payments.** Officers and Telecallers receive itemized payslips based on closed attendance, salary components, incentives and deductions. Department-scoped Account Managers share a queue with one owner for each draft. An independent Admin releases the reviewed batch. Settled payments produce recipient receipts. Finance can exercise the transfer lifecycle with the local RazorpayX simulator. The development seed covers both departments, five payment categories, two Account Managers, blocked and zero-net pay, cheque issuance, confirmed failure, retry, settlement and reversal. Seven April 2024 training runs were verified on dev alongside payslip arithmetic, receipt links, the mobile transfer walkthrough and the disabled hosted training managers. [Payment walkthrough](../demo-data.md#walk-through-payroll-and-bulk-payments). [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
+
+**Pickup assignment.** Immediate assignment and the scheduler check the vehicle model, registration, driver name and driver number before choosing an Officer. An incomplete pickup stays Arranged in the Admin queue. Admins can also fill missing transport details on an existing Assigned pickup. Ready pickups behind it can still be assigned, and saving the missing details retries assignment. After the hosted dev data repair, all 215 assigned pickups had complete transport details. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).
+
+**Vehicle pickup demo data.** Arranged coverage pickups include a synthetic driver name and number before the scheduler assigns an Officer. Eleven existing pickups in the hosted Real Estate demo employee queue received their missing details through the Admin workflow. One previously blocked pickup subsequently reached Completed. The remaining eleven were verified in the hosted employee UI. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details).
+
+**Attendance controls and review.** Staff use green Login and red Logout on Home and Attendance. Both monthly views explain their codes above the dates, including SD for short days. Daily history expands on demand. Management filters keep secondary choices under More filters. The review dialog reads the next permitted action from the API and accepts an empty note. Recommendations still require an independent Admin decision under the session policy.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
+**Client feedback round 3 (slice 7 of 7: public banner video).** Video fills the campaign area and keeps playback controls and accessible destination links. Carousel videos advance at completion. Browser verification covered mobile, desktop, reduced motion, last-slide wrap and inactive-slide events. Web lint, typecheck, 1,188 unit tests and four Chromium journeys passed. Local production packaging remains unverified after a disk-space failure. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
+
+**Client feedback round 3 (slice 6 of 7: Department labels).** Every
+dashboard now says "Department" where it said "Business line" or "Line",
+including filters, table columns, forms, analytics ("Leads by department")
+and attendance, and "Agent commission rates" is "Agent Commission". The
+values stay "Loans" and "Real Estate"; nothing in the API changes.
+Web lint, typecheck and the changed browser assertions passed. Full-suite and
+standalone packaging gaps are recorded in the implementation plan. [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118).
+
 **Client feedback round 3 (slice 5 of 7: attendance web).** The attendance
 grid and roster share one filter bar with a From/To range of up to 31 days
 (the grid opens on this month so far), department, product, role (such as
@@ -8,6 +32,8 @@ grid and roster share one filter bar with a From/To range of up to 31 days
 holiday as "Work on holiday" (WOH), every badge explains itself and a legend
 sits under the grid. Policy durations are entered as hours and minutes, and
 holidays can be viewed by year and set to repeat every year.
+
+**Recurring holiday access verification.** The recurring holiday read policy belongs to both exact platform-scope policy inventories. All 11 tests in the policy module passed on PostgreSQL 18, including seven direct API-role visibility cases. The production policy is unchanged. [Upstream #420](https://github.com/brollysolutions/client1/pull/420) and [mirror #120](https://github.com/vamshisaideep9/client1/pull/120).
 
 **Client feedback round 3 (slice 4 of 7: attendance API).** Attendance
 reviewers can filter the roster and export by department, product, role,
