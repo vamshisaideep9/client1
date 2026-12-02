@@ -352,7 +352,8 @@ async def validate_items(db, run, items):
     for item in items:
         current = available.get(item.source_key)
         saved = Candidate.model_validate(item.snapshot)
-        if current:
+        if current and run.category == "salary":
+            # Bulk earnings carry no payroll adjustments; their amount is the source amount.
             settle(current, saved.incentives, saved.deductions, saved.tds_bps)
         if (
             not current
