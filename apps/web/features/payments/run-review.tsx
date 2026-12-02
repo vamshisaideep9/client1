@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
+import { rebaseRequested } from "@/lib/payroll";
 import { ACCESS_LINES } from "@/lib/sub-admin-access";
 import {
   categories,
@@ -39,13 +40,43 @@ export function RunReview({
   const [busy, setBusy] = React.useState(false);
   const [dirty, setDirty] = React.useState(false);
   const [transferFilter, setTransferFilter] = React.useState("all");
+  const [teamFilter, setTeamFilter] = React.useState("all");
+  const [requestsChanged, setRequestsChanged] = React.useState<string[]>([]);
   const editable = run.mine && run.state === "draft" && prepare;
   React.useEffect(() => {
     let live = true;
     if (editable)
       finance<Candidate[]>("/runs/" + run.id + "/eligible")
         .then((v) => {
-          if (live) setOptions(v);
+          if (!live) return;
+          setOptions(v);
+          // CS-033: fold newly accepted Team Manager requests into saved rows.
+          const current = Object.fromEntries(v.map((option) => [option.key, option]));
+          const changed = detail.items.filter(
+            (item) =>
+              current[item.key] &&
+              JSON.stringify(current[item.key].requested ?? {}) !==
+                JSON.stringify(item.requested ?? {}),
+          );
+          if (changed.length) {
+            select((previous) => {
+              const next = { ...previous };
+              for (const item of changed) {
+                const row = next[item.key];
+                if (!row) continue;
+                next[item.key] = {
+                  ...row,
+                  incentives: rebaseRequested(
+                    row.incentives ?? {},
+                    item.requested ?? {},
+                    current[item.key].requested ?? {},
+                  ),
+                };
+              }
+              return next;
+            });
+            setRequestsChanged(changed.map((item) => item.name));
+          }
         })
         .catch((e) => {
           if (live) setError(message(e));
@@ -109,14 +140,19 @@ export function RunReview({
     counts[status] = (counts[status] ?? 0) + 1;
     return counts;
   }, {});
-  const rows = editable
-    ? options
-    : detail.items.filter(
-        (item) =>
-          run.state !== "approved" ||
-          transferFilter === "all" ||
-          transferState(item) === transferFilter,
-      );
+  const teams = Array.from(
+    new Set((editable ? options : detail.items).map((item) => item.team ?? "")),
+  ).sort();
+  const rows = (
+    editable
+      ? options
+      : detail.items.filter(
+          (item) =>
+            run.state !== "approved" ||
+            transferFilter === "all" ||
+            transferState(item) === transferFilter,
+        )
+  ).filter((item) => teamFilter === "all" || (item.team ?? "") === teamFilter);
   const eligibleRows = options.filter((item) => !item.issue);
   const salary = run.category === "salary";
   const negative = salary
@@ -207,6 +243,29 @@ export function RunReview({
               ),
             )}
           </fieldset>
+        )}
+        {run.category === "salary" && teams.some(Boolean) && (
+          <label className="mb-4 grid max-w-xs gap-1 text-sm">
+            Team
+            <select
+              className={selectClass}
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+            >
+              <option value="all">All teams</option>
+              {teams.map((name) => (
+                <option key={name || "none"} value={name}>
+                  {name || "No team"}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {requestsChanged.length > 0 && (
+          <p role="status" className="mb-3 rounded-md border p-3">
+            Accepted Team Manager requests were added for {requestsChanged.join(", ")}. Save the
+            selection before submitting.
+          </p>
         )}
         {rows.length === 0 && <p>No eligible payments are available in this view.</p>}
         <ul className="divide-y">

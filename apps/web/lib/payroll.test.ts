@@ -67,3 +67,17 @@ describe("payroll totals", () => {
     expect(incentiveKindsFor("sub_admin")).not.toContain("petrol_allowance");
   });
 });
+
+describe("rebaseRequested", () => {
+  it("adds newly accepted requests and keeps manager changes", async () => {
+    const { rebaseRequested } = await import("./payroll");
+    expect(
+      rebaseRequested(
+        { performance_bonus: 45_000, Arrears: 1_000 },
+        { performance_bonus: 40_000 },
+        { performance_bonus: 40_000, allowance: 5_000 },
+      ),
+    ).toEqual({ performance_bonus: 45_000, Arrears: 1_000, allowance: 5_000 });
+    expect(rebaseRequested({ allowance: 5_000 }, { allowance: 5_000 }, {})).toEqual({});
+  });
+});

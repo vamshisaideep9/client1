@@ -70,6 +70,7 @@ from app.api.v1.staff_analytics import router as staff_analytics_router
 from app.api.v1.staff_invites import router as staff_invites_router
 from app.api.v1.sub_admin import router as sub_admin_router
 from app.api.v1.support_tickets import router as support_tickets_router
+from app.api.v1.team_payroll import router as team_payroll_router
 from app.api.v1.telecaller import router as telecaller_router
 from app.api.v1.transactions import router as transactions_router
 from app.api.v1.website_content import public_router as public_website_content_router
@@ -223,6 +224,7 @@ app.include_router(
 app.include_router(reporting_router, prefix="/api/v1/admin/reports", tags=["reports"])
 app.include_router(admin_teams_router, prefix="/api/v1/admin/teams", tags=["teams"])
 app.include_router(manager_router, prefix="/api/v1/manager", tags=["manager"])
+app.include_router(team_payroll_router, prefix="/api/v1/manager/payroll", tags=["manager"])
 app.include_router(product_dashboard_router, prefix="/api/v1/products", tags=["products"])
 app.include_router(commissions_router, prefix="/api/v1/admin/commissions", tags=["commissions"])
 app.include_router(contests_router, prefix="/api/v1/contests", tags=["contests"])

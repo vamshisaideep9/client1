@@ -107,6 +107,7 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "payment_runs": ClassificationMode.OPERATIONAL,
     "payment_run_items": ClassificationMode.DERIVED,
     "payroll_opening_balances": ClassificationMode.DERIVED,
+    "payroll_requests": ClassificationMode.OPERATIONAL,
     "salary_structures": ClassificationMode.OPERATIONAL,
     "payouts": ClassificationMode.OPERATIONAL,
     "personalization_preferences": ClassificationMode.IDENTITY,

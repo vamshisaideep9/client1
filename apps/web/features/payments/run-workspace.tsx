@@ -21,6 +21,7 @@ import {
 } from "./finance-client";
 import { AttendanceMonthPanel } from "./attendance-month";
 import { RunReview } from "./run-review";
+import { TeamRequestsPanel } from "./team-requests";
 import { FinanceSetup } from "./setup";
 import { TransferDemo } from "./transfer-demo";
 
@@ -203,6 +204,9 @@ function Queue({
     <>
       {payroll && prepare && (
         <AttendanceMonthPanel month={month} onChanged={() => setRevision((x) => x + 1)} />
+      )}
+      {payroll && prepare && (
+        <TeamRequestsPanel line={line} month={month} onChanged={() => setRevision((x) => x + 1)} />
       )}
       {prepare && (
         <DashboardPanel

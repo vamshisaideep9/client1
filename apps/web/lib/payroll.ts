@@ -163,3 +163,22 @@ export function amountInWords(paise: number): string {
   const main = `${sign}${indianWords(rupees)} ${unit}`;
   return remainder ? `${main} and ${indianWords(remainder)} Paise only` : `${main} only`;
 }
+
+/**
+ * Re-base a saved row's incentives on newly accepted Team Manager requests while
+ * keeping the Account Manager's own changes: saved − previously requested +
+ * currently requested, per incentive kind (CS-033).
+ */
+export function rebaseRequested(
+  incentives: Record<string, number>,
+  savedRequested: Record<string, number>,
+  currentRequested: Record<string, number>,
+): Record<string, number> {
+  const result: Record<string, number> = { ...incentives };
+  for (const key of new Set([...Object.keys(savedRequested), ...Object.keys(currentRequested)])) {
+    const value = (result[key] ?? 0) - (savedRequested[key] ?? 0) + (currentRequested[key] ?? 0);
+    if (value > 0) result[key] = value;
+    else delete result[key];
+  }
+  return result;
+}

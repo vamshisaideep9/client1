@@ -123,6 +123,9 @@ class Candidate(BaseModel):
     tds_bps: int = 0
     standard_deductions: Components = Field(default_factory=dict)
     standard_tds_bps: int = 0
+    # Accepted Team Manager requests (CS-033) that pre-fill the named incentives.
+    requested: Components = Field(default_factory=dict)
+    team: str = ""
     destination_method: str = ""
     issue: str = ""
     adjustment_reason: str = ""

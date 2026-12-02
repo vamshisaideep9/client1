@@ -24,6 +24,7 @@ from app.services.payroll_calculation import (
     totals,
     working_days,
 )
+from app.services.payroll_requests import accepted_incentives, team_names
 
 
 async def closed_revision(db: AsyncSession, month: date) -> int:
@@ -116,6 +117,8 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
         )
     ):
         losses[row.staff_profile_id][row.day] = row.lop_units
+    requested = await accepted_incentives(db, run.business_line, run.month, staff_ids)
+    teams = await team_names(db, run.business_line, staff_ids)
     awards = defaultdict(dict)
     for reward, _contest in (
         await db.execute(
@@ -163,9 +166,11 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
             actual=current[1] if current else {},
             standard_deductions=standard,
             standard_tds_bps=tds_bps,
+            requested=requested.get(staff.id, {}),
+            team=teams.get(staff.id, ""),
             issue=issue,
         )
-        result.append(settle(candidate, {}, standard, tds_bps))
+        result.append(settle(candidate, candidate.requested, standard, tds_bps))
     return result
 
 
@@ -244,6 +249,7 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
                 # Standing deductions were applied on the original payslip.
                 item.standard_deductions = {}
                 item.standard_tds_bps = 0
+                item.requested = {}
                 settle(item, {}, {}, 0)
                 item.issue = ""
     destinations = {

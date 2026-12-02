@@ -75,6 +75,42 @@ on slice 1; security-sensitive):
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft).
 - Next: slice 3 (Team Manager payroll status and amount requests).
 
+Slice 3 — team payroll requests (branch `feat/team-payroll-requests`,
+stacked on slice 2; security-sensitive):
+
+- `GET /manager/payroll?month=` gives a Team Manager the read-only payroll
+  status of their live team members (run state, inclusion, Gross and Net
+  Salary, transfer state, requests). `POST /manager/payroll/requests` and
+  `/requests/{id}/cancel` create or withdraw a performance bonus, allowance or
+  Officer-only petrol allowance request for last month's or this month's
+  payroll; one open request per member, department, month and kind. Requests
+  need the Team Manager edit grant; reads need view.
+- Account Managers with the payroll grant list requests
+  (`GET /finance/requests`) and accept (optionally changing the amount with
+  a note) or reject with a note (`POST /finance/requests/{id}/decision`).
+  The requester or the member cannot decide; nothing changes once that
+  month's regular payroll is submitted or approved. Every change is audited
+  and notifies the other side.
+- Accepted amounts pre-fill the named incentives in that month's regular
+  payroll (no extra reason needed). A submit is refused when accepted
+  requests changed after the draft was saved; the review merges the new
+  amounts into saved rows while keeping manual changes. Payroll review gains
+  a team filter.
+- Additive migration `f217b6d0c4e9`: `payroll_requests` (RLS enabled; SELECT
+  only for `api_user`: platform Admin, Account Managers with an active
+  payroll grant for the row's department, or the Team Manager reaching the
+  member via `team_manager_reaches`; no write grants), two audit labels.
+  The strict grant predicate replaces `sub_admin_has_line`, whose legacy
+  fallback admits Sub Admins without an access row.
+- Verification: host Ruff/format, route authorization, operational coverage
+  and line classification contracts; web lint, typecheck, unit tests and
+  mocked Chromium journeys for the Team Manager and Account Manager flows.
+  PostgreSQL tests in `test_team_payroll_requests.py` (RBAC, RLS, prefill,
+  stale-submit guard) run in hosted CI.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests).
+- Next: slice 4 (Agent and Client TDS).
+
 **Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
 
 **Pickup assignment readiness.** Immediate and scheduled assignment share the transport check with Admin status transitions. The scheduler filters incomplete pickups before applying the batch limit. A PostgreSQL test reproduced the old assignment and exercised a one-item batch followed by Admin repair. The vehicle API, RLS, state-machine and employee assignment checks passed. The Admin transport form supports repairing incomplete Arranged and Assigned pickups. A browser regression covers both statuses and verifies that saving repairs only the edited details. The next verification is the hosted web build and API and scheduler health. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).
