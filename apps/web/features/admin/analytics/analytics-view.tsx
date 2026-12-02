@@ -66,7 +66,7 @@ function journeyColumns(totalLabel: string): ReportColumn<JourneyRow>[] {
     { key: "bucket_start", header: "Period", sortable: true, render: (r) => formatBucket(r.bucket_start) },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       sortable: true,
       render: (r) => LINE_LABEL[r.business_line] ?? r.business_line,
     },
@@ -85,7 +85,7 @@ const AGENTS_COLUMNS: ReportColumn<AgentsReportRow>[] = [
   { key: "agent_code", header: "Agent", sortable: true, render: (r) => `${r.agent_name} (${r.agent_code})` },
   {
     key: "business_line",
-    header: "Line",
+    header: "Department",
     sortable: true,
     render: (r) => LINE_LABEL[r.business_line] ?? r.business_line,
   },
@@ -164,7 +164,7 @@ function TeamPerformance({ teams }: { teams: TeamPerformanceSummary[] }) {
           Team performance
         </h2>
         <p className="text-xs text-text-secondary">
-          Teams are the established business lines. These totals use the selected Agent group.
+          Teams are the established departments. These totals use the selected Agent group.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -348,7 +348,7 @@ export function AnalyticsView() {
     <DashboardPage>
       <DashboardHeader
         title="Analytics & reports"
-        description="Lead, loan, and deal activity, per-agent performance, and attendance across both business lines."
+        description="Lead, loan, and deal activity, per-agent performance, and attendance across both departments."
       />
 
       <Tabs defaultValue="leads">

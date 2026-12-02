@@ -111,7 +111,7 @@ test("every report tab has charts read from the whole filtered period", async ({
   // Agents: top agents and leads by line, with empty states when nothing matched.
   await page.getByRole("tab", { name: "Agents" }).click();
   await expect(page.getByRole("heading", { name: "Top 10 agents by leads" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Leads by line" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leads by department" })).toBeVisible();
   await expect
     .poll(() =>
       requests.some(

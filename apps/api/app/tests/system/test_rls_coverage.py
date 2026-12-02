@@ -40,6 +40,11 @@ _CURSOR_REASON = (
 )
 
 DENY_ALL_TABLES: dict[str, str] = {
+    "payment_runs": "The finance service checks current department assignments.",
+    "payment_run_items": "Salary and earning snapshots require the scoped finance service.",
+    "payment_destinations": "The finance service masks and independently verifies destinations.",
+    "salary_structures": "Compensation is accessible only through payroll-scoped operations.",
+    "payroll_opening_balances": "Opening YTD figures are private employee compensation.",
     "employee_assignment_cursors": _CURSOR_REASON,
     "lead_assignment_cursors": _CURSOR_REASON,
 }

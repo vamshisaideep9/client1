@@ -1,0 +1,197 @@
+"""Finance API. Live finance grants are validated within the write transaction."""
+
+from collections.abc import AsyncIterator
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import CurrentUser, get_personal_user
+from app.db import session as database
+from app.models.payment_run import PaymentRun
+from app.schemas.pay_documents import PayDocument
+from app.schemas.payment_runs import (
+    BeneficiaryInput,
+    BeneficiaryRead,
+    Candidate,
+    DesignationInput,
+    FinancePerson,
+    PayrollEmployee,
+    RunAction,
+    RunDetail,
+    RunPeriod,
+    RunSelection,
+    RunSummary,
+    SalaryInput,
+)
+from app.schemas.sub_admin_access import AccessLine
+from app.services import payment_runs as runs
+from app.services import payment_setup as setup
+from app.services import payments
+from app.services.finance_access import finance_access
+from app.services.pay_documents import personal_documents
+from app.services.payment_candidates import candidates
+
+router = APIRouter()
+
+
+async def session(response: Response) -> AsyncIterator[AsyncSession]:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        async with database.AsyncSessionLocal() as db, db.begin():
+            yield db
+    except IntegrityError:
+        raise HTTPException(
+            409, "A concurrent change affected this payment. Refresh and review."
+        ) from None
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
+            raise HTTPException(409, "Concurrent update. Refresh and review the run.") from None
+        raise
+    except payments.PayoutError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+DB = Depends(session, scope="function")
+USER = Depends(get_personal_user)
+
+
+@router.get("/me/documents", response_model=list[PayDocument])
+async def documents(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await personal_documents(db, actor)
+
+
+@router.get("/runs", response_model=list[RunSummary])
+async def list_runs(
+    line: AccessLine, payroll: bool = False, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await finance_access(db, actor, line, payroll=payroll)
+    category = (PaymentRun.category == "salary") if payroll else (PaymentRun.category != "salary")
+    rows = await db.scalars(
+        select(PaymentRun)
+        .where(PaymentRun.business_line == line, category)
+        .order_by(PaymentRun.updated_at.desc())
+        .limit(200)
+    )
+    return [await runs.summary(db, r, actor) for r in rows]
+
+
+@router.post("/runs", response_model=RunDetail)
+async def claim_run(data: RunPeriod, actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await runs.claim(db, actor, data)
+
+
+@router.get("/runs/{run_id}", response_model=RunDetail)
+async def read_run(run_id: UUID, actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await runs.detail(db, await runs.locked(db, run_id, actor), actor)
+
+
+@router.get("/runs/{run_id}/eligible", response_model=list[Candidate])
+async def eligibility(run_id: UUID, actor: CurrentUser = USER, db: AsyncSession = DB):
+    run = await runs.locked(db, run_id, actor, prepare=True)
+    runs.require_owner(run, actor)
+    return await candidates(db, run)
+
+
+@router.put("/runs/{run_id}/items", response_model=RunDetail)
+async def edit_run(
+    run_id: UUID, data: RunSelection, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    return await runs.save(db, await runs.locked(db, run_id, actor, prepare=True), actor, data)
+
+
+@router.post("/runs/{run_id}/actions/{action}", response_model=RunDetail)
+async def act(
+    run_id: UUID,
+    action: Literal["submit", "return", "approve", "handoff"],
+    data: RunAction,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    run = await runs.locked(db, run_id, actor, prepare=True, admin_only=action != "submit")
+    return await runs.change(db, run, actor, action, data)
+
+
+@router.post("/runs/{run_id}/retry/{payout_id}", response_model=RunDetail)
+async def retry(
+    run_id: UUID, payout_id: UUID, data: RunAction, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    run = await runs.locked(db, run_id, actor, admin_only=True)
+    return await runs.retry(db, run, actor, payout_id, data.version)
+
+
+@router.get("/managers", response_model=list[FinancePerson])
+async def managers(
+    line: AccessLine, payroll: bool = False, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await finance_access(db, actor, line, admin_only=True)
+    return await setup.managers(db, line, payroll)
+
+
+@router.get("/employees", response_model=list[PayrollEmployee])
+async def employees(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    return [
+        PayrollEmployee(
+            id=staff.id,
+            name=f"{user.first_name} {user.last_name} · {staff.staff_code}",
+            role=str(getattr(staff.role, "value", staff.role)),
+            staff_code=staff.staff_code,
+            designation=staff.designation,
+        )
+        for staff, user in (await db.execute(setup.roster(line))).all()
+    ]
+
+
+@router.put("/employees/{staff_id}/designation", status_code=204)
+async def designation(
+    staff_id: UUID,
+    line: AccessLine,
+    data: DesignationInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    await setup.set_designation(db, actor, line, staff_id, data.designation)
+
+
+@router.post("/salaries", status_code=204)
+async def salary(
+    line: AccessLine, data: SalaryInput, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    await setup.add_salary(db, actor, line, data)
+
+
+@router.get("/beneficiaries", response_model=list[BeneficiaryRead])
+async def beneficiaries(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
+    await finance_access(db, actor, line, prepare=True)
+    return await setup.beneficiaries(db, line)
+
+
+@router.post("/beneficiaries/{user_id}/verify/{version}", status_code=204)
+async def verify(
+    user_id: UUID,
+    version: UUID,
+    line: AccessLine,
+    data: BeneficiaryInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True)
+    await setup.verify_destination(db, actor, line, user_id, version, data)
+
+
+@router.put("/me/destination", status_code=204)
+async def save_destination(
+    line: AccessLine, data: BeneficiaryInput, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await setup.save_destination(db, actor, line, data)
+
+
+@router.get("/me/destination", response_model=list[BeneficiaryRead])
+async def my_destination(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await setup.beneficiaries(db, line, actor.id)

@@ -49,6 +49,7 @@ from app.api.v1.mobile_change import router as mobile_change_router
 from app.api.v1.my_contests import router as my_contests_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.offers import router as offers_router
+from app.api.v1.payment_runs import router as payment_runs_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.personalization import router as personalization_router
 from app.api.v1.pincodes import router as pincodes_router
@@ -180,6 +181,7 @@ app.include_router(notifications_router, prefix="/api/v1/notifications", tags=["
 app.include_router(push_router, prefix="/api/v1/push", tags=["push"])
 app.include_router(transactions_router, prefix="/api/v1/transactions", tags=["transactions"])
 app.include_router(referrals_router, prefix="/api/v1/referrals", tags=["referrals"])
+app.include_router(payment_runs_router, prefix="/api/v1/finance", tags=["finance"])
 app.include_router(payments_router, prefix="/api/v1/payouts", tags=["payouts"])
 app.include_router(telecaller_router, prefix="/api/v1/telecaller", tags=["telecaller"])
 app.include_router(staff_analytics_router, prefix="/api/v1/me", tags=["analytics"])

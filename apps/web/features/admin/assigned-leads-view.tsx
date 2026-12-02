@@ -121,7 +121,7 @@ export function AssignedLeadsView() {
     },
     {
       key: "line",
-      header: "Line",
+      header: "Department",
       render: (lead) => (
         <span className="text-text-secondary">
           {LINE_LABEL[lead.business_line] ?? lead.business_line}
