@@ -13,6 +13,7 @@ from app.models.attendance import (
     AttendanceEmployment,
     AttendanceMonthRevision,
     AttendancePolicy,
+    AttendanceRolloverState,
 )
 from app.models.payment_run import PaymentDestination, SalaryStructure
 from app.models.profile import StaffRole
@@ -100,11 +101,13 @@ async def enroll(
             AttendanceEmployment(
                 staff_profile_id=who.staff_profile_uuid,
                 start_day=first,
-                end_day=None,
+                # Bounded to the month so other suites can close or seed later months.
+                end_day=end,
                 business_line=line,
                 version=1,
             )
         )
+        db.add(AttendanceRolloverState(staff_profile_id=who.staff_profile_uuid, through_day=end))
         day = first
         while day <= end:
             db.add(
