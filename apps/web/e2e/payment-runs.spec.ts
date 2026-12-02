@@ -49,13 +49,13 @@ test("a handed-off run shows the owner and prevents its original preparer from r
               },
             ],
           }
-        : [run],
+        : new URL(route.request().url()).searchParams.get("payroll") === "true"
+          ? []
+          : [run],
     }),
   );
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Bulk payments", exact: true }).click();
-  await page.getByRole("button", { name: "Awaiting approval", exact: true }).click();
-  await page.getByRole("button", { name: "View run" }).first().click();
+  await page.getByRole("button", { name: "Review", exact: true }).click();
   await expect(page.getByText(/Owner: Demo Manager Two/)).toBeVisible();
   await expect(page.getByText(reason)).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve and release/ })).toBeDisabled();
@@ -69,7 +69,14 @@ test("mobile transfer demo supports mixed outcomes and a retry", async ({ page, 
   await page.route("**/api/v1/finance/runs**", (route) => route.fulfill({ json: [] }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Transfer demo", exact: true }).click();
+  await page.getByRole("button", { name: "Prepare salaries" }).click();
+  await expect(page.getByLabel("Completed attendance month")).toBeVisible();
+  await page.getByRole("button", { name: "Back to payments" }).click();
+  await page.getByRole("button", { name: "Prepare other payments" }).click();
+  await expect(page.getByLabel("What are you paying?")).toBeVisible();
+  await page.getByRole("button", { name: "Back to payments" }).click();
+  await page.getByText("Help", { exact: true }).last().click();
+  await page.getByRole("button", { name: "Practice a transfer" }).click();
   await page.getByRole("button", { name: "Submit demo batch" }).click();
   await expect(page.getByText("Independent Admin", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Approve demo release" }).click();

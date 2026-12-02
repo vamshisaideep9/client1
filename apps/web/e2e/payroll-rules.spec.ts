@@ -78,8 +78,8 @@ test("payroll review shows Gross and Net Salary, Officer-only petrol and a negat
     return route.fulfill({ json: [salaryRun] });
   });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Payroll", exact: true }).click();
-  await page.getByRole("button", { name: "View run" }).click();
+  // Upstream #425 lists every run on the payments home; the draft opens from there.
+  await page.getByRole("button", { name: "View details" }).first().click();
 
   const officerRow = page.getByRole("listitem").filter({ hasText: "Demo Officer" });
   const telecallerRow = page.getByRole("listitem").filter({ hasText: "Demo Telecaller" });
