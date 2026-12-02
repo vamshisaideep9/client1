@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, date, datetime
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
@@ -13,8 +14,8 @@ from app.models.payment_run import PaymentRun, PaymentRunItem
 from app.models.profile import StaffRole, SubAdminAccessProfile
 from app.scheduler.main import build_scheduler
 from app.schemas.payment_runs import RunPeriod
+from app.services import attendance_month_close, payroll_drafts
 from app.services import payment_runs as runs
-from app.services import payroll_drafts
 from app.tests.contest_support import headers
 from app.tests.payroll_support import (
     attendance_policy,
@@ -82,6 +83,10 @@ async def test_generation_is_idempotent_and_the_first_claim_takes_ownership():
 
     outcomes = sorted(o for o, _ in await asyncio.gather(draft(), draft()))
     assert outcomes == ["created", "exists"]
+    assert await payroll_drafts.generate(month, note="Rest") == {
+        "loans": "exists",
+        "real_estate": "created",
+    }
     assert await payroll_drafts.generate(month, note="Again") == {
         "loans": "exists",
         "real_estate": "exists",
@@ -152,11 +157,18 @@ def test_scheduler_drafts_the_previous_month_on_the_first_in_india():
 
 
 @pytest.mark.asyncio
-async def test_account_manager_month_close_is_scoped_and_reopen_is_guarded(client):
+async def test_account_manager_month_close_is_scoped_and_reopen_is_guarded(client, monkeypatch):
+    # Readiness (pending requests, open shifts, rollover) is covered by the month-close
+    # suite; other suites' backdated staff must not block this authorization test.
+    async def ready(*_args):
+        return None
+
+    monkeypatch.setattr(attendance_month_close, "_check_ready", ready)
     loans_only, admin = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     both = await actor(StaffRole.SUB_ADMIN)
     await grant_both_lines(both)
-    month = unique_month(month=3)
+    # Attendance months start in 2000; this stays before every other suite's policy.
+    month = unique_month(base=2000, span=1, month=2 + uuid4().int % 11)
     policy = await attendance_policy(month)
     for role, line in ((StaffRole.EMPLOYEE, "loans"), (StaffRole.TELECALLER, "real_estate")):
         await enroll(

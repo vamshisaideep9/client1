@@ -73,7 +73,10 @@ on slice 1; security-sensitive):
   draft exists.
 - Verification: host Ruff/format, scheduler unit test, web lint, typecheck
   and five mocked Chromium journeys (including the existing Admin month
-  close). PostgreSQL tests in `test_payroll_autodraft.py` run in hosted CI.
+  close). PostgreSQL tests in `test_payroll_autodraft.py` run in hosted CI;
+  run 46836659538 (3,081 passed) exposed two test-setup defects, fixed here:
+  the second department's draft expectation and attendance months, which
+  start in 2000.
 - Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft)
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft).
 - Next: slice 3 (Team Manager payroll status and amount requests).
