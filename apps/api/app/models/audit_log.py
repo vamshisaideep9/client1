@@ -199,6 +199,10 @@ class AuditAction(enum.StrEnum):
     # CS-031 payslip designation (migration f215d9e3a6b1), written by
     # services/payment_setup.py: the previous and new job title only.
     STAFF_DESIGNATION_UPDATED = "staff_designation_updated"
+    # CS-033 Team Manager payroll requests (migration f217b6d0c4e9), written by
+    # services/payroll_requests.py: request id, member profile id, kind, paise, status.
+    PAYROLL_REQUEST_CREATED = "payroll_request_created"
+    PAYROLL_REQUEST_DECIDED = "payroll_request_decided"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

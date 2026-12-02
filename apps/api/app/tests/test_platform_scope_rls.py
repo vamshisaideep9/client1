@@ -30,6 +30,9 @@ from app.models.attendance import AttendanceRecurringHoliday
 # Only a platform Admin uses the platform bypass. Sub Admins need an active,
 # line-matching Account Manager payroll grant. Recipients can see their own ledger.
 _PAYROLL_READ_POLICIES = {("payouts", "payroll_read"), ("transactions", "payroll_read")}
+# f217b6d0c4e9 (CS-033): Admin, payroll-granted Account Managers on the row's
+# department, or the Team Manager reaching the member may read payroll requests.
+_PAYROLL_READ_POLICIES |= {("payroll_requests", "payroll_requests_read")}
 
 _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
     *_PAYROLL_READ_POLICIES,

@@ -397,6 +397,11 @@ async def validate_items(db, run, items):
     for item in items:
         current = available.get(item.source_key)
         saved = Candidate.model_validate(item.snapshot)
+        if current and current.requested != saved.requested:
+            raise conflict(
+                f"An accepted Team Manager request changed {current.name}'s payslip. "
+                "Open the draft and save it again."
+            )
         if current and run.category == "salary":
             # Bulk earnings carry no payroll adjustments; their amount is the source amount.
             settle(current, saved.incentives, saved.deductions, saved.tds_bps)

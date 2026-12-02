@@ -1,10 +1,11 @@
 """Finance API. Live finance grants are validated within the write transaction."""
 
 from collections.abc import AsyncIterator
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,10 +28,11 @@ from app.schemas.payment_runs import (
     RunSummary,
     SalaryInput,
 )
+from app.schemas.payroll_requests import PayrollRequestDecision, PayrollRequestRead, RequestStatus
 from app.schemas.sub_admin_access import AccessLine
 from app.services import payment_runs as runs
 from app.services import payment_setup as setup
-from app.services import payments
+from app.services import payments, payroll_requests
 from app.services.finance_access import finance_access
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
@@ -121,6 +123,30 @@ async def retry(
 ):
     run = await runs.locked(db, run_id, actor, admin_only=True)
     return await runs.retry(db, run, actor, payout_id, data.version)
+
+
+@router.get("/requests", response_model=list[PayrollRequestRead])
+async def payroll_requests_inbox(
+    line: AccessLine,
+    month: date,
+    status: RequestStatus | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    """Team Manager amount requests for one department and pay month (CS-033)."""
+    await finance_access(db, actor, line, payroll=True)
+    return await payroll_requests.inbox(db, actor, line, month, status)
+
+
+@router.post("/requests/{request_id}/decision", response_model=PayrollRequestRead)
+async def decide_payroll_request(
+    request_id: UUID,
+    data: PayrollRequestDecision,
+    tasks: BackgroundTasks,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    return await payroll_requests.decide(db, actor, request_id, data, tasks)
 
 
 @router.get("/managers", response_model=list[FinancePerson])

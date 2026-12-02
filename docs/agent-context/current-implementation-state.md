@@ -1190,6 +1190,25 @@ the #424 Admin-only attendance close and manual claim.
 
 Evidence is listed in `feature-status.md` under "Automatic payroll drafts".
 
+### CS-033 — Team Manager payroll status and amount requests
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 3):** Narrowly
+amends CS-019, which kept payouts away from Team Managers.
+
+- A Team Manager may read, for their own live team members only, the month's
+  payroll state, inclusion, Gross and Net Salary and transfer state. They
+  cannot change payroll.
+- They may request a performance bonus, allowance or (Officers only) petrol
+  allowance for last month's or this month's payroll. An Account Manager with
+  the payroll grant for that department accepts (optionally changing the
+  amount with a note) or rejects it; the requester cannot decide it. Accepted
+  amounts pre-fill the member's named incentives in that month's regular
+  payroll, still subject to independent Admin approval. Requests are closed
+  once that payroll is submitted.
+- Relationship Managers keep no payment powers.
+
+Evidence is listed in `feature-status.md` under "Team payroll requests".
+
 ## 3. Previously open items settled by current behavior
 
 The following entries may still be labelled “open,” “assumed,” or “pending” in
