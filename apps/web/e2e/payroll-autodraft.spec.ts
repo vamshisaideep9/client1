@@ -68,15 +68,17 @@ test("closing attendance prepares a payroll draft that a manager claims", async 
   });
 
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Payroll", exact: true }).click();
+  await page.getByRole("button", { name: "Prepare salaries" }).click();
   const month = page.getByRole("region", { name: /Attendance for/ });
   await expect(month.getByText("Open", { exact: true })).toBeVisible();
   await month.getByLabel("Note").fill("Checked every department");
   await month.getByRole("button", { name: "Close attendance month" }).click();
   await expect(month.getByRole("status")).toContainText("Payroll drafts are prepared");
   await expect(month.getByText("Closed (revision 1)")).toBeVisible();
-  await expect(page.getByText(/Generated draft awaiting a manager/)).toBeVisible();
-  await page.getByRole("button", { name: "Claim draft" }).click();
+  // Upstream #425: generated drafts are listed on the payments home.
+  await page.getByRole("button", { name: "Back to payments" }).click();
+  await expect(page.getByText(/Generated draft awaiting a manager/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Claim draft" }).first().click();
   await expect(page.getByText(/Owner: Demo Admin/)).toBeVisible();
   await expect(page.getByText(/System · Generated/)).toBeVisible();
 });

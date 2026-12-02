@@ -150,7 +150,7 @@ test("an Account Manager accepts a request with a changed amount", async ({ page
     return route.fulfill({ json: [] });
   });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Payroll", exact: true }).click();
+  await page.getByRole("button", { name: "Prepare salaries" }).click();
   const inbox = page.getByRole("region", { name: "Team Manager requests" });
   await expect(inbox.getByText(/Performance Bonus · ₹5,000/)).toBeVisible();
   await inbox.getByLabel("Amount (₹)").fill("4000");
