@@ -238,7 +238,7 @@ class AttendanceAdjustmentInput(AttendanceInput):
 
 class AttendanceDecisionInput(AttendanceInput):
     status: Literal["approved", "rejected", "cancelled"]
-    note: Reason
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
     expected_decisions: Annotated[int, Field(ge=0)]
     stage: Literal["recommendation", "decision"] = "decision"
 
@@ -272,6 +272,13 @@ class AttendanceRequestRead(BaseModel):
     adjustment_type: AttendanceAdjustment | None = None
     leave_session: LeaveSession | None = None
     certificate_required: bool = False
+
+
+class AttendanceReviewRead(BaseModel):
+    request: AttendanceRequestRead
+    action: Literal[
+        "recommendation", "decision", "awaiting_recommendation", "awaiting_admin", "read_only"
+    ]
 
 
 class AttendanceBalance(BaseModel):

@@ -1,6 +1,136 @@
 # Living implementation plan
 
-**In progress — Client feedback round 3: Agent leads, Relationship Managers,
+**In progress — Payroll gap-fill on top of #424 (CS-031)** (2026-12-02;
+user-approved plan; four stacked slices, each PR against `main` on both
+repositories; recommended `tier-deep`, Opus extra-high, for money flow, RLS
+and migrations). Order: `feat/payroll-rules` → `feat/payroll-autodraft` →
+`feat/team-payroll-requests` → `feat/agent-client-tds`.
+
+Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):
+
+- Sub Admins enrolled in attendance join the department payroll roster with
+  Officers and Telecallers; they can save a payment destination for that
+  department. Admins stay off payroll and #424 self-protection is unchanged.
+- `payroll_calculation.calculate_month` divides by working days (calendar
+  days minus Sundays). Unpaid quarter-days and working days outside the
+  employment window reduce pay; a full month without loss of pay equals the
+  structure exactly.
+- Named incentives `performance_bonus`, `allowance` and `petrol_allowance`
+  (Officers only); free labels stay for one-off items but may not imitate a
+  named field. Standing PF, Gratuity, PT (paise) and TDS (basis points) are
+  stored on the salary structure, pre-filled in each run and editable with a
+  reason. TDS is calculated on Gross Salary; a negative Net Salary blocks
+  save and submit.
+- Payslip print view in the standard Indian layout, with an amount-in-words
+  helper and staff designation (`PUT /finance/employees/{id}/designation`).
+  The IFSC is frozen into the item at approval from the already-decrypted
+  destination; the account number stays masked.
+- Additive migration `f215d9e3a6b1`: four `salary_structures` columns,
+  `staff_profiles.designation`, audit label `staff_designation_updated`. No
+  table, grant or policy change.
+- Rollout: apply the migration before the API. A salary run submitted before
+  the deploy fails its approval check against the new arithmetic; return it to
+  draft and save again.
+- Verification: host Ruff/format and 23 pure calculation tests; web lint,
+  typecheck, unit tests and four mocked Chromium journeys. PostgreSQL tests
+  (`test_payroll_rules.py`, `test_payroll_release.py`,
+  `test_seed_payment_scenarios.py`, `test_rls_coverage.py`) run in the mirror
+  PR's hosted CI because the local Docker engine was unresponsive. Synthetic
+  payroll employment is bounded to its month so the training seed and
+  month-close suites never see it. Hosted CI run 46834919708 (3,079 passed)
+  caught one regression, fixed here: submit and approval recalculated bulk
+  (non-salary) earnings as payroll and refused them; only salary items are
+  re-settled now.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-rules)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
+- Next: slice 2 (Account Manager attendance close and automatic drafts).
+
+Slice 2 — automatic payroll drafts (branch `feat/payroll-autodraft`, stacked
+on slice 1; security-sensitive):
+
+- The attendance month close is month-wide (one revision per month, no
+  department column), so an Account Manager may read, close or reopen it only
+  when their live payroll grant covers every department with employment or
+  attendance in that month. Their month view shows only their departments'
+  totals. An Account Manager's reopen is refused once a regular salary run for
+  the month is submitted or approved; the Admin path is unchanged because
+  corrections after release use supplemental payroll.
+- `services/payroll_drafts.py` creates each department's regular draft for a
+  closed month under the claim lock (`finance:{line}:salary:{month}`),
+  pre-filled with every payslip that has no issue, a non-negative net and a
+  verified destination. It is idempotent with `uq_regular_payroll`. The draft
+  is unowned until the first claim; the claimant's own item is removed because
+  a preparer's pay needs another preparer. History records "Generated" by
+  System.
+- Triggers: closing attendance (after the close commits, as a background
+  task), and the `payroll_autodraft` cron at 06:00 IST on the 1st for the
+  previous month, which also reminds Account Managers and Admins while
+  attendance is open. Notifications use the new `payroll_updated` type.
+- Web: an attendance month panel and "Claim draft" in Payments → Prepare salaries.
+- Additive migration `f216a4c8e2d7`: `payment_runs.owner_id` nullable with
+  `ck_payment_runs_owned_unless_draft`, notification type `payroll_updated`.
+  Tables stay deny-all for `api_user`. Rollback refuses while an unowned
+  draft exists.
+- Verification: host Ruff/format, scheduler unit test, web lint, typecheck
+  and five mocked Chromium journeys (including the existing Admin month
+  close). PostgreSQL tests in `test_payroll_autodraft.py` run in hosted CI;
+  run 46836659538 (3,081 passed) exposed two test-setup defects, fixed here:
+  the second department's draft expectation and attendance months, which
+  start in 2000.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft).
+- Next: slice 3 (Team Manager payroll status and amount requests).
+
+Slice 3 — team payroll requests (branch `feat/team-payroll-requests`,
+stacked on slice 2; security-sensitive):
+
+- `GET /manager/payroll?month=` gives a Team Manager the read-only payroll
+  status of their live team members (run state, inclusion, Gross and Net
+  Salary, transfer state, requests). `POST /manager/payroll/requests` and
+  `/requests/{id}/cancel` create or withdraw a performance bonus, allowance or
+  Officer-only petrol allowance request for last month's or this month's
+  payroll; one open request per member, department, month and kind. Requests
+  need the Team Manager edit grant; reads need view.
+- Account Managers with the payroll grant list requests
+  (`GET /finance/requests`) and accept (optionally changing the amount with
+  a note) or reject with a note (`POST /finance/requests/{id}/decision`).
+  The requester or the member cannot decide; nothing changes once that
+  month's regular payroll is submitted or approved. Every change is audited
+  and notifies the other side.
+- Accepted amounts pre-fill the named incentives in that month's regular
+  payroll (no extra reason needed). A submit is refused when accepted
+  requests changed after the draft was saved; the review merges the new
+  amounts into saved rows while keeping manual changes. Payroll review gains
+  a team filter.
+- Additive migration `f217b6d0c4e9`: `payroll_requests` (RLS enabled; SELECT
+  only for `api_user`: platform Admin, Account Managers with an active
+  payroll grant for the row's department, or the Team Manager reaching the
+  member via `team_manager_reaches`; no write grants), two audit labels.
+  The strict grant predicate replaces `sub_admin_has_line`, whose legacy
+  fallback admits Sub Admins without an access row.
+- Verification: host Ruff/format, route authorization, operational coverage
+  and line classification contracts; web lint, typecheck, unit tests and
+  mocked Chromium journeys for the Team Manager and Account Manager flows.
+  PostgreSQL tests in `test_team_payroll_requests.py` (RBAC, RLS, prefill,
+  stale-submit guard) run in hosted CI.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests).
+- Next: slice 4 (Agent and Client TDS).
+
+**Payments workspace.** The department home groups submissions for review and recent payments. Salary and other payment preparation, settings and practice each open separately. Local Chromium verified the independent review and mobile preparation flows. Next step is hosted verification of the two preparation paths and independent release control. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments).
+
+**Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
+
+**Pickup assignment readiness.** Immediate and scheduled assignment share the transport check with Admin status transitions. The scheduler filters incomplete pickups before applying the batch limit. A PostgreSQL test reproduced the old assignment and exercised a one-item batch followed by Admin repair. The vehicle API, RLS, state-machine and employee assignment checks passed. The Admin transport form supports repairing incomplete Arranged and Assigned pickups. A browser regression covers both statuses and verifies that saving repairs only the edited details. The next verification is the hosted web build and API and scheduler health. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).
+
+**Vehicle pickup demo data.** Base the synthetic driver details on transport status, including arranged pickups waiting for an Officer. The seed integration test reads an unassigned arranged pickup and checks both driver fields. Hosted dev showed a successful completion after the targeted data repair. The next fresh demo seed uses the same fixture rule. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details).
+
+**Attendance controls, calendar and review.** Updated staff punch controls, monthly legends and history, management filters and request review stages. The scoped review read uses the same RLS context as the inbox and checks current reviewer eligibility. Generated API and web contracts include the review action and optional note. Next step after review is hosted dev verification with staff, Team Manager and Admin accounts.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
+
+**Implemented, final slice in review — Client feedback round 3: Agent leads, Relationship Managers,
 Department naming, attendance and banner video** (2026-11-26; user-approved
 plan; seven stacked slices, each PR against `main` on both repositories)
 
@@ -123,6 +253,8 @@ slice 3):
 - The "SD" and "WOH" codes are display codes computed by the web (slice 5);
   the API keeps the raw `early_exit` and `holiday_work` fields.
 
+- Recurring holiday verification: the two exact RLS inventories now include the read policy. Both original assertions failed on a freshly migrated PostgreSQL 18 database before the correction. All 11 policy tests passed afterwards, including seven role/scope cases. No grants or migrations changed. Next: verify the correction in both repositories and refresh the Department and banner mirror PRs. [Upstream #420](https://github.com/brollysolutions/client1/pull/420) and [mirror #120](https://github.com/vamshisaideep9/client1/pull/120).
+
 Slice 5 — attendance web (branch `feat/round3-5-attendance-web`, stacked on
 slice 4):
 
@@ -143,6 +275,35 @@ slice 4):
 - Policy: shift, half-day and full-day thresholds are hours and minutes with
   a "9h 0m" readout; grace stays in minutes. Holidays have a Month/Year view,
   a "Repeat every year" option, "Yearly" markers and "Stop repeating".
+- PRs: slice 3 [upstream #415](https://github.com/brollysolutions/client1/pull/415)
+  · [mirror #115](https://github.com/vamshisaideep9/client1/pull/115); slice 4
+  [upstream #416](https://github.com/brollysolutions/client1/pull/416) ·
+  [mirror #116](https://github.com/vamshisaideep9/client1/pull/116); slice 5
+  [upstream #417](https://github.com/brollysolutions/client1/pull/417) ·
+  [mirror #117](https://github.com/vamshisaideep9/client1/pull/117).
+
+Slice 6 — "Department" labels (branch `feat/round3-6-department-labels`,
+stacked on slice 5; web copy only):
+
+- Every dashboard label, column, filter, placeholder, validation message
+  and description that said "Business line", "Line", "Line scope",
+  "Line-scoped roles", "Both lines" or "business line(s)" now says
+  "Department" (for example "Leads by department", "Both departments",
+  "Department-scoped roles"); the filter bar's default label is
+  "Department". "Agent commission rates" is "Agent Commission" (navigation
+  and page title). Values stay "Loans" and "Real Estate" (attendance and
+  analytics now spell "Real Estate" the same way). The API enum
+  `business_line`, code identifiers and comments are unchanged; the public
+  site, cookie notice and agent application are out of scope.
+- Verification: web lint and typecheck passed. One full Vitest run passed all 1,187 tests; subsequent runs hit five-second timeouts in the source scan and workbook export. Chromium passed the analytics and attendance month-close journeys. The Windows build generated 124 pages before standalone symlink creation failed with EPERM.
+- All changed browser assertions passed. The broader mobile run stopped at the missing Relationship Manager fixture after 76 passes. The full browser run stopped at a navigation timeout on the loan configuration page after four passes (557 unrun).
+- [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118). Next: review the final banner video slice.
+
+Slice 7 — public banner video (branch `feat/round3-7-banner-video`, from upstream Department merge `026cde74`):
+
+- Public carousel videos fill the slide; sponsored videos fill their card. Campaign copy and badges are hidden for video. An icon retains the accessible campaign destination. Uploaded videos advance on natural completion. A clicked YouTube player can advance only its own selected slide.
+- The image timer, manual navigation, reduced-motion and Save-Data behavior are retained. The single sponsor card has no next slide. No CSP, upload limit, dashboard placement or API changes.
+- Web lint and typecheck passed; 1,188 unit tests and all four opt-in Chromium journeys passed, including a seven-second MP4 at 390 and 1,440 px. The YouTube embed was simulated. The Windows production build exhausted local disk space; review the Linux CI result before merging. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
 
 **Merged upstream 2026-11-26 — Product specialists for Telecallers and
 Officers, with dashboards** (#409–#412, mirror #109–#112; `main` a3e09ce1)

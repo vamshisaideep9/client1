@@ -10,6 +10,7 @@ export type AttendanceLeave = Schema["AttendanceLeaveInput"];
 export type AttendanceCorrection = Schema["AttendanceCorrectionInput"];
 export type AttendanceAdjustment = Schema["AttendanceAdjustmentInput"];
 export type AttendanceDecision = Schema["AttendanceDecisionInput"];
+export type AttendanceReview = Schema["AttendanceReviewRead"];
 export type AttendanceRoster = Schema["AttendanceRosterRead"];
 export type AttendanceInbox = Schema["AttendanceInboxRead"];
 export type AttendancePolicy = Schema["AttendancePolicyInput"];
@@ -26,6 +27,10 @@ export function getAttendanceRoster(params: URLSearchParams) {
 
 export function getAttendanceInbox(params: URLSearchParams) {
   return apiRequest<AttendanceInbox>(`${ATTENDANCE_API}/requests?${params}`);
+}
+
+export function getAttendanceReview(id: string) {
+  return apiRequest<AttendanceReview>(`${ATTENDANCE_API}/requests/${encodeURIComponent(id)}/review`);
 }
 
 export function decideAttendanceRequest(id: string, body: AttendanceDecision) {

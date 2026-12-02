@@ -7205,8 +7205,8 @@
             "type": "integer"
           },
           "note": {
+            "default": "",
             "maxLength": 500,
-            "minLength": 3,
             "title": "Note",
             "type": "string"
           },
@@ -7231,7 +7231,6 @@
         },
         "required": [
           "status",
-          "note",
           "expected_decisions"
         ],
         "title": "AttendanceDecisionInput",
@@ -8214,6 +8213,30 @@
         "title": "AttendanceRequestRead",
         "type": "object"
       },
+      "AttendanceReviewRead": {
+        "properties": {
+          "action": {
+            "enum": [
+              "recommendation",
+              "decision",
+              "awaiting_recommendation",
+              "awaiting_admin",
+              "read_only"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AttendanceRequestRead"
+          }
+        },
+        "required": [
+          "request",
+          "action"
+        ],
+        "title": "AttendanceReviewRead",
+        "type": "object"
+      },
       "AttendanceRosterMember": {
         "properties": {
           "department": {
@@ -8599,7 +8622,10 @@
           "commission_rate_set",
           "commission_rate_approved",
           "commission_rate_rejected",
-          "commission_rate_withdrawn"
+          "commission_rate_withdrawn",
+          "staff_designation_updated",
+          "payroll_request_created",
+          "payroll_request_decided"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -10152,6 +10178,61 @@
         "title": "BannerUpdate",
         "type": "object"
       },
+      "BeneficiaryInput": {
+        "properties": {
+          "destination": {
+            "$ref": "#/components/schemas/PayoutDestinationInput"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PayoutDestination"
+          }
+        },
+        "required": [
+          "method",
+          "destination"
+        ],
+        "title": "BeneficiaryInput",
+        "type": "object"
+      },
+      "BeneficiaryRead": {
+        "properties": {
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PayoutDestination"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "hint",
+          "method",
+          "verified"
+        ],
+        "title": "BeneficiaryRead",
+        "type": "object"
+      },
       "Body_attach_certificate_api_v1_attendance_requests__request_id__certificate_post": {
         "properties": {
           "file": {
@@ -10906,6 +10987,284 @@
           "expires_in_seconds"
         ],
         "title": "CancelledChequeRead",
+        "type": "object"
+      },
+      "Candidate": {
+        "properties": {
+          "actual": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Actual",
+            "type": "object"
+          },
+          "adjustment_reason": {
+            "default": "",
+            "title": "Adjustment Reason",
+            "type": "string"
+          },
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "calendar_days": {
+            "default": 0,
+            "title": "Calendar Days",
+            "type": "integer"
+          },
+          "corrects_payslip": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrects Payslip"
+          },
+          "deductions": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Deductions",
+            "type": "object"
+          },
+          "designation": {
+            "default": "",
+            "title": "Designation",
+            "type": "string"
+          },
+          "destination": {
+            "default": "",
+            "title": "Destination",
+            "type": "string"
+          },
+          "destination_method": {
+            "default": "",
+            "title": "Destination Method",
+            "type": "string"
+          },
+          "destination_version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Version"
+          },
+          "earned_awards": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Earned Awards",
+            "type": "object"
+          },
+          "employment_days": {
+            "default": 0,
+            "title": "Employment Days",
+            "type": "integer"
+          },
+          "fixed": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Fixed",
+            "type": "object"
+          },
+          "gross_paise": {
+            "default": 0,
+            "title": "Gross Paise",
+            "type": "integer"
+          },
+          "incentives": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Incentives",
+            "type": "object"
+          },
+          "issue": {
+            "default": "",
+            "title": "Issue",
+            "type": "string"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "loss_units": {
+            "default": 0,
+            "title": "Loss Units",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payable_days": {
+            "default": 0,
+            "title": "Payable Days",
+            "type": "integer"
+          },
+          "payout_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Id"
+          },
+          "recipient_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Id"
+          },
+          "requested": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Requested",
+            "type": "object"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "simulate_events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Simulate Events",
+            "type": "array"
+          },
+          "staff_code": {
+            "default": "",
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "standard_deductions": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Standard Deductions",
+            "type": "object"
+          },
+          "standard_tds_bps": {
+            "default": 0,
+            "title": "Standard Tds Bps",
+            "type": "integer"
+          },
+          "tds_bps": {
+            "default": 0,
+            "title": "Tds Bps",
+            "type": "integer"
+          },
+          "team": {
+            "default": "",
+            "title": "Team",
+            "type": "string"
+          },
+          "transfer_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Status"
+          },
+          "working_days": {
+            "default": 0,
+            "title": "Working Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "recipient_id",
+          "name",
+          "amount_paise"
+        ],
+        "title": "Candidate",
         "type": "object"
       },
       "ChangePasswordRequest": {
@@ -14087,6 +14446,25 @@
         "title": "DealsReportRow",
         "type": "object"
       },
+      "DesignationInput": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          }
+        },
+        "title": "DesignationInput",
+        "type": "object"
+      },
       "DocumentSubjectListResponse": {
         "properties": {
           "subjects": {
@@ -15440,6 +15818,25 @@
         ],
         "title": "FeeOutcome",
         "type": "string"
+      },
+      "FinancePerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FinancePerson",
+        "type": "object"
       },
       "FinancialServiceEnquiryCreate": {
         "properties": {
@@ -19952,6 +20349,7 @@
           "contest_updated",
           "attendance_request_updated",
           "contest_won",
+          "payroll_updated",
           "commission_rate_submitted",
           "commission_rate_reviewed"
         ],
@@ -20715,6 +21113,295 @@
         "title": "OfferUpdate",
         "type": "object"
       },
+      "PayDocument": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "bank": {
+            "default": "",
+            "title": "Bank",
+            "type": "string"
+          },
+          "bank_account": {
+            "default": "",
+            "title": "Bank Account",
+            "type": "string"
+          },
+          "calendar_days": {
+            "default": 0,
+            "title": "Calendar Days",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "date_joined": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Joined"
+          },
+          "deduction_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "title": "Deduction Lines",
+            "type": "array"
+          },
+          "deductions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Deductions",
+            "type": "object"
+          },
+          "deductions_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deductions Paise"
+          },
+          "demo": {
+            "default": false,
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "designation": {
+            "default": "",
+            "title": "Designation",
+            "type": "string"
+          },
+          "destination": {
+            "default": "",
+            "title": "Destination",
+            "type": "string"
+          },
+          "earning_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "title": "Earning Lines",
+            "type": "array"
+          },
+          "earnings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Earnings",
+            "type": "object"
+          },
+          "employee_code": {
+            "default": "",
+            "title": "Employee Code",
+            "type": "string"
+          },
+          "employment_days": {
+            "default": 0,
+            "title": "Employment Days",
+            "type": "integer"
+          },
+          "gross_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Paise"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ifsc": {
+            "default": "",
+            "title": "Ifsc",
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "title": "Issued At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "loss_units": {
+            "default": 0,
+            "title": "Loss Units",
+            "type": "integer"
+          },
+          "method": {
+            "default": "",
+            "title": "Method",
+            "type": "string"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
+          "payable_days": {
+            "default": 0,
+            "title": "Payable Days",
+            "type": "integer"
+          },
+          "payment_mode": {
+            "default": "",
+            "title": "Payment Mode",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "related_payslip": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Payslip"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tds_bps": {
+            "default": 0,
+            "title": "Tds Bps",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "working_days": {
+            "default": 0,
+            "title": "Working Days",
+            "type": "integer"
+          },
+          "ytd_deductions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ytd Deductions"
+          },
+          "ytd_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ytd Earnings"
+          },
+          "ytd_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ytd From"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "recipient",
+          "department",
+          "category",
+          "amount_paise",
+          "status",
+          "issued_at",
+          "reference"
+        ],
+        "title": "PayDocument",
+        "type": "object"
+      },
+      "PayLine": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "paid"
+        ],
+        "title": "PayLine",
+        "type": "object"
+      },
       "PayoutCreate": {
         "properties": {
           "amount_paise": {
@@ -21295,6 +21982,7 @@
       },
       "PayoutType": {
         "enum": [
+          "salary",
           "cashback",
           "referral_bonus",
           "commission",
@@ -21302,6 +21990,272 @@
         ],
         "title": "PayoutType",
         "type": "string"
+      },
+      "PayrollEmployee": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "staff_code"
+        ],
+        "title": "PayrollEmployee",
+        "type": "object"
+      },
+      "PayrollRequestDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise"
+          },
+          "decision": {
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "PayrollRequestDecision",
+        "type": "object"
+      },
+      "PayrollRequestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 10000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "performance_bonus",
+              "allowance",
+              "petrol_allowance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "staff_profile_id": {
+            "format": "uuid",
+            "title": "Staff Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_profile_id",
+          "business_line",
+          "month",
+          "kind",
+          "amount_paise",
+          "note"
+        ],
+        "title": "PayrollRequestInput",
+        "type": "object"
+      },
+      "PayrollRequestRead": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "approved_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Paise"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "default": "",
+            "title": "Decided By Name",
+            "type": "string"
+          },
+          "decision_note": {
+            "default": "",
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "performance_bonus",
+              "allowance",
+              "petrol_allowance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "member_name": {
+            "title": "Member Name",
+            "type": "string"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_profile_id": {
+            "format": "uuid",
+            "title": "Staff Profile Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_name": {
+            "default": "",
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "staff_profile_id",
+          "member_name",
+          "staff_code",
+          "role",
+          "business_line",
+          "month",
+          "kind",
+          "amount_paise",
+          "note",
+          "requested_by_name",
+          "status",
+          "created_at"
+        ],
+        "title": "PayrollRequestRead",
+        "type": "object"
       },
       "PendingApprovalItem": {
         "description": "An own-authored banner or property listing still awaiting Admin review.",
@@ -26510,6 +27464,369 @@
         "title": "RoleProfileRead",
         "type": "object"
       },
+      "RunAction": {
+        "properties": {
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RunAction",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "approval_blocked_reason": {
+            "default": "",
+            "title": "Approval Blocked Reason",
+            "type": "string"
+          },
+          "demo": {
+            "default": false,
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RunEvent"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunSummary"
+          }
+        },
+        "required": [
+          "run",
+          "items",
+          "history"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunEvent": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "actor_name": {
+            "default": "",
+            "title": "Actor Name",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "actor",
+          "at"
+        ],
+        "title": "RunEvent",
+        "type": "object"
+      },
+      "RunPeriod": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "salary",
+              "commission",
+              "cashback",
+              "referral_bonus",
+              "contest_reward"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "supplemental": {
+            "default": false,
+            "title": "Supplemental",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month",
+          "business_line",
+          "category"
+        ],
+        "title": "RunPeriod",
+        "type": "object"
+      },
+      "RunSelection": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Selection"
+            },
+            "maxItems": 200,
+            "title": "Rows",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "rows"
+        ],
+        "title": "RunSelection",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "salary",
+              "commission",
+              "cashback",
+              "referral_bonus",
+              "contest_reward"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "generated": {
+            "default": false,
+            "title": "Generated",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "title": "Owner Name",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "supplemental": {
+            "default": false,
+            "title": "Supplemental",
+            "type": "boolean"
+          },
+          "total_paise": {
+            "title": "Total Paise",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "business_line",
+          "category",
+          "id",
+          "owner_id",
+          "owner_name",
+          "mine",
+          "state",
+          "version",
+          "updated_at",
+          "count",
+          "total_paise"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "SalaryInput": {
+        "properties": {
+          "components": {
+            "additionalProperties": {
+              "maximum": 10000000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 35,
+            "minProperties": 1,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Components",
+            "type": "object"
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "gratuity_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Gratuity Paise",
+            "type": "integer"
+          },
+          "opening_deductions": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Deductions"
+          },
+          "opening_earnings": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Earnings"
+          },
+          "professional_tax_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Professional Tax Paise",
+            "type": "integer"
+          },
+          "provident_fund_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Provident Fund Paise",
+            "type": "integer"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "tds_bps": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Tds Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_id",
+          "effective_from",
+          "components"
+        ],
+        "title": "SalaryInput",
+        "type": "object"
+      },
       "SaleType": {
         "description": "New-vs-resale, meaningful only for a sale listing.\n\nOptional on the detail models because a rent/lease listing has no sale type.\nIt is not freely optional though: ``SubmissionFacts`` requires it when\n``listing_intent`` is ``sale`` and rejects it when the intent is ``rent``,\nso a sale listing can still never omit it.",
         "enum": [
@@ -26604,6 +27921,80 @@
           "created_at"
         ],
         "title": "ScopedCommission",
+        "type": "object"
+      },
+      "Selection": {
+        "properties": {
+          "deductions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 10000000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxProperties": 35,
+                "propertyNames": {
+                  "maxLength": 60,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deductions"
+          },
+          "incentives": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 10000000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxProperties": 35,
+                "propertyNames": {
+                  "maxLength": 60,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incentives"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Reason",
+            "type": "string"
+          },
+          "tds_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tds Bps"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "Selection",
         "type": "object"
       },
       "SetPasswordRequest": {
@@ -27819,7 +29210,8 @@
                 "edit",
                 "review",
                 "prepare",
-                "follow_up"
+                "follow_up",
+                "payroll"
               ],
               "type": "string"
             },
@@ -30376,6 +31768,159 @@
         "title": "TeamOverviewResponse",
         "type": "object"
       },
+      "TeamPayrollMember": {
+        "properties": {
+          "gross_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Paise"
+          },
+          "included": {
+            "default": false,
+            "title": "Included",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Paise"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/PayrollRequestRead"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "run_state": {
+            "default": "not_started",
+            "enum": [
+              "not_started",
+              "draft",
+              "submitted",
+              "approved"
+            ],
+            "title": "Run State",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_profile_id": {
+            "format": "uuid",
+            "title": "Staff Profile Id",
+            "type": "string"
+          },
+          "transfer_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Status"
+          }
+        },
+        "required": [
+          "staff_profile_id",
+          "name",
+          "staff_code",
+          "role"
+        ],
+        "title": "TeamPayrollMember",
+        "type": "object"
+      },
+      "TeamPayrollStatus": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamPayrollTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "teams"
+        ],
+        "title": "TeamPayrollStatus",
+        "type": "object"
+      },
+      "TeamPayrollTeam": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "can_request": {
+            "title": "Can Request",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "member_role": {
+            "title": "Member Role",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/TeamPayrollMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "business_line",
+          "member_role",
+          "can_request",
+          "members"
+        ],
+        "title": "TeamPayrollTeam",
+        "type": "object"
+      },
       "TeamPerformanceSummary": {
         "description": "Per-business-line performance summary.\n\nThe established data model has no mutable team-membership entity. Agents\nare permanently line-scoped, so the Loans and Real Estate business lines\nare the authoritative team dimension for FR-16.3.",
         "properties": {
@@ -32253,6 +33798,7 @@
       },
       "TransactionType": {
         "enum": [
+          "salary",
           "cashback",
           "referral_bonus",
           "commission",
@@ -45404,6 +46950,54 @@
         ]
       }
     },
+    "/api/v1/attendance/requests/{request_id}/review": {
+      "get": {
+        "operationId": "review_request_api_v1_attendance_requests__request_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReviewRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Review Request",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
     "/api/v1/attendance/roster": {
       "get": {
         "description": "Members the caller may review, filtered. Department also matches\ndual-line members; leave type matches approved leave in the range.",
@@ -50705,6 +52299,1064 @@
         ]
       }
     },
+    "/api/v1/finance/beneficiaries": {
+      "get": {
+        "operationId": "beneficiaries_api_v1_finance_beneficiaries_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BeneficiaryRead"
+                  },
+                  "title": "Response Beneficiaries Api V1 Finance Beneficiaries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Beneficiaries",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/beneficiaries/{user_id}/verify/{version}": {
+      "post": {
+        "operationId": "verify_api_v1_finance_beneficiaries__user_id__verify__version__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeneficiaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Verify",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/employees": {
+      "get": {
+        "operationId": "employees_api_v1_finance_employees_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayrollEmployee"
+                  },
+                  "title": "Response Employees Api V1 Finance Employees Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Employees",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/employees/{staff_id}/designation": {
+      "put": {
+        "operationId": "designation_api_v1_finance_employees__staff_id__designation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Designation",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/managers": {
+      "get": {
+        "operationId": "managers_api_v1_finance_managers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payroll",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Payroll",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FinancePerson"
+                  },
+                  "title": "Response Managers Api V1 Finance Managers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Managers",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/destination": {
+      "get": {
+        "operationId": "my_destination_api_v1_finance_me_destination_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BeneficiaryRead"
+                  },
+                  "title": "Response My Destination Api V1 Finance Me Destination Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Destination",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "operationId": "save_destination_api_v1_finance_me_destination_put",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeneficiaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Save Destination",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/documents": {
+      "get": {
+        "operationId": "documents_api_v1_finance_me_documents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayDocument"
+                  },
+                  "title": "Response Documents Api V1 Finance Me Documents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/requests": {
+      "get": {
+        "description": "Team Manager amount requests for one department and pay month (CS-033).",
+        "operationId": "payroll_requests_inbox_api_v1_finance_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "accepted",
+                    "rejected",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayrollRequestRead"
+                  },
+                  "title": "Response Payroll Requests Inbox Api V1 Finance Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Payroll Requests Inbox",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/requests/{request_id}/decision": {
+      "post": {
+        "operationId": "decide_payroll_request_api_v1_finance_requests__request_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollRequestDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Decide Payroll Request",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs": {
+      "get": {
+        "operationId": "list_runs_api_v1_finance_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payroll",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Payroll",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  },
+                  "title": "Response List Runs Api V1 Finance Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Runs",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "claim_run_api_v1_finance_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunPeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Claim Run",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs/{run_id}": {
+      "get": {
+        "operationId": "read_run_api_v1_finance_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Run",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs/{run_id}/actions/{action}": {
+      "post": {
+        "operationId": "act_api_v1_finance_runs__run_id__actions__action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "submit",
+                "return",
+                "approve",
+                "handoff"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Act",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs/{run_id}/eligible": {
+      "get": {
+        "operationId": "eligibility_api_v1_finance_runs__run_id__eligible_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Candidate"
+                  },
+                  "title": "Response Eligibility Api V1 Finance Runs  Run Id  Eligible Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Eligibility",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs/{run_id}/items": {
+      "put": {
+        "operationId": "edit_run_api_v1_finance_runs__run_id__items_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Edit Run",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/runs/{run_id}/retry/{payout_id}": {
+      "post": {
+        "operationId": "retry_api_v1_finance_runs__run_id__retry__payout_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "payout_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Retry",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/salaries": {
+      "post": {
+        "operationId": "salary_api_v1_finance_salaries_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Salary",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/leads": {
       "post": {
         "operationId": "create_lead_api_v1_leads_post",
@@ -51395,6 +54047,148 @@
         "summary": "Get My Loan Officer Contact",
         "tags": [
           "loans"
+        ]
+      }
+    },
+    "/api/v1/manager/payroll": {
+      "get": {
+        "operationId": "team_status_api_v1_manager_payroll_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamPayrollStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Team Status",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/payroll/requests": {
+      "post": {
+        "operationId": "create_request_api_v1_manager_payroll_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Request",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/payroll/requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "cancel_request_api_v1_manager_payroll_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Request",
+        "tags": [
+          "manager"
         ]
       }
     },

@@ -53,6 +53,11 @@ async def create_for_commissions(
                 raise CommissionNotFound("One or more commissions were not found.")
             raise CommissionAlreadyResolved("A selected commission is not awaiting payout.")
 
+        from app.services.payment_reservations import reserved
+
+        for row in rows:
+            if await reserved(db, f"commission:{row.id}"):
+                raise CommissionAlreadyResolved("A selected commission belongs to a payment run.")
         first = rows[0]
         for row in rows:
             if (
