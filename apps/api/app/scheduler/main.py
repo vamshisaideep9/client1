@@ -32,6 +32,7 @@ from app.jobs.contest_lifecycle import contest_lifecycle
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
 from app.jobs.expire_agent_leads import expire_agent_leads
 from app.jobs.managed_media import process_pending_media, purge_expired_private_media
+from app.jobs.payroll_autodraft import payroll_autodraft
 from app.jobs.purge_agent_application_orphans import purge_agent_application_orphans
 from app.jobs.purge_agent_cheque_orphans import purge_agent_cheque_orphans
 from app.jobs.purge_banner_image_orphans import purge_banner_image_orphans
@@ -324,6 +325,19 @@ def build_scheduler() -> AsyncIOScheduler:
         id="attendance_rollover",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
+    )
+    add_operational_job(
+        payroll_autodraft,
+        trigger="cron",
+        day=1,
+        hour=6,
+        minute=0,
+        timezone="Asia/Kolkata",  # CS-032: previous month's drafts on the 1st
+        id="payroll_autodraft",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=12 * 60 * 60,  # a scheduler restart that morning still runs it
         replace_existing=True,
     )
     add_operational_job(

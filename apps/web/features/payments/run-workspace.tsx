@@ -19,6 +19,7 @@ import {
   type Line,
   type Run,
 } from "./finance-client";
+import { AttendanceMonthPanel } from "./attendance-month";
 import { RunReview } from "./run-review";
 import { FinanceSetup } from "./setup";
 import { TransferDemo } from "./transfer-demo";
@@ -117,21 +118,28 @@ function PaymentWorkspace({
     };
   }, [line, salary, revision]);
 
-  async function open(run?: Run, supplemental = false) {
+  async function open(run?: Run, supplemental = false, claim = false) {
     setBusy(true);
     setError("");
     try {
       setDetail(
-        run
+        run && !claim
           ? await finance<Detail>("/runs/" + run.id)
           : await finance<Detail>("/runs", {
               method: "POST",
-              body: {
-                category: payroll ? "salary" : category,
-                business_line: line,
-                month: month + "-01",
-                supplemental,
-              },
+              body: run
+                ? {
+                    category: run.category,
+                    business_line: run.business_line,
+                    month: run.month,
+                    supplemental: run.supplemental,
+                  }
+                : {
+                    category: payroll ? "salary" : category,
+                    business_line: line,
+                    month: month + "-01",
+                    supplemental,
+                  },
             }),
       );
     } catch (e) {
@@ -159,15 +167,24 @@ function PaymentWorkspace({
                 {formatPaise(run.total_paise)} · {run.count} payment{" "}
                 {run.count === 1 ? "item" : "items"} ·{" "}
                 {run.state === "draft"
-                  ? "Draft"
+                  ? run.owner_id
+                    ? "Draft"
+                    : "Generated draft awaiting a manager"
                   : run.state === "submitted"
                     ? "Waiting for approval"
                     : "Approved for release"}
               </p>
             </div>
-            <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
-              {review ? "Review" : "View details"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {prepare && !run.owner_id && run.state === "draft" && (
+                <Button disabled={busy} onClick={() => void open(run, false, true)}>
+                  Claim draft
+                </Button>
+              )}
+              <Button variant="outline" disabled={busy} onClick={() => void open(run)}>
+                {review ? "Review" : "View details"}
+              </Button>
+            </div>
           </li>
         ))}
       </ul>
@@ -290,62 +307,67 @@ function PaymentWorkspace({
           ) : area === "demo" ? (
             <TransferDemo />
           ) : (
-            <DashboardPanel title={payroll ? "Prepare salaries" : "Prepare other payments"}>
-              <form
-                className="grid max-w-sm gap-5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void open();
-                }}
-              >
-                {!payroll && (
-                  <label className="grid gap-2">
-                    What are you paying?
-                    <select
-                      className={selectClass}
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value as Category)}
-                    >
-                      {Object.entries(categories)
-                        .filter(([v]) => v !== "salary")
-                        .map(([v, label]) => (
-                          <option key={v} value={v}>
-                            {label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
-                <label className="grid gap-2">
-                  {payroll ? "Completed attendance month" : "Payment month"}
-                  <Input
-                    type="month"
-                    required
-                    value={month}
-                    onChange={(e) => setMonth(e.target.value)}
-                  />
-                </label>
-                <Button disabled={busy} type="submit">
-                  Review payments
-                </Button>
-                {payroll &&
-                  list.some(
-                    (r) =>
-                      r.category === "salary" &&
-                      r.month === month + "-01" &&
-                      r.state === "approved",
-                  ) && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void open(undefined, true)}
-                    >
-                      Prepare additional salaries
-                    </Button>
+            <>
+              {payroll && prepare && (
+                <AttendanceMonthPanel month={month} onChanged={() => setRevision((x) => x + 1)} />
+              )}
+              <DashboardPanel title={payroll ? "Prepare salaries" : "Prepare other payments"}>
+                <form
+                  className="grid max-w-sm gap-5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void open();
+                  }}
+                >
+                  {!payroll && (
+                    <label className="grid gap-2">
+                      What are you paying?
+                      <select
+                        className={selectClass}
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value as Category)}
+                      >
+                        {Object.entries(categories)
+                          .filter(([v]) => v !== "salary")
+                          .map(([v, label]) => (
+                            <option key={v} value={v}>
+                              {label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
                   )}
-              </form>
-            </DashboardPanel>
+                  <label className="grid gap-2">
+                    {payroll ? "Completed attendance month" : "Payment month"}
+                    <Input
+                      type="month"
+                      required
+                      value={month}
+                      onChange={(e) => setMonth(e.target.value)}
+                    />
+                  </label>
+                  <Button disabled={busy} type="submit">
+                    Review payments
+                  </Button>
+                  {payroll &&
+                    list.some(
+                      (r) =>
+                        r.category === "salary" &&
+                        r.month === month + "-01" &&
+                        r.state === "approved",
+                    ) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void open(undefined, true)}
+                      >
+                        Prepare additional salaries
+                      </Button>
+                    )}
+                </form>
+              </DashboardPanel>
+            </>
           )}
         </>
       )}

@@ -39,6 +39,8 @@ from app.services.payroll_calculation import (
     reserved_alias,
 )
 
+GENERATED = "Generated"
+
 
 def provider_mode():
     if not payments._is_live():
@@ -64,7 +66,12 @@ def event(run, actor, action, note=""):
     now = datetime.now(UTC)
     run.history = [
         *(run.history or []),
-        {"actor": str(actor), "action": action, "note": note, "at": now.isoformat()},
+        {
+            "actor": str(actor) if actor else None,
+            "action": action,
+            "note": note,
+            "at": now.isoformat(),
+        },
     ]
     run.updated_at = now
     run.version = (run.version or 0) + 1
@@ -74,8 +81,12 @@ def preparers(run):
     return {
         UUID(e["actor"])
         for e in run.history
-        if e["action"] in {"Claimed", "Saved draft", "Submitted"}
+        if e["actor"] and e["action"] in {"Claimed", "Saved draft", "Submitted"}
     }
+
+
+def generated(run):
+    return any(e["action"] == GENERATED for e in run.history or [])
 
 
 async def summary(db, run, actor):
@@ -92,8 +103,9 @@ async def summary(db, run, actor):
         month=run.month,
         business_line=run.business_line,
         category=run.category,
-        owner_name=await person_name(db, run.owner_id),
+        owner_name=await person_name(db, run.owner_id) if run.owner_id else "Unassigned",
         owner_id=run.owner_id,
+        generated=generated(run),
         mine=actor.id == run.owner_id,
         state=run.state,
         version=run.version,
@@ -127,7 +139,7 @@ async def detail(db, run, actor):
             .order_by(PaymentRunItem.source_key)
         )
     ).all()
-    names = {e["actor"] for e in run.history}
+    names = {e["actor"] for e in run.history if e["actor"]}
     from app.models.user import User
 
     display = {
@@ -140,7 +152,13 @@ async def detail(db, run, actor):
             )
         ).all()
     }
-    history = [{**e, "actor_name": display.get(e["actor"], "Former account")} for e in run.history]
+    history = [
+        {
+            **e,
+            "actor_name": display.get(e["actor"], "Former account") if e["actor"] else "System",
+        }
+        for e in run.history
+    ]
     decision_reason = ""
     if actor.role != "admin":
         decision_reason = "A platform Admin must release this run."
@@ -192,13 +210,35 @@ async def claim(db, actor, period: RunPeriod):
     stmt = stmt.where(PaymentRun.supplemental == period.supplemental)
     if period.category != "salary" or period.supplemental:
         stmt = stmt.where(PaymentRun.state == "draft")
-    run = await db.scalar(stmt.order_by(PaymentRun.updated_at.desc()).limit(1))
+    run = await db.scalar(
+        stmt.order_by(PaymentRun.updated_at.desc()).limit(1).with_for_update(of=PaymentRun)
+    )
     if not run:
         run = PaymentRun(**period.model_dump(), owner_id=actor.id, state="draft")
         if period.category == "salary":
             run.attendance_revision = await closed_revision(db, period.month)
         event(run, actor.id, "Claimed")
         db.add(run)
+        await db.flush()
+    elif run.owner_id is None and run.state == "draft":
+        # A generated draft belongs to the first manager who claims it. Their own
+        # pay leaves this run: a preparer's payment always needs another preparer.
+        own = (
+            await db.scalars(
+                select(PaymentRunItem).where(
+                    PaymentRunItem.run_id == run.id, PaymentRunItem.user_id == actor.id
+                )
+            )
+        ).all()
+        for item in own:
+            await db.delete(item)
+        run.owner_id = actor.id
+        event(
+            run,
+            actor.id,
+            "Claimed",
+            "Your own payment was removed for another preparer." if own else "",
+        )
         await db.flush()
     return await detail(db, run, actor)
 
@@ -308,35 +348,40 @@ async def save(db, run, actor, body: RunSelection):
             )
         if candidate.amount_paise and not candidate.destination_version:
             raise conflict("Resolve the net amount and payment destination before saving.")
-        for key in [row.key, *sorted(f"award:{aid}" for aid in candidate.earned_awards)]:
-            await transaction_lock(db, key)
-            if key.startswith("award:"):
-                taken = await db.scalar(
-                    select(PaymentRunItem.run_id)
-                    .where(PaymentRunItem.snapshot["earned_awards"].has_key(key[6:]))
-                    .limit(1)
-                )  # noqa: W601
-            else:
-                taken = await db.scalar(
-                    select(PaymentRunItem.run_id).where(PaymentRunItem.source_key == key)
-                )
-            if taken:
-                raise conflict(f"This earning is already reserved by run {taken}.")
-        db.add(
-            PaymentRunItem(
-                run_id=run.id,
-                user_id=candidate.recipient_id,
-                source_key=row.key,
-                amount_paise=candidate.amount_paise,
-                destination_version=candidate.destination_version,
-                snapshot={**candidate.model_dump(mode="json"), "adjustment_reason": row.reason},
-            )
-        )
+        await reserve(db, run, candidate, row.reason)
     if run.category == "salary":
         run.attendance_revision = await closed_revision(db, run.month)
     event(run, actor.id, "Saved draft")
     await db.flush()
     return await detail(db, run, actor)
+
+
+async def reserve(db, run, candidate: Candidate, reason: str = "") -> None:
+    """Lock the earning and its awards, refuse a second reservation, and add the item."""
+    for key in [candidate.key, *sorted(f"award:{aid}" for aid in candidate.earned_awards)]:
+        await transaction_lock(db, key)
+        if key.startswith("award:"):
+            taken = await db.scalar(
+                select(PaymentRunItem.run_id)
+                .where(PaymentRunItem.snapshot["earned_awards"].has_key(key[6:]))
+                .limit(1)
+            )  # noqa: W601
+        else:
+            taken = await db.scalar(
+                select(PaymentRunItem.run_id).where(PaymentRunItem.source_key == key)
+            )
+        if taken:
+            raise conflict(f"This earning is already reserved by run {taken}.")
+    db.add(
+        PaymentRunItem(
+            run_id=run.id,
+            user_id=candidate.recipient_id,
+            source_key=candidate.key,
+            amount_paise=candidate.amount_paise,
+            destination_version=candidate.destination_version,
+            snapshot={**candidate.model_dump(mode="json"), "adjustment_reason": reason},
+        )
+    )
 
 
 async def validate_items(db, run, items):

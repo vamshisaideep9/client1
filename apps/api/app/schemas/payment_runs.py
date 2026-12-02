@@ -78,7 +78,8 @@ class RunPeriod(BaseModel):
 
 class RunEvent(BaseModel):
     action: str
-    actor: UUID
+    # Null when the scheduler or an attendance close generated the draft.
+    actor: UUID | None
     actor_name: str = ""
     at: datetime
     note: str = ""
@@ -86,8 +87,9 @@ class RunEvent(BaseModel):
 
 class RunSummary(RunPeriod):
     id: UUID
-    owner_id: UUID
+    owner_id: UUID | None
     owner_name: str
+    generated: bool = False
     mine: bool
     state: str
     version: int

@@ -45,6 +45,42 @@ Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):
   and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
 - Next: slice 2 (Account Manager attendance close and automatic drafts).
 
+Slice 2 — automatic payroll drafts (branch `feat/payroll-autodraft`, stacked
+on slice 1; security-sensitive):
+
+- The attendance month close is month-wide (one revision per month, no
+  department column), so an Account Manager may read, close or reopen it only
+  when their live payroll grant covers every department with employment or
+  attendance in that month. Their month view shows only their departments'
+  totals. An Account Manager's reopen is refused once a regular salary run for
+  the month is submitted or approved; the Admin path is unchanged because
+  corrections after release use supplemental payroll.
+- `services/payroll_drafts.py` creates each department's regular draft for a
+  closed month under the claim lock (`finance:{line}:salary:{month}`),
+  pre-filled with every payslip that has no issue, a non-negative net and a
+  verified destination. It is idempotent with `uq_regular_payroll`. The draft
+  is unowned until the first claim; the claimant's own item is removed because
+  a preparer's pay needs another preparer. History records "Generated" by
+  System.
+- Triggers: closing attendance (after the close commits, as a background
+  task), and the `payroll_autodraft` cron at 06:00 IST on the 1st for the
+  previous month, which also reminds Account Managers and Admins while
+  attendance is open. Notifications use the new `payroll_updated` type.
+- Web: an attendance month panel and "Claim draft" in Payments → Prepare salaries.
+- Additive migration `f216a4c8e2d7`: `payment_runs.owner_id` nullable with
+  `ck_payment_runs_owned_unless_draft`, notification type `payroll_updated`.
+  Tables stay deny-all for `api_user`. Rollback refuses while an unowned
+  draft exists.
+- Verification: host Ruff/format, scheduler unit test, web lint, typecheck
+  and five mocked Chromium journeys (including the existing Admin month
+  close). PostgreSQL tests in `test_payroll_autodraft.py` run in hosted CI;
+  run 46836659538 (3,081 passed) exposed two test-setup defects, fixed here:
+  the second department's draft expectation and attendance months, which
+  start in 2000.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft).
+- Next: slice 3 (Team Manager payroll status and amount requests).
+
 **Payments workspace.** The department home groups submissions for review and recent payments. Salary and other payment preparation, settings and practice each open separately. Local Chromium verified the independent review and mobile preparation flows. Next step is hosted verification of the two preparation paths and independent release control. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments).
 
 **Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
