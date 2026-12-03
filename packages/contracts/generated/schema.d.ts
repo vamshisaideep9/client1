@@ -312,6 +312,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clients/{client_profile_id}/relationship-manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Client Relationship Manager
+         * @description A client profile's Relationship Manager and the active Relationship
+         *     Managers on its department, with their client counts. Main Admin only.
+         */
+        get: operations["get_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_get"];
+        /**
+         * Set Client Relationship Manager
+         * @description Give a client profile one Relationship Manager on its department, or
+         *     none (which also stops automatic assignment for it). Main Admin only.
+         */
+        put: operations["set_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/commissions": {
         parameters: {
             query?: never;
@@ -3519,6 +3545,23 @@ export interface paths {
         };
         /** Get Contacts */
         get: operations["get_contacts_api_v1_client_lead_details__business_line__contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/relationship-managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Relationship Managers */
+        get: operations["list_my_relationship_managers_api_v1_client_relationship_managers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6835,6 +6878,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/relationships/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Relationship Clients
+         * @description The caller's assigned Clients: name, customer code, mobile, department,
+         *     record counts and the latest status. Search matches name, customer code or
+         *     mobile.
+         */
+        get: operations["list_relationship_clients_api_v1_relationships_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Relationship Client Activity */
+        get: operations["list_relationship_client_activity_api_v1_relationships_clients__client_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Relationship Client Note */
+        post: operations["add_relationship_client_note_api_v1_relationships_clients__client_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Relationship Client Records
+         * @description One assigned Client's leads, loan applications, property deals,
+         *     enquiries and referrals, read-only: reference, status, product and dates.
+         *     No KYC, documents, PAN, bank details or form answers.
+         */
+        get: operations["list_relationship_client_records_api_v1_relationships_clients__client_id__records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/relationships/options": {
         parameters: {
             query?: never;
@@ -7602,6 +7723,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            relationship_manager?: components["schemas"]["ClientRelationshipManagerName"] | null;
             /**
              * Status
              * @enum {string}
@@ -10573,7 +10695,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "gst_rate_updated";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "gst_rate_updated" | "client_relationship_manager_set";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -11612,6 +11734,84 @@ export interface components {
             business_line: "loans" | "real_estate";
             /** Customer Code */
             customer_code: string;
+        };
+        /**
+         * ClientRelationshipManagerName
+         * @description A Relationship Manager as Admins see them: profile id, name, code.
+         */
+        ClientRelationshipManagerName: {
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+        };
+        /**
+         * ClientRelationshipManagerOption
+         * @description An active Sub Admin with a Relationship Manager grant on the client's
+         *     department, with how many clients they already have there.
+         */
+        ClientRelationshipManagerOption: {
+            /** Client Count */
+            client_count: number;
+            /** Current */
+            current: boolean;
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+        };
+        /** ClientRelationshipManagerOptions */
+        ClientRelationshipManagerOptions: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Client Profile Id
+             * Format: uuid
+             */
+            client_profile_id: string;
+            /** Options */
+            options: components["schemas"]["ClientRelationshipManagerOption"][];
+            relationship_manager: components["schemas"]["ClientRelationshipManagerName"] | null;
+            /** Source */
+            source?: ("auto" | "agent" | "admin") | null;
+        };
+        /** ClientRelationshipManagerRead */
+        ClientRelationshipManagerRead: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Client Profile Id
+             * Format: uuid
+             */
+            client_profile_id: string;
+            relationship_manager: components["schemas"]["ClientRelationshipManagerName"] | null;
+            /** Source */
+            source?: ("auto" | "agent" | "admin") | null;
+        };
+        /** ClientRelationshipManagerUpdate */
+        ClientRelationshipManagerUpdate: {
+            /** Sub Admin Profile Id */
+            sub_admin_profile_id: string | null;
         };
         /**
          * CommercialOwnership
@@ -14630,6 +14830,22 @@ export interface components {
             stats: components["schemas"]["ReferralStats"];
         };
         /**
+         * MyRelationshipManager
+         * @description The Client's own Relationship Manager on one department: display name
+         *     and staff code only (no phone number or email).
+         */
+        MyRelationshipManager: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+        };
+        /**
          * MyStanding
          * @description The caller's own standing (or their team's, for a manager).
          */
@@ -17115,6 +17331,99 @@ export interface components {
              * @default 0
              */
             submitted_leads: number;
+        };
+        /**
+         * RelationshipClient
+         * @description A client assigned to the calling Relationship Manager.
+         */
+        RelationshipClient: {
+            /** Application Count */
+            application_count: number;
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Customer Code */
+            customer_code: string;
+            /** Deal Count */
+            deal_count: number;
+            /** Enquiry Count */
+            enquiry_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latest At */
+            latest_at: string | null;
+            /** Latest Kind */
+            latest_kind: ("lead" | "loan_application" | "property_deal" | "service_enquiry" | "property_enquiry") | null;
+            /** Latest Status */
+            latest_status: string | null;
+            /** Lead Count */
+            lead_count: number;
+            /** Mobile */
+            mobile: string;
+            /** Name */
+            name: string | null;
+        };
+        /** RelationshipClientList */
+        RelationshipClientList: {
+            /** Clients */
+            clients: components["schemas"]["RelationshipClient"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * RelationshipClientRecord
+         * @description One read-only record of an assigned client: a lead (``LD-``), loan
+         *     application (``LN-``), property deal (``RE-``), credit-card or insurance
+         *     enquiry (``CC-``/``IN-``), property enquiry or referral (no reference).
+         */
+        RelationshipClientRecord: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lead" | "loan_application" | "property_deal" | "service_enquiry" | "property_enquiry" | "referral";
+            /** Product Label */
+            product_label: string | null;
+            /**
+             * Ref
+             * @example LN-00000123
+             */
+            ref: string | null;
+            /** Status */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** RelationshipClientRecords */
+        RelationshipClientRecords: {
+            client: components["schemas"]["RelationshipClient"];
+            /** Records */
+            records: components["schemas"]["RelationshipClientRecord"][];
         };
         /**
          * RelationshipLead
@@ -20847,6 +21156,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminBankRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRelationshipManagerOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientRelationshipManagerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRelationshipManagerRead"];
                 };
             };
             /** @description Validation Error */
@@ -27528,6 +27903,26 @@ export interface operations {
             };
         };
     };
+    list_my_relationship_managers_api_v1_client_relationship_managers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRelationshipManager"][];
+                };
+            };
+        };
+    };
     list_rates_api_v1_commission_rates_get: {
         parameters: {
             query?: never;
@@ -34152,6 +34547,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelationshipAgent"][];
+                };
+            };
+        };
+    };
+    list_relationship_clients_api_v1_relationships_clients_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                line?: ("loans" | "real_estate") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipClientList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_relationship_client_activity_api_v1_relationships_clients__client_id__activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipActivity"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_relationship_client_note_api_v1_relationships_clients__client_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipActivity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_relationship_client_records_api_v1_relationships_clients__client_id__records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipClientRecords"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

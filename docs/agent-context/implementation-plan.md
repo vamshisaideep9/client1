@@ -1,12 +1,75 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 10 of 10: Agent and Client
+**In progress — Client feedback round 4, slice 11: Relationship Managers for
+Clients** (2026-12-04; user-approved addition to the round 4 plan; branch
+`feat/rm-clients` stacked on slice 10 at ff02849b; API, additive migration
+`c4e8a2d6f0b3`, generated contracts and web; security review triggered by
+PII reach (client name and mobile), RLS, authorization, a migration and
+audit; recommended `tier-deep`, Opus extra-high). PR links are added when the
+slice ships.
+
+- Storage: `client_relationship_managers`, one row per client profile (so one
+  RM per Client per department): RM staff profile, department (checked
+  against the profile by a trigger, immutable), when, by whom (NULL when the
+  system chose) and source `auto`, `agent` or `admin`. RLS: platform Admins
+  read, only the Main Admin writes; an RM reads only their own rows through
+  the `client_relationship_is_mine()` definer, which re-checks the active RM
+  grant on the row's department. Grants to `api_user` only, column-limited
+  UPDATE, nothing to PUBLIC.
+- Automatic assignment (`services/client_relationships.py`): when a client
+  profile has a record on its department (registration lead, loan
+  application, card or insurance enquiry, property enquiry or site visit, or
+  a property deal) the client gets the introducing Agent's RM on that
+  department, else the active RM with the fewest clients there (ties: the RM
+  assigned least recently, then staff id), else stays unassigned. A
+  department advisory lock serialises every assignment write, so two first
+  records assign once. Runs on the owner session in a savepoint, so a failure
+  never breaks the client's own request (the backfill job retries). The Main
+  Admin's explicit "no RM" is never overridden. Audited as
+  `client_relationship_manager_set` (reason, source, previous and new RM
+  staff ids; no actor for system choices; no contact details).
+- Release: when the Main Admin removes an RM's grant on a department or
+  deactivates the RM (`PUT /admin/staff-access/{id}/dashboard`), their
+  clients there move to the least-loaded remaining RM, else become
+  unassigned, each audited with the Main Admin as actor. A suspended RM keeps
+  their clients (as with Agents).
+- Backfill: the idempotent scheduler job
+  `backfill_client_relationship_managers` (every 6 h, also
+  `python -m app.jobs.backfill_client_relationship_managers`) assigns active
+  clients with activity and no RM, and repairs clients whose RM was
+  deactivated or deleted outside the access editor.
+- Endpoints: Main Admin `GET`/`PUT /admin/clients/{client_profile_id}/
+  relationship-manager` (options with client counts; set or clear; others
+  403); `/admin/users` client profiles carry `relationship_manager`. RM
+  (`/relationships`): `GET /clients` (name, customer code, mobile,
+  department, record counts, latest status; search and paging),
+  `GET /clients/{id}/records` (read-only leads `LD-`, applications `LN-`,
+  deals `RE-`, enquiries `CC-`/`IN-`, property enquiries and referrals; no
+  KYC, documents, PAN, bank details or form answers), `GET /clients/{id}/
+  activity` and `POST /clients/{id}/notes` (reusing `relationship_activity`
+  with a new nullable client target and a one-target CHECK). A client not
+  assigned to the caller is 404. Client: `GET /client/relationship-managers`
+  (department, name, staff code; no phone or email). All reads go through
+  SECURITY DEFINER functions; no existing table policy changed.
+- Web: Relationships page (nav renamed from "Agent relationships") with
+  Agents | Clients tabs in the URL; the Clients tab searches, opens a
+  read-only Client (records table) and adds follow-up notes. Users "Full
+  view" gains a Relationship Manager column with a per-department picker. The
+  client home shows "Your Relationship Manager" (name, staff code) for the
+  active department. Attendance RM grouping unchanged.
+- Verification: see `feature-status.md`.
+- Next: ship slice 11 (upstream and mirror PRs), then the CA sign-off on TDS
+  and GST and the mirror fork sync.
+
+**Shipped for review — Client feedback round 4, slice 10 of 10: Agent and Client
 earnings statements and a per-person GST deduction** (2026-12-04; user-approved
 ten-slice plan; branch `feat/agent-client-statements` stacked on slice 9 at
 7925de6f; API, additive migration `f219d4b6a8c1`, generated contracts and web;
 security review triggered by money flow, other people's earnings, RLS, line
-scope and the CSV export; recommended `tier-deep`, Opus extra-high). PR links
-are added when the slice ships.
+scope and the CSV export; recommended `tier-deep`, Opus extra-high). Shipped as
+[upstream #439](https://github.com/brollysolutions/client1/pull/439) and
+[mirror #140](https://github.com/vamshisaideep9/client1/pull/140), awaiting
+merge.
 
 - GST: a new deny-all table `person_gst_rates` (user, department, rate in
   basis points, reason, editor), separate from `tds_overrides` so a GST-only
@@ -51,8 +114,7 @@ are added when the slice ships.
   and a new "Earnings statements" area in Payments (pick a person); a GST per
   person section in Payment settings beside the TDS overrides.
 - Verification: see `feature-status.md`.
-- Next: round 4 is complete once slice 10 merges; remaining owed items are
-  the CA sign-off on TDS and GST and the mirror fork sync.
+- Next: slice 11 (Relationship Managers for Clients, in progress above).
 
 **Shipped for review — Client feedback round 4, slice 9 of 10: payslip layout
 (web)** (2026-12-04; user-approved ten-slice plan; branch `feat/payslip-layout`

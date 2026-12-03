@@ -19,6 +19,7 @@ from pydantic import (
 
 from app.core.lead_reference import LeadRef
 from app.core.record_reference import ApplicationRef, DealRef
+from app.schemas.client_relationships import ClientRelationshipManagerName
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
@@ -187,6 +188,9 @@ class AdminClientProfileRead(BaseModel):
     status: Literal["active", "inactive", "pending", "suspended"]
     created_at: datetime
     updated_at: datetime
+    # Round 4 slice 11: the profile's Relationship Manager (name and staff
+    # code), if any.
+    relationship_manager: ClientRelationshipManagerName | None = None
 
 
 class AdminUserRead(BaseModel):

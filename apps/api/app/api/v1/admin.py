@@ -31,7 +31,13 @@ from app.core.lead_reference import lead_number_filter
 from app.core.record_reference import application_number_filter, deal_number_filter
 from app.db.session import get_db
 from app.models.audit_log import AuditAction
-from app.models.profile import AgentApplication, AgentProfile, StaffRole, SubmissionStatus
+from app.models.profile import (
+    AgentApplication,
+    AgentProfile,
+    ClientProfile,
+    StaffRole,
+    SubmissionStatus,
+)
 from app.models.support_ticket import SupportStatus
 from app.models.task import Task, TaskStatus, TaskType
 from app.models.user import UserStatus
@@ -70,6 +76,12 @@ from app.schemas.agent_invites import (
 )
 from app.schemas.audit_log import AuditLogListResponse, AuditLogRead
 from app.schemas.auth import MessageResponse
+from app.schemas.client_relationships import (
+    ClientRelationshipManagerName,
+    ClientRelationshipManagerOptions,
+    ClientRelationshipManagerRead,
+    ClientRelationshipManagerUpdate,
+)
 from app.schemas.contact_change import ContactHistoryResponse
 from app.schemas.employee import TaskFeedbackMediaRead
 from app.schemas.financial_catalog import (
@@ -112,7 +124,7 @@ from app.schemas.support_tickets import (
     SupportTicketAdminRead,
     SupportTicketAdvanceRequest,
 )
-from app.services import agent_invites, contact_change, staff_invites, storage
+from app.services import agent_invites, client_relationships, contact_change, staff_invites, storage
 from app.services.account_deletion import (
     AccountAlreadyDeleted,
     AccountNotFound,
@@ -553,6 +565,17 @@ async def delete_user(
     return MessageResponse(message="Account deleted.")
 
 
+def _client_profiles_read(
+    profiles: Sequence[ClientProfile], managers: dict[UUID, ClientRelationshipManagerName]
+) -> list[AdminClientProfileRead]:
+    return [
+        AdminClientProfileRead.model_validate(profile, from_attributes=True).model_copy(
+            update={"relationship_manager": managers.get(profile.id)}
+        )
+        for profile in profiles
+    ]
+
+
 @router.get("/users", response_model=AdminUserListResponse)
 async def list_users(
     response: Response,
@@ -593,6 +616,9 @@ async def list_users(
         never_logged_in=never_logged_in,
     )
     role_profiles = await role_profiles_for_users(db, [user.id for user, _, _ in users])
+    managers = await client_relationships.managers_for_profiles(
+        db, [profile.id for _, _, profiles in users for profile in profiles]
+    )
     return AdminUserListResponse(
         users=[
             AdminUserRead(
@@ -604,10 +630,7 @@ async def list_users(
                 email=operational_email_for(user),
                 status=user.status.value,
                 roles=roles,
-                client_profiles=[
-                    AdminClientProfileRead.model_validate(profile, from_attributes=True)
-                    for profile in client_profiles
-                ],
+                client_profiles=_client_profiles_read(client_profiles, managers),
                 created_at=user.created_at,
                 last_login_at=user.last_login_at,
             )
@@ -754,6 +777,9 @@ async def update_user_status(
         ) from exc
     roles = await operational_roles_for(db, user.id)
     client_profiles = await operational_client_profiles_for(db, user.id)
+    managers = await client_relationships.managers_for_profiles(
+        db, [profile.id for profile in client_profiles]
+    )
     return AdminUserRead(
         role_profiles=(await role_profiles_for_users(db, [user.id])).get(user.id, []),
         id=user.id,
@@ -763,10 +789,7 @@ async def update_user_status(
         email=operational_email_for(user),
         status=user.status.value,
         roles=roles,
-        client_profiles=[
-            AdminClientProfileRead.model_validate(profile, from_attributes=True)
-            for profile in client_profiles
-        ],
+        client_profiles=_client_profiles_read(client_profiles, managers),
         created_at=user.created_at,
         last_login_at=user.last_login_at,
     )
@@ -966,6 +989,63 @@ async def set_agent_relationship_manager(
             409, detail="This Relationship Manager already has 100 Agents on that line."
         ) from exc
     return AgentRelationshipManagerRead(agent_profile_id=agent_id, relationship_manager=manager)
+
+
+@router.get(
+    "/clients/{client_profile_id}/relationship-manager",
+    response_model=ClientRelationshipManagerOptions,
+)
+async def get_client_relationship_manager(
+    client_profile_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(require_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> ClientRelationshipManagerOptions:
+    """A client profile's Relationship Manager and the active Relationship
+    Managers on its department, with their client counts. Main Admin only."""
+    await _require_main_admin(
+        current_user, db, "Only the Main Admin can assign Relationship Managers."
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await client_relationships.admin_options(db, client_profile_id)
+    except client_relationships.ClientProfileMissing as exc:
+        raise HTTPException(404, detail="Client not found.") from exc
+
+
+@router.put(
+    "/clients/{client_profile_id}/relationship-manager",
+    response_model=ClientRelationshipManagerRead,
+)
+async def set_client_relationship_manager(
+    client_profile_id: UUID,
+    payload: ClientRelationshipManagerUpdate,
+    current_user: CurrentUser = Depends(require_platform_admin),
+    db: AsyncSession = Depends(get_db),
+) -> ClientRelationshipManagerRead:
+    """Give a client profile one Relationship Manager on its department, or
+    none (which also stops automatic assignment for it). Main Admin only."""
+    await _require_main_admin(
+        current_user, db, "Only the Main Admin can assign Relationship Managers."
+    )
+    try:
+        return await client_relationships.admin_set(
+            db,
+            client_profile_id=client_profile_id,
+            sub_admin_profile_id=payload.sub_admin_profile_id,
+            actor_id=current_user.id,
+        )
+    except client_relationships.ClientProfileMissing as exc:
+        raise HTTPException(404, detail="Client not found.") from exc
+    except client_relationships.ClientProfileInactive as exc:
+        raise HTTPException(
+            409, detail="Only an active client can be given a Relationship Manager."
+        ) from exc
+    except client_relationships.ClientRelationshipManagerUnavailable as exc:
+        raise HTTPException(
+            422,
+            detail="Choose an active Relationship Manager whose access covers the client's line.",
+        ) from exc
 
 
 @router.post("/agents/{application_id}/approve", response_model=AgentApproveResponse)

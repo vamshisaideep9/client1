@@ -331,7 +331,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     key: "relationship-agents",
-    label: "Agent relationships",
+    label: "Relationships",
     href: "/dashboard/relationships",
     icon: DASHBOARD_ICONS.team,
     capability: "relationships",

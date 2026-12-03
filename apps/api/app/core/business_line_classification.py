@@ -66,6 +66,9 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "campaign_media_assets": ClassificationMode.GLOBAL_CONTENT,
     "chat_inquiries": ClassificationMode.DERIVED,  # scope follows the linked lead
     "client_profiles": ClassificationMode.OPERATIONAL,
+    # Round 4 slice 11: one Relationship Manager per client profile, on the
+    # profile's own department (copied so the RLS helper can check the grant).
+    "client_relationship_managers": ClassificationMode.OPERATIONAL,
     "commission_payout_items": ClassificationMode.DERIVED,
     "commissions": ClassificationMode.OPERATIONAL,
     "contact_share_links": ClassificationMode.DERIVED,

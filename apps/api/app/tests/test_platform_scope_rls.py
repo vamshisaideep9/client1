@@ -205,6 +205,14 @@ _ALL_PLATFORM_SCOPE_POLICIES = {
     ("sub_admin_access", "sub_admin_access_insert"),
     ("sub_admin_access", "sub_admin_access_update"),
     ("relationship_activity", "relationship_activity_select"),
+    # c4e8a2d6f0b3 (round 4 slice 11): platform Admins read client
+    # Relationship Manager assignments; only the Main Admin writes them.
+    # No sub_admin branch: an RM reads their own rows through the
+    # client_relationship_is_mine() definer, without platform scope.
+    ("client_relationship_managers", "client_relationship_managers_admin_read"),
+    ("client_relationship_managers", "client_relationship_managers_admin_insert"),
+    ("client_relationship_managers", "client_relationship_managers_admin_update"),
+    ("client_relationship_managers", "client_relationship_managers_admin_delete"),
     ("attendance_employment", "attendance_employment_read"),
     ("attendance_line_holidays", "attendance_line_holidays_read"),
     ("attendance_month_revisions", "attendance_month_admin_read"),
