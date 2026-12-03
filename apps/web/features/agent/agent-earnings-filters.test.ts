@@ -155,3 +155,22 @@ describe("helpers", () => {
     expect(humanizeStatus(null)).toBe("—");
   });
 });
+
+describe("filterEarningsRows record references", () => {
+  const refRows = [
+    row({ id: "r1", lead_ref: "LD-00000002", record_ref: "LN-00000005" }),
+    row({ id: "r2", deal_type: "property_deal", lead_ref: "LD-00000005", record_ref: "RE-00000005" }),
+  ];
+  const find = (search: string) =>
+    filterEarningsRows(refRows, { ...EMPTY_EARNINGS_FILTERS, search }).map((r) => r.id);
+
+  it("matches a prefixed loan or deal reference exactly", () => {
+    expect(find("ln-5")).toEqual(["r1"]);
+    expect(find("RE 00000005")).toEqual(["r2"]);
+    expect(find("LN-6")).toEqual([]);
+  });
+
+  it("keeps a bare number meaning the lead reference, as the API does", () => {
+    expect(find("5")).toEqual(["r2"]);
+  });
+});

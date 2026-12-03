@@ -14,6 +14,7 @@ import {
   DashboardPanel,
 } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { resolveRangePreset, type DateRangeValue } from "@/lib/analytics-range";
 import {
@@ -67,13 +68,15 @@ function MemberAnalytics({ team, memberId }: { team: StaffTeam; memberId: string
 }
 
 export function TeamMemberView({ teamId, memberId }: { teamId: string; memberId: string }) {
+  // Back to the My team view it was opened from (team, section, filters).
+  const backHref = useBackHref("/dashboard/team");
   const { state, retry } = useLoad(getMyTeams, []);
   const team = state.status === "ready" ? state.data.teams.find((t) => t.id === teamId) : undefined;
   const member = team?.members.find((person) => person.staff_profile_uuid === memberId);
 
   return (
     <DashboardPage>
-      <DashboardBackLink href="/dashboard/team">My team</DashboardBackLink>
+      <DashboardBackLink href={backHref}>My team</DashboardBackLink>
       {state.status === "error" ? (
         <FetchError status={state.code} message={state.error} onRetry={retry} />
       ) : state.status === "loading" ? (

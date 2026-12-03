@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { getLoanApplication, type LoanApplication } from "@/lib/loans";
 
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefBadge } from "@/features/dashboard/record-ref";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { DashboardHeader, DashboardPage, DashboardPanel, MetricCard, MetricGrid } from "@/features/dashboard/dashboard-ui";
 import {
@@ -87,6 +88,7 @@ function LoanDetail({ application: a }: { application: LoanApplication }) {
       <DashboardHeader
         title={a.loanTypeLabel}
         description={`Applied on ${formatDate(a.openedOn)}. Follow the current decision and next stage below.`}
+        meta={<RecordRefBadge value={a.applicationRef} label="Application ref" name="application reference" />}
         actions={
           <div className="flex items-center gap-3">
             <Link

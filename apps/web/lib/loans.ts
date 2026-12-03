@@ -16,6 +16,8 @@ export type FeeOutcome = Schemas["FeeOutcome"];
 
 export type LoanApplication = {
   id: string;
+  /** The application's own reference, e.g. `LN-00000123` (API-formatted). */
+  applicationRef: string;
   loanTypeLabel: string;
   status: LoanStatus;
   statusReason: string | null;
@@ -34,6 +36,7 @@ export type LoanApplication = {
 function mapApplication(raw: Schemas["LoanApplicationRead"]): LoanApplication {
   return {
     id: raw.id,
+    applicationRef: raw.application_ref,
     loanTypeLabel: raw.loan_type.label,
     status: raw.status,
     statusReason: raw.status_reason,

@@ -11,7 +11,10 @@ dashboard line switcher's X-Business-Line header, validated against the
 token), so analytics never disagree with the line-scoped RLS of the same
 request. Every other filter only narrows the caller's own rows, and a filter
 that does not apply to the caller's role, to the business line, or to a field
-the Admin hides from the role is rejected rather than ignored.
+the Admin hides from the role is rejected rather than ignored. Lead, product
+and status filters are repeatable (``?loan_status=a&loan_status=b``, at most
+50 values each): values of one filter are alternatives, different filters
+must all match.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from app.schemas.staff_analytics import StaffAnalyticsResponse
 from app.schemas.telecaller import PropertyCategoryLiteral, PropertySubtypeLiteral
 from app.services.staff_analytics import (
     AMOUNT_LIMIT,
+    MAX_FILTER_VALUES,
     ROLE_FILTERS,
     AnalyticsWindow,
     InvalidAnalyticsFilter,
@@ -37,6 +41,7 @@ from app.services.staff_analytics import (
     StaffAnalyticsFilters,
     agent_analytics,
     employee_analytics,
+    filter_values,
     hidden_filters,
     resolve_analytics_window,
     sub_admin_analytics,
@@ -86,6 +91,7 @@ _LeadStatus = Literal["new", "assigned", "working", "converted", "closed", "rele
 _TaskType = Literal["document_collection", "property_visit", "background_check"]
 _ContentStatus = Literal["draft", "pending_approval", "approved", "live", "rejected", "archived"]
 _Placement = Literal["homepage", "financial_services", "properties", "dashboard", "homepage_ad"]
+_MAX = MAX_FILTER_VALUES
 
 
 def _unprocessable(detail: str) -> HTTPException:
@@ -107,52 +113,68 @@ async def my_analytics(
     days: int = Query(30, ge=1, le=365, description="Legacy period in days (7, 30 or 90)."),
     date_from: date | None = Query(None, description="First IST day of the period, inclusive."),
     date_to: date | None = Query(None, description="Last IST day of the period, inclusive."),
-    call_status: _CallStatus | None = Query(None, description="Telecaller: calls with outcome."),
-    interest: Literal["hot", "warm", "cold"] | None = Query(
-        None, description="Telecaller: calls with this interest level."
+    call_status: list[_CallStatus] | None = Query(
+        None, max_length=_MAX, description="Telecaller: calls with any of these outcomes."
     ),
-    loan_status: _LoanStatus | None = Query(
+    interest: list[Literal["hot", "warm", "cold"]] | None = Query(
+        None, max_length=_MAX, description="Telecaller: calls with any of these interest levels."
+    ),
+    loan_status: list[_LoanStatus] | None = Query(
         None,
+        max_length=_MAX,
         description=(
             "Telecaller, Employee, Agent (loans line): leads with a loan application in "
-            "this status."
+            "any of these statuses."
         ),
     ),
-    lead_source: Literal["direct", "agent", "client"] | None = Query(
-        None, description="Telecaller: leads from this referral source."
+    lead_source: list[Literal["direct", "agent", "client"]] | None = Query(
+        None, max_length=_MAX, description="Telecaller: leads from any of these referral sources."
     ),
-    lead_status: _LeadStatus | None = Query(None, description="Agent: leads in this status."),
-    task_type: _TaskType | None = Query(None, description="Employee: tasks of this type."),
-    loan_type_id: UUID | None = Query(
+    lead_status: list[_LeadStatus] | None = Query(
+        None, max_length=_MAX, description="Agent: leads in any of these statuses."
+    ),
+    task_type: list[_TaskType] | None = Query(
+        None, max_length=_MAX, description="Employee: tasks of any of these types."
+    ),
+    loan_type_id: list[UUID] | None = Query(
         None,
+        max_length=_MAX,
         description=(
             "Telecaller, Employee, Agent (loans line): leads with a loan application for "
-            "this financial product. With bank_id, loan_status and (Telecaller) the "
-            "amount, one application must match them all."
+            "any of these financial products. With bank_id, loan_status and (Telecaller) "
+            "the amount, one application must match them all."
         ),
     ),
-    bank_id: UUID | None = Query(
+    bank_id: list[UUID] | None = Query(
         None,
-        description="Telecaller, Employee, Agent (loans line): applications with this bank.",
+        max_length=_MAX,
+        description="Telecaller, Employee, Agent (loans line): applications with these banks.",
     ),
-    deal_status: _DealStatus | None = Query(
+    deal_status: list[_DealStatus] | None = Query(
         None,
-        description="Telecaller, Employee, Agent (real estate line): deals in this status.",
+        max_length=_MAX,
+        description="Telecaller, Employee, Agent (real estate line): deals in these statuses.",
     ),
-    property_category: PropertyCategoryLiteral | None = Query(
+    property_category: list[PropertyCategoryLiteral] | None = Query(
         None,
+        max_length=_MAX,
         description=(
-            "Telecaller, Employee, Agent (real estate line): deals on a property of this category."
+            "Telecaller, Employee, Agent (real estate line): deals on a property of any of "
+            "these categories."
         ),
     ),
-    property_subtype: PropertySubtypeLiteral | None = Query(
+    property_subtype: list[PropertySubtypeLiteral] | None = Query(
         None,
+        max_length=_MAX,
         description=(
-            "Telecaller, Employee, Agent (real estate line): deals on a property of this subtype."
+            "Telecaller, Employee, Agent (real estate line): deals on a property of any of "
+            "these subtypes."
         ),
     ),
-    commission_status: _CommissionStatus | None = Query(
-        None, description="Agent: commissions in this status (and the leads behind them)."
+    commission_status: list[_CommissionStatus] | None = Query(
+        None,
+        max_length=_MAX,
+        description="Agent: commissions in these statuses (and the leads behind them).",
     ),
     amount_min: Decimal | None = Query(
         None,
@@ -197,18 +219,18 @@ async def my_analytics(
     business_line = line if line in ("loans", "real_estate") else None
     filters = StaffAnalyticsFilters(
         business_line=business_line,
-        call_status=call_status,
-        interest=interest,
-        loan_status=loan_status,
-        lead_source=lead_source,
-        lead_status=lead_status,
-        task_type=task_type,
-        loan_type_id=loan_type_id,
-        bank_id=bank_id,
-        deal_status=deal_status,
-        property_category=property_category,
-        property_subtype=property_subtype,
-        commission_status=commission_status,
+        call_status=filter_values(call_status),
+        interest=filter_values(interest),
+        loan_status=filter_values(loan_status),
+        lead_source=filter_values(lead_source),
+        lead_status=filter_values(lead_status),
+        task_type=filter_values(task_type),
+        loan_type_id=filter_values(loan_type_id),
+        bank_id=filter_values(bank_id),
+        deal_status=filter_values(deal_status),
+        property_category=filter_values(property_category),
+        property_subtype=filter_values(property_subtype),
+        commission_status=filter_values(commission_status),
         amount_min=amount_min,
         amount_max=amount_max,
         content_type=content_type,

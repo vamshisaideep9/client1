@@ -352,10 +352,12 @@ async def test_unverify_without_note_rejected(client: AsyncClient) -> None:
 
 
 async def test_unverify_with_note_notifies_employee(client: AsyncClient) -> None:
+    import app.db.session as _db
+
     admin_auth, admin_staff = await _seed_admin()
     token = _admin_token(admin_auth, admin_staff)
     lead_id = await _seed_lead("loans")
-    _task_id, task_doc_id, employee_auth = await _seed_task_document(lead_id, "loans")
+    task_id, task_doc_id, employee_auth = await _seed_task_document(lead_id, "loans")
 
     res = await client.patch(
         f"/api/v1/admin/document-verification/documents/{task_doc_id}?source=task",
@@ -367,6 +369,18 @@ async def test_unverify_with_note_notifies_employee(client: AsyncClient) -> None
 
     notif_count = await _get_notification_count(employee_auth)
     assert notif_count >= 1
+    # Round 4: the Officer's notification opens the task holding the document.
+    async with _db.AsyncSessionLocal() as db:
+        hrefs = set(
+            await db.scalars(
+                text(
+                    "SELECT href FROM notifications WHERE user_uuid = :uid "
+                    "AND type = 'document_review_updated'"
+                ),
+                {"uid": employee_auth},
+            )
+        )
+    assert hrefs == {f"/dashboard/tasks/{task_id}"}
 
     audit_count = await _get_audit_count("document_unverified", task_doc_id)
     assert audit_count == 1

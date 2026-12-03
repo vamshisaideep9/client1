@@ -44,8 +44,10 @@ from app.schemas.telecaller import PropertyCategoryLiteral, PropertySubtypeLiter
 from app.services.product_dashboard import manager_products, team_scope
 from app.services.staff_analytics import (
     AMOUNT_LIMIT,
+    MAX_FILTER_VALUES,
     AnalyticsWindow,
     InvalidAnalyticsWindow,
+    filter_values,
     resolve_analytics_window,
 )
 from app.services.team_manager import (
@@ -182,29 +184,48 @@ def _period(
 
 
 def _analytics_query(
-    call_status: _CallStatus | None = Query(None, description="Telecaller teams: call outcome."),
-    interest: Literal["hot", "warm", "cold"] | None = Query(
-        None, description="Telecaller teams: interest level."
+    # Repeatable: values of one filter are alternatives, filters must all match.
+    call_status: list[_CallStatus] | None = Query(
+        None, max_length=MAX_FILTER_VALUES, description="Telecaller teams: call outcomes."
     ),
-    loan_status: _LoanStatus | None = Query(
-        None, description="Telecaller teams: leads with a loan application in this status."
+    interest: list[Literal["hot", "warm", "cold"]] | None = Query(
+        None, max_length=MAX_FILTER_VALUES, description="Telecaller teams: interest levels."
     ),
-    lead_source: Literal["direct", "agent", "client"] | None = Query(
-        None, description="Telecaller teams: leads from this referral source."
+    loan_status: list[_LoanStatus] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Telecaller teams: leads with a loan application in these statuses.",
     ),
-    task_type: _TaskType | None = Query(None, description="Employee teams: task type."),
-    loan_type_id: UUID | None = Query(
-        None, description="Loans teams: leads with an application for this product."
+    lead_source: list[Literal["direct", "agent", "client"]] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Telecaller teams: leads from these referral sources.",
     ),
-    bank_id: UUID | None = Query(None, description="Loans teams: applications with this bank."),
-    deal_status: _DealStatus | None = Query(
-        None, description="Real estate teams: deals in this status."
+    task_type: list[_TaskType] | None = Query(
+        None, max_length=MAX_FILTER_VALUES, description="Employee teams: task types."
     ),
-    property_category: PropertyCategoryLiteral | None = Query(
-        None, description="Real estate teams: deals on a property of this category."
+    loan_type_id: list[UUID] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Loans teams: leads with an application for any of these products.",
     ),
-    property_subtype: PropertySubtypeLiteral | None = Query(
-        None, description="Real estate teams: deals on a property of this subtype."
+    bank_id: list[UUID] | None = Query(
+        None, max_length=MAX_FILTER_VALUES, description="Loans teams: applications at these banks."
+    ),
+    deal_status: list[_DealStatus] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Real estate teams: deals in these statuses.",
+    ),
+    property_category: list[PropertyCategoryLiteral] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Real estate teams: deals on a property of any of these categories.",
+    ),
+    property_subtype: list[PropertySubtypeLiteral] | None = Query(
+        None,
+        max_length=MAX_FILTER_VALUES,
+        description="Real estate teams: deals on a property of any of these subtypes.",
     ),
     amount_min: Decimal | None = Query(
         None,
@@ -223,16 +244,16 @@ def _analytics_query(
     ),
 ) -> TeamAnalyticsQuery:
     return TeamAnalyticsQuery(
-        call_status=call_status,
-        interest=interest,
-        loan_status=loan_status,
-        lead_source=lead_source,
-        task_type=task_type,
-        loan_type_id=loan_type_id,
-        bank_id=bank_id,
-        deal_status=deal_status,
-        property_category=property_category,
-        property_subtype=property_subtype,
+        call_status=filter_values(call_status),
+        interest=filter_values(interest),
+        loan_status=filter_values(loan_status),
+        lead_source=filter_values(lead_source),
+        task_type=filter_values(task_type),
+        loan_type_id=filter_values(loan_type_id),
+        bank_id=filter_values(bank_id),
+        deal_status=filter_values(deal_status),
+        property_category=filter_values(property_category),
+        property_subtype=filter_values(property_subtype),
         amount_min=amount_min,
         amount_max=amount_max,
         member_ids=tuple(member or ()),

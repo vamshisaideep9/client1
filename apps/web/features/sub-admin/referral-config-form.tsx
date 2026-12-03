@@ -106,11 +106,11 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
     <form ref={formRef} className="space-y-5" onSubmit={onSubmit} noValidate>
       <DashboardFormSection
         title="Reward and scope"
-        description="Choose the business line and bonus amount paid for an eligible referral."
+        description="Choose the department and bonus amount paid for an eligible referral."
       >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="ref-line">Line</Label>
+          <Label htmlFor="ref-line">Department</Label>
           <Select value={businessLine} onValueChange={(v) => setBusinessLine(v as typeof businessLine)}>
             <SelectTrigger id="ref-line">
               <SelectValue />

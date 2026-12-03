@@ -103,7 +103,7 @@ const PLACEMENT_ORDER: readonly Placement[] = [
 ];
 
 const LINE_OPTIONS: readonly { value: BusinessLine; label: string }[] = [
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
 ];
@@ -214,7 +214,7 @@ export function BannerForm({
   function choosePlacement(next: Placement) {
     const requiredLine = forcedLine(next);
     if (allowedLines && requiredLine && !canActOnLine(allowedLines, requiredLine)) {
-      toast.error("This placement requires access to its business line.");
+      toast.error("This placement requires access to its department.");
       return;
     }
 
@@ -535,7 +535,7 @@ export function BannerForm({
             </div>
 
             <div className="rounded-xl border border-border p-4">
-              <Label>Business line</Label>
+              <Label>Department</Label>
               {forcedLine(placement) ? (
                 <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--nav-tint)] px-3 py-1 text-sm font-medium text-brand-link">
                   {LINE_OPTIONS.find((option) => option.value === forcedLine(placement))?.label}
@@ -546,7 +546,7 @@ export function BannerForm({
               ) : (
                 <div
                   role="radiogroup"
-                  aria-label="Business line"
+                  aria-label="Department"
                   className="mt-2 flex flex-wrap gap-2"
                 >
                   {LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => (

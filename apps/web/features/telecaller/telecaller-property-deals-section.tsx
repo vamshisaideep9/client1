@@ -10,6 +10,7 @@ import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { PropertySelect } from "@/features/real-estate/property-select";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import {
   PropertyDealProgressControls,
   STATUS_LABEL,
@@ -113,6 +114,7 @@ export function TelecallerPropertyDealsSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium text-text-primary">{deal.property_title}</p>
+                  <RecordRefText value={deal.deal_ref} className="block" />
                   <p className="text-sm text-text-secondary">{deal.property_location}</p>
                 </div>
                 <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>

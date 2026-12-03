@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
@@ -27,6 +28,7 @@ from app.schemas.sub_admin_access import (
     SubAdminTeamLink,
     validate_grants,
 )
+from app.schemas.telecaller import LeadOfficerRead
 
 # ---------------------------------------------------------------------------
 # Staff provisioning
@@ -227,6 +229,13 @@ class AdminLeadRead(BaseModel):
     # CS-028: Agent resubmissions after the window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters (see AdminAssignedLeadRead).
+    product_id: UUID | None = None
+    product_label: str | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
 
 
 class AdminAssignedLeadRead(BaseModel):
@@ -245,6 +254,16 @@ class AdminAssignedLeadRead(BaseModel):
     # CS-028: Agent resubmissions after the window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters: the lead's stored product, when the Agent's
+    # window ended (null while it runs, or for a direct lead), how often and
+    # when the lead moved to a Telecaller after a hand-over, and the Officer
+    # of its latest non-cancelled task (name and staff code only).
+    product_id: UUID | None = None
+    product_label: str | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -308,6 +327,7 @@ LoanStatusLiteral = Literal[
 
 class AdminLoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     lead_uuid: UUID
     customer_code: str
     loan_type_id: UUID
@@ -352,6 +372,7 @@ PropertyDealStatusLiteral = Literal[
 
 class AdminPropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     lead_uuid: UUID
     customer_code: str
     property_title: str
