@@ -7,7 +7,15 @@ stacked on slice 7 at 205b848d; API, additive migration `e5c7a9b1d3f4`,
 generated contracts and minimal web wiring; the full payslip layout is slice
 9; security review triggered by staff PII (PAN, birth date, UAN, PF number),
 salary money flow, RLS and grants; recommended `tier-deep`, Opus extra-high).
-PR links are added when the slice ships.
+Shipped as [upstream #437](https://github.com/brollysolutions/client1/pull/437)
+and [mirror #138](https://github.com/vamshisaideep9/client1/pull/138). Hosted
+CI (mirror run 47203737994, 2026-12-04) applied the migration and ran the
+full PostgreSQL suite: 3,268 passed and 3 tests failed. Two were the
+platform-scope policy ledger, which now documents `salary_advances_read`
+(same Admin / payroll-granted Account Manager / self branches as
+`payroll_requests_read`). The third read the oldest payslip because
+`personal_documents` lists newest first; it now selects June's payslip.
+Product code unaffected.
 
 - Earnings: base salary prorated by attendance; special allowances
   `house_rent_allowance`, `mobile_allowance` and `petrol_allowance`, each a

@@ -33,6 +33,10 @@ _PAYROLL_READ_POLICIES = {("payouts", "payroll_read"), ("transactions", "payroll
 # f217b6d0c4e9 (CS-033): Admin, payroll-granted Account Managers on the row's
 # department, or the Team Manager reaching the member may read payroll requests.
 _PAYROLL_READ_POLICIES |= {("payroll_requests", "payroll_requests_read")}
+# e5c7a9b1d3f4 (round 4 payroll): the same three branches for salary advances:
+# platform Admin, payroll-granted Account Managers on the row's department, or
+# the staff member themselves. No Sub Admin platform bypass.
+_PAYROLL_READ_POLICIES |= {("salary_advances", "salary_advances_read")}
 
 _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
     *_PAYROLL_READ_POLICIES,

@@ -478,10 +478,12 @@ async def test_advance_is_paid_recovered_once_and_explained(client, monkeypatch)
     assert approved_month == {}  # the approved month never recovers again
     # The last installment is only what is still outstanding.
     assert next_month == {tele.staff_profile_uuid: {advance_id: 400_000}}
+    # personal_documents lists the newest document first; pick June's payslip.
+    (june,) = [d for d in slips if d.kind == "payslip" and d.month == due]
     assert ("advance_recovery", "Advance Recovery", 600_000) in [
-        (x.key, x.label, x.paid) for x in slips[-1].deduction_lines
+        (x.key, x.label, x.paid) for x in june.deduction_lines
     ]
-    assert slips[-1].ytd_earnings == item.gross_paise + current.gross_paise
+    assert june.ytd_earnings == item.gross_paise + current.gross_paise
 
     # Settling the approved item again is refused rather than double-counted.
     with pytest.raises(HTTPException) as twice:
