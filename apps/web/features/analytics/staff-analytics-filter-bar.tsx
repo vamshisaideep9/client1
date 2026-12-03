@@ -35,7 +35,7 @@ import type { StaffAnalyticsFilterValues } from "@/lib/staff-analytics-api";
 
 import { DateRangePicker } from "./date-range-picker";
 
-const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real estate" };
+const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real Estate" };
 const TASK_TYPE_LABEL: Record<string, string> = {
   document_collection: "Document collection",
   property_visit: "Property visit",
@@ -375,7 +375,7 @@ export function StaffAnalyticsFilterBar({
             <DateRangePicker value={range} onChange={onRangeChange} className="sm:w-full" />
             {canSwitch && lines.length > 1 ? (
               <Select value={activeLine} onValueChange={(value) => setActiveLine(value as typeof activeLine)}>
-                <SelectTrigger className="w-full" aria-label="Business line">
+                <SelectTrigger className="w-full" aria-label="Department">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

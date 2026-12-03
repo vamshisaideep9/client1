@@ -8,6 +8,7 @@
 import type { components } from "@contracts/generated/schema";
 
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
+import { businessLineFilter } from "@/lib/business-line-filter";
 
 type Schemas = components["schemas"];
 export type StaffCreateRequest = Schemas["StaffCreateRequest"];
@@ -301,7 +302,8 @@ export async function listAuditLog(
   if (filters.actorUuid) params.set("actor_uuid", filters.actorUuid);
   if (filters.entityType) params.set("entity_type", filters.entityType);
   if (filters.entityUuid) params.set("entity_uuid", filters.entityUuid);
-  if (filters.businessLine) params.set("business_line", filters.businessLine);
+  const businessLine = businessLineFilter(filters.businessLine);
+  if (businessLine) params.set("business_line", businessLine);
   if (filters.since) params.set("since", filters.since);
   if (filters.until) params.set("until", filters.until);
   if (filters.limit !== undefined) params.set("limit", String(filters.limit));
