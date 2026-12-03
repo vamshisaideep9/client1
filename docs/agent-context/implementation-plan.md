@@ -64,7 +64,12 @@ should reflect wherever it's possible." Mirrors the lead reference
 (`LD-00000123`). Shipped as
 [upstream #434](https://github.com/brollysolutions/client1/pull/434) and
 [mirror #135](https://github.com/vamshisaideep9/client1/pull/135), awaiting
-merge.
+merge. Hosted CI
+(mirror run 47176953892, 2026-12-04) applied the migration and ran the
+full PostgreSQL suite: 3,195 passed and 1 new test failed because it called
+the Admin enquiry list at the wrong path (the route is
+`/api/v1/admin/operations/financial-service-enquiries`); the follow-up
+commit corrects the test. Product code unaffected.
 
 - Migration `d9f1b3c5e7a2` (down `b3d5f7a9c1e4`, additive):
   `loan_applications.application_number` (`LN-`),
