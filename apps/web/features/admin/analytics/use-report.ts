@@ -1,6 +1,4 @@
-import * as React from "react";
-
-import { nextSort, type ReportDetailFilters } from "@/lib/reports";
+import { buildReportParams, type ReportDetailFilters } from "@/lib/reports";
 import {
   getReport,
   type AgentsReportResponse,
@@ -9,11 +7,14 @@ import {
   type LoansReportResponse,
   type ReportBucket,
   type ReportBusinessLine,
+  type ReportFilters,
   type ReportKind,
   type SortDir,
 } from "@/lib/reports-api";
 
-const PAGE_SIZE = 25;
+import { useReportRequest } from "./report-cache";
+
+export const REPORT_PAGE_SIZE = 25;
 
 export type ReportResponse =
   | LeadsReportResponse
@@ -30,95 +31,55 @@ export type ReportFilterInput = {
   detail?: ReportDetailFilters;
 };
 
+/** The table's sort and page, held by the caller (in the URL) so a tab switch keeps them. */
+export type ReportTableView = {
+  sortBy: string | undefined;
+  sortDir: SortDir;
+  offset: number;
+};
+
+/** The cache key of a report read: its kind plus the exact query string sent. */
+export function reportRequestKey(kind: ReportKind, request: ReportFilters): string {
+  return `${kind}?${buildReportParams(request).toString()}`;
+}
+
 // One generic hook parameterized by report kind rather than four
 // near-duplicates (leads/loans/deals/agents share the same
-// loading/sort/paginate shape) -- follows use-audit-log.ts's
-// loading/error/data convention, plus server-side sort + offset pagination
+// loading/sort/paginate shape), with server-side sort + offset pagination
 // since FR-16.3 requires sorting over the FULL filtered set, not just the
-// loaded page.
-export function useReport(kind: ReportKind, filters: ReportFilterInput) {
-  const [sortBy, setSortBy] = React.useState<string | undefined>(undefined);
-  const [sortDir, setSortDir] = React.useState<SortDir>("desc");
-  const [offset, setOffset] = React.useState(0);
-  const [data, setData] = React.useState<ReportResponse | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const agentKey = (filters.agentProfileUuids ?? []).join(",");
-  const detailKey = JSON.stringify(filters.detail ?? {});
-
-  // A filter or sort change invalidates the current page -- reset to the
-  // first page. This effect and the load effect below both react to the
-  // same filter/sort deps, so on a real change React fires BOTH the same
-  // commit: this queues setOffset(0), but `load`'s closure still captures
-  // the OLD (pre-reset) offset in that same pass, firing one fetch with the
-  // wrong page before firing a second, correct one once the reset commits.
-  // requestIdRef below is what makes that harmless -- without it, the two
-  // fetches race and whichever resolves last wins, which could silently
-  // leave the table showing the wrong page under the new filter.
-  React.useEffect(() => {
-    setOffset(0);
-  }, [kind, filters.dateFrom, filters.dateTo, filters.bucket, filters.businessLine, agentKey, detailKey, sortBy, sortDir]);
-
-  const requestIdRef = React.useRef(0);
-
-  const load = React.useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    setLoading(true);
-    setError(null);
-    const res = await getReport(kind, {
-      dateFrom: filters.dateFrom,
-      dateTo: filters.dateTo,
-      bucket: filters.bucket,
-      businessLine: filters.businessLine,
-      agentProfileUuids: filters.agentProfileUuids,
-      detail: filters.detail,
-      sortBy,
-      sortDir,
-      limit: PAGE_SIZE,
-      offset,
-    });
-    if (requestId !== requestIdRef.current) return; // a newer request has since superseded this one
-    if (res.ok) {
-      setData(res.data);
-    } else {
-      setError(res.error);
-    }
-    setLoading(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, filters.dateFrom, filters.dateTo, filters.bucket, filters.businessLine, agentKey, detailKey, sortBy, sortDir, offset]);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  const toggleSort = React.useCallback(
-    (column: string) => {
-      const next = nextSort({ sortBy, sortDir }, column);
-      setSortBy(next.sortBy);
-      setSortDir(next.sortDir);
-    },
-    [sortBy, sortDir],
+// loaded page. The caller owns sort and page and resets the page itself when
+// a filter or the sort changes, so one change is one request.
+export function useReport(kind: ReportKind, filters: ReportFilterInput, view: ReportTableView) {
+  const request: ReportFilters = {
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    bucket: filters.bucket,
+    businessLine: filters.businessLine,
+    agentProfileUuids: filters.agentProfileUuids,
+    detail: filters.detail,
+    sortBy: view.sortBy,
+    sortDir: view.sortDir,
+    limit: REPORT_PAGE_SIZE,
+    offset: view.offset,
+  };
+  const { data, current, loading, error, reload } = useReportRequest<ReportResponse>(
+    reportRequestKey(kind, request),
+    () => getReport(kind, request),
   );
-
   const total = data?.total ?? 0;
 
   return {
     data,
+    /** True once `data` answers exactly this filter, sort and page. */
+    current,
     rows: data?.rows ?? [],
     summary: data?.summary ?? null,
     total,
     loading,
     error,
-    reload: load,
-    sortBy,
-    sortDir,
-    toggleSort,
-    offset,
-    pageSize: PAGE_SIZE,
-    hasNextPage: offset + PAGE_SIZE < total,
-    hasPrevPage: offset > 0,
-    nextPage: () => setOffset((o) => o + PAGE_SIZE),
-    prevPage: () => setOffset((o) => Math.max(0, o - PAGE_SIZE)),
+    reload,
+    pageSize: REPORT_PAGE_SIZE,
+    hasNextPage: view.offset + REPORT_PAGE_SIZE < total,
+    hasPrevPage: view.offset > 0,
   };
 }

@@ -261,6 +261,7 @@ class Settings(BaseSettings):
     # machine a real RazorpayX webhook uses. Refused outside development; inert
     # whenever real Razorpay credentials are present.
     PAYOUT_GATEWAY_SIMULATOR: bool = False
+    FINANCE_RUNS_LIVE_RELEASE: bool = False
     PAYOUT_MAX_AMOUNT_PAISE: int = 0  # per-payout ceiling
     PAYOUT_DAILY_CAP_PAISE: int = 0  # aggregate ceiling per calendar day (UTC)
     # Reject a duplicate (same recipient + type + amount + idempotency key) seen

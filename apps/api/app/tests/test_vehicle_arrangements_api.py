@@ -9,11 +9,12 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
 from app.models.profile import ProfileScope, ProfileStatus, StaffProfile, StaffRole
+from app.models.task import Task
 from app.models.user import User
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
 from conftest import full_registration, unique_mobile
@@ -138,6 +139,74 @@ async def test_client_pickup_create_and_visit_cancel_are_atomic(
     async with session_module.AsyncSessionLocal() as db:
         stored = await db.get(VehicleArrangement, uuid.UUID(arrangement["id"]))
         assert stored.status == VehicleArrangementStatus.CANCELLED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_driver", [None, " \t"])
+async def test_assignment_skips_incomplete_pickup_until_admin_repairs_it(
+    client: AsyncClient, active_property_id: str, missing_driver: str | None
+) -> None:
+    import app.db.session as session_module
+    from app.services.employee_assignment import (
+        assign_employee_work_batch,
+        assign_vehicle_if_possible,
+    )
+
+    token, _ = await full_registration(client, lines=["real_estate"])
+    headers = {"Authorization": f"Bearer {token}"}
+    ids = []
+    for _ in range(2):
+        visit = await client.post(
+            "/api/v1/site-visits", headers=headers, json=_visit_payload(active_property_id)
+        )
+        assert visit.status_code == 201, visit.text
+        ids.append(uuid.UUID(visit.json()["vehicle_arrangement"]["id"]))
+    incomplete_id, ready_id = ids
+    _, officer_id = await _seed_staff(StaffRole.EMPLOYEE, "real_estate")
+    admin_token, _ = await _seed_staff(StaffRole.ADMIN, None)
+    async with session_module.AsyncSessionLocal() as db:
+        # Put the incomplete pickup first, ahead of other work in the shared test database.
+        oldest = await db.scalar(
+            select(
+                func.least(
+                    select(func.min(Task.created_at)).scalar_subquery(),
+                    select(func.min(VehicleArrangement.created_at)).scalar_subquery(),
+                )
+            )
+        )
+        for index, pickup_id in enumerate(ids):
+            pickup = await db.get(VehicleArrangement, pickup_id)
+            pickup.created_at = oldest - timedelta(seconds=2 - index)
+            pickup.status = VehicleArrangementStatus.ARRANGED
+            pickup.vehicle_make_model = "Test sedan"
+            pickup.vehicle_registration = "TEST01"
+            pickup.driver_name = missing_driver if pickup_id == incomplete_id else "Test driver"
+            pickup.driver_mobile = "+919876543210"
+        await db.commit()
+
+    assert not await assign_vehicle_if_possible(incomplete_id)
+    async with session_module.AsyncSessionLocal() as db:
+        count, notices = await assign_employee_work_batch(db, limit=1)
+        assert count == len(notices) == 1
+        ready = await db.get(VehicleArrangement, ready_id)
+        assert str(ready.assigned_employee_profile_uuid) == officer_id
+        incomplete = await db.get(VehicleArrangement, incomplete_id)
+        assert incomplete.status == VehicleArrangementStatus.ARRANGED
+        assert incomplete.assigned_employee_profile_uuid is None
+        assert not await db.scalar(
+            select(AuditLog.id).where(
+                AuditLog.entity_uuid == incomplete_id,
+                AuditLog.action == AuditAction.EMPLOYEE_WORK_ASSIGNED,
+            )
+        )
+    repaired = await client.patch(
+        f"/api/v1/admin/vehicle-arrangements/{incomplete_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"driver_name": "Test driver"},
+    )
+    assert repaired.status_code == 200, repaired.text
+    assert repaired.json()["status"] == "assigned"
+    assert repaired.json()["assigned_employee_profile_uuid"] == officer_id
 
 
 @pytest.mark.asyncio

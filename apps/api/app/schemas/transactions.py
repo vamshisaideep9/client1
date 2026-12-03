@@ -24,6 +24,10 @@ class TransactionRead(BaseModel):
     currency: str
     description: str
     created_at: datetime
+    # CS-034: Gross Income and TDS; null on rows recorded before TDS (gross = amount).
+    gross_amount_paise: int | None = None
+    tds_bps: int | None = None
+    tds_paise: int | None = None
 
 
 class TransactionListResponse(BaseModel):
