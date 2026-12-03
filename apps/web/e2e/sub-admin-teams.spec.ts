@@ -402,3 +402,28 @@ test("the Main Admin creates a team and manages its members", async ({ page, bas
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: testInfo.outputPath("teams-360.png"), fullPage: true });
 });
+
+// Round 4, slice 4: a notification link opens the lead's details on My team.
+test("a notification link opens a team lead's details on the Work tab", async ({ page, baseURL }) => {
+  await mockManager(page, [team]);
+  await signIn(page, baseURL);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/dashboard/team?team=${TEAM_ID}&lead=${LEAD}`, { waitUntil: "domcontentloaded" });
+
+  const details = page.getByRole("dialog", { name: "Kiran Kumar" });
+  await expect(details.getByText("Asked us to call after salary credit.")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/[?&]lead=/);
+  await expect(page).toHaveURL(/[?&]section=work/);
+  await expect(page).toHaveURL(new RegExp(`[?&]team=${TEAM_ID}`));
+
+  // Work the team no longer holds closes with a short note, not an error panel.
+  await page.goto(`/dashboard/team?team=${TEAM_ID}&section=work&lead=${PRIYA_LEAD.replace(/2$/, "9")}`, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.getByText("This work is not available")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]lead=/);
+});

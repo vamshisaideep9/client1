@@ -22,6 +22,7 @@ import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-stat
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
 import { UUID_PATTERN, choiceCodec, detailHref, patternCodec, type UrlSchema } from "@/features/dashboard/url-filters";
+import { useLinkedRecord } from "@/features/dashboard/linked-record";
 import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { productDashboardHref } from "@/features/products/product-coverage";
 import { formatRangeLabel, resolveRangePreset, type DateRangeValue } from "@/lib/analytics-range";
@@ -278,6 +279,14 @@ export function MyTeamView() {
   const setSelected = (id: string) => updateView({ ...DEFAULT_TEAM_WORK_URL_STATE, team: id, section });
   const setSection = (next: TeamSection) => updateView({ section: next });
   const team = teams?.find((candidate) => candidate.id === view.team) ?? teams?.[0] ?? null;
+  // A notification link (`?lead=` / `?task=`, round 4) opens that work's
+  // details, which live on the Work tab.
+  const [linkedLeadId] = useLinkedRecord("lead");
+  const [linkedTaskId] = useLinkedRecord("task");
+  const linked = linkedLeadId ?? linkedTaskId;
+  React.useEffect(() => {
+    if (linked && section !== "work") updateView({ section: "work" });
+  }, [linked, section, updateView]);
 
   return (
     <DashboardPage>

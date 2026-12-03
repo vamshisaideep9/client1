@@ -45,6 +45,7 @@ import {
 import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ResubmissionBadge } from "@/features/dashboard/resubmission-badge";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
+import { useLinkedRecord } from "@/features/dashboard/linked-record";
 import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { MultiSelect } from "@/components/ui/multi-select";
 import {
@@ -129,7 +130,8 @@ const OPEN_TASK = new Set(["assigned", "in_progress", "blocked"]);
 type Kind = "leads" | "tasks";
 type WorkData = Pick<TeamWork, "kind" | "leads" | "tasks">;
 const NOT_LOADED = { ok: false as const, error: "", status: 0 };
-type Target = { kind: Kind; id: string; label: string; holder: string | undefined };
+/** `linked`: opened from a notification link (`?lead=` / `?task=`), not a row. */
+type Target = { kind: Kind; id: string; label: string; holder: string | undefined; linked?: boolean };
 
 function StatusPill({ status, label }: { status: string; label: string }) {
   return (
@@ -495,7 +497,7 @@ function DetailDialog({
   team: StaffTeam;
   canEdit: boolean;
   target: Target | null;
-  onClose: () => void;
+  onClose: (reason?: "unavailable") => void;
 }) {
   const leadLoad = useLoad<TeamLeadDetail>(
     () =>
@@ -518,6 +520,15 @@ function DetailDialog({
       ? taskLoad.state.data
       : null;
   const notes = lead?.notes ?? task?.notes ?? [];
+
+  // A notification link can name work this team no longer holds (moved,
+  // released, another team): the team endpoint answers 403/404, so close
+  // with a short note instead of an error panel.
+  const unavailable =
+    target?.linked === true && state.status === "error" && (state.code === 403 || state.code === 404);
+  React.useEffect(() => {
+    if (unavailable) onClose("unavailable");
+  }, [unavailable, onClose]);
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -890,6 +901,11 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
     [team.id, memberId, scope],
   );
   const [details, setDetails] = React.useState<Target | null>(null);
+  // Round 4: a notification opens one lead or task with `?lead=<id>` /
+  // `?task=<id>`. It is read through this team's own endpoints, so the
+  // manager sees only work their team holds.
+  const [linkedLeadId, clearLinkedLead] = useLinkedRecord("lead");
+  const [linkedTaskId, clearLinkedTask] = useLinkedRecord("task");
   const [editing, setEditing] = React.useState<{ target: Target; current: { status: string; due_at?: string | null } } | null>(null);
   const [moving, setMoving] = React.useState<Target | null>(null);
   const [now] = React.useState(() => new Date());
@@ -930,6 +946,38 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
   const total = data ? (kind === "leads" ? data.leads.length : data.tasks.length) : 0;
   const shown = kind === "leads" ? leads.length : tasks.length;
   const showAssignee = !memberId;
+
+  const linkedTarget = React.useMemo<Target | null>(() => {
+    if (linkedLeadId) {
+      const row = data?.leads.find((candidate) => candidate.id === linkedLeadId);
+      return row
+        ? { ...leadTarget(row), linked: true }
+        : { kind: "leads", id: linkedLeadId, label: "Lead details", holder: memberId, linked: true };
+    }
+    if (linkedTaskId) {
+      const row = data?.tasks.find((candidate) => candidate.id === linkedTaskId);
+      return row
+        ? { ...taskTarget(row), linked: true }
+        : { kind: "tasks", id: linkedTaskId, label: "Task details", holder: memberId, linked: true };
+    }
+    return null;
+    // leadTarget / taskTarget only read the row and memberId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedLeadId, linkedTaskId, data, memberId]);
+  const openDetails = details ?? linkedTarget;
+  const closeDetails = React.useCallback(
+    (reason?: "unavailable") => {
+      if (reason === "unavailable") {
+        toast.error("This work is not available", {
+          description: "It may have moved to another team or person, or been closed.",
+        });
+      }
+      setDetails(null);
+      if (linkedLeadId) clearLinkedLead();
+      if (linkedTaskId) clearLinkedTask();
+    },
+    [linkedLeadId, linkedTaskId, clearLinkedLead, clearLinkedTask],
+  );
 
   function leadTarget(row: TeamLeadRow): Target {
     return {
@@ -1014,7 +1062,7 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
         </>
       )}
 
-      <DetailDialog team={team} target={details} canEdit={canEdit} onClose={() => setDetails(null)} />
+      <DetailDialog team={team} target={openDetails} canEdit={canEdit} onClose={closeDetails} />
       <EditDialog
         team={team}
         target={editing?.target ?? null}

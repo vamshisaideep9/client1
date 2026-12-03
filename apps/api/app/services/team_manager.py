@@ -67,6 +67,13 @@ from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
+from app.services.notification_links import (
+    LEADS_LIST,
+    TASKS_LIST,
+    LinkAudience,
+    lead_href,
+    task_href,
+)
 from app.services.notifications import emit_notification
 from app.services.staff_analytics import (
     AnalyticsWindow,
@@ -815,14 +822,14 @@ async def reassign_lead(
             notification_type=NotificationType.LEAD_RELEASED,
             title="Lead reassigned",
             body=f"Your manager moved a {lead.business_line} lead to a teammate.",
-            href="/dashboard/leads",
+            href=LEADS_LIST,  # moved away from them: the list, not a page they lost
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
         notification_type=NotificationType.LEAD_ASSIGNED,
         title="New lead assigned",
         body=f"Your manager assigned a {lead.business_line} lead to you.",
-        href="/dashboard/leads",
+        href=lead_href(LinkAudience.TELECALLER, lead.id),
     )
     return TeamReassignResponse(
         id=lead.id, assigned_staff_profile_uuid=target.id, status=LeadStatus.ASSIGNED.value
@@ -881,14 +888,14 @@ async def reassign_task(
             notification_type=NotificationType.TASK_ASSIGNED,
             title="Task reassigned",
             body=f"Your manager moved a {task.business_line} task to a teammate.",
-            href="/dashboard/tasks",
+            href=TASKS_LIST,  # moved away from them: the list, not a page they lost
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
         notification_type=NotificationType.TASK_ASSIGNED,
         title="New task assigned",
         body=f"Your manager assigned a {task.business_line} task to you.",
-        href="/dashboard/tasks",
+        href=task_href(task.id),
     )
     return TeamReassignResponse(
         id=task.id, assigned_staff_profile_uuid=target.id, status=new_status.value
@@ -958,7 +965,7 @@ async def set_lead_status(
             notification_type=NotificationType.LEAD_ASSIGNED,
             title="Lead updated by your manager",
             body=f"Your manager marked a {line} lead as {status}.",
-            href="/dashboard/leads",
+            href=lead_href(LinkAudience.TELECALLER, lead.id),
         )
     return TeamWorkUpdateResponse(id=lead.id, status=status)
 
@@ -1027,7 +1034,8 @@ async def update_task(
                 if cancel
                 else f"Your manager set a {line} task due {_when(payload.due_at)}."
             ),
-            href="/dashboard/tasks",
+            # A cancelled task stays theirs; its page shows the reason note.
+            href=task_href(task.id),
         )
     return TeamWorkUpdateResponse(
         id=task.id,
@@ -1095,7 +1103,7 @@ async def add_note(
             ),
             title="Note from your manager",
             body=f"Your manager added a note on a {line} {subject_word}.{follow_up}",
-            href="/dashboard/leads" if lead_id else "/dashboard/tasks",
+            href=(lead_href(LinkAudience.TELECALLER, lead_id) if lead_id else task_href(task_id)),
         )
     return TeamWorkNoteRead(
         id=note.id,

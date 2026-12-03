@@ -20,6 +20,7 @@ import { ResubmissionBadge } from "@/features/dashboard/resubmission-badge";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { LIST_PAGE_SIZE } from "@/features/dashboard/use-filtered-page";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
+import { useLinkedRecord } from "@/features/dashboard/linked-record";
 import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { LeadRefText } from "@/features/dashboard/lead-ref";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -87,11 +88,20 @@ export function AssignedLeadsView() {
   const filters: FilterBarValue = view;
   const sort = React.useMemo(() => ({ key: view.sortKey, dir: view.sortDir }), [view.sortKey, view.sortDir]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  // A notification opens one lead with `?lead=<id>` (round 4). The dialog
+  // reads it through the Admin details endpoint, so a lead outside the loaded
+  // page or filters still opens, and an unknown id shows the dialog's error.
+  const [linkedLeadId, clearLinkedLead] = useLinkedRecord("lead");
+  const openId = activeId ?? linkedLeadId;
 
   const active = React.useMemo(
-    () => leads.find((lead) => lead.id === activeId) ?? null,
-    [activeId, leads],
+    () => leads.find((lead) => lead.id === openId) ?? null,
+    [openId, leads],
   );
+  const closeDetails = () => {
+    setActiveId(null);
+    if (linkedLeadId) clearLinkedLead();
+  };
 
   const filtered = React.useMemo(() => {
     const rows = leads.filter((lead) => {
@@ -311,13 +321,13 @@ export function AssignedLeadsView() {
         </DashboardPanel>
       )}
 
-      {active ? (
+      {openId ? (
         <LeadDetailsDialog
-          key={active.id}
-          leadId={active.id}
-          leadName={active.name}
+          key={openId}
+          leadId={openId}
+          leadName={active?.name ?? null}
           open
-          onOpenChange={(next) => !next && setActiveId(null)}
+          onOpenChange={(next) => !next && closeDetails()}
           onSaved={() => void reload()}
         />
       ) : null}
