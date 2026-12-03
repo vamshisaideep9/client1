@@ -43,6 +43,7 @@ describe("telecaller request workspace", () => {
     financial_enquiries: [
       {
         id: "card",
+        enquiry_ref: "CC-00000009",
         product_name: "Platinum Card",
         product_category: "credit_card",
         status: "submitted",
@@ -61,6 +62,7 @@ describe("telecaller request workspace", () => {
     expect(requests.find((r) => r.id === "old")?.finished).toBe(true);
     expect(requests.find((r) => r.id === "new")?.finished).toBe(false);
     expect(requests[0].detail).toBe("Credit card");
+    expect(requests[0].reference).toBe("CC-00000009");
   });
 
   it("opens the newest request still in progress first", () => {

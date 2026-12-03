@@ -22,6 +22,7 @@ from app.schemas.support_tickets import (
     SupportTicketListResponse,
     SupportTicketRead,
 )
+from app.services.notification_links import support_ticket_href
 from app.services.notifications import emit_notification
 
 router = APIRouter()
@@ -59,6 +60,6 @@ async def create_ticket(
         notification_type=NotificationType.SUPPORT_TICKET_RECEIVED,
         title="Support ticket received",
         body="We've received your ticket. Our team will get back to you soon.",
-        href="/dashboard/support",
+        href=support_ticket_href(ticket.id),
     )
     return SupportTicketRead.model_validate(ticket, from_attributes=True)

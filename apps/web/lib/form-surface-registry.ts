@@ -7,6 +7,17 @@
 export type FormSurfaceKind = "mutation" | "filter" | "calculator" | "composite";
 
 export const FORM_SURFACE_REGISTRY = {
+  "app/(app)/dashboard/my-pay/page.tsx": "mutation",
+  "features/payments/run-review.tsx": "mutation",
+  "features/payments/attendance-month.tsx": "mutation",
+  "features/payments/run-workspace.tsx": "mutation",
+  "features/payments/salary-advances.tsx": "mutation",
+  "features/payments/salary-breakdown.tsx": "mutation",
+  "features/payments/setup.tsx": "mutation",
+  "features/payments/statutory-details.tsx": "mutation",
+  "features/payments/team-requests.tsx": "mutation",
+  "features/payments/tds-settings.tsx": "mutation",
+  "features/payments/transfer-demo.tsx": "composite",
   "components/public-property-search.tsx": "filter",
   "features/admin/website-content-editor.tsx": "mutation",
   "features/admin/property-type-editor.tsx": "mutation",
@@ -160,6 +171,7 @@ export const FORM_SURFACE_REGISTRY = {
   "features/team/team-analytics-filter-bar.tsx": "filter",
   "features/team/my-team-view.tsx": "filter",
   "features/team/team-work-list.tsx": "mutation",
+  "features/team/team-payroll.tsx": "mutation",
   "features/telecaller/lead-signal-filter-fields.tsx": "filter",
   "features/telecaller/telecaller-add-txn-dialog.tsx": "mutation",
   "features/telecaller/telecaller-call-log.tsx": "filter",

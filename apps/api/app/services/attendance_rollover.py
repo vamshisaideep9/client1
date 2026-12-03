@@ -135,6 +135,8 @@ async def run_attendance_rollover(now: datetime | None = None) -> int:
                         and row.uncovered_units is None
                     ):
                         row.uncovered_units = row.lop_units = (2 - row.leave_units) * 2
+                        # Adds the quarters of any approved loss-of-pay leave.
+                        recalculate_months.add(day.replace(day=1))
                         updated += 1
                     through = day
                     day += clock.DAY
