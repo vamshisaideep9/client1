@@ -58,7 +58,7 @@ export const ATTENDANCE_CODES = {
   P: { code: "P", label: "Present", tone: "bg-green-100 text-green-950" },
   HD: { code: "HD", label: "Half day", tone: "bg-orange-100 text-orange-950" },
   LT: { code: "LT", label: "Late login", tone: "bg-amber-100 text-amber-950" },
-  SD: { code: "SD", label: "Short day (left early)", tone: "bg-rose-100 text-rose-950" },
+  SD: { code: "SD", label: "Short day", tone: "bg-rose-100 text-rose-950" },
   A: { code: "A", label: "Absent", tone: "bg-red-100 text-red-950" },
   H: { code: "H", label: "Holiday", tone: "bg-blue-100 text-blue-950" },
   SUN: { code: "SUN", label: "Weekly off", tone: "bg-slate-200 text-slate-900" },
@@ -86,7 +86,7 @@ export function attendanceCode(day: AttendanceDay): AttendanceBadge | null {
   if (day.calendar_status === "week_off" || day.status === "week_off") return ATTENDANCE_CODES.SUN;
   if (day.calendar_status === "holiday" || day.status === "holiday") return ATTENDANCE_CODES.H;
   if (day.status === "absent") return ATTENDANCE_CODES.A;
-  if (day.early_exit) return ATTENDANCE_CODES.SD;
+  if (day.status === "short_day" || day.early_exit) return ATTENDANCE_CODES.SD;
   if (day.late) return ATTENDANCE_CODES.LT;
   if (day.status === "half_day") return ATTENDANCE_CODES.HD;
   if (day.status === "present") return ATTENDANCE_CODES.P;

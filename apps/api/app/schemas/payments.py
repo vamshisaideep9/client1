@@ -72,6 +72,8 @@ class PayoutCreate(BaseModel):
     def _contest_prizes_come_from_results(self) -> PayoutCreate:
         # CS-027: a contest prize is paid only from its finalized result, so
         # its amount, recipient and one-payout-per-result link can't be forged.
+        if self.type == PayoutType.SALARY:
+            raise ValueError("Salary payments must originate from approved payroll.")
         if self.type == PayoutType.CONTEST_REWARD:
             raise ValueError("Contest prizes are paid from the contest's winners screen.")
         return self

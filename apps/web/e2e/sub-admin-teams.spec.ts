@@ -201,9 +201,13 @@ test("a manager filters team analytics by period and call outcome", async ({ pag
 
   const filters = page.getByRole("group", { name: "Analytics filters" });
   await filters.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by call status" }).click();
-  await page.getByRole("option", { name: "Connected", exact: true }).click();
-  await expect.poll(() => calls.overview.some((query) => query.includes("call_status=connected"))).toBe(true);
+  await page.getByRole("button", { name: /^Filter by call status/ }).click();
+  await page.getByRole("checkbox", { name: "Connected", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Busy", exact: true }).click();
+  await expect
+    .poll(() => calls.overview.some((query) => query.includes("call_status=connected&call_status=busy")))
+    .toBe(true);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   await filters.getByRole("button", { name: "Members" }).click();
