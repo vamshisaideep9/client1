@@ -3,7 +3,9 @@
 // so switching tabs, reloading and coming Back restore exactly what was on
 // screen. Each report tab writes under its own prefix ("leads.from",
 // "loans.status", ...), so the tabs keep separate filters side by side, and
-// only values that differ from the defaults are written.
+// only values that differ from the defaults are written. Filters with several
+// values are comma-separated ("leads.loan=sanctioned,disbursed"); an older
+// single-value link ("leads.loan=sanctioned") reads as a one-value list.
 
 import {
   parseAsArrayOf,
@@ -15,8 +17,22 @@ import {
 } from "nuqs";
 
 import { istDay, previousMonth } from "@/features/attendance/attendance-display";
+import {
+  DEAL_STATUS_LABEL,
+  PROPERTY_CATEGORY_LABEL,
+  PROPERTY_SUBTYPE_LABEL,
+} from "@/features/dashboard/product-filter-options";
+import { INTEREST_LABEL, LOAN_STATUS_LABEL, REFERRER_SOURCE_LABEL } from "@/features/telecaller/lead-signal-filters";
+import { DISPOSITION_LABEL, STATUS_LABEL } from "@/features/telecaller/telecaller-lead-status";
 import { businessLineFilter } from "@/lib/business-line-filter";
-import { resolveDatePreset, type ReportDetailFilters } from "@/lib/reports";
+import {
+  MAX_FILTER_VALUES,
+  MULTI_DETAIL_KEYS,
+  isMultiDetailKey,
+  resolveDatePreset,
+  type MultiDetailKey,
+  type ReportDetailFilters,
+} from "@/lib/reports";
 import type { ReportKind, SortDir } from "@/lib/reports-api";
 
 import type { ReportFilterValue } from "./report-filter-bar";
@@ -58,7 +74,37 @@ const DETAIL_URL_NAME: Record<DetailKey, string> = {
   amountMax: "max",
 };
 const DETAIL_KEYS = Object.keys(DETAIL_URL_NAME) as DetailKey[];
-const LEAD_SOURCES = ["direct", "agent", "client"] as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (value: string) => UUID.test(value);
+const oneOf = (labels: Readonly<Record<string, string>>) => (value: string) => Object.hasOwn(labels, value);
+
+/** What each multi-value filter may hold; anything else in a link is dropped, never sent. */
+const VALID_DETAIL_VALUE: Record<MultiDetailKey, (value: string) => boolean> = {
+  telecallerProfileUuid: isUuid,
+  leadSource: oneOf(REFERRER_SOURCE_LABEL),
+  callStatus: oneOf(DISPOSITION_LABEL),
+  interest: oneOf(INTEREST_LABEL),
+  leadStatus: oneOf(STATUS_LABEL),
+  loanStatus: oneOf(LOAN_STATUS_LABEL),
+  loanTypeId: isUuid,
+  bankId: isUuid,
+  dealStatus: oneOf(DEAL_STATUS_LABEL),
+  propertyCategory: oneOf(PROPERTY_CATEGORY_LABEL),
+  propertySubtype: oneOf(PROPERTY_SUBTYPE_LABEL),
+};
+
+/** The valid, distinct values of one multi-value filter from the URL (at most 50). */
+export function detailValuesFromQuery(key: MultiDetailKey, values: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of values ?? []) {
+    const value = raw.trim();
+    if (value && VALID_DETAIL_VALUE[key](value) && !out.includes(value)) out.push(value);
+  }
+  return out.slice(0, MAX_FILTER_VALUES);
+}
+
+const multi = parseAsArrayOf(parseAsString);
 
 export const REPORT_QUERY_PARSERS = {
   from: parseAsString,
@@ -69,18 +115,18 @@ export const REPORT_QUERY_PARSERS = {
   sort: parseAsString,
   dir: parseAsStringLiteral(["asc", "desc"] as const),
   page: parseAsInteger,
-  telecallerProfileUuid: parseAsString,
-  leadSource: parseAsString,
-  callStatus: parseAsString,
-  interest: parseAsString,
-  leadStatus: parseAsString,
-  loanStatus: parseAsString,
-  loanTypeId: parseAsString,
-  bankId: parseAsString,
-  dealStatus: parseAsString,
+  telecallerProfileUuid: multi,
+  leadSource: multi,
+  callStatus: multi,
+  interest: multi,
+  leadStatus: multi,
+  loanStatus: multi,
+  loanTypeId: multi,
+  bankId: multi,
+  dealStatus: multi,
   propertyCity: parseAsString,
-  propertyCategory: parseAsString,
-  propertySubtype: parseAsString,
+  propertyCategory: multi,
+  propertySubtype: multi,
   amountMin: parseAsString,
   amountMax: parseAsString,
 };
@@ -122,7 +168,6 @@ export type ReportView = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SORT_COLUMN = /^[a-z_]{1,40}$/;
 const MAX_TEXT = 120;
 const MAX_AGENTS = 100;
@@ -161,11 +206,13 @@ export function reportViewFromQuery(
   const detail: ReportDetailFilters = {};
   // The Agents report has no per-report filters.
   if (kind !== "agents") {
-    for (const key of DETAIL_KEYS) {
+    for (const key of MULTI_DETAIL_KEYS) {
+      const values = detailValuesFromQuery(key, query[key]);
+      if (values.length > 0) (detail as Record<MultiDetailKey, string[]>)[key] = values;
+    }
+    for (const key of ["propertyCity", "amountMin", "amountMax"] as const) {
       const value = text(query[key]);
-      if (value === undefined) continue;
-      if (key === "leadSource" && !(LEAD_SOURCES as readonly string[]).includes(value)) continue;
-      (detail as Record<DetailKey, string>)[key] = value;
+      if (value !== undefined) detail[key] = value;
     }
   }
 
@@ -215,8 +262,14 @@ export function reportViewToQuery(view: ReportView, defaults: ReportFilterValue)
     amountMax: null,
   };
   for (const key of DETAIL_KEYS) {
-    const value = filters.detail[key]?.trim();
-    if (value) query[key] = value;
+    const value = filters.detail[key];
+    if (isMultiDetailKey(key)) {
+      const values = detailValuesFromQuery(key, value as string[] | undefined);
+      if (values.length > 0) (query as Record<MultiDetailKey, string[] | null>)[key] = values;
+      continue;
+    }
+    const trimmed = (value as string | undefined)?.trim();
+    if (trimmed) (query as Record<"propertyCity" | "amountMin" | "amountMax", string | null>)[key] = trimmed;
   }
   return query;
 }

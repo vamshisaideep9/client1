@@ -67,20 +67,27 @@ export function formatConversionRate(total: number, converted: number): string {
   return `${Math.round((converted / total) * 1000) / 10}%`;
 }
 
-/** Optional narrowing for the leads/loans/deals reports (the agents report ignores it). */
+export type ReportLeadSource = "direct" | "agent" | "client";
+
+/**
+ * Optional narrowing for the leads/loans/deals reports (the agents report
+ * ignores it). Categorical filters take several values: values of one filter
+ * are alternatives, different filters must all match (sent as repeated query
+ * parameters, e.g. `loan_status=sanctioned&loan_status=disbursed`).
+ */
 export type ReportDetailFilters = {
-  telecallerProfileUuid?: string;
-  leadSource?: "direct" | "agent" | "client";
-  callStatus?: string;
-  interest?: string;
-  leadStatus?: string;
-  loanStatus?: string;
-  loanTypeId?: string;
-  bankId?: string;
-  dealStatus?: string;
+  telecallerProfileUuid?: string[];
+  leadSource?: ReportLeadSource[];
+  callStatus?: string[];
+  interest?: string[];
+  leadStatus?: string[];
+  loanStatus?: string[];
+  loanTypeId?: string[];
+  bankId?: string[];
+  dealStatus?: string[];
   propertyCity?: string;
-  propertyCategory?: string;
-  propertySubtype?: string;
+  propertyCategory?: string[];
+  propertySubtype?: string[];
   /** Rupees as typed: requested loan amount or quoted property price (CS-023). */
   amountMin?: string;
   amountMax?: string;
@@ -102,6 +109,29 @@ const DETAIL_PARAM: Record<keyof ReportDetailFilters, string> = {
   amountMin: "amount_min",
   amountMax: "amount_max",
 };
+
+/** The detail filters that take several values (every one but the city and the amounts). */
+export const MULTI_DETAIL_KEYS = [
+  "telecallerProfileUuid",
+  "leadSource",
+  "callStatus",
+  "interest",
+  "leadStatus",
+  "loanStatus",
+  "loanTypeId",
+  "bankId",
+  "dealStatus",
+  "propertyCategory",
+  "propertySubtype",
+] as const satisfies readonly (keyof ReportDetailFilters)[];
+export type MultiDetailKey = (typeof MULTI_DETAIL_KEYS)[number];
+
+/** The API accepts at most this many values per filter. */
+export const MAX_FILTER_VALUES = 50;
+
+export function isMultiDetailKey(key: string): key is MultiDetailKey {
+  return (MULTI_DETAIL_KEYS as readonly string[]).includes(key);
+}
 
 /** Detail keys that only exist on one line (the leads report offers both). */
 export const LOAN_DETAIL_KEYS: readonly (keyof ReportDetailFilters)[] = ["loanStatus", "loanTypeId", "bankId"];
@@ -132,8 +162,21 @@ function plainRupees(value: string | undefined): string | null {
   return Number.isFinite(rupees) && rupees >= 0 ? String(rupees) : null;
 }
 
+/** Trimmed, distinct, non-blank values, at most MAX_FILTER_VALUES. */
+export function cleanValues(values: readonly string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const value of values ?? []) {
+    const trimmed = value.trim();
+    if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+  }
+  return out.slice(0, MAX_FILTER_VALUES);
+}
+
+/** How many detail filters are set (a filter with several values counts once). */
 export function activeDetailCount(detail: ReportDetailFilters | undefined): number {
-  return Object.values(detail ?? {}).filter((value) => typeof value === "string" && value.trim() !== "").length;
+  return Object.values(detail ?? {}).filter((value) =>
+    Array.isArray(value) ? cleanValues(value).length > 0 : typeof value === "string" && value.trim() !== "",
+  ).length;
 }
 
 export type ReportParamsInput = {
@@ -158,8 +201,16 @@ export function buildReportParams(filters: ReportParamsInput): URLSearchParams {
   const businessLine = businessLineFilter(filters.businessLine);
   if (businessLine) params.set("business_line", businessLine);
   for (const id of filters.agentProfileUuids ?? []) params.append("agent_profile_uuid", id);
-  for (const [key, value] of Object.entries(filters.detail ?? {}) as [keyof ReportDetailFilters, string | undefined][]) {
+  for (const [key, value] of Object.entries(filters.detail ?? {}) as [
+    keyof ReportDetailFilters,
+    string | string[] | undefined,
+  ][]) {
     if (key === "amountMin" || key === "amountMax") continue;
+    if (Array.isArray(value)) {
+      // One repeated parameter per value: the API reads them as alternatives.
+      for (const item of cleanValues(value)) params.append(DETAIL_PARAM[key], item);
+      continue;
+    }
     const trimmed = value?.trim();
     if (trimmed) params.set(DETAIL_PARAM[key], trimmed);
   }

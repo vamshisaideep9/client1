@@ -1,11 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDownIcon } from "lucide-react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MultiSelect } from "@/components/ui/multi-select";
 import {
   Select,
   SelectContent,
@@ -21,12 +19,12 @@ import {
 } from "@/features/dashboard/filter-bar";
 import {
   compactChips,
+  filterAriaLabel,
   optionsFromLabels,
   selectFilterChip,
   textFilterChip,
 } from "@/features/dashboard/filter-options";
 import { AmountRangeFields } from "@/features/dashboard/amount-range-fields";
-import { FilterSelect } from "@/features/dashboard/filter-select";
 import type { MoreFilterGroup } from "@/features/dashboard/more-filters";
 import {
   DEAL_STATUS_LABEL,
@@ -45,6 +43,7 @@ import { listAdminBanks, listAdminLoanTypes } from "@/lib/loan-config-api";
 import {
   activeDetailCount,
   detailForLine,
+  type MultiDetailKey,
   type ReportDetailFilters,
 } from "@/lib/reports";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -75,7 +74,7 @@ export type ReportFilterValue = {
 type Option = { value: string; label: string };
 
 type DetailSpec = {
-  key: Exclude<keyof ReportDetailFilters, "propertyCity" | "amountMin" | "amountMax">;
+  key: MultiDetailKey;
   label: string;
   options: Option[] | Record<string, string>;
   /** "More filters" section, or null for the report's status filter in the first row. */
@@ -93,23 +92,25 @@ function toOptions(options: Option[] | Record<string, string>): Option[] {
   return Array.isArray(options) ? options : optionsFromLabels(options);
 }
 
-function DetailSelect({
+/** One report filter: pick any number of values ("Personal loan" and "Home loan"). */
+function DetailMultiSelect({
   label,
   value,
   options,
   onChange,
 }: {
   label: string;
-  value: string | undefined;
+  value: readonly string[] | undefined;
   options: Option[] | Record<string, string>;
-  onChange: (value: string | undefined) => void;
+  onChange: (value: string[] | undefined) => void;
 }) {
   return (
-    <FilterSelect
+    <MultiSelect
       label={label}
-      value={value ?? "all"}
+      ariaLabel={filterAriaLabel(label)}
+      value={value ?? []}
       options={toOptions(options)}
-      onValueChange={(next) => onChange(next === "all" ? undefined : next)}
+      onChange={(next) => onChange(next.length > 0 ? next : undefined)}
     />
   );
 }
@@ -174,8 +175,9 @@ function CityInput({ value, onChange }: { value: string | undefined; onChange: (
 // report, plus the report's own filters: lead source, telecaller, latest call
 // outcome and interest for leads/loans/deals; lead status for leads; loan
 // status, type and bank for loans; real estate (deal) status and property
-// city/category for deals. Every value is applied server-side and carried
-// into CSV/Excel exports.
+// city/category for deals. Every categorical filter takes several values
+// (alternatives within a filter, all filters together). Every value is
+// applied server-side and carried into CSV/Excel exports.
 export function ReportFilterBar({
   kind,
   value,
@@ -185,8 +187,6 @@ export function ReportFilterBar({
   value: ReportFilterValue;
   onChange: (next: ReportFilterValue) => void;
 }) {
-  const [agentQuery, setAgentQuery] = React.useState("");
-  const [agentPopoverOpen, setAgentPopoverOpen] = React.useState(false);
   const { options: agentOptions, loading: agentsLoading } = useAgentOptions(value.businessLine);
   const journey = kind !== "agents";
   const telecallers = useOptions(journey ? `telecallers:${value.businessLine ?? "all"}` : null, async () => {
@@ -239,18 +239,7 @@ export function ReportFilterBar({
     onChange({ ...value, detail: { ...value.detail, [key]: next } });
   }
 
-  function toggleAgent(id: string) {
-    const agentProfileUuids = value.agentProfileUuids.includes(id)
-      ? value.agentProfileUuids.filter((agentId) => agentId !== id)
-      : [...value.agentProfileUuids, id];
-    onChange({ ...value, agentProfileUuids });
-  }
-
-  const filteredAgentOptions = agentOptions.filter((option) =>
-    option.label.toLowerCase().includes(agentQuery.trim().toLowerCase()),
-  );
-
-  function setDetailValue(key: keyof ReportDetailFilters, next: string | undefined) {
+  function setDetailValue(key: MultiDetailKey, next: string[] | undefined) {
     onChange({ ...value, detail: { ...value.detail, [key]: next } as ReportDetailFilters });
   }
 
@@ -303,7 +292,7 @@ export function ReportFilterBar({
             ? "Loan amount"
             : "Quoted price";
   const control = (spec: DetailSpec) => (
-    <DetailSelect
+    <DetailMultiSelect
       key={spec.key}
       label={spec.label}
       value={value.detail[spec.key]}
@@ -411,62 +400,21 @@ export function ReportFilterBar({
             </Select>
           ) : null}
 
-          <Popover open={agentPopoverOpen} onOpenChange={setAgentPopoverOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label="Filter by agents"
-                data-active={value.agentProfileUuids.length > 0 ? "true" : undefined}
-                className="flex h-10 min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-surface px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[active=true]:border-brand-cta data-[active=true]:font-medium max-sm:min-h-11 dark:bg-input/30"
-              >
-                <span className="truncate">
-                  {value.agentProfileUuids.length === 0
-                    ? "Agents"
-                    : `${value.agentProfileUuids.length} agents selected`}
-                </span>
-                <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-[280px] p-2">
-              <Input
-                aria-label="Search agents"
-                placeholder="Search agents"
-                value={agentQuery}
-                maxLength={100}
-                onChange={(event) => setAgentQuery(event.target.value)}
-                className="mb-2"
-              />
-              {value.agentProfileUuids.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...value, agentProfileUuids: [] })}
-                  className="mb-1 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-brand-link hover:bg-muted"
-                >
-                  Clear selected agents
-                </button>
-              ) : null}
-              <div className="max-h-56 overflow-y-auto">
-                {agentsLoading ? (
-                  <p className="p-2 text-xs text-text-secondary">Loading agents…</p>
-                ) : filteredAgentOptions.length === 0 ? (
-                  <p className="p-2 text-xs text-text-secondary">No agents found.</p>
-                ) : (
-                  filteredAgentOptions.map((option) => (
-                    <label
-                      key={option.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-                    >
-                      <Checkbox
-                        checked={value.agentProfileUuids.includes(option.id)}
-                        onCheckedChange={() => toggleAgent(option.id)}
-                      />
-                      <span className="truncate">{option.label}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
+          <MultiSelect
+            label="Agents"
+            ariaLabel="Filter by agents"
+            value={value.agentProfileUuids}
+            options={agentOptions.map((option) => ({ value: option.id, label: option.label }))}
+            onChange={(agentProfileUuids) => onChange({ ...value, agentProfileUuids })}
+            summary={(selected) => `${selected.length} ${selected.length === 1 ? "agent" : "agents"} selected`}
+            searchable
+            searchLabel="Search agents"
+            clearLabel="Clear selected agents"
+            loading={agentsLoading}
+            loadingText="Loading agents…"
+            emptyText="No agents found."
+            noMatchText="No agents found."
+          />
 
           {specs.filter((spec) => !spec.group).map(control)}
         </>

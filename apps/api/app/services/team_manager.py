@@ -70,6 +70,7 @@ from app.services.notifications import emit_notification
 from app.services.staff_analytics import (
     AnalyticsWindow,
     InvalidAnalyticsFilter,
+    LeadSource,
     StaffAnalyticsFilters,
     employee_analytics,
     hidden_filters,
@@ -163,16 +164,16 @@ class TeamAnalyticsQuery:
     """Optional filters a manager applies to team or member analytics (the
     same names, and the same per-role and per-line rules, as /me/analytics)."""
 
-    call_status: str | None = None
-    interest: str | None = None
-    loan_status: str | None = None
-    lead_source: str | None = None
-    task_type: str | None = None
-    loan_type_id: UUID | None = None
-    bank_id: UUID | None = None
-    deal_status: str | None = None
-    property_category: str | None = None
-    property_subtype: str | None = None
+    call_status: tuple[str, ...] = ()
+    interest: tuple[str, ...] = ()
+    loan_status: tuple[str, ...] = ()
+    lead_source: tuple[LeadSource, ...] = ()
+    task_type: tuple[str, ...] = ()
+    loan_type_id: tuple[UUID, ...] = ()
+    bank_id: tuple[UUID, ...] = ()
+    deal_status: tuple[str, ...] = ()
+    property_category: tuple[str, ...] = ()
+    property_subtype: tuple[str, ...] = ()
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
     member_ids: tuple[UUID, ...] = ()
@@ -190,7 +191,7 @@ async def _team_filters(
         call_status=query.call_status,
         interest=query.interest,
         loan_status=query.loan_status,
-        lead_source=query.lead_source,  # type: ignore[arg-type]
+        lead_source=query.lead_source,
         task_type=query.task_type,
         loan_type_id=query.loan_type_id,
         bank_id=query.bank_id,

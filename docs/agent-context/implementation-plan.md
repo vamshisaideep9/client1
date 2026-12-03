@@ -1,10 +1,46 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 1 of 10: analytics tabs and
-departments** (2026-12-03; user-approved ten-slice plan; branch
-`fix/analytics-tabs-departments` from `main` 166b3e90; web only, no API or
-contract change; recommended `tier-build`, Opus high). PR links are added
-when the slice ships.
+**In progress — Client feedback round 4, slice 2 of 10: multi-select
+analytics filters** (2026-12-03; user-approved ten-slice plan; branch
+`feat/analytics-multi-filters` stacked on slice 1 at 9bb5ba78; API, contract
+and web; recommended `tier-build`, Opus high). Client request: "Multiple
+filters select option everywhere, e.g. personal loan, Disbursed". PR links are
+added when the slice ships.
+
+- API: every categorical analytics filter is a repeatable query parameter
+  (`?loan_status=sanctioned&loan_status=disbursed`) with the same names, so
+  single-value callers keep working. Values of one filter are alternatives
+  (SQL `IN`, or `OR` for lead source); different filters must all match, and
+  loan/deal filters still have to match one application or deal. Each value
+  is validated as before (enum or UUID) and at most 50 are accepted per
+  filter (`MAX_FILTER_VALUES`, 422 beyond). Covered: Admin reports, their CSV
+  and Excel exports (`reporting.py`, `ReportFilters` tuples), My analytics
+  (`staff_analytics.py`: call status, interest, loan status, lead source,
+  lead status, task type, product, bank, deal status, property category and
+  type, commission status) and Team analytics (`manager.py`
+  `_analytics_query`, `TeamAnalyticsQuery`). Department, property city,
+  amounts and the Sub Admin content filters stay single values. The product
+  dashboard has no categorical filters (period only), so it is unchanged.
+  Auth dependencies, line scoping and per-role filter rules are unchanged.
+  No migration.
+- Contract: OpenAPI and `schema.d.ts` regenerated; the changed parameters
+  are now arrays.
+- Web: `components/ui/multi-select.tsx` (Popover, optional search, labelled
+  checkbox list, clear action, "n selected" trigger) replaces the Agents
+  picker and every categorical filter in Admin Analytics, My analytics and
+  team analytics. Report URL state stores lists comma-separated
+  (`loans.loan=sanctioned,disbursed`), validates each value and still reads
+  old single-value links. Chips read "Product: Personal loan +1" and clear
+  the whole field.
+- Verification: see `feature-status.md`. PostgreSQL-backed pytest cases
+  need Docker, which was unresponsive on the Windows host.
+
+**Shipped for review — Client feedback round 4, slice 1 of 10: analytics tabs
+and departments** (2026-12-03; branch `fix/analytics-tabs-departments` from
+`main` 166b3e90; web only, no API or contract change). Shipped as
+[upstream #430](https://github.com/brollysolutions/client1/pull/430) and
+[mirror #131](https://github.com/vamshisaideep9/client1/pull/131), awaiting
+merge.
 
 - Department filter: the shared filter bar's default list drops the
   redundant "Both departments" option (its select already offers "All"),

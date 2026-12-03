@@ -2,13 +2,16 @@
 
 import type * as React from "react";
 
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AmountRangeFields } from "@/features/dashboard/amount-range-fields";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
 import {
   compactChips,
+  filterAriaLabel,
   optionsFromLabels,
   selectFilterChip,
+  selectedValues,
   type ActiveFilterChip,
   type FilterOption,
 } from "@/features/dashboard/filter-options";
@@ -74,6 +77,35 @@ const DISCOUNT_TYPE_LABEL: Record<string, string> = {
 
 type FilterKey = keyof StaffAnalyticsFilterValues;
 type SelectKey = Exclude<FilterKey, "amount_min" | "amount_max">;
+type FilterValue = string | readonly string[] | undefined;
+
+/**
+ * The filters that take several values (the contract's repeatable lead,
+ * product and status parameters). The Sub Admin content filters stay single.
+ */
+export const MULTI_FILTER_KEYS = [
+  "call_status",
+  "interest",
+  "loan_status",
+  "lead_source",
+  "lead_status",
+  "task_type",
+  "loan_type_id",
+  "bank_id",
+  "deal_status",
+  "property_category",
+  "property_subtype",
+  "commission_status",
+] as const satisfies readonly SelectKey[];
+
+export function isMultiFilter(key: string): key is (typeof MULTI_FILTER_KEYS)[number] {
+  return (MULTI_FILTER_KEYS as readonly string[]).includes(key);
+}
+
+/** A filter counts as set when it holds a value (a list: at least one). */
+function hasValue(value: FilterValue): boolean {
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+}
 
 /**
  * One role filter. `group` is the "More filters" section it belongs to, or
@@ -214,7 +246,7 @@ function specActive(spec: FilterSpec, values: StaffAnalyticsFilterValues): boole
   if (spec.kind === "amount") {
     return parseRupees(values.amount_min ?? "") !== null || parseRupees(values.amount_max ?? "") !== null;
   }
-  return Boolean(values[spec.key]);
+  return selectedValues(values[spec.key] as FilterValue).length > 0;
 }
 
 /** More-filter groups, active count and chips for a set of role filter specs. */
@@ -233,6 +265,15 @@ export function roleFilterControls(
         max={values.amount_max ?? ""}
         invertedNote="The minimum is above the maximum, so the amount is not applied."
         onChange={({ min, max }) => setFilters({ amount_min: min || undefined, amount_max: max || undefined })}
+      />
+    ) : isMultiFilter(spec.key) ? (
+      <MultiSelect
+        key={spec.key}
+        label={spec.label}
+        ariaLabel={filterAriaLabel(spec.label)}
+        value={(values[spec.key] as readonly string[] | undefined) ?? []}
+        options={toOptions(spec.options)}
+        onChange={(next) => setFilters({ [spec.key]: next.length > 0 ? next : undefined })}
       />
     ) : (
       <FilterSelect
@@ -263,7 +304,7 @@ export function roleFilterControls(
         return selectFilterChip(
           spec.key,
           spec.label,
-          values[spec.key] as string | undefined,
+          values[spec.key] as FilterValue,
           toOptions(spec.options),
           () => setFilters({ [spec.key]: undefined }),
         );
@@ -276,7 +317,9 @@ export function roleFilterControls(
 function keepOffered(filters: StaffAnalyticsFilterValues, specs: readonly FilterSpec[]): StaffAnalyticsFilterValues {
   const offered = new Set(specs.flatMap(specKeys));
   return Object.fromEntries(
-    Object.entries(filters).filter(([name, current]) => current && offered.has(name as FilterKey)),
+    Object.entries(filters).filter(
+      ([name, current]) => hasValue(current as FilterValue) && offered.has(name as FilterKey),
+    ),
   ) as StaffAnalyticsFilterValues;
 }
 
@@ -305,7 +348,7 @@ export function withFilter(
   line: string,
   filters: StaffAnalyticsFilterValues,
   key: FilterKey,
-  value: string | undefined,
+  value: string | string[] | undefined,
 ): StaffAnalyticsFilterValues {
   return withFilters(role, line, filters, { [key]: value } as StaffAnalyticsFilterValues);
 }
@@ -334,7 +377,8 @@ export function requestFilters(
   };
 }
 
-// Period + business line + role filters for "My analytics". The business-line
+// Period + business line + role filters for "My analytics". Lead, product and
+// status filters take several values each. The business-line
 // control switches the dashboard's active line, so every screen (and the API's
 // line-scoped access) stays on the same line.
 export function StaffAnalyticsFilterBar({
