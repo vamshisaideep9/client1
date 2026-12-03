@@ -214,6 +214,9 @@ class AuditAction(enum.StrEnum):
     SALARY_ADVANCE_CANCELLED = "salary_advance_cancelled"
     SALARY_ADVANCE_SETTLED = "salary_advance_settled"
     STAFF_STATUTORY_UPDATED = "staff_statutory_updated"
+    # Round 4 slice 10 per-person GST (migration f219d4b6a8c1), written by
+    # services/tds.py: the recipient id and the previous and new basis points.
+    GST_RATE_UPDATED = "gst_rate_updated"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

@@ -4312,6 +4312,28 @@
             ],
             "title": "Payout Gross Paise"
           },
+          "payout_gst_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Gst Bps"
+          },
+          "payout_gst_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Gst Paise"
+          },
           "payout_net_paise": {
             "anyOf": [
               {
@@ -6564,6 +6586,28 @@
               }
             ],
             "title": "Gross Amount Paise"
+          },
+          "gst_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Bps"
+          },
+          "gst_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Paise"
           },
           "hidden_fields": {
             "items": {
@@ -9274,7 +9318,8 @@
           "salary_advance_created",
           "salary_advance_cancelled",
           "salary_advance_settled",
-          "staff_statutory_updated"
+          "staff_statutory_updated",
+          "gst_rate_updated"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -15298,6 +15343,134 @@
         "title": "DocumentVerifyRequest",
         "type": "object"
       },
+      "EarningsStatement": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deductions": {
+            "items": {
+              "$ref": "#/components/schemas/StatementDeduction"
+            },
+            "title": "Deductions",
+            "type": "array"
+          },
+          "earnings": {
+            "items": {
+              "$ref": "#/components/schemas/StatementGroup"
+            },
+            "title": "Earnings",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "net_paid_paise": {
+            "title": "Net Paid Paise",
+            "type": "integer"
+          },
+          "period": {
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          },
+          "recipient_id": {
+            "format": "uuid",
+            "title": "Recipient Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "agent",
+              "client"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "total_deductions_paise": {
+            "title": "Total Deductions Paise",
+            "type": "integer"
+          },
+          "total_earnings_paise": {
+            "title": "Total Earnings Paise",
+            "type": "integer"
+          },
+          "total_gst_paise": {
+            "title": "Total Gst Paise",
+            "type": "integer"
+          },
+          "total_tds_paise": {
+            "title": "Total Tds Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recipient_id",
+          "recipient",
+          "role",
+          "code",
+          "business_line",
+          "lines",
+          "period",
+          "start",
+          "end",
+          "label",
+          "generated_at",
+          "earnings",
+          "deductions",
+          "total_earnings_paise",
+          "total_tds_paise",
+          "total_gst_paise",
+          "total_deductions_paise",
+          "net_paid_paise"
+        ],
+        "title": "EarningsStatement",
+        "type": "object"
+      },
       "EligibilityCriteria": {
         "additionalProperties": false,
         "description": "Who may take part, beyond the always-on active-profile and line rule.",
@@ -17024,6 +17197,70 @@
         ],
         "title": "Furnishing",
         "type": "string"
+      },
+      "GstRateInput": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Bps"
+          }
+        },
+        "required": [
+          "rate_bps"
+        ],
+        "title": "GstRateInput",
+        "type": "object"
+      },
+      "GstRateRead": {
+        "description": "A person's GST rate in one department (round 4 slice 10); absent means 0 %.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "rate_bps",
+          "note",
+          "updated_at"
+        ],
+        "title": "GstRateRead",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -30260,6 +30497,193 @@
         "title": "StandingRow",
         "type": "object"
       },
+      "StatementDeduction": {
+        "properties": {
+          "bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bps"
+          },
+          "key": {
+            "enum": [
+              "tds",
+              "gst"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paise": {
+            "title": "Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "paise"
+        ],
+        "title": "StatementDeduction",
+        "type": "object"
+      },
+      "StatementGroup": {
+        "properties": {
+          "category": {
+            "enum": [
+              "commission",
+              "referral_bonus",
+              "contest_reward",
+              "cashback"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StatementRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "subtotal_paise": {
+            "title": "Subtotal Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "label",
+          "rows",
+          "subtotal_paise"
+        ],
+        "title": "StatementGroup",
+        "type": "object"
+      },
+      "StatementPerson": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "agent",
+              "client"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "code"
+        ],
+        "title": "StatementPerson",
+        "type": "object"
+      },
+      "StatementRow": {
+        "description": "One paid payout. Amounts are the figures recorded when it was authorized.",
+        "properties": {
+          "category": {
+            "enum": [
+              "commission",
+              "referral_bonus",
+              "contest_reward",
+              "cashback"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "gross_paise": {
+            "title": "Gross Paise",
+            "type": "integer"
+          },
+          "gst_bps": {
+            "title": "Gst Bps",
+            "type": "integer"
+          },
+          "gst_paise": {
+            "title": "Gst Paise",
+            "type": "integer"
+          },
+          "net_paise": {
+            "title": "Net Paise",
+            "type": "integer"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "payout_id": {
+            "format": "uuid",
+            "title": "Payout Id",
+            "type": "string"
+          },
+          "receipt_reference": {
+            "title": "Receipt Reference",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "tds_bps": {
+            "title": "Tds Bps",
+            "type": "integer"
+          },
+          "tds_paise": {
+            "title": "Tds Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payout_id",
+          "paid_on",
+          "category",
+          "description",
+          "receipt_reference",
+          "gross_paise",
+          "tds_bps",
+          "tds_paise",
+          "gst_bps",
+          "gst_paise",
+          "net_paise"
+        ],
+        "title": "StatementRow",
+        "type": "object"
+      },
       "StatutoryProfileInput": {
         "additionalProperties": false,
         "description": "Partial update: omit a field to keep it, send null to clear it.\n\n``pan`` is write-only: responses carry only its masked form.",
@@ -32573,8 +32997,15 @@
         "type": "object"
       },
       "TdsSettings": {
-        "description": "User-entered TDS for Agent and Client payouts in one department (CS-034).",
+        "description": "User-entered TDS for Agent and Client payouts in one department (CS-034),\nplus each person's GST rate (round 4 slice 10).",
         "properties": {
+          "gst_rates": {
+            "items": {
+              "$ref": "#/components/schemas/GstRateRead"
+            },
+            "title": "Gst Rates",
+            "type": "array"
+          },
           "overrides": {
             "items": {
               "$ref": "#/components/schemas/TdsOverrideRead"
@@ -35232,6 +35663,28 @@
             ],
             "title": "Gross Amount Paise"
           },
+          "gst_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Bps"
+          },
+          "gst_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Paise"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -35426,6 +35879,28 @@
               }
             ],
             "title": "Gross Amount Paise"
+          },
+          "gst_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Bps"
+          },
+          "gst_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Paise"
           },
           "id": {
             "format": "uuid",
@@ -55357,6 +55832,71 @@
         ]
       }
     },
+    "/api/v1/finance/gst/{user_id}": {
+      "put": {
+        "description": "Set or remove an Agent's or Client's GST rate (round 4 slice 10).\n\nOnly payouts authorized afterwards use it; recorded payouts keep their GST.",
+        "operationId": "gst_rate_api_v1_finance_gst__user_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GstRateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Gst Rate",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/managers": {
       "get": {
         "operationId": "managers_api_v1_finance_managers_get",
@@ -55584,6 +56124,164 @@
           }
         ],
         "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/statement": {
+      "get": {
+        "description": "Your own statement; omit ``line`` for your first department.",
+        "operationId": "my_statement_api_v1_finance_me_statement_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarningsStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Statement",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/statement/export": {
+      "get": {
+        "operationId": "my_statement_csv_api_v1_finance_me_statement_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Statement Csv",
         "tags": [
           "finance"
         ]
@@ -56218,6 +56916,226 @@
           }
         ],
         "summary": "Salary",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/statements/people": {
+      "get": {
+        "description": "Agents and Clients with paid payouts in the department (view grant or Admin).",
+        "operationId": "statement_people_api_v1_finance_statements_people_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StatementPerson"
+                  },
+                  "title": "Response Statement People Api V1 Finance Statements People Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Statement People",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/statements/{user_id}": {
+      "get": {
+        "description": "An Agent's or Client's statement for the department's Account Manager or an Admin.",
+        "operationId": "person_statement_api_v1_finance_statements__user_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarningsStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Person Statement",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/statements/{user_id}/export": {
+      "get": {
+        "operationId": "person_statement_csv_api_v1_finance_statements__user_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Person Statement Csv",
         "tags": [
           "finance"
         ]

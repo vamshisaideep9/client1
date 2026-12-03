@@ -143,6 +143,8 @@ export function AgentTransactionSheet({
                   gross={data.gross_amount_paise}
                   tds={data.tds_paise}
                   bps={data.tds_bps}
+                  gst={data.gst_paise}
+                  gstBps={data.gst_bps}
                   net={data.amount_paise}
                 />
                 <dl className="mt-2 space-y-1 text-sm">

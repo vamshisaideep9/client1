@@ -4331,6 +4331,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/gst/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Gst Rate
+         * @description Set or remove an Agent's or Client's GST rate (round 4 slice 10).
+         *
+         *     Only payouts authorized afterwards use it; recorded payouts keep their GST.
+         */
+        put: operations["gst_rate_api_v1_finance_gst__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/managers": {
         parameters: {
             query?: never;
@@ -4392,6 +4414,43 @@ export interface paths {
         };
         /** Documents */
         get: operations["documents_api_v1_finance_me_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Statement
+         * @description Your own statement; omit ``line`` for your first department.
+         */
+        get: operations["my_statement_api_v1_finance_me_statement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Statement Csv */
+        get: operations["my_statement_csv_api_v1_finance_me_statement_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4568,6 +4627,63 @@ export interface paths {
         put?: never;
         /** Salary */
         post: operations["salary_api_v1_finance_salaries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement People
+         * @description Agents and Clients with paid payouts in the department (view grant or Admin).
+         */
+        get: operations["statement_people_api_v1_finance_statements_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Person Statement
+         * @description An Agent's or Client's statement for the department's Account Manager or an Admin.
+         */
+        get: operations["person_statement_api_v1_finance_statements__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/{user_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Person Statement Csv */
+        get: operations["person_statement_csv_api_v1_finance_statements__user_id__export_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8827,6 +8943,10 @@ export interface components {
             paid_at: string | null;
             /** Payout Gross Paise */
             payout_gross_paise?: number | null;
+            /** Payout Gst Bps */
+            payout_gst_bps?: number | null;
+            /** Payout Gst Paise */
+            payout_gst_paise?: number | null;
             /** Payout Net Paise */
             payout_net_paise?: number | null;
             /** Payout Tds Bps */
@@ -9502,6 +9622,10 @@ export interface components {
             description: string;
             /** Gross Amount Paise */
             gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /** Hidden Fields */
             hidden_fields: string[];
             /**
@@ -10449,7 +10573,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "gst_rate_updated";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -12549,6 +12673,66 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /** EarningsStatement */
+        EarningsStatement: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Code */
+            code: string;
+            /** Deductions */
+            deductions: components["schemas"]["StatementDeduction"][];
+            /** Earnings */
+            earnings: components["schemas"]["StatementGroup"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Label */
+            label: string;
+            /** Lines */
+            lines: ("loans" | "real_estate")[];
+            /** Net Paid Paise */
+            net_paid_paise: number;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "week" | "month" | "year";
+            /** Recipient */
+            recipient: string;
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "agent" | "client";
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Total Deductions Paise */
+            total_deductions_paise: number;
+            /** Total Earnings Paise */
+            total_earnings_paise: number;
+            /** Total Gst Paise */
+            total_gst_paise: number;
+            /** Total Tds Paise */
+            total_tds_paise: number;
+        };
         /**
          * EligibilityCriteria
          * @description Who may take part, beyond the always-on active-profile and line rule.
@@ -13159,6 +13343,38 @@ export interface components {
          * @enum {string}
          */
         Furnishing: "unfurnished" | "semi" | "furnished";
+        /** GstRateInput */
+        GstRateInput: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+        };
+        /**
+         * GstRateRead
+         * @description A person's GST rate in one department (round 4 slice 10); absent means 0 %.
+         */
+        GstRateRead: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -17900,6 +18116,90 @@ export interface components {
             /** Won */
             won: boolean;
         };
+        /** StatementDeduction */
+        StatementDeduction: {
+            /** Bps */
+            bps?: number | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "tds" | "gst";
+            /** Label */
+            label: string;
+            /** Paise */
+            paise: number;
+        };
+        /** StatementGroup */
+        StatementGroup: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "referral_bonus" | "contest_reward" | "cashback";
+            /** Label */
+            label: string;
+            /** Rows */
+            rows: components["schemas"]["StatementRow"][];
+            /** Subtotal Paise */
+            subtotal_paise: number;
+        };
+        /** StatementPerson */
+        StatementPerson: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "agent" | "client";
+        };
+        /**
+         * StatementRow
+         * @description One paid payout. Amounts are the figures recorded when it was authorized.
+         */
+        StatementRow: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "referral_bonus" | "contest_reward" | "cashback";
+            /** Description */
+            description: string;
+            /** Gross Paise */
+            gross_paise: number;
+            /** Gst Bps */
+            gst_bps: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Net Paise */
+            net_paise: number;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /**
+             * Payout Id
+             * Format: uuid
+             */
+            payout_id: string;
+            /** Receipt Reference */
+            receipt_reference: string;
+            /** References */
+            references?: string[];
+            /** Tds Bps */
+            tds_bps: number;
+            /** Tds Paise */
+            tds_paise: number;
+        };
         /**
          * StatutoryProfileInput
          * @description Partial update: omit a field to keep it, send null to clear it.
@@ -18639,9 +18939,12 @@ export interface components {
         };
         /**
          * TdsSettings
-         * @description User-entered TDS for Agent and Client payouts in one department (CS-034).
+         * @description User-entered TDS for Agent and Client payouts in one department (CS-034),
+         *     plus each person's GST rate (round 4 slice 10).
          */
         TdsSettings: {
+            /** Gst Rates */
+            gst_rates?: components["schemas"]["GstRateRead"][];
             /** Overrides */
             overrides: components["schemas"]["TdsOverrideRead"][];
             /** Rates */
@@ -19559,6 +19862,10 @@ export interface components {
             display_id: string;
             /** Gross Amount Paise */
             gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /**
              * Id
              * Format: uuid
@@ -19614,6 +19921,10 @@ export interface components {
             description: string;
             /** Gross Amount Paise */
             gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /**
              * Id
              * Format: uuid
@@ -28991,6 +29302,41 @@ export interface operations {
             };
         };
     };
+    gst_rate_api_v1_finance_gst__user_id__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstRateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     managers_api_v1_finance_managers_get: {
         parameters: {
             query: {
@@ -29123,6 +29469,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    my_statement_api_v1_finance_me_statement_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line?: ("loans" | "real_estate") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_statement_csv_api_v1_finance_me_statement_export_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line?: ("loans" | "real_estate") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -29466,6 +29876,105 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_people_api_v1_finance_statements_people_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPerson"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_statement_api_v1_finance_statements__user_id__get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_statement_csv_api_v1_finance_statements__user_id__export_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

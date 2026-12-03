@@ -86,6 +86,7 @@ const ACTION_META: Record<AuditAction, { label: string; icon: LucideIcon; tone: 
   salary_advance_settled: { label: "Salary advance paid or recovered", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   staff_statutory_updated: { label: "Statutory details updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   tds_rate_updated: { label: "TDS rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  gst_rate_updated: { label: "GST rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   sub_admin_access_updated: { label: "Sub Admin access updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   staff_feature_granted: {
     label: "Staff access granted",

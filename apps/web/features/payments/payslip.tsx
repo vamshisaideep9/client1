@@ -436,7 +436,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   contest_reward: "Agent contest prize",
 };
 
-/** Agent or Client receipt: Gross Income (A), TDS (B), Net Income (A − B) (CS-034). */
+/** Agent or Client receipt: Gross Income (A), TDS and GST (B), Net Income (A − B) (CS-034, round 4). */
 export function IncomeReceipt({ doc }: { doc: Doc }) {
   const issued = doc.issued_at.slice(0, 10);
   const gross = doc.gross_paise ?? doc.amount_paise;
@@ -516,7 +516,7 @@ export function IncomeReceipt({ doc }: { doc: Doc }) {
       </section>
       <footer className="space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
         <p>Notes: All amounts are in INR.</p>
-        <p>TDS is withheld at the rate recorded when the payment was authorized.</p>
+        <p>TDS and GST are withheld at the rates recorded when the payment was authorized.</p>
         <p>* This is a computer-generated statement and does not require a signature.</p>
       </footer>
     </article>

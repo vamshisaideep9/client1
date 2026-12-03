@@ -1,11 +1,67 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 9 of 10: payslip layout (web)**
-(2026-12-04; user-approved ten-slice plan; branch `feat/payslip-layout`
+**In progress — Client feedback round 4, slice 10 of 10: Agent and Client
+earnings statements and a per-person GST deduction** (2026-12-04; user-approved
+ten-slice plan; branch `feat/agent-client-statements` stacked on slice 9 at
+7925de6f; API, additive migration `f219d4b6a8c1`, generated contracts and web;
+security review triggered by money flow, other people's earnings, RLS, line
+scope and the CSV export; recommended `tier-deep`, Opus extra-high). PR links
+are added when the slice ships.
+
+- GST: a new deny-all table `person_gst_rates` (user, department, rate in
+  basis points, reason, editor), separate from `tds_overrides` so a GST-only
+  rate never acts as a TDS override and removing one never removes the other.
+  Default 0 %. Set or removed only by the department's Account Manager with
+  the prepare grant or an Admin (`PUT /finance/gst/{user_id}?line=`), never
+  for oneself, only for an Agent or Client of the department; audited as
+  `gst_rate_updated` with the before and after rate. Listed with the TDS
+  settings (`GET /finance/tds` → `gst_rates`).
+- Withholding: GST is computed on the Gross Income like TDS, rounded half up
+  in integer paise, wherever `tds.withhold` runs (bulk run candidates, the
+  single-payout path, grouped commissions). It is recorded on the payout and
+  the ledger row (`gst_bps`, `gst_paise`); the split check is now
+  `gross = amount + tds + gst`. Authorization reads the run snapshot, so a
+  draft saved before GST behaves exactly as before, and a rate changed after
+  a draft was saved refuses submission until the draft is refreshed. Payouts
+  already authorized or paid keep their recorded amounts (legacy rows read as
+  no GST). Receipts and the transaction, commission and run views show a GST
+  line when some was withheld. CA confirmation is still owed, with TDS.
+- Statements: built only from PAID Agent and Client payouts (commission,
+  referral reward, contest prize, fee cashback) of one department, dated by
+  the ledger settlement time in IST. Weekly = ISO week Monday to Sunday,
+  monthly = calendar month, yearly = Indian financial year 1 April to 31 March
+  ("FY 2026-27"). Earnings are grouped (Commission for Agents, Referral rewards
+  for Clients, Special contest prize always shown; cashback only when paid),
+  one row per payout with date, references (Agent statements carry `LD-` and
+  `LN-`/`RE-` references; Client statements never show a lead reference) and
+  gross amount, with subtotals. Deductions are TDS and GST per recorded rate,
+  read from the payout snapshots. Totals: earnings, deductions, net paid and
+  net in words. Misaligned, pre-2000 or future starts are 422.
+- Endpoints (`/api/v1/finance`): `GET /me/statement` and `/me/statement/export`
+  (own; 404 unless an Agent or Client of the department);
+  `GET /statements/people?line=`, `/statements/{user_id}` and
+  `/statements/{user_id}/export` (the department's Account Manager with the
+  view grant or an Admin; an Agent or Client gets 404, other staff 403, a
+  target with no Agent or Client profile in the department 404). Responses
+  are `private, no-store`; CSV cells are formula-neutralised.
+- Web: a `Statement` component (Week/Month/Year, previous/next, department
+  when the person has two, earnings beside deductions stacked on phones,
+  totals and net in words, Print or save PDF through the pay-document print
+  CSS, Download CSV) on the Agent Earnings page, the Client Referrals page
+  and a new "Earnings statements" area in Payments (pick a person); a GST per
+  person section in Payment settings beside the TDS overrides.
+- Verification: see `feature-status.md`.
+- Next: round 4 is complete once slice 10 merges; remaining owed items are
+  the CA sign-off on TDS and GST and the mirror fork sync.
+
+**Shipped for review — Client feedback round 4, slice 9 of 10: payslip layout
+(web)** (2026-12-04; user-approved ten-slice plan; branch `feat/payslip-layout`
 stacked on slice 8 at 6b4cbc1f; web only, consumes the slice 8 `PayDocument`
 fields unchanged; no API, contract, migration or dependency change; print view
-only, no PDF library; recommended `tier-build`, Opus high). PR links are added
-when the slice ships.
+only, no PDF library; recommended `tier-build`, Opus high). Shipped as
+[upstream #438](https://github.com/brollysolutions/client1/pull/438) and
+[mirror #139](https://github.com/vamshisaideep9/client1/pull/139), awaiting
+merge.
 
 - Layout (`features/payments/payslip.tsx`): the horizontal brand logo (its
   wordmark is the company name) top left; centred "Dhanadhara Sole
@@ -34,7 +90,7 @@ when the slice ships.
   payslip's own header and footer stay visible despite the global print rule
   that hides `header`/`footer` (the receipt header had the same defect).
 - Verification: see `feature-status.md`.
-- Next: slice 10 of the approved round 4 plan.
+- Next: slice 10 of the approved round 4 plan (in progress above).
 
 **Shipped for review — Client feedback round 4, slice 8 of 10: payroll
 components, salary advances, statutory details and the attendance calculation**

@@ -14,6 +14,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/payments/salary-advances.tsx": "mutation",
   "features/payments/salary-breakdown.tsx": "mutation",
   "features/payments/setup.tsx": "mutation",
+  // Round 4 slice 10: the statement period, department and person pickers only choose what to read.
+  "features/payments/statement.tsx": "filter",
   "features/payments/statutory-details.tsx": "mutation",
   "features/payments/team-requests.tsx": "mutation",
   "features/payments/tds-settings.tsx": "mutation",

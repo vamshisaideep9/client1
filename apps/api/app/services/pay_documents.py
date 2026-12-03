@@ -156,23 +156,30 @@ def destination_parts(method: str, hint: str) -> tuple[str, str, str]:
 
 
 def income_lines(payout) -> dict:
-    """Gross Income, TDS and Net Income for an Agent or Client receipt (CS-034).
+    """Gross Income, TDS, GST and Net Income for an Agent or Client receipt.
 
-    Legacy payouts without a recorded split read as gross = amount and no TDS.
+    CS-034 and round 4 slice 10. Legacy payouts without a recorded split read as
+    gross = amount and no TDS; payouts recorded before GST read as no GST.
     """
     if str(getattr(payout.type, "value", payout.type)) == "salary":
         return {}
     gross = payout.amount_paise if payout.gross_amount_paise is None else payout.gross_amount_paise
     tax = payout.tds_paise or 0
-    rate = (payout.tds_bps or 0) / 100
+    gst = getattr(payout, "gst_paise", None) or 0
+    lines = []
+    if tax:
+        lines.append(
+            PayLine(key=TDS_KEY, label=f"TDS ({(payout.tds_bps or 0) / 100:g}%)", paid=tax)
+        )
+    if gst:
+        rate = (getattr(payout, "gst_bps", None) or 0) / 100
+        lines.append(PayLine(key=GST_KEY, label=f"GST ({rate:g}%)", paid=gst))
     return {
         "gross_paise": gross,
-        "deductions_paise": tax,
+        "deductions_paise": tax + gst,
         "tds_bps": payout.tds_bps or 0,
         "earning_lines": [PayLine(key="gross", label="Gross Income", paid=gross)],
-        "deduction_lines": (
-            [PayLine(key=TDS_KEY, label=f"TDS ({rate:g}%)", paid=tax)] if tax else []
-        ),
+        "deduction_lines": lines,
     }
 
 

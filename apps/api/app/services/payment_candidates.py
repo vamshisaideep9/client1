@@ -278,15 +278,16 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
             ).all()
         ]
         for item in result:
-            # CS-034: Agent and Client earnings pay the net after the recipient's TDS rate.
+            # CS-034 and round 4: Agent and Client earnings pay the net after the
+            # recipient's TDS and GST rates.
             item.gross_paise = item.amount_paise  # the source amount is the Gross Income
             split = await tds.withhold(
                 db, item.recipient_id, run.business_line, run.category, item.gross_paise
             )
-            item.tds_bps, item.amount_paise = split.bps, split.net
-            item.deductions = {tds.TDS_KEY: split.tds} if split.tds else {}
+            item.tds_bps, item.gst_bps, item.amount_paise = split.bps, split.gst_bps, split.net
+            item.deductions = split.deductions
             if split.net <= 0:
-                item.issue = "Nothing is payable after TDS. Review the TDS rate."
+                item.issue = "Nothing is payable after TDS and GST. Review the rates."
     if run.supplemental:
         previous = dict(
             (

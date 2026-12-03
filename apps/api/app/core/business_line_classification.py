@@ -110,6 +110,8 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "payroll_requests": ClassificationMode.OPERATIONAL,
     "tds_rates": ClassificationMode.OPERATIONAL,
     "tds_overrides": ClassificationMode.OPERATIONAL,
+    # Round 4 slice 10: a person's GST rate applies to one department's payouts.
+    "person_gst_rates": ClassificationMode.OPERATIONAL,
     "salary_structures": ClassificationMode.OPERATIONAL,
     # Round 4: an advance is paid and recovered in one department's payroll; its
     # recoveries follow the advance. Statutory details (PAN, UAN, PF number,
