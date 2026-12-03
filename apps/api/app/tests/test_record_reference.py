@@ -451,14 +451,14 @@ async def test_admin_loan_deal_and_enquiry_lists_carry_and_search_references(
     for path, param in (
         ("/api/v1/admin/loans", "application_ref"),
         ("/api/v1/admin/property-deals", "deal_ref"),
-        ("/api/v1/admin/financial-service-enquiries", "enquiry_ref"),
+        ("/api/v1/admin/operations/financial-service-enquiries", "enquiry_ref"),
     ):
         bad = await client.get(path, params={param: "LD-5"}, headers=_headers(admin_token))
         assert bad.status_code == 422, path
 
     _, _, enquiry = await _create_client_records(client)
     enquiries = await client.get(
-        "/api/v1/admin/financial-service-enquiries",
+        "/api/v1/admin/operations/financial-service-enquiries",
         params={"enquiry_ref": enquiry["enquiry_ref"]},
         headers=_headers(admin_token),
     )
