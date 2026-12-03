@@ -67,7 +67,7 @@ export function AdStrip({
       <div
         className={cn(
           "relative grid overflow-hidden rounded-xl border border-[#761f3f]/35 bg-[linear-gradient(110deg,#ffffff_35%,#fcf2f5)] shadow-[0_4px_18px_rgb(118_31_63_/_0.1)] sm:rounded-2xl",
-          (banner.image || hasVideo) && "sm:grid-cols-[minmax(0,38%)_minmax(0,1fr)] lg:grid-cols-[minmax(0,32%)_minmax(0,1fr)]",
+          banner.image && !hasVideo && "sm:grid-cols-[minmax(0,38%)_minmax(0,1fr)] lg:grid-cols-[minmax(0,32%)_minmax(0,1fr)]",
         )}
       >
         {dismissible ? (
@@ -87,15 +87,14 @@ export function AdStrip({
           </button>
         ) : null}
         {hasVideo ? (
-          <div className="flex items-center justify-center bg-[#761f3f]/[0.04] p-3 sm:p-4">
-            <BannerVideo
-              youtubeId={banner.youtubeId}
-              videoUrl={banner.videoUrl}
-              poster={banner.image}
-              title={banner.title}
-              className="aspect-video w-full rounded-lg"
-            />
-          </div>
+          <BannerVideo
+            youtubeId={banner.youtubeId}
+            videoUrl={banner.videoUrl}
+            poster={banner.image}
+            title={banner.title}
+            cta={banner.cta}
+            className="aspect-video w-full"
+          />
         ) : banner.image ? (
           <div className="flex items-center justify-center bg-[#761f3f]/[0.04] p-3 sm:p-4">
             <div className="relative aspect-video w-full overflow-hidden rounded-lg">
@@ -116,7 +115,7 @@ export function AdStrip({
             </div>
           </div>
         ) : null}
-        <div className="flex min-w-0 flex-col items-start justify-center px-5 py-5 sm:px-6 sm:py-6 lg:px-9">
+        {!hasVideo && (<div className="flex min-w-0 flex-col items-start justify-center px-5 py-5 sm:px-6 sm:py-6 lg:px-9">
           <span className="mb-3 rounded-full bg-[#761f3f] px-3 py-1 font-geist text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
             Sponsored
           </span>
@@ -143,7 +142,7 @@ export function AdStrip({
               </BannerCtaLink>
             </Button>
           ) : null}
-        </div>
+        </div>)}
       </div>
     </section>
   );

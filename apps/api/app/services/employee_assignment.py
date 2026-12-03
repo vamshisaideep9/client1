@@ -22,6 +22,7 @@ from app.models.profile import ProfileStatus, StaffProfile, StaffRole
 from app.models.task import EmployeeAssignmentCursor, Task, TaskStatus
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
 from app.services.audit_log import record as record_audit
+from app.services.notification_links import TASKS_LIST, task_href
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
@@ -33,6 +34,8 @@ class EmployeeAssignmentNotice:
     user_uuid: UUID
     work_kind: str
     business_line: str
+    # The task to open (field tasks); a vehicle pickup has no page of its own.
+    work_id: UUID | None = None
 
 
 async def _lock_line(db: AsyncSession, business_line: str) -> None:
@@ -138,7 +141,9 @@ async def auto_assign_locked_task(db: AsyncSession, task: Task) -> EmployeeAssig
         detail={"mode": "automatic", "employee_staff_profile_uuid": str(employee.id)},
     )
     await db.flush()
-    return EmployeeAssignmentNotice(employee.auth_user_uuid, "field task", task.business_line)
+    return EmployeeAssignmentNotice(
+        employee.auth_user_uuid, "field task", task.business_line, work_id=task.id
+    )
 
 
 async def auto_assign_locked_vehicle(
@@ -148,6 +153,7 @@ async def auto_assign_locked_vehicle(
         arrangement.business_line not in _VALID_LINES
         or arrangement.assigned_employee_profile_uuid is not None
         or arrangement.status != VehicleArrangementStatus.ARRANGED
+        or not arrangement.has_transport_details
     ):
         return None
     await _lock_line(db, arrangement.business_line)
@@ -188,7 +194,13 @@ async def notify_employee_assignments(notices: list[EmployeeAssignmentNotice]) -
             ),
             title=f"New {notice.work_kind} assigned",
             body=f"A {notice.business_line} {notice.work_kind} has been assigned to you.",
-            href=("/dashboard/vehicle-arrangements" if is_vehicle_pickup else "/dashboard/tasks"),
+            href=(
+                "/dashboard/vehicle-arrangements"
+                if is_vehicle_pickup
+                else TASKS_LIST
+                if notice.work_id is None
+                else task_href(notice.work_id)
+            ),
         )
 
 
@@ -318,6 +330,7 @@ async def assign_employee_work_batch(
                 .where(
                     VehicleArrangement.assigned_employee_profile_uuid.is_(None),
                     VehicleArrangement.status == VehicleArrangementStatus.ARRANGED,
+                    VehicleArrangement.has_transport_details,
                 )
                 .order_by(VehicleArrangement.created_at, VehicleArrangement.id)
                 .limit(limit)

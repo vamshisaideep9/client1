@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import type { AgentEarningsRow } from "@/lib/agent-api";
+import { IncomeSplit } from "@/features/payments/income-split";
 import { formatPaise } from "@/lib/format";
 
 import {
@@ -51,7 +53,9 @@ export function CommissionDetailSheet({
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Commission details</SheetTitle>
-          <SheetDescription>The client, the deal and how this commission was paid.</SheetDescription>
+          <SheetDescription>
+            The client, the deal and how this commission was paid.
+          </SheetDescription>
         </SheetHeader>
         {row ? (
           <div className="mt-4 space-y-5">
@@ -63,17 +67,25 @@ export function CommissionDetailSheet({
                 {COMMISSION_STATUS_LABEL[row.status] ?? row.status}
               </StatusBadge>
             </div>
-            <section aria-labelledby="commission-client" className="rounded-lg border border-border p-3">
+            <section
+              aria-labelledby="commission-client"
+              className="rounded-lg border border-border p-3"
+            >
               <h3 id="commission-client" className="text-sm font-semibold text-text-primary">
                 Client and lead
               </h3>
               <dl className="mt-2 divide-y divide-border">
                 <Row label="Client">
-                  {row.client_name ?? (hiddenFields.includes("client_name") ? "Hidden by Admin" : "—")}
+                  {row.client_name ??
+                    (hiddenFields.includes("client_name") ? "Hidden by Admin" : "—")}
                 </Row>
-                <Row label="Lead ref">{row.lead_ref ? <LeadRefText value={row.lead_ref} /> : "—"}</Row>
+                <Row label="Lead ref">
+                  {row.lead_ref ? <LeadRefText value={row.lead_ref} /> : "—"}
+                </Row>
                 <Row label="Lead status">
-                  {row.lead_status ? (LEAD_STATUS_LABEL[row.lead_status] ?? humanizeStatus(row.lead_status)) : "—"}
+                  {row.lead_status
+                    ? (LEAD_STATUS_LABEL[row.lead_status] ?? humanizeStatus(row.lead_status))
+                    : "—"}
                 </Row>
               </dl>
               {row.lead_uuid ? (
@@ -85,12 +97,18 @@ export function CommissionDetailSheet({
                 </Link>
               ) : null}
             </section>
-            <section aria-labelledby="commission-deal" className="rounded-lg border border-border p-3">
+            <section
+              aria-labelledby="commission-deal"
+              className="rounded-lg border border-border p-3"
+            >
               <h3 id="commission-deal" className="text-sm font-semibold text-text-primary">
                 Deal
               </h3>
               <dl className="mt-2 divide-y divide-border">
                 <Row label="Type">{DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type}</Row>
+                <Row label="Reference">
+                  {row.record_ref ? <RecordRefText value={row.record_ref} /> : "—"}
+                </Row>
                 {row.deal_type === "loan_application" ? (
                   <>
                     <Row label="Product">{row.product_label ?? "—"}</Row>
@@ -104,11 +122,16 @@ export function CommissionDetailSheet({
                 )}
                 <Row label="Deal status">{humanizeStatus(row.deal_status)}</Row>
                 <Row label={row.deal_type === "loan_application" ? "Loan amount" : "Deal value"}>
-                  {hiddenFields.includes("deal_amount") ? "Hidden by Admin" : formatDealAmount(row.deal_amount)}
+                  {hiddenFields.includes("deal_amount")
+                    ? "Hidden by Admin"
+                    : formatDealAmount(row.deal_amount)}
                 </Row>
               </dl>
             </section>
-            <section aria-labelledby="commission-payment" className="rounded-lg border border-border p-3">
+            <section
+              aria-labelledby="commission-payment"
+              className="rounded-lg border border-border p-3"
+            >
               <h3 id="commission-payment" className="text-sm font-semibold text-text-primary">
                 Payment
               </h3>
@@ -116,6 +139,20 @@ export function CommissionDetailSheet({
                 <Row label="Entered">{formatWhen(row.created_at)}</Row>
                 <Row label="Paid">{formatWhen(row.paid_at)}</Row>
               </dl>
+              {row.payout_net_paise != null ? (
+                <>
+                  <p className="mt-3 text-xs text-text-secondary">
+                    The payment that settled this commission
+                  </p>
+                  <IncomeSplit
+                    className="mt-1"
+                    gross={row.payout_gross_paise}
+                    tds={row.payout_tds_paise}
+                    bps={row.payout_tds_bps}
+                    net={row.payout_net_paise}
+                  />
+                </>
+              ) : null}
               {row.payout_txn_uuid ? (
                 <Button
                   type="button"

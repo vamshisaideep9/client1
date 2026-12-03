@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { getLoanApplications, type LoanApplication } from "@/lib/loans";
 
+import { RecordRefText } from "./record-ref";
+
 import { DASHBOARD_ICONS } from "./dashboard-icons";
 import { DashboardHeader, DashboardPage } from "./dashboard-ui";
 import { FetchError } from "./fetch-error";
@@ -157,6 +159,7 @@ export function LoansApplications() {
                       >
                         {a.loanTypeLabel}
                       </Link>
+                      <RecordRefText value={a.applicationRef} className="block" />
                     </td>
                     <td className="px-5 py-4 text-text-primary">
                       {formatAmount(a.amountSanctioned ?? a.amountRequested)}

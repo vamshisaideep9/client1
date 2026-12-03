@@ -41,7 +41,7 @@ test("the monthly grid shares one filter bar and explains every code", async ({ 
         members: [{ staff_profile_id: STAFF, name: "Grid Officer", staff_code: "OF-11", role: "employee",
           department: "loans", product_id: null, sub_admin_groups: [] }],
         days: [
-          day("2026-11-03", { early_exit: true }),
+          day("2026-11-03", { status: "short_day", early_exit: false }),
           day("2026-11-04", { adjustments: ["holiday_work"], calendar_status: "holiday" }),
           day("2026-11-05", { status: "on_leave", check_in: null, check_out: null, worked_minutes: 0,
             leave_badges: [{ code: "EL", label: "Earned leave" }] }),
@@ -65,10 +65,12 @@ test("the monthly grid shares one filter bar and explains every code", async ({ 
   await expect(grid.getByText("Late login", { exact: false })).toHaveCount(1);
   await expect(grid.getByText("Earned leave", { exact: false })).toHaveCount(1);
   const legend = page.getByRole("list", { name: "Attendance codes" });
-  for (const meaning of ["Short day (left early)", "Work on holiday", "Late login", "Casual leave", "Earned leave"]) {
+  for (const meaning of ["Short day", "Work on holiday", "Late login", "Casual leave", "Earned leave"]) {
     await expect(legend.getByText(meaning, { exact: true })).toBeVisible();
   }
 
+  expect(await legend.evaluate((el) => Boolean(el.compareDocumentPosition(document.querySelector('[aria-label="Monthly attendance grid"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.getByText("More filters", { exact: true }).click();
   await page.getByLabel("Role").selectOption({ label: "Loan Officers" });
   await expect.poll(() => rosterQueries.at(-1)?.get("role")).toBe("employee");
   expect(rosterQueries.at(-1)?.get("department")).toBe("loans");

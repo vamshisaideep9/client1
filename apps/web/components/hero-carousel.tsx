@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, ShieldCheck } from "lucide-react";
 
 import { BannerCtaLink } from "@/components/banner-cta-link";
@@ -40,6 +40,7 @@ export function HeroCarousel({
   // campaign must not push the listings below the fold.
   compact?: boolean;
 }) {
+  const sectionRef = useRef<HTMLElement>(null);
   const isCompact = variant === "section" && compact;
   const [api, setApi] = useState<CarouselApi>();
   const [selected, setSelected] = useState(0);
@@ -47,8 +48,8 @@ export function HeroCarousel({
   const [count, setCount] = useState(0);
   const [interactionPaused, setInteractionPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  // True while a banner video plays, so a running video is never slid away.
-  const [videoPlaying, setVideoPlaying] = useState(false);
+  const currentBanner = banners[selected];
+  const isVideoSlide = Boolean(currentBanner?.videoUrl || currentBanner?.youtubeId);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -67,8 +68,6 @@ export function HeroCarousel({
 
     const onSelect = () => {
       setSelected(api.selectedScrollSnap());
-      // The newly selected slide reports its own video state.
-      setVideoPlaying(false);
     };
     api.on("select", onSelect);
     api.on("reInit", onSelect);
@@ -105,28 +104,13 @@ export function HeroCarousel({
   useEffect(() => {
     if (!api || banners.length <= 1) return;
 
-    if (reducedMotion || interactionPaused || videoPlaying) return;
+    if (reducedMotion || interactionPaused || isVideoSlide) return;
 
-    let timeoutId: ReturnType<typeof setTimeout>;
-
-    const tick = () => {
-      const isLastSlide =
-        api.selectedScrollSnap() === api.scrollSnapList().length - 1;
-      api.scrollNext(isLastSlide);
-    };
-    const schedule = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(tick, 5000);
-    };
-
-    schedule();
-    api.on("select", schedule);
-
-    return () => {
-      clearTimeout(timeoutId);
-      api.off("select", schedule);
-    };
-  }, [api, banners.length, interactionPaused, reducedMotion, videoPlaying]);
+    const timer = setTimeout(() => {
+      if (api.selectedScrollSnap() === selected) api.scrollNext(selected === banners.length - 1);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [api, banners.length, interactionPaused, reducedMotion, isVideoSlide, selected]);
 
   // Embla with zero slides is undefined behavior; the page never intends to
   // pass zero (it falls back to FALLBACK_HERO_BANNERS), but this is
@@ -138,6 +122,8 @@ export function HeroCarousel({
     // padding). Desktop heroes fill the viewport below the header; mobile
     // banners grow with their copy and omit the decorative landscape artwork.
     <section
+      ref={sectionRef}
+      tabIndex={-1}
       aria-label={label}
       data-layout={variant === "hero" ? "fullscreen" : "full-bleed"}
       onMouseEnter={() => setInteractionPaused(true)}
@@ -161,6 +147,7 @@ export function HeroCarousel({
         <CarouselContent className="ml-0">
           {banners.map((banner, i) => {
             const isSelected = i === selected;
+            const hasVideo = Boolean(banner.youtubeId || banner.videoUrl);
             return (
               <CarouselItem
                 key={banner.id}
@@ -177,10 +164,11 @@ export function HeroCarousel({
                     scale/opacity/blur went away when both variants became
                     full-bleed), but the split is what keeps it safe to add a
                     transform back later. */}
-                <div className={cn(!isSelected && "pointer-events-none")}>
+                <div className={cn(hasVideo && "h-full", !isSelected && "pointer-events-none")}>
                 <div
                   className={cn(
                     "relative w-full overflow-hidden bg-[var(--nav-bg)]",
+                    hasVideo && "h-full",
                     variant === "hero"
                       ? "min-h-[24rem] sm:h-[calc(100svh-4rem)] sm:min-h-[420px]"
                       : isCompact
@@ -190,18 +178,25 @@ export function HeroCarousel({
                 >
                   {/* Media layer: real landscape image fills the card; otherwise
                       a cream placeholder that matches the NavBar (no gray seam). */}
-                  {banner.youtubeId || banner.videoUrl ? (
-                    // Video replaces the artwork; the artwork becomes its poster.
-                    // Stacked under the copy on phones, the right-hand panel
-                    // (where artwork sits) from sm up.
+                  {hasVideo ? (
                     <BannerVideo
                       youtubeId={banner.youtubeId}
                       videoUrl={banner.videoUrl}
                       poster={banner.image}
                       title={banner.title}
                       active={isSelected && interactive}
-                      onPlayingChange={isSelected ? setVideoPlaying : undefined}
-                      className="mx-5 mt-5 aspect-video rounded-xl sm:absolute sm:inset-y-0 sm:right-0 sm:z-10 sm:m-0 sm:aspect-auto sm:w-[56%] sm:rounded-none"
+                      cta={interactive ? banner.cta : undefined}
+                      onEnded={() => {
+                        if (interactive && api?.selectedScrollSnap() === i && banners.length > 1) {
+                          // Keep keyboard focus in the carousel when its player becomes inert.
+                          const outgoingSlide = api.slideNodes()[i];
+                          if (outgoingSlide?.contains(document.activeElement)) {
+                            sectionRef.current?.focus({ preventScroll: true });
+                          }
+                          api.scrollNext(reducedMotion || i === banners.length - 1);
+                        }
+                      }}
+                      className="absolute inset-0"
                     />
                   ) : banner.image ? (
                     <>
@@ -226,8 +221,7 @@ export function HeroCarousel({
                     <div className="absolute inset-0 bg-[var(--nav-bg)]" />
                   )}
 
-                  {/* Copy overlay — sized to the card itself, not the page container. */}
-                  <div
+                  {!hasVideo && (<div
                     className={cn(
                       "relative flex min-h-[inherit] items-center sm:h-full",
                       variant === "hero"
@@ -294,7 +288,7 @@ export function HeroCarousel({
                         </Button>
                       )}
                     </div>
-                  </div>
+                  </div>)}
                 </div>
                 </div>
               </CarouselItem>
@@ -368,7 +362,7 @@ export function HeroCarousel({
       {/* Large tap targets around compact dots; the mobile section banner also
           needs these because its arrows are hidden at that width. */}
       {count > 1 && (
-        <div className={cn("absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1", variant === "section" && "sm:hidden")}>
+        <div className={cn("pointer-events-none absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1", variant === "section" && "sm:hidden")}>
           {Array.from({ length: count }).map((_, i) => (
             <button
               key={i}
@@ -377,7 +371,7 @@ export function HeroCarousel({
               aria-label={`Go to slide ${i + 1}`}
               aria-current={i === selected}
               className={cn(
-                "flex h-11 w-11 items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-[width,background-color] motion-reduce:after:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-[width,background-color] motion-reduce:after:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 i === selected
                   ? "after:w-6 after:bg-brand-blue"
                   : "after:w-2 after:bg-brand-blue/40 hover:after:bg-brand-blue"

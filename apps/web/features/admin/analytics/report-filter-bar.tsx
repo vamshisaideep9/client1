@@ -1,11 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDownIcon } from "lucide-react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MultiSelect } from "@/components/ui/multi-select";
 import {
   Select,
   SelectContent,
@@ -21,12 +19,12 @@ import {
 } from "@/features/dashboard/filter-bar";
 import {
   compactChips,
+  filterAriaLabel,
   optionsFromLabels,
   selectFilterChip,
   textFilterChip,
 } from "@/features/dashboard/filter-options";
 import { AmountRangeFields } from "@/features/dashboard/amount-range-fields";
-import { FilterSelect } from "@/features/dashboard/filter-select";
 import type { MoreFilterGroup } from "@/features/dashboard/more-filters";
 import {
   DEAL_STATUS_LABEL,
@@ -40,11 +38,12 @@ import {
   REFERRER_SOURCE_LABEL,
 } from "@/features/telecaller/lead-signal-filters";
 import { DISPOSITION_LABEL, STATUS_LABEL } from "@/features/telecaller/telecaller-lead-status";
+import { businessLineFilter } from "@/lib/business-line-filter";
 import { listAdminBanks, listAdminLoanTypes } from "@/lib/loan-config-api";
 import {
   activeDetailCount,
   detailForLine,
-  resolveDatePreset,
+  type MultiDetailKey,
   type ReportDetailFilters,
 } from "@/lib/reports";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -54,6 +53,8 @@ import {
   type ReportBusinessLine,
   type ReportKind,
 } from "@/lib/reports-api";
+import { useCachedOptions } from "./report-cache";
+import { defaultReportFilters } from "./report-url-state";
 import { useAgentOptions } from "./use-agent-options";
 
 const BUCKET_OPTIONS: { value: ReportBucket; label: string }[] = [
@@ -70,64 +71,46 @@ export type ReportFilterValue = {
   detail: ReportDetailFilters;
 };
 
-function baselineFilters(): ReportFilterValue {
-  const { dateFrom, dateTo } = resolveDatePreset("this_month", new Date());
-  return {
-    dateFrom,
-    dateTo,
-    bucket: "week",
-    businessLine: undefined,
-    agentProfileUuids: [],
-    detail: {},
-  };
-}
-
 type Option = { value: string; label: string };
 
 type DetailSpec = {
-  key: Exclude<keyof ReportDetailFilters, "propertyCity" | "amountMin" | "amountMax">;
+  key: MultiDetailKey;
   label: string;
   options: Option[] | Record<string, string>;
   /** "More filters" section, or null for the report's status filter in the first row. */
   group: string | null;
 };
 
-function useOptions(load: () => Promise<Option[] | null>, deps: React.DependencyList): Option[] {
-  const [options, setOptions] = React.useState<Option[]>([]);
-  React.useEffect(() => {
-    let active = true;
-    void load().then((next) => {
-      if (active && next) setOptions(next);
-    });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return options;
+const NO_OPTIONS: Option[] = [];
+
+/** An option list read once per key while the Analytics page is open; a null key reads nothing. */
+function useOptions(key: string | null, load: () => Promise<Option[] | null>): Option[] {
+  return useCachedOptions(key, load).value ?? NO_OPTIONS;
 }
 
 function toOptions(options: Option[] | Record<string, string>): Option[] {
   return Array.isArray(options) ? options : optionsFromLabels(options);
 }
 
-function DetailSelect({
+/** One report filter: pick any number of values ("Personal loan" and "Home loan"). */
+function DetailMultiSelect({
   label,
   value,
   options,
   onChange,
 }: {
   label: string;
-  value: string | undefined;
+  value: readonly string[] | undefined;
   options: Option[] | Record<string, string>;
-  onChange: (value: string | undefined) => void;
+  onChange: (value: string[] | undefined) => void;
 }) {
   return (
-    <FilterSelect
+    <MultiSelect
       label={label}
-      value={value ?? "all"}
+      ariaLabel={filterAriaLabel(label)}
+      value={value ?? []}
       options={toOptions(options)}
-      onValueChange={(next) => onChange(next === "all" ? undefined : next)}
+      onChange={(next) => onChange(next.length > 0 ? next : undefined)}
     />
   );
 }
@@ -191,8 +174,10 @@ function CityInput({ value, onChange }: { value: string | undefined; onChange: (
 // Date range (calendar picker), business line, grouping and agents for every
 // report, plus the report's own filters: lead source, telecaller, latest call
 // outcome and interest for leads/loans/deals; lead status for leads; loan
-// status, type and bank for loans; deal status and property city/category for
-// deals. Every value is applied server-side and carried into CSV/Excel exports.
+// status, type and bank for loans; real estate (deal) status and property
+// city/category for deals. Every categorical filter takes several values
+// (alternatives within a filter, all filters together). Every value is
+// applied server-side and carried into CSV/Excel exports.
 export function ReportFilterBar({
   kind,
   value,
@@ -202,46 +187,32 @@ export function ReportFilterBar({
   value: ReportFilterValue;
   onChange: (next: ReportFilterValue) => void;
 }) {
-  const [agentQuery, setAgentQuery] = React.useState("");
-  const [agentPopoverOpen, setAgentPopoverOpen] = React.useState(false);
   const { options: agentOptions, loading: agentsLoading } = useAgentOptions(value.businessLine);
   const journey = kind !== "agents";
-  const telecallers = useOptions(
-    async () => {
-      if (!journey) return [];
-      const res = await getReportTelecallers(value.businessLine);
-      return res.ok
-        ? res.data.map((t) => ({ value: t.staff_profile_uuid, label: `${t.name} (${t.staff_code})` }))
-        : null;
-    },
-    [journey, value.businessLine],
-  );
+  const telecallers = useOptions(journey ? `telecallers:${value.businessLine ?? "all"}` : null, async () => {
+    const res = await getReportTelecallers(value.businessLine);
+    return res.ok
+      ? res.data.map((t) => ({ value: t.staff_profile_uuid, label: `${t.name} (${t.staff_code})` }))
+      : null;
+  });
   // Loan filters: the loans report, and the leads report unless it shows Real
   // Estate only. Property filters: the deals report, and the leads report
   // unless it shows Loans only (CS-023).
   const loanFilters = kind === "loans" || (kind === "leads" && value.businessLine !== "real_estate");
   const propertyFilters = kind === "deals" || (kind === "leads" && value.businessLine !== "loans");
-  const loanTypes = useOptions(
-    async () => {
-      if (!loanFilters) return [];
-      const res = await listAdminLoanTypes();
-      // Loan applications exist only for lending products.
-      return res.ok
-        ? res.data.filter((t) => t.category === "loan").map((t) => ({ value: t.id, label: t.label }))
-        : null;
-    },
-    [loanFilters],
-  );
-  const banks = useOptions(
-    async () => {
-      if (!loanFilters) return [];
-      const res = await listAdminBanks();
-      return res.ok ? res.data.map((b) => ({ value: b.id, label: b.name })) : null;
-    },
-    [loanFilters],
-  );
+  const loanTypes = useOptions(loanFilters ? "loan-types" : null, async () => {
+    const res = await listAdminLoanTypes();
+    // Loan applications exist only for lending products.
+    return res.ok
+      ? res.data.filter((t) => t.category === "loan").map((t) => ({ value: t.id, label: t.label }))
+      : null;
+  });
+  const banks = useOptions(loanFilters ? "banks" : null, async () => {
+    const res = await listAdminBanks();
+    return res.ok ? res.data.map((b) => ({ value: b.id, label: b.name })) : null;
+  });
 
-  const baseline = baselineFilters();
+  const baseline = defaultReportFilters();
   const filters: FilterBarValue = { ...EMPTY_FILTERS, line: value.businessLine ?? "all" };
   const detailCount = activeDetailCount(value.detail);
   const filtersCustomized =
@@ -253,7 +224,8 @@ export function ReportFilterBar({
     detailCount > 0;
 
   function updateSharedFilters(next: FilterBarValue) {
-    const businessLine = next.line === "all" ? undefined : (next.line as ReportBusinessLine);
+    // "All" (and any legacy "both") is every department: no business_line sent.
+    const businessLine = businessLineFilter(next.line);
     // A telecaller picked on one line is meaningless after switching lines,
     // and so is a loan filter on Real Estate or a property filter on Loans.
     const detail =
@@ -267,18 +239,7 @@ export function ReportFilterBar({
     onChange({ ...value, detail: { ...value.detail, [key]: next } });
   }
 
-  function toggleAgent(id: string) {
-    const agentProfileUuids = value.agentProfileUuids.includes(id)
-      ? value.agentProfileUuids.filter((agentId) => agentId !== id)
-      : [...value.agentProfileUuids, id];
-    onChange({ ...value, agentProfileUuids });
-  }
-
-  const filteredAgentOptions = agentOptions.filter((option) =>
-    option.label.toLowerCase().includes(agentQuery.trim().toLowerCase()),
-  );
-
-  function setDetailValue(key: keyof ReportDetailFilters, next: string | undefined) {
+  function setDetailValue(key: MultiDetailKey, next: string[] | undefined) {
     onChange({ ...value, detail: { ...value.detail, [key]: next } as ReportDetailFilters });
   }
 
@@ -290,7 +251,7 @@ export function ReportFilterBar({
       ? [{ key: "loanStatus" as const, label: "Loan status", options: LOAN_STATUS_LABEL, group: null }]
       : []),
     ...(kind === "deals"
-      ? [{ key: "dealStatus" as const, label: "Deal status", options: DEAL_STATUS_LABEL, group: null }]
+      ? [{ key: "dealStatus" as const, label: "Real estate status", options: DEAL_STATUS_LABEL, group: null }]
       : []),
     ...(journey
       ? [
@@ -316,7 +277,7 @@ export function ReportFilterBar({
         ]
       : []),
     ...(kind === "leads" && propertyFilters
-      ? [{ key: "dealStatus" as const, label: "Deal status", options: DEAL_STATUS_LABEL, group: "Property" }]
+      ? [{ key: "dealStatus" as const, label: "Real estate status", options: DEAL_STATUS_LABEL, group: "Property" }]
       : []),
   ];
   // Amount: requested loan amount (loans), quoted price (deals), either (leads).
@@ -331,7 +292,7 @@ export function ReportFilterBar({
             ? "Loan amount"
             : "Quoted price";
   const control = (spec: DetailSpec) => (
-    <DetailSelect
+    <DetailMultiSelect
       key={spec.key}
       label={spec.label}
       value={value.detail[spec.key]}
@@ -439,62 +400,21 @@ export function ReportFilterBar({
             </Select>
           ) : null}
 
-          <Popover open={agentPopoverOpen} onOpenChange={setAgentPopoverOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label="Filter by agents"
-                data-active={value.agentProfileUuids.length > 0 ? "true" : undefined}
-                className="flex h-10 min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-surface px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[active=true]:border-brand-cta data-[active=true]:font-medium max-sm:min-h-11 dark:bg-input/30"
-              >
-                <span className="truncate">
-                  {value.agentProfileUuids.length === 0
-                    ? "Agents"
-                    : `${value.agentProfileUuids.length} agents selected`}
-                </span>
-                <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-[280px] p-2">
-              <Input
-                aria-label="Search agents"
-                placeholder="Search agents"
-                value={agentQuery}
-                maxLength={100}
-                onChange={(event) => setAgentQuery(event.target.value)}
-                className="mb-2"
-              />
-              {value.agentProfileUuids.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...value, agentProfileUuids: [] })}
-                  className="mb-1 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-brand-link hover:bg-muted"
-                >
-                  Clear selected agents
-                </button>
-              ) : null}
-              <div className="max-h-56 overflow-y-auto">
-                {agentsLoading ? (
-                  <p className="p-2 text-xs text-text-secondary">Loading agents…</p>
-                ) : filteredAgentOptions.length === 0 ? (
-                  <p className="p-2 text-xs text-text-secondary">No agents found.</p>
-                ) : (
-                  filteredAgentOptions.map((option) => (
-                    <label
-                      key={option.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-                    >
-                      <Checkbox
-                        checked={value.agentProfileUuids.includes(option.id)}
-                        onCheckedChange={() => toggleAgent(option.id)}
-                      />
-                      <span className="truncate">{option.label}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
+          <MultiSelect
+            label="Agents"
+            ariaLabel="Filter by agents"
+            value={value.agentProfileUuids}
+            options={agentOptions.map((option) => ({ value: option.id, label: option.label }))}
+            onChange={(agentProfileUuids) => onChange({ ...value, agentProfileUuids })}
+            summary={(selected) => `${selected.length} ${selected.length === 1 ? "agent" : "agents"} selected`}
+            searchable
+            searchLabel="Search agents"
+            clearLabel="Clear selected agents"
+            loading={agentsLoading}
+            loadingText="Loading agents…"
+            emptyText="No agents found."
+            noMatchText="No agents found."
+          />
 
           {specs.filter((spec) => !spec.group).map(control)}
         </>

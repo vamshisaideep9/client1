@@ -25,7 +25,7 @@ import {
 } from "@/features/dashboard/dashboard-ui";
 import { DataTable, DataTablePrimaryCell, type DataColumn } from "@/features/dashboard/data-table";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import { EMPTY_FILTERS, FilterBar, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { EMPTY_FILTERS, FilterBar, SHARED_LINE_OPTIONS, type FilterBarValue } from "@/features/dashboard/filter-bar";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
@@ -47,7 +47,7 @@ import { useReferralBonus } from "./use-referral-bonus";
 const LINE_LABEL: Record<string, string> = {
   loans: "Loans",
   real_estate: "Real Estate",
-  both: "Both lines",
+  both: "Both departments",
 };
 const RULE_STATUS_OPTIONS = [
   { value: "active", label: "Live" },
@@ -161,7 +161,7 @@ export function ReferralsView() {
       },
       {
         key: "line",
-        header: "Line scope",
+        header: "Department scope",
         render: (config) => LINE_LABEL[config.business_line] ?? config.business_line,
       },
       { key: "updated", header: "Updated", render: (config) => formatDate(config.updated_at) },
@@ -239,7 +239,7 @@ export function ReferralsView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (row) => LINE_LABEL[row.business_line] ?? row.business_line,
       },
       {
@@ -294,7 +294,7 @@ export function ReferralsView() {
               icon={DASHBOARD_ICONS.analytics}
             />
             <MetricCard
-              label="Covered line scopes"
+              label="Covered department scopes"
               value={new Set(configs.map((item) => item.business_line)).size}
               icon={DASHBOARD_ICONS.accessControl}
             />
@@ -310,13 +310,14 @@ export function ReferralsView() {
             onChange={setFilters}
             searchLabel="Search referral rules"
             searchPlaceholder="Amount or condition"
+            lineOptions={SHARED_LINE_OPTIONS}
             statusOptions={RULE_STATUS_OPTIONS}
             statusLabel="Rule status"
             showDates
           />
           <DashboardPanel
             title="Bonus rules"
-            description="Current configuration by business-line scope."
+            description="Current configuration by department scope."
             bodyClassName="p-0"
           >
             {loading ? (
@@ -404,7 +405,7 @@ export function ReferralsView() {
           {viewRule ? <div className="min-h-0 space-y-6 overflow-y-auto p-1">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-text-secondary">Referral bonus</p><p className="mt-1 text-3xl font-semibold tabular-nums text-brand-link">₹{viewRule.bonus_amount}</p></div><StatusBadge tone={viewRule.active ? "success" : "neutral"}>{viewRule.active ? "Live" : "Retired"}</StatusBadge></div>
             <dl className="grid gap-5 border-y border-border py-5 text-sm sm:grid-cols-2">
-              <ReferralDetail label="Business line" value={LINE_LABEL[viewRule.business_line] ?? viewRule.business_line} />
+              <ReferralDetail label="Department" value={LINE_LABEL[viewRule.business_line] ?? viewRule.business_line} />
               <ReferralDetail label="Last updated" value={formatDate(viewRule.updated_at)} />
               <ReferralDetail label="History" value={viewRule.is_referenced ? "Used by existing referrals" : "Not used by a referral yet"} />
             </dl>
@@ -419,7 +420,7 @@ export function ReferralsView() {
             <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-text-secondary">Payout amount · {viewPayout.currency}</p><p className="mt-1 text-3xl font-semibold tabular-nums text-brand-link">{formatPaise(viewPayout.amount_paise)}</p></div><StatusBadge tone={ACTIVITY_STATUS_META[viewPayout.status]?.tone ?? "neutral"}>{ACTIVITY_STATUS_META[viewPayout.status]?.label ?? viewPayout.status}</StatusBadge></div>
             <p className="break-words text-sm leading-6">{viewPayout.description}</p>
             <dl className="grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-2">
-              <ReferralDetail label="Business line" value={LINE_LABEL[viewPayout.business_line] ?? viewPayout.business_line} />
+              <ReferralDetail label="Department" value={LINE_LABEL[viewPayout.business_line] ?? viewPayout.business_line} />
               <ReferralDetail label="Created" value={formatDate(viewPayout.created_at)} />
               <ReferralDetail label="Reference" value={viewPayout.id} />
             </dl>

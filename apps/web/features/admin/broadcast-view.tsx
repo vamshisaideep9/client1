@@ -204,7 +204,7 @@ export function BroadcastView() {
 
               {LINE_SCOPED_AUDIENCES.has(audience) ? (
                 <div className="grid gap-2">
-                  <Label htmlFor="broadcast-line">Business line</Label>
+                  <Label htmlFor="broadcast-line">Department</Label>
                   <Select
                     value={businessLine || "any"}
                     onValueChange={(value) =>
@@ -217,7 +217,7 @@ export function BroadcastView() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="any">Both lines</SelectItem>
+                      <SelectItem value="any">Both departments</SelectItem>
                       <SelectItem value="loans">Loans</SelectItem>
                       <SelectItem value="real_estate">Real Estate</SelectItem>
                     </SelectContent>
