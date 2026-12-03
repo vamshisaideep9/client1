@@ -7211,6 +7211,18 @@
             "title": "Day",
             "type": "string"
           },
+          "end_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Day"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 3,
@@ -7249,6 +7261,11 @@
             ],
             "title": "Month"
           },
+          "paid": {
+            "default": true,
+            "title": "Paid",
+            "type": "boolean"
+          },
           "used_units": {
             "title": "Used Units",
             "type": "integer"
@@ -7260,6 +7277,62 @@
           "used_units"
         ],
         "title": "AttendanceBalance",
+        "type": "object"
+      },
+      "AttendanceCodeRead": {
+        "properties": {
+          "code": {
+            "enum": [
+              "P",
+              "HD",
+              "LT",
+              "EE",
+              "A",
+              "AL",
+              "H",
+              "SUN",
+              "OD",
+              "WOH",
+              "CO"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "AttendanceCodeRead",
+        "type": "object"
+      },
+      "AttendanceCodesRead": {
+        "description": "Every code the roster ``code`` filter accepts: the fixed codes in\nlegend order and the leave types with their badges.",
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCodeRead"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
+          "leave_types": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceLeaveTypeRead"
+            },
+            "title": "Leave Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codes",
+          "leave_types"
+        ],
+        "title": "AttendanceCodesRead",
         "type": "object"
       },
       "AttendanceCorrectionInput": {
@@ -7362,6 +7435,24 @@
               }
             ],
             "title": "Check Out"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
           },
           "day": {
             "format": "date",
@@ -7928,6 +8019,38 @@
         "title": "AttendanceLeaveInput",
         "type": "object"
       },
+      "AttendanceLeaveTypeRead": {
+        "description": "A leave type with its badge. ``paid`` is false only for loss-of-pay.",
+        "properties": {
+          "code": {
+            "maxLength": 3,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leave_type": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Leave Type",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "leave_type",
+          "code",
+          "label",
+          "paid"
+        ],
+        "title": "AttendanceLeaveTypeRead",
+        "type": "object"
+      },
       "AttendanceMonthAction": {
         "additionalProperties": false,
         "properties": {
@@ -8040,6 +8163,11 @@
         "properties": {
           "absences": {
             "title": "Absences",
+            "type": "integer"
+          },
+          "auto_logouts": {
+            "default": 0,
+            "title": "Auto Logouts",
             "type": "integer"
           },
           "business_line": {
@@ -19928,6 +20056,14 @@
             "title": "Balances",
             "type": "array"
           },
+          "comp_off_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Comp Off Days",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/AttendanceDayRead"
@@ -19964,6 +20100,13 @@
               "$ref": "#/components/schemas/AttendanceHolidayRead"
             },
             "title": "Holidays",
+            "type": "array"
+          },
+          "leave_types": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceLeaveTypeRead"
+            },
+            "title": "Leave Types",
             "type": "array"
           },
           "policy": {
@@ -46849,6 +46992,33 @@
         ]
       }
     },
+    "/api/v1/attendance/codes": {
+      "get": {
+        "description": "The legend and code-filter choices: fixed day codes in legend order and\nevery known leave type with its badge (loss-of-pay last).",
+        "operationId": "get_codes_api_v1_attendance_codes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceCodesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Codes",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
     "/api/v1/attendance/corrections": {
       "post": {
         "operationId": "request_correction_api_v1_attendance_corrections_post",
@@ -47064,6 +47234,7 @@
     },
     "/api/v1/attendance/export": {
       "get": {
+        "description": "The roster's days as CSV; with ``code``, only the days showing one.",
         "operationId": "export_attendance_api_v1_attendance_export_get",
         "parameters": [
           {
@@ -47121,6 +47292,8 @@
             }
           },
           {
+            "deprecated": true,
+            "description": "Deprecated: use code. A day with this stored status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -47144,6 +47317,8 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
+              "description": "Deprecated: use code. A day with this stored status.",
               "title": "Status"
             }
           },
@@ -47241,6 +47416,28 @@
                 }
               ],
               "title": "Leave Type"
+            }
+          },
+          {
+            "description": "Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one.",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one.",
+              "title": "Code"
             }
           }
         ],
@@ -48414,7 +48611,7 @@
     },
     "/api/v1/attendance/roster": {
       "get": {
-        "description": "Members the caller may review, filtered. Department also matches\ndual-line members; leave type matches approved leave in the range.",
+        "description": "Members the caller may review, filtered. Department also matches\ndual-line members; leave type matches approved leave in the range; code\nmatches members with a day in the range showing any of those codes.",
         "operationId": "get_roster_api_v1_attendance_roster_get",
         "parameters": [
           {
@@ -48472,6 +48669,8 @@
             }
           },
           {
+            "deprecated": true,
+            "description": "Deprecated: use code. A day with this stored status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -48495,6 +48694,8 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
+              "description": "Deprecated: use code. A day with this stored status.",
               "title": "Status"
             }
           },
@@ -48615,6 +48816,28 @@
                 }
               ],
               "title": "Leave Type"
+            }
+          },
+          {
+            "description": "Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one.",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one.",
+              "title": "Code"
             }
           }
         ],

@@ -1,6 +1,14 @@
-"""Apply reviewed attendance exceptions under the caller's staff transaction."""
+"""Apply reviewed attendance exceptions under the caller's staff transaction.
+
+Comp-off (client feedback round 4): only a day with approved work on a holiday
+or weekly off (WOH) can become a comp-off. The staff member chooses the day
+off, a scheduled working day within 30 days after the day worked (by default
+the next one). Approval marks the worked day comp-off on top of its WOH and
+turns the chosen day into a full paid day off; undoing it restores the WOH.
+"""
 
 from datetime import date, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,16 +16,68 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.attendance import AttendanceDay, AttendancePolicy, AttendanceRequest
 from app.services import attendance as clock
 
+COMP_OFF_WINDOW_DAYS = 30
+NO_HOLIDAY_WORK = "Get work on this holiday approved before requesting a comp-off."
 
-async def comp_off_date(db: AsyncSession, sunday: date, business_line: str | None = None) -> date:
-    if sunday.weekday() != 6:
-        raise clock.AttendanceInvalid("Choose a Sunday worked for compensation off.")
-    for offset in range(1, 31):
-        day = sunday + timedelta(days=offset)
+
+async def comp_off_date(
+    db: AsyncSession, worked_day: date, business_line: str | None = None
+) -> date:
+    """The first scheduled working day after ``worked_day``, within 30 days."""
+    for offset in range(1, COMP_OFF_WINDOW_DAYS + 1):
+        day = worked_day + timedelta(days=offset)
         policy = await clock.require_policy(db, day)
         if await clock.day_without_clock(db, day, policy, business_line) == "absent":
             return day
-    raise clock.AttendanceError("No scheduled working day is available after this Sunday.")
+    raise clock.AttendanceError("No scheduled working day is available within 30 days.")
+
+
+async def comp_off_date_problem(
+    db: AsyncSession, worked_day: date, chosen: date, business_line: str | None
+) -> str | None:
+    """Why ``chosen`` cannot be the day off for work on ``worked_day``, if not."""
+    if not worked_day < chosen <= worked_day + timedelta(days=COMP_OFF_WINDOW_DAYS):
+        return "Choose a comp-off date within 30 days after the day worked."
+    policy = await clock.policy_for(db, chosen)
+    if (
+        policy is None
+        or not policy.session_clock
+        or await clock.day_without_clock(db, chosen, policy, business_line) != "absent"
+    ):
+        return "Choose a scheduled working day for the comp-off."
+    return None
+
+
+def full_shift(row: AttendanceDay) -> bool:
+    return bool(row.morning_covered and row.afternoon_covered and row.worked_minutes == 480)
+
+
+async def comp_off_problem(db: AsyncSession, row: AttendanceDay | None) -> str | None:
+    """Why the worked day cannot become a comp-off now, if it cannot. Its WOH
+    must belong to an approved work-on-holiday request: before round 4 a
+    comp-off request held the WOH itself, so that day already has its
+    comp-off."""
+    if row is None or row.calendar_status not in ("holiday", "week_off"):
+        return NO_HOLIDAY_WORK
+    if "comp_off" in row.adjustments:
+        return "This day already has an approved comp-off."
+    owner = row.adjustments.get("holiday_work")
+    if owner is None:
+        return NO_HOLIDAY_WORK
+    request = await db.get(AttendanceRequest, UUID(owner))
+    if request is not None and request.adjustment_type == "comp_off":
+        return "This day already has an approved comp-off."
+    if (
+        request is None
+        or request.kind != "adjustment"
+        or request.adjustment_type != "holiday_work"
+        or request.status != "approved"
+    ):
+        return NO_HOLIDAY_WORK
+    # A comp-off is a full paid day off, so it still needs a full shift worked.
+    if not full_shift(row):
+        return "A comp-off requires a complete shift on the day worked."
+    return None
 
 
 def _add(row: AttendanceDay, category: str, request: AttendanceRequest) -> None:
@@ -100,19 +160,22 @@ async def apply(db: AsyncSession, request: AttendanceRequest) -> None:
         if row.calendar_status not in ("holiday", "week_off") or not row.worked_minutes:
             raise clock.AttendanceError("Holiday work requires completed attendance on a day off.")
         if category == "comp_off":
-            if not (row.morning_covered and row.afternoon_covered and row.worked_minutes == 480):
-                raise clock.AttendanceError("Compensation off requires a complete Sunday shift.")
+            problem = await comp_off_problem(db, row)
+            if problem is not None:
+                raise clock.AttendanceError(problem)
             await _apply_comp_off(db, request)
-        category = "holiday_work"
+    # A comp-off marks the worked day beside its WOH, so undoing it restores the WOH.
     _add(row, category, request)
     _refresh(row, policy)
     await clock.recalculate_late_penalties(db, request.staff_profile_id, day)
 
 
 async def _apply_comp_off(db: AsyncSession, request: AttendanceRequest) -> None:
-    target = await comp_off_date(db, request.start_day, request.business_line)
-    if target != request.end_day:
-        raise clock.AttendanceError("The next working day changed. Submit a new request.")
+    target = request.end_day
+    if await comp_off_date_problem(db, request.start_day, target, request.business_line):
+        raise clock.AttendanceError(
+            "The comp-off date is no longer a scheduled working day. Submit a new request."
+        )
     key = (request.staff_profile_id, target)
     row = await db.get(AttendanceDay, key)
     if row is None:
@@ -145,6 +208,14 @@ async def undo(db: AsyncSession, request: AttendanceRequest, now: datetime) -> N
     if row is None:
         raise clock.AttendanceError("The adjusted day is unavailable.")
     category = request.adjustment_type
+    if (
+        category == "holiday_work"
+        and "comp_off" in row.adjustments
+        and row.adjustments.get("holiday_work") == str(request.id)
+    ):
+        raise clock.AttendanceError(
+            "Cancel the comp-off for this day before cancelling its work on holiday."
+        )
     if category == "comp_off":
         target_day = request.end_day
         target = await db.get(AttendanceDay, (request.staff_profile_id, target_day))
@@ -158,7 +229,9 @@ async def undo(db: AsyncSession, request: AttendanceRequest, now: datetime) -> N
             target.source = "rollover"
             _refresh(target, await db.get(AttendancePolicy, target.policy_version))
             await clock.recalculate_late_penalties(db, request.staff_profile_id, target_day)
-        category = "holiday_work"
+        if row.adjustments.get("comp_off") != str(request.id):
+            # Approved before round 4: the comp-off held the worked day's WOH.
+            category = "holiday_work"
     _remove(row, category, request)
     if category == "on_duty" and row.day >= clock.work_date(now) and row.check_in is None:
         await db.delete(row)

@@ -211,9 +211,10 @@ export function StaffAttendanceView() {
                   {payload.policy.session_clock ? <Button variant="outline" onClick={() => setRequest("late_waiver")}>Request regularization</Button> : null}
                 </div>
               ) : <p className="text-sm text-text-secondary">Leave and corrections open after Admin setup.</p>}
-              {payload.balances.length ? (
+              {/* Loss-of-pay leave (paid: false) has no balance to show here. */}
+              {payload.balances.some((balance) => balance.paid !== false) ? (
                 <ul className="mt-4 space-y-1 text-sm" aria-label={`Leave balance for ${payload.balance_year}`}>
-                  {payload.balances.map((balance) => <li key={balance.leave_type}>
+                  {payload.balances.filter((balance) => balance.paid !== false).map((balance) => <li key={balance.leave_type}>
                     {leaveLabel(balance.leave_type)} · {Math.max(0, balance.allocated_units - balance.used_units) / 2} days left of {balance.allocated_units / 2} ({balance.month ? new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(balance.month)) : payload.balance_year})
                   </li>)}
                 </ul>

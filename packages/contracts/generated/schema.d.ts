@@ -2280,6 +2280,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Codes
+         * @description The legend and code-filter choices: fixed day codes in legend order and
+         *     every known leave type with its badge (loss-of-pay last).
+         */
+        get: operations["get_codes_api_v1_attendance_codes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/corrections": {
         parameters: {
             query?: never;
@@ -2339,7 +2360,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export Attendance */
+        /**
+         * Export Attendance
+         * @description The roster's days as CSV; with ``code``, only the days showing one.
+         */
         get: operations["export_attendance_api_v1_attendance_export_get"];
         put?: never;
         post?: never;
@@ -2646,7 +2670,8 @@ export interface paths {
         /**
          * Get Roster
          * @description Members the caller may review, filtered. Department also matches
-         *     dual-line members; leave type matches approved leave in the range.
+         *     dual-line members; leave type matches approved leave in the range; code
+         *     matches members with a day in the range showing any of those codes.
          */
         get: operations["get_roster_api_v1_attendance_roster_get"];
         put?: never;
@@ -9593,6 +9618,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** End Day */
+            end_day?: string | null;
             /** Reason */
             reason: string;
         };
@@ -9604,8 +9631,34 @@ export interface components {
             leave_type: string;
             /** Month */
             month?: string | null;
+            /**
+             * Paid
+             * @default true
+             */
+            paid: boolean;
             /** Used Units */
             used_units: number;
+        };
+        /** AttendanceCodeRead */
+        AttendanceCodeRead: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "P" | "HD" | "LT" | "EE" | "A" | "AL" | "H" | "SUN" | "OD" | "WOH" | "CO";
+            /** Label */
+            label: string;
+        };
+        /**
+         * AttendanceCodesRead
+         * @description Every code the roster ``code`` filter accepts: the fixed codes in
+         *     legend order and the leave types with their badges.
+         */
+        AttendanceCodesRead: {
+            /** Codes */
+            codes: components["schemas"]["AttendanceCodeRead"][];
+            /** Leave Types */
+            leave_types: components["schemas"]["AttendanceLeaveTypeRead"][];
         };
         /** AttendanceCorrectionInput */
         AttendanceCorrectionInput: {
@@ -9639,6 +9692,10 @@ export interface components {
             check_in: string | null;
             /** Check Out */
             check_out: string | null;
+            /** Code */
+            code?: string | null;
+            /** Codes */
+            codes?: string[];
             /**
              * Day
              * Format: date
@@ -9850,6 +9907,20 @@ export interface components {
              */
             start_day: string;
         };
+        /**
+         * AttendanceLeaveTypeRead
+         * @description A leave type with its badge. ``paid`` is false only for loss-of-pay.
+         */
+        AttendanceLeaveTypeRead: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            /** Leave Type */
+            leave_type: string;
+            /** Paid */
+            paid: boolean;
+        };
         /** AttendanceMonthAction */
         AttendanceMonthAction: {
             /** Expected Version */
@@ -9891,6 +9962,11 @@ export interface components {
         AttendanceMonthTotal: {
             /** Absences */
             absences: number;
+            /**
+             * Auto Logouts
+             * @default 0
+             */
+            auto_logouts: number;
             /** Business Line */
             business_line: ("loans" | "real_estate") | null;
             /** Late Days */
@@ -13925,6 +14001,8 @@ export interface components {
             balance_year: number;
             /** Balances */
             balances: components["schemas"]["AttendanceBalance"][];
+            /** Comp Off Days */
+            comp_off_days?: string[];
             /** Days */
             days: components["schemas"]["AttendanceDayRead"][];
             /** Employment End */
@@ -13933,6 +14011,8 @@ export interface components {
             employment_start?: string | null;
             /** Holidays */
             holidays: components["schemas"]["AttendanceHolidayRead"][];
+            /** Leave Types */
+            leave_types?: components["schemas"]["AttendanceLeaveTypeRead"][];
             policy: components["schemas"]["AttendancePolicyRead"] | null;
             /** Requests */
             requests: components["schemas"]["AttendanceRequestRead"][];
@@ -24014,6 +24094,26 @@ export interface operations {
             };
         };
     };
+    get_codes_api_v1_attendance_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceCodesRead"];
+                };
+            };
+        };
+    };
     request_correction_api_v1_attendance_corrections_post: {
         parameters: {
             query?: never;
@@ -24151,12 +24251,18 @@ export interface operations {
                 end: string;
                 team_id?: string | null;
                 staff_id?: string | null;
+                /**
+                 * @deprecated
+                 * @description Deprecated: use code. A day with this stored status.
+                 */
                 status?: ("checked_in" | "present" | "half_day" | "short_day" | "absent" | "missing_checkout" | "on_leave" | "holiday" | "week_off") | null;
                 department?: ("loans" | "real_estate") | null;
                 product_id?: string | null;
                 role?: ("telecaller" | "employee" | "sub_admin") | null;
                 sub_admin_group?: ("team_manager" | "account_manager" | "relationship_manager") | null;
                 leave_type?: string | null;
+                /** @description Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one. */
+                code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -24797,6 +24903,10 @@ export interface operations {
                 end: string;
                 team_id?: string | null;
                 staff_id?: string | null;
+                /**
+                 * @deprecated
+                 * @description Deprecated: use code. A day with this stored status.
+                 */
                 status?: ("checked_in" | "present" | "half_day" | "short_day" | "absent" | "missing_checkout" | "on_leave" | "holiday" | "week_off") | null;
                 limit?: number;
                 offset?: number;
@@ -24805,6 +24915,8 @@ export interface operations {
                 role?: ("telecaller" | "employee" | "sub_admin") | null;
                 sub_admin_group?: ("team_manager" | "account_manager" | "relationship_manager") | null;
                 leave_type?: string | null;
+                /** @description Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one. */
+                code?: string[] | null;
             };
             header?: never;
             path?: never;

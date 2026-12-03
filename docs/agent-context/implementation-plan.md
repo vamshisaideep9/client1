@@ -1,13 +1,70 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 5 of 10: loan, deal and
+**In progress — Client feedback round 4, slice 6 of 10: attendance codes,
+comp-off and loss-of-pay API** (2026-12-04; user-approved ten-slice plan;
+branch `feat/attendance-codes-api` stacked on slice 5 at 7ed5b6b7; API and
+generated contracts, no migration; the web screens are slice 7, this slice
+only keeps the web compiling and hides the new unpaid balance row; security
+review triggered by attendance authorization, approval paths and loss of pay
+feeding payroll; recommended `tier-deep`, Opus extra-high). PR links are
+added when the slice ships.
+
+- Codes: `services/attendance_codes.py` is the single source. Every day the
+  API returns (`/me`, check-in/out, roster, grid, CSV export) carries `code`
+  (one fixed `AttendanceCode`, else its first leave badge, else `null` for an
+  open login) and `codes` (the fixed code plus every leave badge). Priority:
+  CO, WOH, OD, open login, SUN, H, AL, A, EE, LT, HD, P. Leave badges never
+  borrow a fixed code or `LOP` (annual leave is now `ANN`, a configured
+  `loss_of_pay` type `LOS`); `CL`/`SL` are unchanged.
+- AL: a working day whose login the system closed at midnight
+  (`system_check_out` set, no `check_out`, status absent or a half-day
+  `on_leave`). It stays an absence with a full day's loss of pay everywhere;
+  month totals and the month CSV add `auto_logouts` beside `absences`.
+- Filters: roster and export take repeatable `code` (case-insensitive, at
+  most 50, fixed codes and known leave badges, 422 otherwise); `status` still
+  works and is marked deprecated in OpenAPI. Matching uses the same day reads
+  that are displayed, only over members the caller's RLS roster already
+  reaches. `GET /attendance/codes` (reviewers) lists the legend and every
+  known leave type with its badge and `paid` flag.
+- Comp-off: needs an approved work-on-holiday (WOH) for that day by the same
+  person and a full shift there (kept: a comp-off pays a whole working day).
+  The staff member may choose `end_day` (after the day worked, within 30
+  days, a scheduled working day with no work, leave or exception), default the
+  next scheduled working day. Approval keeps the WOH and adds `comp_off` on
+  the worked day (code CO) and creates the paid day off (`on_leave`, 2 leave
+  units, no loss of pay). Undoing the comp-off restores the WOH; the WOH
+  cannot be undone while its comp-off stands. Comp-offs approved before this
+  slice (which replaced the WOH) still undo as before. `MyAttendanceRead.
+  comp_off_days` lists the days that can take a comp-off now (a personal
+  list rather than a roster flag, so reviewer rows never carry a misleading
+  false).
+- Loss of pay: the reserved `lop` leave type (session clock only) is never
+  quota- or balance-checked and every half-day of it adds two unpaid
+  quarter-days to `lop_units` (derived in `recalculate_late_penalties` from
+  the owning leave request, so no schema change); payroll already deducts
+  `lop_units`. Approving or undoing session-clock leave, and the rollover
+  closing a leave day, now recompute the month. `lop` is rejected as a quota
+  or monthly-rule key; balances end with an always-available `lop` row
+  (`paid: false`), and `/me` lists `leave_types` (paid types, then `lop`).
+- Regularizations from a day: leave is current or future; corrections are
+  past or current; regularizations are past or current (on duty may be
+  future); a comp-off's worked day is past or current and its day off may be
+  past or future within the window; closed months are refused as before.
+- Verification: see `feature-status.md`.
+- Next: slice 7 (attendance web: codes, legend, filters, comp-off and LOP
+  forms).
+
+**Shipped for review — Client feedback round 4, slice 5 of 10: loan, deal and
 enquiry references** (2026-12-03; user-approved ten-slice plan; branch
 `feat/record-references` stacked on slice 4 at 5a6a7e5a; migration, API,
 contract and web; security review triggered by the migration and the new
 client-visible field; recommended `tier-build`, Opus high). Client request:
 "Loan-id ... any loan or any property or any insurance or credit card ...
 should reflect wherever it's possible." Mirrors the lead reference
-(`LD-00000123`). PR links are added when the slice ships.
+(`LD-00000123`). Shipped as
+[upstream #434](https://github.com/brollysolutions/client1/pull/434) and
+[mirror #135](https://github.com/vamshisaideep9/client1/pull/135), awaiting
+merge.
 
 - Migration `d9f1b3c5e7a2` (down `b3d5f7a9c1e4`, additive):
   `loan_applications.application_number` (`LN-`),
@@ -49,7 +106,7 @@ should reflect wherever it's possible." Mirrors the lead reference
   finance overview (its commission rows carry no deal fields; the truncated
   id there is a payout id), loan transaction history and loan documents.
 - Verification: see `feature-status.md`.
-- Next: slice 6.
+- Next: slice 6 (in progress above).
 
 **Shipped for review — Client feedback round 4, slice 4 of 10: notification
 deep links** (2026-12-03; user-approved ten-slice plan; branch

@@ -56,6 +56,15 @@ async def _totals(db: AsyncSession, start: date, end: date) -> list[AttendanceMo
                 func.coalesce(func.sum(AttendanceDay.lop_units), 0).label("lop_units"),
                 func.count().filter(AttendanceDay.late).label("late_days"),
                 func.count().filter(AttendanceDay.status == "absent").label("absences"),
+                # Code AL: a login the system closed at midnight (see attendance_codes).
+                func.count()
+                .filter(
+                    AttendanceDay.status.in_(("absent", "on_leave")),
+                    AttendanceDay.check_in.is_not(None),
+                    AttendanceDay.check_out.is_(None),
+                    AttendanceDay.system_check_out.is_not(None),
+                )
+                .label("auto_logouts"),
             )
             .where(AttendanceDay.day.between(start, end))
             .group_by(line)
