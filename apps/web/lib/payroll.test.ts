@@ -7,6 +7,8 @@ import {
   indianWords,
   payrollTotals,
   orderedDeductions,
+  payslipDeductions,
+  payslipEarnings,
   percentToBps,
   rateAmount,
   rupeesToPaise,
@@ -16,26 +18,104 @@ import {
 describe("amountInWords", () => {
   it("uses Indian numbering with and before the final tens", () => {
     expect(amountInWords(12_089_600)).toBe(
-      "One Lakh Twenty Thousand Eight Hundred and Ninety Six Rupees only",
+      "Rupees One Lakh Twenty Thousand Eight Hundred and Ninety Six Only",
     );
   });
 
   it("adds paise when present", () => {
     expect(amountInWords(12_089_650)).toBe(
-      "One Lakh Twenty Thousand Eight Hundred and Ninety Six Rupees and Fifty Paise only",
+      "Rupees One Lakh Twenty Thousand Eight Hundred and Ninety Six and Fifty Paise Only",
     );
-    expect(amountInWords(5)).toBe("Zero Rupees and Five Paise only");
+    expect(amountInWords(1_234_567_89)).toBe(
+      "Rupees Twelve Lakh Thirty Four Thousand Five Hundred and Sixty Seven and Eighty Nine Paise Only",
+    );
   });
 
-  it("handles crores, round figures, singular and zero", () => {
+  it("names amounts under one rupee in paise alone", () => {
+    expect(amountInWords(0)).toBe("Rupees Zero Only");
+    expect(amountInWords(1)).toBe("One Paisa Only");
+    expect(amountInWords(5)).toBe("Five Paise Only");
+    expect(amountInWords(99)).toBe("Ninety Nine Paise Only");
+    expect(amountInWords(100)).toBe("Rupees One Only");
+    expect(amountInWords(101)).toBe("Rupees One and One Paisa Only");
+  });
+
+  it("handles lakhs, crores and large values", () => {
+    expect(amountInWords(100_000_00)).toBe("Rupees One Lakh Only");
+    expect(amountInWords(1_00_00_000_00)).toBe("Rupees One Crore Only");
+    expect(amountInWords(99_99_99_999_99)).toBe(
+      "Rupees Ninety Nine Crore Ninety Nine Lakh Ninety Nine Thousand Nine Hundred and Ninety Nine and Ninety Nine Paise Only",
+    );
+    // 1,23,45,67,89,012.50: crores above a hundred recurse in the same system.
+    expect(amountInWords(1_23_45_67_89_012_50)).toBe(
+      "Rupees Twelve Thousand Three Hundred and Forty Five Crore Sixty Seven Lakh Eighty Nine Thousand and Twelve and Fifty Paise Only",
+    );
+    expect(amountInWords(-150)).toBe("Minus Rupees One and Fifty Paise Only");
+    expect(amountInWords(12.6)).toBe("Thirteen Paise Only");
+  });
+
+  it("handles crores, round figures and zero in whole words", () => {
     expect(indianWords(123_456_789)).toBe(
       "Twelve Crore Thirty Four Lakh Fifty Six Thousand Seven Hundred and Eighty Nine",
     );
     expect(indianWords(1_000_000_000)).toBe("One Hundred Crore");
     expect(indianWords(100_000)).toBe("One Lakh");
     expect(indianWords(1_005)).toBe("One Thousand and Five");
-    expect(amountInWords(100)).toBe("One Rupee only");
-    expect(amountInWords(0)).toBe("Zero Rupees only");
+    expect(indianWords(0)).toBe("Zero");
+  });
+});
+
+describe("payslip line order", () => {
+  it("orders earnings as the client's payslip and keeps a zero base salary", () => {
+    const lines = [
+      { key: "salary:Basic", paid: 0 },
+      { key: "salary:Conveyance", paid: 10 },
+      { key: "contest_prize", paid: 3 },
+      { key: "other:Festival bonus", paid: 4 },
+      { key: "performance_bonus", paid: 2 },
+      { key: "allowance", paid: 5 },
+      { key: "mobile_allowance", paid: 6, group: "special_allowance" },
+      { key: "house_rent_allowance", paid: 7, group: "special_allowance" },
+      { key: "petrol_allowance", paid: 0, group: "special_allowance" },
+      { key: "advance", paid: 8 },
+    ];
+    expect(payslipEarnings(lines).map((line) => line.key)).toEqual([
+      "salary:Basic",
+      "salary:Conveyance",
+      "mobile_allowance",
+      "house_rent_allowance",
+      "allowance",
+      "other:Festival bonus",
+      "performance_bonus",
+      "contest_prize",
+      "advance",
+    ]);
+  });
+
+  it("orders deductions as the client's payslip and drops zero lines", () => {
+    const keys = [
+      "provident_fund",
+      "gratuity",
+      "professional_tax",
+      "esi",
+      "tds",
+      "gst",
+      "income_tax",
+      "advance_recovery",
+      "other:Canteen",
+    ];
+    const lines = [...keys.map((key) => ({ key, paid: 1 })), { key: "other:Zero", paid: 0 }];
+    expect(payslipDeductions(lines).map((line) => line.key)).toEqual([
+      "professional_tax",
+      "provident_fund",
+      "gratuity",
+      "esi",
+      "tds",
+      "gst",
+      "advance_recovery",
+      "income_tax",
+      "other:Canteen",
+    ]);
   });
 });
 
@@ -103,11 +183,14 @@ describe("payroll totals", () => {
   });
 
   it("keeps a fixed ESI amount unless a rate applies and labels rates", () => {
-    expect(payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 } }).deductions).toEqual({
+    expect(
+      payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 } }).deductions,
+    ).toEqual({
       esi: 7_500,
     });
     expect(
-      payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 }, esiBps: 100 }).deductions,
+      payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 }, esiBps: 100 })
+        .deductions,
     ).toEqual({ esi: 10_000 });
     expect(deductionLabel("esi")).toBe("ESI");
     expect(deductionLabel("esi", { esiBps: 75 })).toBe("ESI (0.75%)");
