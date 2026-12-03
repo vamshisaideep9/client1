@@ -135,7 +135,11 @@ test("agent leads show eligibility, filter by it and list numbers not accepted",
   const dialog = page.getByRole("dialog", { name: "More filters" });
   await expect(dialog.getByRole("group", { name: "Product" })).toBeVisible();
   await expect(dialog.getByRole("group", { name: "Lead" })).toHaveCount(0);
-  await pick(page, dialog, "product", "Home Loan");
+  // Product is a multi-select (round 4): the first Escape closes its list,
+  // the second "More filters".
+  await dialog.getByRole("button", { name: "Filter by product" }).click();
+  await page.getByRole("checkbox", { name: "Home Loan", exact: true }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(leadRows(page)).toHaveCount(1);
   await expect(leadRows(page).first()).toContainText("Asha Verma");

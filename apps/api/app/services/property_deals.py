@@ -37,6 +37,7 @@ from app.schemas.property_deals import PropertyDealProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
 from app.services.leads import resolve_realestate_client_profile
+from app.services.notification_links import CLIENT_PROPERTY_DEAL_PAGE
 from app.services.notifications import emit_notification
 
 _ORDER = [
@@ -284,7 +285,8 @@ async def apply_progress_update(
             notification_type=NotificationType.PROPERTY_DEAL_STATUS_UPDATED,
             title="Property deal update",
             body=f"Your property deal is now {label}.",
-            href=f"/dashboard/property-deals/{deal.id}",
+            # /dashboard/property-deals/<id> never existed (the list is Admin-only).
+            href=CLIENT_PROPERTY_DEAL_PAGE,
         )
         # Referral conversion trigger (docs/specs/referral-program.md): closed
         # is the terminal-success event for real estate. Best-effort —

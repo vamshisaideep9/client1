@@ -25,6 +25,8 @@ from app.schemas.attendance import (
     AttendanceCorrectionInput,
     AttendanceDecisionInput,
     AttendanceLeaveInput,
+    AttendanceRequestRead,
+    AttendanceReviewRead,
 )
 from app.services import attendance as clock
 from app.services import attendance_adjustments, attendance_certificates, attendance_leave_policy
@@ -496,6 +498,65 @@ def _decision_entry(actor: CurrentUser, status: str, note: str, now: datetime, *
     }
 
 
+def _current_recommendation(request: AttendanceRequest, eligible: set[UUID]) -> dict | None:
+    last_final = max(
+        (index for index, step in enumerate(request.decisions) if step.get("stage") == "decision"),
+        default=-1,
+    )
+    return next(
+        (
+            step
+            for step in reversed(request.decisions[last_final + 1 :])
+            if step.get("stage") == "recommendation" and UUID(step["actor_id"]) in eligible
+        ),
+        None,
+    )
+
+
+async def review_details(actor: CurrentUser, request: AttendanceRequest) -> AttendanceReviewRead:
+    """Resolve the next action for an inbox row already visible through caller RLS."""
+    result = AttendanceReviewRead(
+        request=AttendanceRequestRead.model_validate(request), action="read_only"
+    )
+    if request.staff_profile_id == actor.staff_profile_uuid or request.requester_id == actor.id:
+        return result
+    async with db_session.AsyncSessionLocal() as db:
+        if await clock.closed_months(db, request.start_day, request.end_day):
+            return result
+        target = await db.get(StaffProfile, request.staff_profile_id)
+        if target is None:
+            return result
+        if not request.two_stage:
+            if actor.role == StaffRole.ADMIN or (
+                actor.sub_admin_access is None
+                and request.status == "pending"
+                and await clock.managers_for(
+                    db,
+                    target,
+                    actor.staff_profile_uuid,
+                    business_line=request.business_line,
+                    include_direct=False,
+                )
+            ):
+                result.action = "decision"
+            return result
+        if request.status not in ("pending", "approved"):
+            return result
+        eligible = await _reviewers(db, target, business_line=request.business_line)
+        current = _current_recommendation(request, eligible)
+        if current:
+            result.action = (
+                "decision"
+                if actor.role == StaffRole.ADMIN and str(actor.id) != current["actor_id"]
+                else "awaiting_admin"
+            )
+        elif actor.id in eligible:
+            result.action = "recommendation"
+        else:
+            result.action = "awaiting_recommendation"
+        return result
+
+
 async def _check_two_stage(
     db: AsyncSession,
     actor: CurrentUser,
@@ -506,18 +567,7 @@ async def _check_two_stage(
 ) -> bool:
     """Return true for a recorded recommendation. The final decision is separate."""
     eligible = await _reviewers(db, target, business_line=request.business_line)
-    last_final = max(
-        (index for index, step in enumerate(request.decisions) if step.get("stage") == "decision"),
-        default=-1,
-    )
-    recommendation = next(
-        (
-            step
-            for step in reversed(request.decisions[last_final + 1 :])
-            if step.get("stage") == "recommendation" and UUID(step["actor_id"]) in eligible
-        ),
-        None,
-    )
+    recommendation = _current_recommendation(request, eligible)
     if values.stage == "recommendation":
         if actor.id not in eligible:
             raise clock.AttendanceNotFound("Attendance request not found.")

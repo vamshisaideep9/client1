@@ -381,6 +381,10 @@ class AgentLeadRead(BaseModel):
     # when never), for a "Resubmitted ×N" badge and client-side filters.
     resubmit_count: int
     last_resubmitted_at: datetime | None
+    # Round 4 lead list filters: how often and when the lead moved to a
+    # Telecaller after a hand-over (0 / null when never).
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
     expires_at: datetime | None
     expired_at: datetime | None
     created_at: datetime
