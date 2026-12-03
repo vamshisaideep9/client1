@@ -352,7 +352,7 @@ export function ContestFormDialog({
               />
             </Field>
             <fieldset disabled={liveEdit} className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <Field id="contest-line" label="Business line" required>
+              <Field id="contest-line" label="Department" required>
                 <Choice
                   id="contest-line"
                   value={form.businessLine}
@@ -639,7 +639,7 @@ export function ContestFormDialog({
             </DashboardFormSection>
           ) : null}
 
-          <DashboardFormSection title="Who can take part" description="Everyone needs an active profile on this line.">
+          <DashboardFormSection title="Who can take part" description="Everyone needs an active profile in this department.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="contest-tenure" label="Joined at least (days before the start)">
                 <NumberInput id="contest-tenure" value={form.minTenureDays} placeholder="0" onChange={(value) => set("minTenureDays", value)} />

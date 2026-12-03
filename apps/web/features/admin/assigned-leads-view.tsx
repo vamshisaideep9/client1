@@ -9,29 +9,41 @@ import {
   DataTablePrimaryCell,
   nextSort,
   type DataColumn,
-  type SortState,
 } from "@/features/dashboard/data-table";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import {
-  EMPTY_FILTERS,
-  FilterBar,
-  filtersAreActive,
-  matchesSearch,
-  type FilterBarValue,
-} from "@/features/dashboard/filter-bar";
+import { FilterBar, filtersAreActive, matchesSearch, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { compactChips, filterAriaLabel, selectFilterChip } from "@/features/dashboard/filter-options";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { leadStatusRank } from "@/features/dashboard/list-order";
+import { clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
+import { ResubmissionBadge } from "@/features/dashboard/resubmission-badge";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
-import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
+import { LIST_PAGE_SIZE } from "@/features/dashboard/use-filtered-page";
+import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { MultiSelect } from "@/components/ui/multi-select";
+import {
+  LeadHistoryFilterFields,
+  leadPeopleFilterGroup,
+} from "@/features/telecaller/lead-signal-filter-fields";
+import { DEFAULT_LEAD_PEOPLE_FILTERS } from "@/features/telecaller/lead-signal-filters";
 import { isInDateRange } from "@/lib/date-range";
 import { formatDate } from "@/lib/format";
 import { matchesLeadRef } from "@/lib/lead-ref";
 import { formatMobile } from "@/lib/phone";
 import type { AdminAssignedLead } from "@/lib/admin-api";
 
+import {
+  ASSIGNED_LEADS_URL_SCHEMA,
+  DEFAULT_ASSIGNED_LEADS_URL_STATE,
+  assignedLeadsServerFilters,
+  assignedLeadsServerFiltersActive,
+  type AssignedLeadSortKey,
+} from "./assigned-leads-filters";
 import { LeadDetailsDialog } from "./lead-details-dialog";
 import { useAdminAssignedLeads } from "./use-admin-assigned-leads";
+import { useAdminStaffOptions } from "./use-admin-staff-options";
 
 const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real Estate" };
 const ORIGIN_LABEL: Record<string, string> = { direct: "Direct", agent: "Agent referral" };
@@ -46,15 +58,34 @@ const STATUS_OPTIONS = [
 /** No column: the default lead order from `list-order`. */
 const DEFAULT_SORT_KEY = "default";
 
+function officerText(lead: AdminAssignedLead): string | null {
+  if (!lead.officer) return null;
+  return lead.officer.name ? `${lead.officer.name} · ${lead.officer.staff_code}` : lead.officer.staff_code;
+}
+
 const LINE_OPTIONS = [
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
 ];
 
+// Filters, sort and page live in the URL (round 4). Resubmitted, Expired,
+// Reassigned, product, Telecaller and Officer are applied by the API, which
+// pages this list; search, status, department and dates narrow the loaded
+// rows here.
 export function AssignedLeadsView() {
-  const { leads, loading, error, reload } = useAdminAssignedLeads();
-  const [filters, setFilters] = React.useState<FilterBarValue>(EMPTY_FILTERS);
-  const [sort, setSort] = React.useState<SortState>({ key: DEFAULT_SORT_KEY, dir: "asc" });
+  const [view, updateView] = useUrlFilters(ASSIGNED_LEADS_URL_SCHEMA, DEFAULT_ASSIGNED_LEADS_URL_STATE, "page");
+  const { resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes } = view;
+  const serverFilters = React.useMemo(
+    () =>
+      assignedLeadsServerFilters({ resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes }),
+    [resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes],
+  );
+  const { leads, loading, error, reload } = useAdminAssignedLeads(serverFilters);
+  const catalogue = useProductCatalogue();
+  const telecallerOptions = useAdminStaffOptions("telecaller");
+  const officerOptions = useAdminStaffOptions("employee");
+  const filters: FilterBarValue = view;
+  const sort = React.useMemo(() => ({ key: view.sortKey, dir: view.sortDir }), [view.sortKey, view.sortDir]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   const active = React.useMemo(
@@ -98,7 +129,19 @@ export function AssignedLeadsView() {
     });
   }, [filters, leads, sort]);
 
-  const { page, setPage, pageRows, total } = useFilteredPage(filtered, [filters, sort]);
+  // Clamped for display only, so a list still loading never rewrites the URL.
+  const total = filtered.length;
+  const page = clampPaginationPage(view.page, total, LIST_PAGE_SIZE);
+  const pageRows = React.useMemo(() => paginateItems(filtered, page, LIST_PAGE_SIZE), [filtered, page]);
+  const setPage = (next: number) => updateView({ page: next });
+  const anyFilter = filtersAreActive(filters) || assignedLeadsServerFiltersActive(view);
+  const peopleActive = (telecallerCodes.length > 0 ? 1 : 0) + (officerCodes.length > 0 ? 1 : 0);
+  const chips = compactChips([
+    selectFilterChip("telecallerCodes", "Telecaller", telecallerCodes, telecallerOptions, () =>
+      updateView({ telecallerCodes: [] }),
+    ),
+    selectFilterChip("officerCodes", "Officer", officerCodes, officerOptions, () => updateView({ officerCodes: [] })),
+  ]);
 
   const columns: readonly DataColumn<AdminAssignedLead>[] = [
     {
@@ -114,6 +157,14 @@ export function AssignedLeadsView() {
               {formatMobile(lead.mobile)} · {ORIGIN_LABEL[lead.origin] ?? lead.origin}
               {lead.lead_ref ? " · " : null}
               <LeadRefText value={lead.lead_ref} />
+              {lead.product_label ? <span className="block">{lead.product_label}</span> : null}
+              <ResubmissionBadge count={lead.resubmit_count ?? 0} at={lead.last_resubmitted_at} />
+              {lead.agent_expired_at ? <span className="block">Agent window ended</span> : null}
+              {(lead.reassign_count ?? 0) > 0 ? (
+                <span className="block">
+                  Reassigned {lead.reassign_count === 1 ? "once" : `${lead.reassign_count} times`}
+                </span>
+              ) : null}
             </>
           }
         />
@@ -121,7 +172,7 @@ export function AssignedLeadsView() {
     },
     {
       key: "line",
-      header: "Line",
+      header: "Department",
       render: (lead) => (
         <span className="text-text-secondary">
           {LINE_LABEL[lead.business_line] ?? lead.business_line}
@@ -141,6 +192,13 @@ export function AssignedLeadsView() {
         ) : (
           <span className="text-text-secondary">No active Telecaller attached</span>
         ),
+    },
+    {
+      key: "officer",
+      header: "Officer",
+      render: (lead) => (
+        <span className="text-text-secondary">{officerText(lead) ?? "No officer yet"}</span>
+      ),
     },
     {
       key: "status",
@@ -177,13 +235,41 @@ export function AssignedLeadsView() {
 
       <FilterBar
         value={filters}
-        onChange={setFilters}
+        onChange={(next) => updateView(next)}
         searchLabel="Search lead assignments"
         searchPlaceholder="Lead, mobile, lead ref, Telecaller"
         statusOptions={STATUS_OPTIONS}
         lineOptions={LINE_OPTIONS}
         dateFromLabel="Created from"
         dateToLabel="Created to"
+        extra={
+          <>
+            <LeadHistoryFilterFields filters={view} onChange={updateView} />
+            <MultiSelect
+              label="Product"
+              ariaLabel={filterAriaLabel("Product")}
+              options={catalogue.products}
+              value={productIds}
+              onChange={(next) => updateView({ productIds: next })}
+              emptyText="No products yet."
+            />
+          </>
+        }
+        hasExternalFilters={assignedLeadsServerFiltersActive(view)}
+        more={[
+          leadPeopleFilterGroup({
+            filters: view,
+            onChange: updateView,
+            telecallers: telecallerOptions,
+            officers: officerOptions,
+          }),
+        ]}
+        moreActiveCount={peopleActive}
+        onClearMore={() => updateView(DEFAULT_LEAD_PEOPLE_FILTERS)}
+        chips={chips}
+        onClear={() =>
+          updateView({ ...DEFAULT_ASSIGNED_LEADS_URL_STATE, sortKey: view.sortKey, sortDir: view.sortDir })
+        }
       />
 
       {loading ? (
@@ -193,21 +279,17 @@ export function AssignedLeadsView() {
       ) : total === 0 ? (
         <ListEmptyState
           icon={Users}
-          title={
-            filtersAreActive(filters) ? "No leads match these filters" : "No assigned leads yet"
-          }
+          title={anyFilter ? "No leads match these filters" : "No assigned leads yet"}
           description={
-            filtersAreActive(filters)
-              ? "Try a different search, line, status, or date range."
+            anyFilter
+              ? "Try a different search, line, status, date range or filter."
               : "Leads assigned to a Telecaller will show up here."
           }
         />
       ) : (
         <DashboardPanel
           title="Assignments"
-          description={
-            filtersAreActive(filters) ? `${total} of ${leads.length} leads` : `${leads.length} leads`
-          }
+          description={filtersAreActive(filters) ? `${total} of ${leads.length} leads` : `${leads.length} leads`}
           bodyClassName="p-0"
         >
           <DataTable
@@ -215,7 +297,10 @@ export function AssignedLeadsView() {
             rows={pageRows}
             rowKey={(lead) => lead.id}
             sort={sort}
-            onSortChange={(key) => setSort((current) => nextSort(current, key))}
+            onSortChange={(key) => {
+              const next = nextSort(sort, key);
+              updateView({ sortKey: next.key as AssignedLeadSortKey, sortDir: next.dir });
+            }}
             onRowClick={(lead) => setActiveId(lead.id)}
             rowActionLabel="Correct lead details"
             minWidth="min-w-[880px]"

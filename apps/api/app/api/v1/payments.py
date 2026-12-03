@@ -624,6 +624,12 @@ async def list_payouts(
     if current_user.sub_admin_access is None:
         _require_payout_requester(current_user)
     stmt = select(Payout).order_by(Payout.created_at.desc()).limit(limit).offset(offset)
+    if not is_platform_admin(current_user):
+        access = current_user.sub_admin_access
+        payroll_lines = access.lines_for("account_manager", "payroll") if access else frozenset()
+        stmt = stmt.where(
+            (Payout.type != PayoutType.SALARY) | Payout.business_line.in_(payroll_lines)
+        )
     if current_user.role == "sub_admin" and current_user.sub_admin_access is None:
         # Defence in depth over payouts_rls: delegated Sub Admins are makers and
         # may only see the requests they raised, never another maker's queue.

@@ -63,6 +63,7 @@ from app.schemas.staff_teams import (
 )
 from app.services.audit_log import record as record_audit
 from app.services.field_visibility import effective_modes
+from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
@@ -70,6 +71,7 @@ from app.services.notifications import emit_notification
 from app.services.staff_analytics import (
     AnalyticsWindow,
     InvalidAnalyticsFilter,
+    LeadSource,
     StaffAnalyticsFilters,
     employee_analytics,
     hidden_filters,
@@ -163,16 +165,16 @@ class TeamAnalyticsQuery:
     """Optional filters a manager applies to team or member analytics (the
     same names, and the same per-role and per-line rules, as /me/analytics)."""
 
-    call_status: str | None = None
-    interest: str | None = None
-    loan_status: str | None = None
-    lead_source: str | None = None
-    task_type: str | None = None
-    loan_type_id: UUID | None = None
-    bank_id: UUID | None = None
-    deal_status: str | None = None
-    property_category: str | None = None
-    property_subtype: str | None = None
+    call_status: tuple[str, ...] = ()
+    interest: tuple[str, ...] = ()
+    loan_status: tuple[str, ...] = ()
+    lead_source: tuple[LeadSource, ...] = ()
+    task_type: tuple[str, ...] = ()
+    loan_type_id: tuple[UUID, ...] = ()
+    bank_id: tuple[UUID, ...] = ()
+    deal_status: tuple[str, ...] = ()
+    property_category: tuple[str, ...] = ()
+    property_subtype: tuple[str, ...] = ()
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
     member_ids: tuple[UUID, ...] = ()
@@ -190,7 +192,7 @@ async def _team_filters(
         call_status=query.call_status,
         interest=query.interest,
         loan_status=query.loan_status,
-        lead_source=query.lead_source,  # type: ignore[arg-type]
+        lead_source=query.lead_source,
         task_type=query.task_type,
         loan_type_id=query.loan_type_id,
         bank_id=query.bank_id,
@@ -449,6 +451,8 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
     last = await get_last_activities(db, ids)
     signals = await _signals(db, team, ids)
     labels = await product_labels(db, (lead.product_id for lead in leads))
+    # Confined read; answers only for leads whose Telecaller the caller reaches.
+    officers = await lead_officers(db, ids)
     # Lead mobile is locked visible for Telecallers; name and referrer follow
     # the Admin's Telecaller rules.
     hidden = await _hidden_fields(db, team, ("name", "referrer"))
@@ -481,6 +485,12 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
                 assigned_to=_assignee(team, lead.assigned_telecaller_profile_uuid),
                 signals=_without_referrer(signals.get(lead.id, TeamLeadSignals()), hidden),
                 hidden_fields=hidden,
+                resubmit_count=lead.resubmit_count,
+                last_resubmitted_at=lead.last_resubmitted_at,
+                agent_expired_at=lead.agent_expired_at,
+                reassign_count=lead.reassign_count,
+                last_reassigned_at=lead.last_reassigned_at,
+                officer=officers.get(lead.id),
             )
         )
     return rows

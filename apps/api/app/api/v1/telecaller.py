@@ -44,6 +44,7 @@ from app.schemas.telecaller import (
 from app.services.chat_inquiries import list_chat_inquiries
 from app.services.field_visibility import effective_modes, project_values
 from app.services.lead_details import visible_requirement
+from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import lead_products
 from app.services.lead_signals import facets, lead_signals, transaction_summary
 from app.services.loan_applications import (
@@ -211,6 +212,7 @@ async def list_leads(
     requests_by_lead = await request_summaries_for_leads(db, lead_ids)
     signals_by_lead = await lead_signals(db, leads)
     products = await lead_products(db, leads)
+    officers = await lead_officers(db, lead_ids)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     out: list[TelecallerLeadRead] = []
     for lead in leads:
@@ -238,6 +240,10 @@ async def list_leads(
                 transactions=transaction_summary(signals.transactions, modes, lead.business_line),
                 resubmit_count=lead.resubmit_count,
                 last_resubmitted_at=lead.last_resubmitted_at,
+                agent_expired_at=lead.agent_expired_at,
+                reassign_count=lead.reassign_count,
+                last_reassigned_at=lead.last_reassigned_at,
+                officer=officers.get(lead.id),
                 **project_values(
                     modes,
                     "lead",
