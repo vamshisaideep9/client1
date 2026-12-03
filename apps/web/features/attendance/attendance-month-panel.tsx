@@ -15,8 +15,22 @@ import { attendanceDate, duration, istDay, previousMonth } from "./attendance-di
 
 const selectClass = "min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function AttendanceMonthPanel({ manageable = false }: { manageable?: boolean }) {
-  const [month, setMonth] = useState(previousMonth);
+/**
+ * `month`/`onMonthChange` let a page keep the month in its URL (Admin
+ * Analytics does); without them the panel opens on last month.
+ */
+export function AttendanceMonthPanel({
+  manageable = false,
+  month: controlledMonth,
+  onMonthChange,
+}: {
+  manageable?: boolean;
+  month?: string;
+  onMonthChange?: (month: string) => void;
+}) {
+  const [localMonth, setLocalMonth] = useState(previousMonth);
+  const month = controlledMonth ?? localMonth;
+  const setMonth = onMonthChange ?? setLocalMonth;
   const [version, setVersion] = useState("");
   const [report, setReport] = useState<AttendanceMonth | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);

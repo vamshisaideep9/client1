@@ -1,9 +1,38 @@
 # Living implementation plan
 
-**In progress — Payroll gap-fill on top of #424 (CS-031)** (2026-12-02;
-user-approved plan; four stacked slices, each PR against `main` on both
-repositories; recommended `tier-deep`, Opus extra-high, for money flow, RLS
-and migrations). Order: `feat/payroll-rules` → `feat/payroll-autodraft` →
+**In progress — Client feedback round 4, slice 1 of 10: analytics tabs and
+departments** (2026-12-03; user-approved ten-slice plan; branch
+`fix/analytics-tabs-departments` from `main` 166b3e90; web only, no API or
+contract change; recommended `tier-build`, Opus high). PR links are added
+when the slice ships.
+
+- Department filter: the shared filter bar's default list drops the
+  redundant "Both departments" option (its select already offers "All"),
+  which Admin Analytics and the Activity log sent as `business_line=both`
+  and the API rejected with a 422 for every report, chart, option list and
+  export. `lib/business-line-filter.ts` maps anything but `loans` or
+  `real_estate` to no filter in the report, telecaller and audit-log request
+  builders. Sub Admin banners, offers, referral rules and the approval dialog
+  keep "Both departments" (`SHARED_LINE_OPTIONS`) because those records can
+  target both departments and are filtered in the browser.
+- Analytics tabs: the active tab (`tab`), each report tab's filters, sort
+  and page (`leads.*`, `loans.*`, `deals.*`, `agents.*`) and the
+  attendance month (`attendance.month`) live in the URL through nuqs, written
+  only when they differ from the defaults and with `history: "replace"`.
+  Malformed or stale URL values fall back to defaults. A page-scoped cache
+  (`report-cache.tsx`) reuses report, chart and filter-option reads, so a
+  tab switch neither refetches within 60 seconds nor flashes skeletons.
+- Copy: the Deals tab and its Admin Analytics labels read "Real Estate"
+  (chart "Real estate deals per week", filter "Real estate status"); the API
+  report kind stays `deals` and other "Property deals" screens are unchanged.
+- Verification: web lint, typecheck, Vitest and the mocked Chromium spec
+  `e2e/admin-analytics-filters.spec.ts`; the production build is not run on
+  the Windows host (standalone symlink EPERM).
+
+**Done — Payroll gap-fill on top of #424 (CS-031)** (2026-12-02; merged as
+#426–#429 into `main` 166b3e90; user-approved plan; four stacked slices, each
+PR against `main` on both repositories; recommended `tier-deep`, Opus
+extra-high, for money flow, RLS and migrations). Order: `feat/payroll-rules` → `feat/payroll-autodraft` →
 `feat/team-payroll-requests` → `feat/agent-client-tds`.
 
 Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):

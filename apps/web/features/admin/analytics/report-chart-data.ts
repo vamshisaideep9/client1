@@ -12,11 +12,11 @@ export type JourneyRow = { bucket_start: string; business_line: string; total: n
 export const LINE_ORDER = ["loans", "real_estate"] as const;
 export const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real Estate" };
 
-const KIND_NOUN: Record<JourneyKind, string> = { leads: "Leads", loans: "Applications", deals: "Deals" };
+const KIND_NOUN: Record<JourneyKind, string> = { leads: "Leads", loans: "Applications", deals: "Real estate deals" };
 const KIND_DESCRIPTION: Record<JourneyKind, string> = {
   leads: "New leads, stacked by department.",
   loans: "New loan applications, stacked by department.",
-  deals: "New property deals, stacked by department.",
+  deals: "New real estate deals, stacked by department.",
 };
 
 const IST_DATE = new Intl.DateTimeFormat("en-CA", {

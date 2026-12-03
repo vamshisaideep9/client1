@@ -511,7 +511,7 @@ export function AuditLogView() {
   const [filters, setFilters] = React.useState<FilterBarValue>(EMPTY_FILTERS);
   const { entries, total, loading, error, reload, page, pageSize, setPage } = useAuditLog({
     action: filters.status as AuditAction | "all",
-    businessLine: filters.line as "all" | "loans" | "real_estate",
+    businessLine: filters.line,
     entityType: filters.search,
     dateFrom: filters.from,
     dateTo: filters.to,

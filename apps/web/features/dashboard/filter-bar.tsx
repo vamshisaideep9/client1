@@ -52,9 +52,21 @@ export const EMPTY_FILTERS: FilterBarValue = {
   to: "",
 };
 
+// "All" (the select's own first option) already means every department, so
+// the default list offers only the two departments. Sending "both" to an API
+// department filter is a 422.
 export const DEFAULT_LINE_OPTIONS: readonly FilterOption[] = [
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
+];
+
+/**
+ * For records that can themselves target both departments (Sub Admin banners,
+ * offers and referral rules, filtered in the browser): "Both departments"
+ * narrows to those records, while "All" stays unfiltered.
+ */
+export const SHARED_LINE_OPTIONS: readonly FilterOption[] = [
+  ...DEFAULT_LINE_OPTIONS,
   { value: "both", label: "Both departments" },
 ];
 
