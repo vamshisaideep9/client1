@@ -1,15 +1,26 @@
 /**
  * Payroll display rules shared by the run review, payment setup and payslips
- * (CS-031). The API calculates and enforces every amount; these helpers only
- * preview the same arithmetic and format it.
+ * (CS-031, client feedback round 4). The API calculates and enforces every
+ * amount; these helpers only preview the same arithmetic and format it.
  */
+
+/** Special allowances: a salary structure component and/or a monthly entry. */
+export const SPECIAL_ALLOWANCES = {
+  house_rent_allowance: "House Rent Allowance",
+  mobile_allowance: "Mobile Allowance",
+  petrol_allowance: "Petrol Allowance",
+} as const;
+export type SpecialAllowance = keyof typeof SPECIAL_ALLOWANCES;
 
 export const INCENTIVE_KINDS = {
   performance_bonus: "Performance Bonus",
   allowance: "Allowance",
-  petrol_allowance: "Petrol Allowance",
+  ...SPECIAL_ALLOWANCES,
 } as const;
 export type IncentiveKind = keyof typeof INCENTIVE_KINDS;
+
+/** What a Team Manager may request for a team member (every payroll role). */
+export const REQUEST_KINDS = ["performance_bonus", "allowance", "petrol_allowance"] as const;
 
 export const STATUTORY_DEDUCTIONS = {
   provident_fund: "Provident Fund",
@@ -19,31 +30,91 @@ export const STATUTORY_DEDUCTIONS = {
 export type StatutoryDeduction = keyof typeof STATUTORY_DEDUCTIONS;
 
 export const TDS_KEY = "tds";
+export const ESI_KEY = "esi";
+export const GST_KEY = "gst";
+export const INCOME_TAX_KEY = "income_tax";
+export const ADVANCE_KEY = "advance";
+export const ADVANCE_RECOVERY_KEY = "advance_recovery";
 
-/** Petrol allowance is paid to Officers (the `employee` staff role) only. */
-export function incentiveKindsFor(role: string | undefined): IncentiveKind[] {
-  return (Object.keys(INCENTIVE_KINDS) as IncentiveKind[]).filter(
-    (kind) => kind !== "petrol_allowance" || role === "employee",
-  );
+/** Deductions the Account Manager enters as amounts in a payroll run. */
+export const ENTERED_DEDUCTIONS = {
+  ...STATUTORY_DEDUCTIONS,
+  esi: "ESI",
+  income_tax: "Income Tax",
+} as const;
+export type EnteredDeduction = keyof typeof ENTERED_DEDUCTIONS;
+
+/** Calculated by the API from a rate or the advance schedule, never entered. */
+export const COMPUTED_DEDUCTIONS: ReadonlySet<string> = new Set([
+  TDS_KEY,
+  GST_KEY,
+  ADVANCE_RECOVERY_KEY,
+]);
+
+export const DEDUCTION_LABELS: Record<string, string> = {
+  ...ENTERED_DEDUCTIONS,
+  tds: "TDS",
+  gst: "GST",
+  advance_recovery: "Advance Recovery",
+};
+
+/** Payslip order of the named deductions; other labels follow. */
+export const DEDUCTION_ORDER = [
+  ...Object.keys(STATUTORY_DEDUCTIONS),
+  ESI_KEY,
+  TDS_KEY,
+  GST_KEY,
+  INCOME_TAX_KEY,
+  ADVANCE_RECOVERY_KEY,
+];
+
+export type Rates = { tdsBps?: number | null; esiBps?: number | null; gstBps?: number | null };
+
+/** TDS always shows its rate; ESI and GST only when they are rate-based. */
+export function deductionLabel(key: string, rates: Rates | number = {}): string {
+  const r = typeof rates === "number" ? { tdsBps: rates } : rates;
+  const label = DEDUCTION_LABELS[key] ?? key;
+  if (key === TDS_KEY) return `${label} (${formatRate(r.tdsBps ?? 0)}%)`;
+  if (key === ESI_KEY && r.esiBps) return `${label} (${formatRate(r.esiBps)}%)`;
+  if (key === GST_KEY && r.gstBps) return `${label} (${formatRate(r.gstBps)}%)`;
+  return label;
 }
 
-export function deductionLabel(key: string, tdsBps = 0): string {
-  if (key === TDS_KEY) return `TDS (${formatRate(tdsBps)}%)`;
-  return STATUTORY_DEDUCTIONS[key as StatutoryDeduction] ?? key;
+/** Named deductions first in payslip order, then other labels as entered. */
+export function orderedDeductions(values: Record<string, number>): [string, number][] {
+  const named = DEDUCTION_ORDER.filter((key) => values[key]).map(
+    (key) => [key, values[key]] as [string, number],
+  );
+  const other = Object.entries(values).filter(([key, v]) => v && !DEDUCTION_ORDER.includes(key));
+  return [...named, ...other];
 }
 
 export function incentiveLabel(key: string): string {
   return INCENTIVE_KINDS[key as IncentiveKind] ?? key;
 }
 
+export function isSpecialAllowance(key: string): key is SpecialAllowance {
+  return key in SPECIAL_ALLOWANCES;
+}
+
+/** A structure component label: the special allowance name, else as entered. */
+export function componentLabel(key: string): string {
+  return isSpecialAllowance(key) ? SPECIAL_ALLOWANCES[key] : key;
+}
+
 export function formatRate(bps: number): string {
   return String(Number((bps / 100).toFixed(2)));
 }
 
+/** Half-up rate amount in paise (matches `payroll_calculation.rate_amount`). */
+export function rateAmount(basePaise: number, bps: number): number {
+  if (basePaise <= 0 || bps <= 0) return 0;
+  return Math.floor((basePaise * bps + 5_000) / 10_000);
+}
+
 /** Half-up TDS on gross, in paise (matches `payroll_calculation.tds_amount`). */
 export function tdsAmount(grossPaise: number, bps: number): number {
-  if (grossPaise <= 0 || bps <= 0) return 0;
-  return Math.floor((grossPaise * bps + 5_000) / 10_000);
+  return rateAmount(grossPaise, bps);
 }
 
 function sum(values: Record<string, number> | undefined | null): number {
@@ -52,27 +123,45 @@ function sum(values: Record<string, number> | undefined | null): number {
 
 export type PayrollTotals = {
   gross: number;
+  /** Gross without the advance: the base for the TDS, ESI and GST rates. */
+  rateBase: number;
   deductions: Record<string, number>;
   totalDeductions: number;
   net: number;
 };
 
+/** Mirrors `payroll_calculation.totals`: the advance is earned but never taxed. */
 export function payrollTotals(input: {
   fixed?: Record<string, number> | null;
   awards?: Record<string, number> | null;
   incentives?: Record<string, number> | null;
   deductions?: Record<string, number> | null;
+  advances?: Record<string, number> | null;
+  recoveries?: Record<string, number> | null;
   tdsBps?: number | null;
+  esiBps?: number | null;
+  gstBps?: number | null;
 }): PayrollTotals {
-  const gross = sum(input.fixed) + sum(input.awards) + sum(input.incentives);
+  const advance = sum(input.advances);
+  const gross = sum(input.fixed) + sum(input.awards) + sum(input.incentives) + advance;
+  const rateBase = gross - advance;
   const deductions: Record<string, number> = {};
   for (const [key, value] of Object.entries(input.deductions ?? {})) {
-    if (key !== TDS_KEY && value) deductions[key] = value;
+    if (!COMPUTED_DEDUCTIONS.has(key) && value) deductions[key] = value;
   }
-  const tds = tdsAmount(gross, input.tdsBps ?? 0);
+  if (input.esiBps) {
+    delete deductions[ESI_KEY];
+    const esi = rateAmount(rateBase, input.esiBps);
+    if (esi) deductions[ESI_KEY] = esi;
+  }
+  const tds = rateAmount(rateBase, input.tdsBps ?? 0);
   if (tds) deductions[TDS_KEY] = tds;
+  const gst = rateAmount(rateBase, input.gstBps ?? 0);
+  if (gst) deductions[GST_KEY] = gst;
+  const recovered = sum(input.recoveries);
+  if (recovered) deductions[ADVANCE_RECOVERY_KEY] = recovered;
   const totalDeductions = sum(deductions);
-  return { gross, deductions, totalDeductions, net: gross - totalDeductions };
+  return { gross, rateBase, deductions, totalDeductions, net: gross - totalDeductions };
 }
 
 /** Rupee input text to integer paise; blank is zero, invalid is null. */

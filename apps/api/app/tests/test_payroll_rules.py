@@ -120,7 +120,6 @@ async def test_sub_admins_structured_pay_standing_deductions_and_payslip(monkeyp
     }
     tele_key = found[telecaller.id].key
     refusals = [
-        ([{"key": tele_key, "incentives": {"petrol_allowance": 1}, "reason": "x"}], "Officers"),
         ([{"key": tele_key, "incentives": {"Petrol allowance": 1}, "reason": "x"}], "named"),
         ([{"key": tele_key, "deductions": {"tds": 1}, "reason": "x"}], "TDS rate"),
         ([{"key": tele_key, "incentives": {"gratuity": 1}, "reason": "x"}], "own section"),
@@ -168,7 +167,8 @@ async def test_sub_admins_structured_pay_standing_deductions_and_payslip(monkeyp
     assert officer_slip.employee_code == staff.staff_code
     assert [(x.label, x.paid, x.actual) for x in officer_slip.earning_lines] == [
         ("Basic", 2_000_000, 2_000_000),
-        ("Performance Bonus", 100_000, None),
+        # Round 4: special allowances come before the named incentives.
         ("Petrol Allowance", 50_000, None),
+        ("Performance Bonus", 100_000, None),
     ]
     assert officer_slip.payment_mode == "UPI" and not officer_slip.ifsc

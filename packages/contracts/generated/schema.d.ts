@@ -4187,6 +4187,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Salary Advances */
+        get: operations["list_salary_advances_api_v1_finance_advances_get"];
+        put?: never;
+        /** Record Salary Advance */
+        post: operations["record_salary_advance_api_v1_finance_advances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/advances/{advance_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Salary Advance */
+        post: operations["cancel_salary_advance_api_v1_finance_advances__advance_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/attendance-breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payroll Attendance Breakdown
+         * @description Per-day codes, loss of pay and the proration behind a month's salary.
+         *
+         *     Omit ``user_id`` for your own month. Another person's month needs the
+         *     department's payroll grant (or platform Admin); otherwise the answer is 404.
+         */
+        get: operations["payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/beneficiaries": {
         parameters: {
             query?: never;
@@ -4255,6 +4313,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/employees/{staff_id}/statutory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Statutory Profile */
+        get: operations["read_statutory_profile_api_v1_finance_employees__staff_id__statutory_get"];
+        /** Update Statutory Profile */
+        put: operations["update_statutory_profile_api_v1_finance_employees__staff_id__statutory_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/managers": {
         parameters: {
             query?: never;
@@ -4264,6 +4340,23 @@ export interface paths {
         };
         /** Managers */
         get: operations["managers_api_v1_finance_managers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Salary Advances */
+        get: operations["my_salary_advances_api_v1_finance_me_advances_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4299,6 +4392,23 @@ export interface paths {
         };
         /** Documents */
         get: operations["documents_api_v1_finance_me_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statutory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Statutory Profile */
+        get: operations["my_statutory_profile_api_v1_finance_me_statutory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9639,6 +9749,92 @@ export interface components {
             /** Used Units */
             used_units: number;
         };
+        /**
+         * AttendanceBreakdown
+         * @description How attendance produced the prorated base salary and allowances for a month.
+         *
+         *     Paid = monthly × (4 × payable days − unpaid quarter-days) ÷ (4 × working days),
+         *     rounded half up, per structure in force on each day.
+         */
+        AttendanceBreakdown: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Components */
+            components?: components["schemas"]["AttendanceBreakdownComponent"][];
+            /** Days */
+            days?: components["schemas"]["AttendanceBreakdownDay"][];
+            /** Employment End */
+            employment_end?: string | null;
+            /** Employment Start */
+            employment_start?: string | null;
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /** Lop Days */
+            lop_days: number;
+            /** Lop Units */
+            lop_units: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Name */
+            name: string;
+            /** Paid Days */
+            paid_days: number;
+            /** Payable Days */
+            payable_days: number;
+            /** Staff Code */
+            staff_code: string;
+            /** Working Days */
+            working_days: number;
+        };
+        /** AttendanceBreakdownComponent */
+        AttendanceBreakdownComponent: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Monthly Paise */
+            monthly_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+        };
+        /** AttendanceBreakdownDay */
+        AttendanceBreakdownDay: {
+            /** Code */
+            code?: string | null;
+            /** Codes */
+            codes?: string[];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Employed
+             * @default true
+             */
+            employed: boolean;
+            /** Lop Units */
+            lop_units?: number | null;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /**
+             * Sunday
+             * @default false
+             */
+            sunday: boolean;
+        };
         /** AttendanceCodeRead */
         AttendanceCodeRead: {
             /**
@@ -10253,7 +10449,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -11009,6 +11205,10 @@ export interface components {
              * @default
              */
             adjustment_reason: string;
+            /** Advances */
+            advances?: {
+                [key: string]: number;
+            };
             /** Amount Paise */
             amount_paise: number;
             /**
@@ -11048,6 +11248,11 @@ export interface components {
              * @default 0
              */
             employment_days: number;
+            /**
+             * Esi Bps
+             * @default 0
+             */
+            esi_bps: number;
             /** Fixed */
             fixed?: {
                 [key: string]: number;
@@ -11057,6 +11262,11 @@ export interface components {
              * @default 0
              */
             gross_paise: number;
+            /**
+             * Gst Bps
+             * @default 0
+             */
+            gst_bps: number;
             /** Incentives */
             incentives?: {
                 [key: string]: number;
@@ -11086,6 +11296,10 @@ export interface components {
             payout_id?: string | null;
             /** Recipient Id */
             recipient_id: string | null;
+            /** Recoveries */
+            recoveries?: {
+                [key: string]: number;
+            };
             /** Requested */
             requested?: {
                 [key: string]: number;
@@ -11111,6 +11325,16 @@ export interface components {
             standard_deductions?: {
                 [key: string]: number;
             };
+            /**
+             * Standard Esi Bps
+             * @default 0
+             */
+            standard_esi_bps: number;
+            /**
+             * Standard Gst Bps
+             * @default 0
+             */
+            standard_gst_bps: number;
             /**
              * Standard Tds Bps
              * @default 0
@@ -14456,6 +14680,8 @@ export interface components {
             category: string;
             /** Date Joined */
             date_joined?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
             /** Deduction Lines */
             deduction_lines?: components["schemas"]["PayLine"][];
             /** Deductions */
@@ -14497,6 +14723,11 @@ export interface components {
              * @default 0
              */
             employment_days: number;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
             /** Gross Paise */
             gross_paise?: number | null;
             /**
@@ -14517,6 +14748,11 @@ export interface components {
             /** Kind */
             kind: string;
             /**
+             * Lop Days
+             * @default 0
+             */
+            lop_days: number;
+            /**
              * Loss Units
              * @default 0
              */
@@ -14529,6 +14765,16 @@ export interface components {
             /** Month */
             month?: string | null;
             /**
+             * Paid Days
+             * @default 0
+             */
+            paid_days: number;
+            /**
+             * Pan Masked
+             * @default
+             */
+            pan_masked: string;
+            /**
              * Payable Days
              * @default 0
              */
@@ -14538,6 +14784,11 @@ export interface components {
              * @default
              */
             payment_mode: string;
+            /**
+             * Pf Number
+             * @default
+             */
+            pf_number: string;
             /** Recipient */
             recipient: string;
             /** Reference */
@@ -14554,6 +14805,16 @@ export interface components {
             /** Title */
             title: string;
             /**
+             * Uan
+             * @default
+             */
+            uan: string;
+            /**
+             * Work Location
+             * @default
+             */
+            work_location: string;
+            /**
              * Working Days
              * @default 0
              */
@@ -14569,6 +14830,8 @@ export interface components {
         PayLine: {
             /** Actual */
             actual?: number | null;
+            /** Group */
+            group?: string | null;
             /** Key */
             key: string;
             /** Label */
@@ -16980,6 +17243,116 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** SalaryAdvanceCancel */
+        SalaryAdvanceCancel: {
+            /** Note */
+            note: string;
+        };
+        /**
+         * SalaryAdvanceInput
+         * @description An advance paid in ``paid_month``'s payroll and recovered by a fixed monthly
+         *     installment from ``recovery_start_month`` until nothing is outstanding.
+         */
+        SalaryAdvanceInput: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Installment Paise */
+            installment_paise: number;
+            /** Note */
+            note: string;
+            /**
+             * Paid Month
+             * Format: date
+             */
+            paid_month: string;
+            /**
+             * Recovery Start Month
+             * Format: date
+             */
+            recovery_start_month: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+        };
+        /** SalaryAdvanceRead */
+        SalaryAdvanceRead: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Cancel Note */
+            cancel_note?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installment Paise */
+            installment_paise: number;
+            /** Installments */
+            installments: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Outstanding Paise */
+            outstanding_paise: number;
+            /**
+             * Paid Month
+             * Format: date
+             */
+            paid_month: string;
+            /** Recovered Paise */
+            recovered_paise: number;
+            /** Recoveries */
+            recoveries?: components["schemas"]["SalaryAdvanceRecoveryRead"][];
+            /**
+             * Recovery Start Month
+             * Format: date
+             */
+            recovery_start_month: string;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "recovering" | "recovered" | "cancelled";
+        };
+        /** SalaryAdvanceRecoveryRead */
+        SalaryAdvanceRecoveryRead: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+        };
         /** SalaryInput */
         SalaryInput: {
             /** Components */
@@ -16992,10 +17365,25 @@ export interface components {
              */
             effective_from: string;
             /**
+             * Esi Bps
+             * @default 0
+             */
+            esi_bps: number;
+            /**
+             * Esi Paise
+             * @default 0
+             */
+            esi_paise: number;
+            /**
              * Gratuity Paise
              * @default 0
              */
             gratuity_paise: number;
+            /**
+             * Gst Bps
+             * @default 0
+             */
+            gst_bps: number;
             /** Opening Deductions */
             opening_deductions?: number | null;
             /** Opening Earnings */
@@ -17076,6 +17464,10 @@ export interface components {
             deductions?: {
                 [key: string]: number;
             } | null;
+            /** Esi Bps */
+            esi_bps?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
             /** Incentives */
             incentives?: {
                 [key: string]: number;
@@ -17507,6 +17899,62 @@ export interface components {
             team_name: string | null;
             /** Won */
             won: boolean;
+        };
+        /**
+         * StatutoryProfileInput
+         * @description Partial update: omit a field to keep it, send null to clear it.
+         *
+         *     ``pan`` is write-only: responses carry only its masked form.
+         */
+        StatutoryProfileInput: {
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: ("female" | "male" | "non_binary" | "prefer_not_to_say") | null;
+            /** Pan */
+            pan?: string | null;
+            /** Pf Number */
+            pf_number?: string | null;
+            /** Uan */
+            uan?: string | null;
+            /** Work Location */
+            work_location?: string | null;
+        };
+        /** StatutoryProfileRead */
+        StatutoryProfileRead: {
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /**
+             * Gender Label
+             * @default
+             */
+            gender_label: string;
+            /** Name */
+            name: string;
+            /**
+             * Pan Encryption Available
+             * @default true
+             */
+            pan_encryption_available: boolean;
+            /** Pan Masked */
+            pan_masked?: string | null;
+            /** Pf Number */
+            pf_number?: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /** Uan */
+            uan?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Work Location */
+            work_location?: string | null;
         };
         /** SubAdminAccess */
         SubAdminAccess: {
@@ -28204,6 +28652,142 @@ export interface operations {
             };
         };
     };
+    list_salary_advances_api_v1_finance_advances_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                staff_id?: string | null;
+                status?: ("scheduled" | "recovering" | "recovered" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_salary_advance_api_v1_finance_advances_post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryAdvanceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_salary_advance_api_v1_finance_advances__advance_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryAdvanceCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                month: string;
+                user_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceBreakdown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     beneficiaries_api_v1_finance_beneficiaries_get: {
         parameters: {
             query: {
@@ -28337,6 +28921,76 @@ export interface operations {
             };
         };
     };
+    read_statutory_profile_api_v1_finance_employees__staff_id__statutory_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_statutory_profile_api_v1_finance_employees__staff_id__statutory_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatutoryProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     managers_api_v1_finance_managers_get: {
         parameters: {
             query: {
@@ -28365,6 +29019,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_salary_advances_api_v1_finance_me_advances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"][];
                 };
             };
         };
@@ -28449,6 +29123,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    my_statutory_profile_api_v1_finance_me_statutory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
                 };
             };
         };

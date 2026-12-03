@@ -1,6 +1,60 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 7 of 10: attendance codes,
+**In progress — Client feedback round 4, slice 8 of 10: payroll components,
+salary advances, statutory details and the attendance calculation**
+(2026-12-04; user-approved ten-slice plan; branch `feat/payroll-components`
+stacked on slice 7 at 205b848d; API, additive migration `e5c7a9b1d3f4`,
+generated contracts and minimal web wiring; the full payslip layout is slice
+9; security review triggered by staff PII (PAN, birth date, UAN, PF number),
+salary money flow, RLS and grants; recommended `tier-deep`, Opus extra-high).
+PR links are added when the slice ships.
+
+- Earnings: base salary prorated by attendance; special allowances
+  `house_rent_allowance`, `mobile_allowance` and `petrol_allowance`, each a
+  salary-structure component (prorated exactly like the base salary) and/or
+  an Account Manager monthly entry in the run; performance bonus and
+  allowance; the contest prize; the advance in the month it is paid. Petrol
+  allowance is no longer Officer-only (`OFFICER_ONLY_INCENTIVES` removed;
+  existing rows stay valid). Free structure labels that imitate a named field
+  ("House rent allowance", "ESI", "Income tax", "Advance"…) are refused.
+- Deductions: PF, Gratuity, PT (unchanged); ESI as a structure rate or a
+  fixed amount (never both, default 0, no hard-coded legal rate); TDS (rate);
+  GST (rate, default 0); Income Tax (monthly entry, separate from TDS);
+  Advance Recovery (from the schedule, never entered). ESI, TDS and GST rates
+  apply to gross without the advance, rounded half up in integer paise.
+- Advances (`salary_advances`, `salary_advance_recoveries`): amount, paid
+  month, recovery start month and a fixed monthly installment (at most 60
+  months; the last installment is what remains). Candidates derive the
+  month's advance and `min(installment, outstanding)` recovery; approval
+  re-validates them against the saved snapshot and `salary_advances.
+  settle_item` marks the advance paid and records each recovery under the
+  advance row lock, so a regenerated or re-saved draft never double counts and
+  `(advance, month)` is recovered once. Supplemental runs carry neither.
+  Cancel only before payment (not while the paid month's run is submitted).
+- Statutory details (`staff_statutory_profiles`): PAN AES-256-GCM encrypted
+  with the payment-destination key and associated data bound to the staff
+  profile and a fresh version, write-only, returned and printed only as
+  `ABCDE****F`; UAN and PF number in full; birth date and work location;
+  gender reuses `auth_users.gender` (staff cannot edit their own profile, so
+  the payroll editor sets it). Audit records field names only.
+- Attendance calculation: `GET /finance/attendance-breakdown` returns per-day
+  codes and loss of pay, working, payable, loss-of-pay and paid days, and the
+  monthly and paid amount per structure component, using the payroll
+  candidate's own loaders; own month, or the department's Account Manager or
+  platform Admin; anyone else gets 404.
+- RLS and grants: `salary_advances` SELECT for `api_user` (Admin, the
+  department's payroll Account Manager, the person); the other two tables
+  deny-all with no `api_user` grant. All writes go through the owner-session
+  finance service behind `finance_access`.
+- Web: structure allowances, ESI rate or amount and GST rate in Payment
+  settings; allowance entries, income tax and ESI/TDS/GST rates in the run
+  review with Advance and Advance Recovery lines; Salary advances and
+  Statutory details panels; a reusable "View attendance calculation" dialog
+  on the base salary line and on the staff payslip view.
+- Verification: see `feature-status.md`.
+- Next: slice 9 of the approved round 4 plan (payslip layout).
+
+**Shipped for review — Client feedback round 4, slice 7 of 10: attendance codes,
 filters, clickable days, comp-off and LOP forms (web)** (2026-12-04;
 user-approved ten-slice plan; branch `feat/attendance-codes-web` stacked on
 slice 6 at 325ff88d; web only, consumes the slice 6 API and contracts
@@ -10,8 +64,10 @@ colors are unique", "Filters based on codes in Attendance", "When clicked on
 a day or date they can submit regularization", "only if work on holiday is
 approved can comp-off be submitted", "Request leave: leave type → Paid
 leaves and LOP", "Automatic logout → absent → unique symbol", "Attendance
-login laptop and phone should be in sync". PR links are added when the slice
-ships.
+login laptop and phone should be in sync". Shipped as
+[upstream #436](https://github.com/brollysolutions/client1/pull/436) and
+[mirror #137](https://github.com/vamshisaideep9/client1/pull/137), awaiting
+merge.
 
 - Codes: `features/attendance/attendance-display.ts` shows the API's `codes`
   (a local port of the server priority remains only for a response without
@@ -50,7 +106,7 @@ ships.
   `startQueueRefresh`, with a monotonic clock); a failed background read
   keeps what is shown.
 - Verification: see `feature-status.md`.
-- Next: slice 8 of the approved round 4 plan.
+- Next: slice 8 (in progress above).
 
 **Shipped for review — Client feedback round 4, slice 6 of 10: attendance
 codes, comp-off and loss-of-pay API** (2026-12-04; user-approved ten-slice

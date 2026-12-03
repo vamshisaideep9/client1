@@ -12,6 +12,7 @@ import {
   type FinanceSchema,
   type Line,
 } from "@/features/payments/finance-client";
+import { AttendanceBreakdownDialog } from "@/features/payments/attendance-breakdown";
 import { IncomeReceipt, PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
 import { formatPaise } from "@/lib/format";
 
@@ -88,6 +89,9 @@ export default function MyPayPage() {
             Back to my payments
           </Button>
           <Button onClick={() => window.print()}>Print or save PDF</Button>
+          {selected.kind === "payslip" && selected.month && (
+            <AttendanceBreakdownDialog line={selected.department as Line} month={selected.month} />
+          )}
         </div>
         {selected.kind === "payslip" ? (
           <Payslip doc={selected} />

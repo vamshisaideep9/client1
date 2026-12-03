@@ -5,6 +5,19 @@ The per-day rate is the monthly amount divided by the month's working days
 only unpaid quarter-days (``lop_units``) and non-Sunday days outside the
 employment window reduce pay, so a full month with no loss of pay is exactly
 the monthly structure.
+
+Round 4 (slice 8) payroll components:
+
+* Special allowances (house rent, mobile, petrol) are named keys. On the salary
+  structure they are standing monthly components and prorate exactly like the
+  base salary; entered in a run they are that month's amount (not prorated). A
+  payslip shows one line per category with both parts added.
+* An advance is an earning in the month it is paid. It is a loan, not income, so
+  it is excluded from the base that the TDS, ESI and GST rates apply to.
+* ESI is a structure rate (basis points of that base) or a fixed amount; GST is a
+  rate; income tax is a monthly amount; advance recovery is generated from the
+  advance schedule and never exceeds the outstanding balance. No statutory rate is
+  encoded here: every rate defaults to zero and is entered by the Account Manager.
 """
 
 from calendar import monthrange
@@ -13,20 +26,45 @@ from datetime import date, timedelta
 
 SUNDAY = 6
 # Structured payroll fields. Keys are stable API values; labels are display text.
+SPECIAL_ALLOWANCES = {
+    "house_rent_allowance": "House Rent Allowance",
+    "mobile_allowance": "Mobile Allowance",
+    "petrol_allowance": "Petrol Allowance",
+}
 INCENTIVE_KINDS = {
     "performance_bonus": "Performance Bonus",
     "allowance": "Allowance",
-    "petrol_allowance": "Petrol Allowance",
+    **SPECIAL_ALLOWANCES,
 }
-OFFICER_ONLY_INCENTIVES = frozenset({"petrol_allowance"})
 STATUTORY_DEDUCTIONS = {
     "provident_fund": "Provident Fund",
     "gratuity": "Gratuity",
     "professional_tax": "Professional Tax",
 }
 TDS_KEY = "tds"
-RESERVED_KEYS = frozenset({*INCENTIVE_KINDS, *STATUTORY_DEDUCTIONS, TDS_KEY})
+ESI_KEY = "esi"
+GST_KEY = "gst"
+INCOME_TAX_KEY = "income_tax"
+ADVANCE_KEY = "advance"
+ADVANCE_RECOVERY_KEY = "advance_recovery"
+CONTEST_PRIZE_KEY = "contest_prize"
+# Deductions an Account Manager enters as an amount (ESI only when no ESI rate applies).
+ENTERED_DEDUCTIONS = {
+    **STATUTORY_DEDUCTIONS,
+    ESI_KEY: "ESI",
+    INCOME_TAX_KEY: "Income Tax",
+}
+# Deductions the server always derives: the rates and the advance schedule.
+COMPUTED_DEDUCTIONS = frozenset({TDS_KEY, GST_KEY, ADVANCE_RECOVERY_KEY})
+DEDUCTION_LABELS = {
+    **ENTERED_DEDUCTIONS,
+    TDS_KEY: "TDS",
+    GST_KEY: "GST",
+    ADVANCE_RECOVERY_KEY: "Advance Recovery",
+}
+RESERVED_KEYS = frozenset({*INCENTIVE_KINDS, *DEDUCTION_LABELS, ADVANCE_KEY, CONTEST_PRIZE_KEY})
 MAX_TDS_BPS = 10_000
+MAX_RATE_BPS = 10_000
 
 
 def normalized_label(label: str) -> str:
@@ -37,18 +75,39 @@ def reserved_alias(label: str) -> str | None:
     """Return the structured key a free-text label imitates, if any.
 
     Free labels stay available for one-off adjustments, but they must not shadow
-    a structured field (for example a "Petrol allowance" label for a Telecaller).
+    a structured field (for example an "Income tax" label instead of the named
+    income tax deduction).
     """
     key = normalized_label(label)
     if label in RESERVED_KEYS:
         return None
     for reserved, display in (
         *INCENTIVE_KINDS.items(),
-        *STATUTORY_DEDUCTIONS.items(),
-        (TDS_KEY, "TDS"),
+        *DEDUCTION_LABELS.items(),
+        (ADVANCE_KEY, "Advance"),
+        (CONTEST_PRIZE_KEY, "Contest Prize"),
     ):
         if key in {reserved, normalized_label(display)}:
             return reserved
+    return None
+
+
+def structure_component_problem(label: str) -> str | None:
+    """Why a salary-structure component name is refused, or None.
+
+    A structure may name the three special allowances by key (they then prorate
+    like the base salary); a label imitating one must use the key. Deductions,
+    the advance and the contest prize are never structure components. Other
+    labels (including the historical "Allowance") stay free text.
+    """
+    if label in SPECIAL_ALLOWANCES:
+        return None
+    alias = label if label in RESERVED_KEYS else reserved_alias(label)
+    if alias in SPECIAL_ALLOWANCES:
+        return f"Use the named {SPECIAL_ALLOWANCES[alias].lower()} field instead of a label."
+    if alias in DEDUCTION_LABELS or alias in (ADVANCE_KEY, CONTEST_PRIZE_KEY):
+        name = DEDUCTION_LABELS.get(alias) or alias.replace("_", " ").capitalize()
+        return f"{name} is not a salary structure component."
     return None
 
 
@@ -115,10 +174,29 @@ def structure_for_month(
     return applicable[-1] if applicable else None
 
 
-def tds_amount(gross: int, tds_bps: int) -> int:
-    if gross <= 0 or tds_bps <= 0:
+def rate_amount(base: int, bps: int) -> int:
+    """``base`` × ``bps`` / 10,000 in paise, rounded half up; zero for no base or rate."""
+    if base <= 0 or bps <= 0:
         return 0
-    return (gross * tds_bps + 5_000) // 10_000
+    return (base * bps + 5_000) // 10_000
+
+
+def tds_amount(gross: int, tds_bps: int) -> int:
+    return rate_amount(gross, tds_bps)
+
+
+def recovery_due(installment: int, outstanding: int) -> int:
+    """This month's advance recovery: the installment, never more than what is owed."""
+    if installment <= 0 or outstanding <= 0:
+        return 0
+    return min(installment, outstanding)
+
+
+def installments(amount: int, installment: int) -> int:
+    """How many monthly recoveries repay ``amount`` at ``installment`` (the last may be smaller)."""
+    if amount <= 0 or installment <= 0:
+        raise ValueError("Enter a positive advance and installment.")
+    return -(-amount // installment)
 
 
 def totals(
@@ -127,10 +205,30 @@ def totals(
     incentives: dict[str, int],
     deductions: dict[str, int],
     tds_bps: int,
+    *,
+    advances: dict[str, int] | None = None,
+    recoveries: dict[str, int] | None = None,
+    esi_bps: int = 0,
+    gst_bps: int = 0,
 ) -> tuple[int, dict[str, int], int]:
-    """Gross, the complete deduction map (TDS included) and net pay."""
-    gross = sum(fixed.values()) + sum(awards.values()) + sum(incentives.values())
-    complete = {k: v for k, v in deductions.items() if k != TDS_KEY and v}
-    if tax := tds_amount(gross, tds_bps):
+    """Gross, the complete deduction map (computed lines included) and net pay.
+
+    ``deductions`` may be a previously completed map: computed lines (TDS, GST,
+    advance recovery, and ESI when an ESI rate applies) are always derived again.
+    """
+    advance = sum((advances or {}).values())
+    gross = sum(fixed.values()) + sum(awards.values()) + sum(incentives.values()) + advance
+    # An advance is a loan paid out, not income: rates apply to the rest of gross.
+    base = gross - advance
+    complete = {k: v for k, v in deductions.items() if k not in COMPUTED_DEDUCTIONS and v}
+    if esi_bps:
+        complete.pop(ESI_KEY, None)
+        if esi := rate_amount(base, esi_bps):
+            complete[ESI_KEY] = esi
+    if tax := rate_amount(base, tds_bps):
         complete[TDS_KEY] = tax
+    if gst := rate_amount(base, gst_bps):
+        complete[GST_KEY] = gst
+    if recovered := sum((recoveries or {}).values()):
+        complete[ADVANCE_RECOVERY_KEY] = recovered
     return gross, complete, gross - sum(complete.values())

@@ -43,7 +43,7 @@ function candidate(overrides: Record<string, unknown>) {
   };
 }
 
-test("payroll review shows Gross and Net Salary, Officer-only petrol and a negative-net block", async ({
+test("payroll review shows Gross and Net Salary, petrol for every role and a negative-net block", async ({
   page,
   baseURL,
 }) => {
@@ -95,7 +95,8 @@ test("payroll review shows Gross and Net Salary, Officer-only petrol and a negat
 
   await telecallerRow.getByRole("checkbox").check();
   await telecallerRow.getByText("Salary calculation").click();
-  await expect(telecallerRow.getByLabel("Petrol Allowance (₹)")).toHaveCount(0);
+  // Round 4: petrol allowance is a special allowance for every payroll role.
+  await expect(telecallerRow.getByLabel("Petrol Allowance (₹)")).toBeVisible();
   await telecallerRow.getByLabel("Provident Fund (₹)").fill("20000");
   await expect(telecallerRow.getByRole("alert")).toContainText("below zero");
   await expect(page.getByRole("button", { name: "Save reviewed selection" })).toBeDisabled();

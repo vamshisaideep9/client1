@@ -355,6 +355,7 @@ export function RunReview({
                     item={item}
                     row={selection[item.key]}
                     editable={editable}
+                    period={{ line: run.business_line, month: run.month }}
                     onChange={(row) => {
                       select({ ...selection, [item.key]: row });
                       setDirty(true);

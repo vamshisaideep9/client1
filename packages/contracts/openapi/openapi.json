@@ -7279,6 +7279,194 @@
         "title": "AttendanceBalance",
         "type": "object"
       },
+      "AttendanceBreakdown": {
+        "description": "How attendance produced the prorated base salary and allowances for a month.\n\nPaid = monthly \u00d7 (4 \u00d7 payable days \u2212 unpaid quarter-days) \u00f7 (4 \u00d7 working days),\nrounded half up, per structure in force on each day.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceBreakdownComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceBreakdownDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "employment_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment End"
+          },
+          "employment_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment Start"
+          },
+          "issue": {
+            "default": "",
+            "title": "Issue",
+            "type": "string"
+          },
+          "lop_days": {
+            "title": "Lop Days",
+            "type": "number"
+          },
+          "lop_units": {
+            "title": "Lop Units",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_days": {
+            "title": "Paid Days",
+            "type": "number"
+          },
+          "payable_days": {
+            "title": "Payable Days",
+            "type": "integer"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "working_days": {
+            "title": "Working Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "business_line",
+          "name",
+          "staff_code",
+          "working_days",
+          "payable_days",
+          "lop_units",
+          "lop_days",
+          "paid_days"
+        ],
+        "title": "AttendanceBreakdown",
+        "type": "object"
+      },
+      "AttendanceBreakdownComponent": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "monthly_paise": {
+            "title": "Monthly Paise",
+            "type": "integer"
+          },
+          "paid_paise": {
+            "title": "Paid Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "monthly_paise",
+          "paid_paise"
+        ],
+        "title": "AttendanceBreakdownComponent",
+        "type": "object"
+      },
+      "AttendanceBreakdownDay": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "employed": {
+            "default": true,
+            "title": "Employed",
+            "type": "boolean"
+          },
+          "lop_units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lop Units"
+          },
+          "status": {
+            "default": "",
+            "title": "Status",
+            "type": "string"
+          },
+          "sunday": {
+            "default": false,
+            "title": "Sunday",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "AttendanceBreakdownDay",
+        "type": "object"
+      },
       "AttendanceCodeRead": {
         "properties": {
           "code": {
@@ -9082,7 +9270,11 @@
           "staff_designation_updated",
           "payroll_request_created",
           "payroll_request_decided",
-          "tds_rate_updated"
+          "tds_rate_updated",
+          "salary_advance_created",
+          "salary_advance_cancelled",
+          "salary_advance_settled",
+          "staff_statutory_updated"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -11467,6 +11659,13 @@
             "title": "Adjustment Reason",
             "type": "string"
           },
+          "advances": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Advances",
+            "type": "object"
+          },
           "amount_paise": {
             "title": "Amount Paise",
             "type": "integer"
@@ -11541,6 +11740,11 @@
             "title": "Employment Days",
             "type": "integer"
           },
+          "esi_bps": {
+            "default": 0,
+            "title": "Esi Bps",
+            "type": "integer"
+          },
           "fixed": {
             "additionalProperties": {
               "maximum": 10000000000.0,
@@ -11558,6 +11762,11 @@
           "gross_paise": {
             "default": 0,
             "title": "Gross Paise",
+            "type": "integer"
+          },
+          "gst_bps": {
+            "default": 0,
+            "title": "Gst Bps",
             "type": "integer"
           },
           "incentives": {
@@ -11633,6 +11842,13 @@
             ],
             "title": "Recipient Id"
           },
+          "recoveries": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Recoveries",
+            "type": "object"
+          },
           "requested": {
             "additionalProperties": {
               "maximum": 10000000000.0,
@@ -11682,6 +11898,16 @@
             },
             "title": "Standard Deductions",
             "type": "object"
+          },
+          "standard_esi_bps": {
+            "default": 0,
+            "title": "Standard Esi Bps",
+            "type": "integer"
+          },
+          "standard_gst_bps": {
+            "default": 0,
+            "title": "Standard Gst Bps",
+            "type": "integer"
           },
           "standard_tds_bps": {
             "default": 0,
@@ -21741,6 +21967,18 @@
             ],
             "title": "Date Joined"
           },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
           "deduction_lines": {
             "items": {
               "$ref": "#/components/schemas/PayLine"
@@ -21809,6 +22047,11 @@
             "title": "Employment Days",
             "type": "integer"
           },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
           "gross_paise": {
             "anyOf": [
               {
@@ -21839,6 +22082,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "lop_days": {
+            "default": 0,
+            "title": "Lop Days",
+            "type": "number"
+          },
           "loss_units": {
             "default": 0,
             "title": "Loss Units",
@@ -21861,6 +22109,16 @@
             ],
             "title": "Month"
           },
+          "paid_days": {
+            "default": 0,
+            "title": "Paid Days",
+            "type": "number"
+          },
+          "pan_masked": {
+            "default": "",
+            "title": "Pan Masked",
+            "type": "string"
+          },
           "payable_days": {
             "default": 0,
             "title": "Payable Days",
@@ -21869,6 +22127,11 @@
           "payment_mode": {
             "default": "",
             "title": "Payment Mode",
+            "type": "string"
+          },
+          "pf_number": {
+            "default": "",
+            "title": "Pf Number",
             "type": "string"
           },
           "recipient": {
@@ -21902,6 +22165,16 @@
           },
           "title": {
             "title": "Title",
+            "type": "string"
+          },
+          "uan": {
+            "default": "",
+            "title": "Uan",
+            "type": "string"
+          },
+          "work_location": {
+            "default": "",
+            "title": "Work Location",
             "type": "string"
           },
           "working_days": {
@@ -21971,6 +22244,17 @@
               }
             ],
             "title": "Actual"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
           },
           "key": {
             "title": "Key",
@@ -28350,6 +28634,229 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "SalaryAdvanceCancel": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SalaryAdvanceCancel",
+        "type": "object"
+      },
+      "SalaryAdvanceInput": {
+        "additionalProperties": false,
+        "description": "An advance paid in ``paid_month``'s payroll and recovered by a fixed monthly\ninstallment from ``recovery_start_month`` until nothing is outstanding.",
+        "properties": {
+          "amount_paise": {
+            "maximum": 10000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "installment_paise": {
+            "maximum": 10000000000.0,
+            "minimum": 1.0,
+            "title": "Installment Paise",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "paid_month": {
+            "format": "date",
+            "title": "Paid Month",
+            "type": "string"
+          },
+          "recovery_start_month": {
+            "format": "date",
+            "title": "Recovery Start Month",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_id",
+          "amount_paise",
+          "paid_month",
+          "recovery_start_month",
+          "installment_paise",
+          "note"
+        ],
+        "title": "SalaryAdvanceInput",
+        "type": "object"
+      },
+      "SalaryAdvanceRead": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "cancel_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Note"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installment_paise": {
+            "title": "Installment Paise",
+            "type": "integer"
+          },
+          "installments": {
+            "title": "Installments",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "outstanding_paise": {
+            "title": "Outstanding Paise",
+            "type": "integer"
+          },
+          "paid_month": {
+            "format": "date",
+            "title": "Paid Month",
+            "type": "string"
+          },
+          "recovered_paise": {
+            "title": "Recovered Paise",
+            "type": "integer"
+          },
+          "recoveries": {
+            "items": {
+              "$ref": "#/components/schemas/SalaryAdvanceRecoveryRead"
+            },
+            "title": "Recoveries",
+            "type": "array"
+          },
+          "recovery_start_month": {
+            "format": "date",
+            "title": "Recovery Start Month",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "recovering",
+              "recovered",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "staff_id",
+          "name",
+          "staff_code",
+          "business_line",
+          "amount_paise",
+          "paid_month",
+          "recovery_start_month",
+          "installment_paise",
+          "installments",
+          "outstanding_paise",
+          "recovered_paise",
+          "status",
+          "note",
+          "created_by_name",
+          "created_at"
+        ],
+        "title": "SalaryAdvanceRead",
+        "type": "object"
+      },
+      "SalaryAdvanceRecoveryRead": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "amount_paise",
+          "recorded_at"
+        ],
+        "title": "SalaryAdvanceRecoveryRead",
+        "type": "object"
+      },
       "SalaryInput": {
         "properties": {
           "components": {
@@ -28372,11 +28879,32 @@
             "title": "Effective From",
             "type": "string"
           },
+          "esi_bps": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Esi Bps",
+            "type": "integer"
+          },
+          "esi_paise": {
+            "default": 0,
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Esi Paise",
+            "type": "integer"
+          },
           "gratuity_paise": {
             "default": 0,
             "maximum": 10000000000.0,
             "minimum": 0.0,
             "title": "Gratuity Paise",
+            "type": "integer"
+          },
+          "gst_bps": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Gst Bps",
             "type": "integer"
           },
           "opening_deductions": {
@@ -28558,6 +29086,32 @@
               }
             ],
             "title": "Deductions"
+          },
+          "esi_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Esi Bps"
+          },
+          "gst_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Bps"
           },
           "incentives": {
             "anyOf": [
@@ -29704,6 +30258,205 @@
           "paid_marked_at"
         ],
         "title": "StandingRow",
+        "type": "object"
+      },
+      "StatutoryProfileInput": {
+        "additionalProperties": false,
+        "description": "Partial update: omit a field to keep it, send null to clear it.\n\n``pan`` is write-only: responses carry only its masked form.",
+        "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "female",
+                  "male",
+                  "non_binary",
+                  "prefer_not_to_say"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z]{5}[0-9]{4}[A-Za-z]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "pf_number": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9/-]{5,30}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pf Number"
+          },
+          "uan": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uan"
+          },
+          "work_location": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Location"
+          }
+        },
+        "title": "StatutoryProfileInput",
+        "type": "object"
+      },
+      "StatutoryProfileRead": {
+        "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "gender_label": {
+            "default": "",
+            "title": "Gender Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pan_encryption_available": {
+            "default": true,
+            "title": "Pan Encryption Available",
+            "type": "boolean"
+          },
+          "pan_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan Masked"
+          },
+          "pf_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pf Number"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "uan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uan"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "work_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Location"
+          }
+        },
+        "required": [
+          "staff_id",
+          "name",
+          "staff_code"
+        ],
+        "title": "StatutoryProfileRead",
         "type": "object"
       },
       "SubAdminAccess": {
@@ -53936,6 +54689,296 @@
         ]
       }
     },
+    "/api/v1/finance/advances": {
+      "get": {
+        "operationId": "list_salary_advances_api_v1_finance_advances_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "staff_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Staff Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "scheduled",
+                    "recovering",
+                    "recovered",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SalaryAdvanceRead"
+                  },
+                  "title": "Response List Salary Advances Api V1 Finance Advances Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Salary Advances",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "record_salary_advance_api_v1_finance_advances_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalaryAdvanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalaryAdvanceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Record Salary Advance",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/advances/{advance_id}/cancel": {
+      "post": {
+        "operationId": "cancel_salary_advance_api_v1_finance_advances__advance_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "advance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Advance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalaryAdvanceCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalaryAdvanceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Salary Advance",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/attendance-breakdown": {
+      "get": {
+        "description": "Per-day codes, loss of pay and the proration behind a month's salary.\n\nOmit ``user_id`` for your own month. Another person's month needs the\ndepartment's payroll grant (or platform Admin); otherwise the answer is 404.",
+        "operationId": "payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceBreakdown"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Payroll Attendance Breakdown",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/beneficiaries": {
       "get": {
         "operationId": "beneficiaries_api_v1_finance_beneficiaries_get",
@@ -54184,6 +55227,136 @@
         ]
       }
     },
+    "/api/v1/finance/employees/{staff_id}/statutory": {
+      "get": {
+        "operationId": "read_statutory_profile_api_v1_finance_employees__staff_id__statutory_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatutoryProfileRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Statutory Profile",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "operationId": "update_statutory_profile_api_v1_finance_employees__staff_id__statutory_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatutoryProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatutoryProfileRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Statutory Profile",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/managers": {
       "get": {
         "operationId": "managers_api_v1_finance_managers_get",
@@ -54244,6 +55417,36 @@
           }
         ],
         "summary": "Managers",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advances": {
+      "get": {
+        "operationId": "my_salary_advances_api_v1_finance_me_advances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SalaryAdvanceRead"
+                  },
+                  "title": "Response My Salary Advances Api V1 Finance Me Advances Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Salary Advances",
         "tags": [
           "finance"
         ]
@@ -54381,6 +55584,32 @@
           }
         ],
         "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/statutory": {
+      "get": {
+        "operationId": "my_statutory_profile_api_v1_finance_me_statutory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatutoryProfileRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Statutory Profile",
         "tags": [
           "finance"
         ]

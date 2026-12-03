@@ -111,6 +111,12 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "tds_rates": ClassificationMode.OPERATIONAL,
     "tds_overrides": ClassificationMode.OPERATIONAL,
     "salary_structures": ClassificationMode.OPERATIONAL,
+    # Round 4: an advance is paid and recovered in one department's payroll; its
+    # recoveries follow the advance. Statutory details (PAN, UAN, PF number,
+    # birth date, location) belong to the person, like a payout destination.
+    "salary_advances": ClassificationMode.OPERATIONAL,
+    "salary_advance_recoveries": ClassificationMode.DERIVED,
+    "staff_statutory_profiles": ClassificationMode.IDENTITY,
     "payouts": ClassificationMode.OPERATIONAL,
     "personalization_preferences": ClassificationMode.IDENTITY,
     "properties": ClassificationMode.FIXED_REAL_ESTATE,
