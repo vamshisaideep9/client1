@@ -6,8 +6,13 @@ stacked on slice 2 at f91524db; migration, API, contract and web;
 security-sensitive; recommended `tier-deep`, Opus extra-high). Client
 requests: Resubmission, Expiry and Reassign lead filters, filters that
 survive opening a lead and going back, a multi-select financial product
-filter, and a filter by Officer / assigned leads. PR links are added when the
-slice ships.
+filter, and a filter by Officer / assigned leads. Shipped as
+[upstream #432](https://github.com/brollysolutions/client1/pull/432) and
+[mirror #133](https://github.com/vamshisaideep9/client1/pull/133). Hosted CI
+(mirror run 47157395669, 2026-12-03) ran the full PostgreSQL suite: 3,120
+passed and 2 new tests failed because they passed a random `actor_uuid`
+(audit_log references auth_users); the follow-up commit seeds a real Admin
+actor. The product code was unaffected.
 
 - Definitions: Expired = `agent_expired_at` set; Reassigned =
   `reassign_count > 0`; Resubmitted = `resubmit_count > 0`.

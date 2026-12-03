@@ -76,6 +76,12 @@ async def _assigned_lead(telecaller: StaffProfile | None, **fields) -> Lead:
         return lead
 
 
+async def _admin_actor() -> uuid.UUID:
+    """A real Admin account: audit_log.actor_uuid references auth_users."""
+    user, _profile = await seed_staff(StaffRole.ADMIN, first_name="Actor")
+    return user.id
+
+
 async def _admin_headers() -> dict[str, str]:
     user, profile = await seed_staff(StaffRole.ADMIN, first_name="Filter")
     return headers(token_for(user, "admin", platform_scope="true", staff_profile=profile))
@@ -98,7 +104,7 @@ async def test_admin_release_and_reassign_counts_once_and_plain_release_does_not
             lead.id,
             telecaller_staff_profile_uuid=second.id,
             release_reason="Customer asked for another caller.",
-            actor_uuid=uuid.uuid4(),
+            actor_uuid=await _admin_actor(),
             actor_role="admin",
         )
     assert previous == first.id
@@ -114,7 +120,7 @@ async def test_admin_release_and_reassign_counts_once_and_plain_release_does_not
             lead.id,
             telecaller_staff_profile_uuid=None,
             release_reason="Back to the pool.",
-            actor_uuid=uuid.uuid4(),
+            actor_uuid=await _admin_actor(),
             actor_role="admin",
         )
     released = await _load(lead.id)
@@ -132,7 +138,7 @@ async def test_return_to_last_telecaller_counts_but_round_robin_does_not() -> No
             lead.id,
             telecaller_staff_profile_uuid=None,
             release_reason="Back to the pool.",
-            actor_uuid=uuid.uuid4(),
+            actor_uuid=await _admin_actor(),
             actor_role="admin",
         )
     assert (await _load(lead.id)).last_telecaller_profile_uuid == first.id
@@ -340,7 +346,7 @@ async def test_admin_assigned_list_filters_server_side(client: AsyncClient) -> N
             plain.id,
             telecaller_staff_profile_uuid=world["telecaller"].id,
             release_reason="Rebalanced.",
-            actor_uuid=uuid.uuid4(),
+            actor_uuid=await _admin_actor(),
             actor_role="admin",
         )
     mine = {str(lead.id), str(plain.id), str(expired.id)}
