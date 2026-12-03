@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import RecordRef
 from app.models.payout import PayoutDestination, PayoutProvider, PayoutStatus, PayoutType
 
 
@@ -140,6 +141,9 @@ class PayoutRead(BaseModel):
     # can read, in reference order. Empty for referral and contest payouts,
     # which have no lead.
     lead_refs: list[LeadRef] = Field(default_factory=list)
+    # The loan applications (LN-) and property deals (RE-) behind those
+    # commissions and fee cashbacks, on the same RLS terms and order.
+    record_refs: list[RecordRef] = Field(default_factory=list)
     # Development gateway simulator only: the outcomes this Admin may apply now.
     # Always empty in production, with live credentials, or for non-Admins.
     simulate_events: list[SimulatedGatewayEvent] = Field(default_factory=list)

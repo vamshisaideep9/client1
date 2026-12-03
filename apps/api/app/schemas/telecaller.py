@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.schemas.chat_inquiries import ChatInquiryRead
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.product_dashboards import ProductLeadCount, ProductRef
@@ -305,6 +306,7 @@ class LoanTxnRead(BaseModel):
 
 class TelecallerLoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     loan_type_id: UUID
     loan_type_name: str
     bank_id: UUID | None = None
@@ -330,6 +332,7 @@ class PropertyDealCreate(BaseModel):
 
 class TelecallerPropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     property_title: str
     property_location: str
     price_quoted: Decimal | None = None
@@ -345,6 +348,7 @@ class TelecallerFinancialEnquiryRead(BaseModel):
     """A credit-card or insurance request (outside the loan pipeline)."""
 
     id: UUID
+    enquiry_ref: EnquiryRef
     product_name: str
     product_category: str
     status: str

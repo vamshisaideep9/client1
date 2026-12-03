@@ -25,6 +25,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.lead_reference import format_lead_ref, format_optional_lead_ref, parse_lead_ref
+from app.core.record_reference import (
+    LOAN_APPLICATION_REF_PREFIX,
+    PROPERTY_DEAL_REF_PREFIX,
+    format_deal_type_ref,
+    format_optional_enquiry_ref,
+    format_optional_record_ref,
+    parse_record_ref,
+)
 from app.models.field_visibility import FieldVisibilityMode
 from app.models.lead import Lead
 from app.models.transaction import Transaction
@@ -167,13 +175,29 @@ def _matches(row: AgentEarningsRow, filters: EarningsFilters, name_visible: bool
             ids = [str(row.id), str(row.lead_uuid) if row.lead_uuid else ""]
             number = parse_lead_ref(needle)
             names_lead = number is not None and row.lead_ref == format_lead_ref(number)
+            names_record = _names_record(needle, row)
             if (
                 not names_lead
+                and not names_record
                 and not any(needle in (value or "").casefold() for value in texts)
                 and not any(value.startswith(needle) for value in ids if value)
             ):
                 return False
     return True
+
+
+def _names_record(needle: str, row: AgentEarningsRow) -> bool:
+    """True when the search names this row's LN- or RE- reference exactly.
+
+    A bare number is left to the lead reference, so ``123`` keeps meaning
+    ``LD-00000123`` here.
+    """
+    if row.record_ref is None:
+        return False
+    parsed = parse_record_ref(needle, (LOAN_APPLICATION_REF_PREFIX, PROPERTY_DEAL_REF_PREFIX))
+    if parsed is None or parsed.prefix is None:
+        return False
+    return format_optional_record_ref(parsed.prefix, parsed.number) == row.record_ref
 
 
 async def list_earnings(
@@ -203,6 +227,7 @@ async def list_earnings(
             created_at=r["created_at"],
             lead_uuid=r["lead_uuid"],
             lead_ref=format_optional_lead_ref(r["lead_number"]),
+            record_ref=format_deal_type_ref(r["deal_type"], r.get("record_number")),
             lead_status=_lead_status(r["lead_status"], r["lead_agent_expired_at"]),
             client_name=r["lead_name"] if name_visible else None,
             product_uuid=r["product_uuid"],
@@ -342,6 +367,7 @@ async def transaction_detail(
                     deal_uuid=item["deal_uuid"],
                     lead_uuid=item["lead_uuid"],
                     lead_ref=format_optional_lead_ref(item.get("lead_number")),
+                    record_ref=format_deal_type_ref(item["deal_type"], item.get("record_number")),
                     client_name=item.get("lead_name") if name_visible else None,
                     product_label=item.get("product_label"),
                     bank_name=item.get("bank_name"),
@@ -488,6 +514,9 @@ async def lead_history(
     applications = [
         AgentHistoryApplication(
             id=a["id"],
+            application_ref=format_optional_record_ref(
+                LOAN_APPLICATION_REF_PREFIX, a.get("application_number")
+            ),
             product_label=a.get("product_label"),
             bank_name=a.get("bank_name"),
             status=a["status"],
@@ -502,6 +531,7 @@ async def lead_history(
     deals = [
         AgentHistoryDeal(
             id=d["id"],
+            deal_ref=format_optional_record_ref(PROPERTY_DEAL_REF_PREFIX, d.get("deal_number")),
             property_title=d.get("property_title"),
             property_category=d.get("property_category"),
             status=d["status"],
@@ -560,6 +590,9 @@ async def lead_history(
         service_enquiries=[
             AgentHistoryServiceEnquiry(
                 id=s["id"],
+                enquiry_ref=format_optional_enquiry_ref(
+                    s.get("product_category"), s.get("enquiry_number")
+                ),
                 product_label=s.get("product_label"),
                 product_category=s.get("product_category"),
                 status=s["status"],

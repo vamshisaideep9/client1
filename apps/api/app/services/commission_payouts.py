@@ -8,10 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
 from app.core.lead_reference import format_optional_lead_ref
+from app.core.record_reference import format_deal_type_ref
 from app.models.commission import Commission, CommissionPayoutItem, CommissionStatus
 from app.models.lead import Lead
+from app.models.loan import LoanApplication
 from app.models.payout import PayoutType
 from app.models.profile import AgentProfile
+from app.models.property_deal import PropertyDeal
 from app.models.user import User
 from app.schemas.commissions import (
     CommissionPayoutGroup,
@@ -20,7 +23,11 @@ from app.schemas.commissions import (
     CoveredCommission,
 )
 from app.services import payments, tds
-from app.services.commissions import CommissionAlreadyResolved, CommissionNotFound
+from app.services.commissions import (
+    CommissionAlreadyResolved,
+    CommissionNotFound,
+    commission_record_number,
+)
 
 
 async def create_for_commissions(
@@ -148,9 +155,12 @@ async def list_items(db: AsyncSession, payout_id: UUID) -> list[CoveredCommissio
             Commission.property_deal_uuid,
             CommissionPayoutItem.amount_paise,
             Lead.lead_number,
+            commission_record_number(),
         )
         .join(CommissionPayoutItem, CommissionPayoutItem.commission_uuid == Commission.id)
         .outerjoin(Lead, Lead.id == Commission.lead_uuid)
+        .outerjoin(LoanApplication, LoanApplication.id == Commission.loan_application_uuid)
+        .outerjoin(PropertyDeal, PropertyDeal.id == Commission.property_deal_uuid)
         .where(CommissionPayoutItem.payout_uuid == payout_id)
         .order_by(Commission.created_at, Commission.id)
     )
@@ -160,6 +170,10 @@ async def list_items(db: AsyncSession, payout_id: UUID) -> list[CoveredCommissio
             deal_type="loan_application" if row.loan_application_uuid else "property_deal",
             deal_uuid=row.loan_application_uuid or row.property_deal_uuid,
             lead_ref=format_optional_lead_ref(row.lead_number),
+            record_ref=format_deal_type_ref(
+                "loan_application" if row.loan_application_uuid else "property_deal",
+                row.record_number,
+            ),
             amount_paise=row.amount_paise,
         )
         for row in rows

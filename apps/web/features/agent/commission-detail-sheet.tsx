@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -105,6 +106,9 @@ export function CommissionDetailSheet({
               </h3>
               <dl className="mt-2 divide-y divide-border">
                 <Row label="Type">{DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type}</Row>
+                <Row label="Reference">
+                  {row.record_ref ? <RecordRefText value={row.record_ref} /> : "—"}
+                </Row>
                 {row.deal_type === "loan_application" ? (
                   <>
                     <Row label="Product">{row.product_label ?? "—"}</Row>

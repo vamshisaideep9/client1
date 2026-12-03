@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.models.lead_activity import CallDisposition, InterestLevel
 from app.models.property import PropertySubtype
 from app.schemas.eligibility import EligibilityReasonLiteral, RowEligibilityLiteral
@@ -418,6 +419,7 @@ class AgentLeadRead(BaseModel):
 
 class AgentHistoryApplication(BaseModel):
     id: UUID
+    application_ref: ApplicationRef | None = None
     product_label: str | None
     bank_name: str | None
     status: str
@@ -430,6 +432,7 @@ class AgentHistoryApplication(BaseModel):
 
 class AgentHistoryServiceEnquiry(BaseModel):
     id: UUID
+    enquiry_ref: EnquiryRef | None = None
     product_label: str | None
     product_category: str | None
     status: str
@@ -438,6 +441,7 @@ class AgentHistoryServiceEnquiry(BaseModel):
 
 class AgentHistoryDeal(BaseModel):
     id: UUID
+    deal_ref: DealRef | None = None
     property_title: str | None
     property_category: str | None
     status: str

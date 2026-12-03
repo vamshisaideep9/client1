@@ -5,7 +5,9 @@ import { CheckCircle2, Loader2, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { LeadRefList, LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefList, RecordRefText } from "@/features/dashboard/record-ref";
 import { matchesAnyLeadRef } from "@/lib/lead-ref";
+import { matchesAnyRecordRef } from "@/lib/record-ref";
 import { useAuth } from "@/components/auth/session-provider";
 import { listCoveredCommissions } from "@/lib/admin-commissions-api";
 import { Button } from "@/components/ui/button";
@@ -164,6 +166,7 @@ export function PayoutsView() {
           isInDateRange(payout.created_at, filters.from, filters.to) &&
           (!filters.search ||
             matchesAnyLeadRef(filters.search, payout.lead_refs) ||
+            matchesAnyRecordRef(filters.search, payout.record_refs) ||
             matchesSearch(
               `${payout.recipient_name ?? ""} ${payout.recipient_code ?? ""} ${
                 payout.maker_name ?? ""
@@ -310,6 +313,8 @@ export function PayoutsView() {
             subtitle={
               <>
                 {payout.business_line === "real_estate" ? "Real Estate" : "Loans"}
+                {payout.record_refs?.length ? " · " : ""}
+                <RecordRefList values={payout.record_refs} />
                 {payout.lead_refs?.length ? " · " : ""}
                 <LeadRefList values={payout.lead_refs} />
               </>
@@ -539,10 +544,15 @@ export function PayoutsView() {
                           <li key={item.id} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
                             <span className="min-w-0">
                               {item.deal_type === "loan_application" ? "Loan commission" : "Property commission"}
+                              {item.record_ref ? (
+                                <span className="block"><RecordRefText value={item.record_ref} /></span>
+                              ) : null}
                               {item.lead_ref ? (
                                 <span className="block"><LeadRefText value={item.lead_ref} /></span>
                               ) : null}
-                              <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              {item.record_ref ? null : (
+                                <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              )}
                             </span>
                             <span className="font-semibold tabular-nums">{formatPaise(item.amount_paise)}</span>
                           </li>

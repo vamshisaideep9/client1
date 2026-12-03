@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
@@ -326,6 +327,7 @@ LoanStatusLiteral = Literal[
 
 class AdminLoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     lead_uuid: UUID
     customer_code: str
     loan_type_id: UUID
@@ -370,6 +372,7 @@ PropertyDealStatusLiteral = Literal[
 
 class AdminPropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     lead_uuid: UUID
     customer_code: str
     property_title: str

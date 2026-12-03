@@ -7463,6 +7463,12 @@ export interface components {
         };
         /** AdminFinancialServiceEnquiryRead */
         AdminFinancialServiceEnquiryRead: {
+            /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
             /** Form Version */
             form_version: number;
             /**
@@ -7669,6 +7675,12 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Bank Id */
             bank_id: string | null;
             /** Bank Name */
@@ -7973,6 +7985,12 @@ export interface components {
             closed_at: string | null;
             /** Customer Code */
             customer_code: string;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -8692,6 +8710,8 @@ export interface components {
             property_title: string | null;
             /** Property Uuid */
             property_uuid: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /**
              * Status
              * @enum {string}
@@ -8723,6 +8743,8 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /** Application Ref */
+            application_ref?: string | null;
             /** Bank Name */
             bank_name: string | null;
             /** Closed At */
@@ -8771,6 +8793,8 @@ export interface components {
             booking_amount: string | null;
             /** Closed At */
             closed_at: string | null;
+            /** Deal Ref */
+            deal_ref?: string | null;
             /**
              * Id
              * Format: uuid
@@ -8832,6 +8856,8 @@ export interface components {
         };
         /** AgentHistoryServiceEnquiry */
         AgentHistoryServiceEnquiry: {
+            /** Enquiry Ref */
+            enquiry_ref?: string | null;
             /**
              * Id
              * Format: uuid
@@ -9404,6 +9430,8 @@ export interface components {
             product_label: string | null;
             /** Property Title */
             property_title: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /**
              * Status
              * @enum {string}
@@ -11397,6 +11425,8 @@ export interface components {
             notes: string | null;
             /** Payout Uuid */
             payout_uuid: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /** Status */
             status: string;
             /**
@@ -12128,6 +12158,8 @@ export interface components {
             id: string;
             /** Lead Ref */
             lead_ref?: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
         };
         /** DealPropertySummary */
         DealPropertySummary: {
@@ -12299,6 +12331,12 @@ export interface components {
             loan_type_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Record Ref
+             * @description Read-only reference of the loan application (LN-) or property deal (RE-).
+             * @example LN-00000123
+             */
+            record_ref: string;
             /** Suggested Amount Paise */
             suggested_amount_paise?: number | null;
             /** Suggestion Basis */
@@ -12340,6 +12378,8 @@ export interface components {
          *     row yet.
          */
         EligibleFeeApplication: {
+            /** Application Ref */
+            application_ref?: string | null;
             /** Business Line */
             business_line: string;
             /** Client Name */
@@ -12616,6 +12656,8 @@ export interface components {
         FeeCashbackRead: {
             /** Amount Paise */
             amount_paise: number;
+            /** Application Ref */
+            application_ref?: string | null;
             /** Business Line */
             business_line: string;
             /** Cancelled Reason */
@@ -12701,6 +12743,12 @@ export interface components {
         };
         /** FinancialServiceEnquiryRead */
         FinancialServiceEnquiryRead: {
+            /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
             /** Form Answers */
             form_answers: {
                 [key: string]: string | string[];
@@ -13256,6 +13304,12 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Closed At */
             closed_at: string | null;
             fee_outcome: components["schemas"]["FeeOutcome"] | null;
@@ -14579,6 +14633,8 @@ export interface components {
             recipient_name?: string | null;
             /** Recipient User Uuid */
             recipient_user_uuid: string | null;
+            /** Record Refs */
+            record_refs?: string[];
             /** Reject Reason */
             reject_reason: string | null;
             /** Rejected By Name */
@@ -15414,6 +15470,12 @@ export interface components {
             booking_amount: string | null;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -18555,6 +18617,12 @@ export interface components {
          */
         TelecallerFinancialEnquiryRead: {
             /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
+            /**
              * Id
              * Format: uuid
              */
@@ -18801,6 +18869,12 @@ export interface components {
             amount_requested?: string | null;
             /** Amount Sanctioned */
             amount_sanctioned?: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Bank Id */
             bank_id?: string | null;
             /** Bank Name */
@@ -18853,6 +18927,12 @@ export interface components {
             booking_amount?: string | null;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -20981,6 +21061,8 @@ export interface operations {
         parameters: {
             query?: {
                 status_filter?: string | null;
+                /** @description Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it. */
+                application_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -21234,6 +21316,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                /** @description Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it. */
+                enquiry_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -21501,6 +21585,8 @@ export interface operations {
         parameters: {
             query?: {
                 status_filter?: string | null;
+                /** @description Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it. */
+                deal_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -28810,7 +28896,10 @@ export interface operations {
     };
     list_loan_applications_api_v1_loans_applications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it. */
+                application_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -28824,6 +28913,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanApplicationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -29076,7 +29174,10 @@ export interface operations {
     };
     list_service_enquiries_api_v1_loans_enquiries_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it. */
+                enquiry_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -29090,6 +29191,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialServiceEnquiryListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -31509,7 +31619,10 @@ export interface operations {
     };
     list_property_deals_api_v1_property_deals_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it. */
+                deal_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -31523,6 +31636,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PropertyDealListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

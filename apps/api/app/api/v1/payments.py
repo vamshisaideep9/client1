@@ -51,7 +51,7 @@ from app.schemas.payments import (
 )
 from app.services import agent_payout_cheque, agent_payout_details, storage
 from app.services import payments as payments_service
-from app.services.payout_leads import payout_lead_refs
+from app.services.payout_leads import payout_lead_refs, payout_record_refs
 from app.services.payout_links import list_link_divergences
 from app.services.payout_recipients import resolve_payout_identities, search_payout_recipients
 
@@ -158,6 +158,7 @@ async def _to_read(
 
     # On the caller's RLS session: only leads the caller can already read.
     lead_refs = await payout_lead_refs(db, [p.id for p in payouts])
+    record_refs = await payout_record_refs(db, [p.id for p in payouts])
     reads: list[PayoutRead] = []
     for p in payouts:
         identities = identities_by_line[p.business_line]
@@ -172,6 +173,7 @@ async def _to_read(
         read.checker_name = checker.name if checker else None
         read.rejected_by_name = rejected_by.name if rejected_by else None
         read.lead_refs = lead_refs.get(p.id, [])
+        read.record_refs = record_refs.get(p.id, [])
         read.viewer_is_maker = p.maker_user_uuid == current_user.id
         read.viewer_can_approve = (
             p.status == PayoutStatus.PENDING_APPROVAL
