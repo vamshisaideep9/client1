@@ -20,6 +20,14 @@ export type AttendanceEmployment = Schema["AttendanceEmploymentRead"];
 export type AttendanceEmploymentInput = Schema["AttendanceEmploymentInput"];
 export type AttendanceLine = AttendanceEmploymentInput["business_line"];
 export type AttendanceMonth = Schema["AttendanceMonthRead"];
+export type AttendanceCodes = Schema["AttendanceCodesRead"];
+export type AttendanceFixedCode = Schema["AttendanceCodeRead"]["code"];
+export type AttendanceLeaveType = Schema["AttendanceLeaveTypeRead"];
+
+/** The legend and code-filter choices (reviewers only). */
+export function getAttendanceCodes() {
+  return apiRequest<AttendanceCodes>(`${ATTENDANCE_API}/codes`);
+}
 
 export function getAttendanceRoster(params: URLSearchParams) {
   return apiRequest<AttendanceRoster>(`${ATTENDANCE_API}/roster?${params}`);

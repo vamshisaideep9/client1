@@ -41,11 +41,12 @@ test("the monthly grid shares one filter bar and explains every code", async ({ 
         members: [{ staff_profile_id: STAFF, name: "Grid Officer", staff_code: "OF-11", role: "employee",
           department: "loans", product_id: null, sub_admin_groups: [] }],
         days: [
-          day("2026-11-03", { status: "short_day", early_exit: false }),
-          day("2026-11-04", { adjustments: ["holiday_work"], calendar_status: "holiday" }),
+          day("2026-11-03", { status: "short_day", early_exit: false, code: "EE", codes: ["EE"] }),
+          day("2026-11-04", { adjustments: ["holiday_work"], calendar_status: "holiday", code: "WOH", codes: ["WOH"] }),
           day("2026-11-05", { status: "on_leave", check_in: null, check_out: null, worked_minutes: 0,
-            leave_badges: [{ code: "EL", label: "Earned leave" }] }),
-          day("2026-11-06", { late: true }),
+            leave_badges: [{ code: "EL", label: "Earned leave" }], code: "EL", codes: ["EL"] }),
+          day("2026-11-06", { late: true, code: "LT", codes: ["LT"] }),
+          day("2026-11-07", { status: "absent", check_out: null, worked_minutes: 0, system_check_out: "2026-11-07T18:30:00Z", lop_units: 4, code: "AL", codes: ["AL"] }),
         ],
       } });
     }
@@ -59,13 +60,16 @@ test("the monthly grid shares one filter bar and explains every code", async ({ 
   await expect.poll(() => rosterQueries.at(-1)?.get("start")).toBe("2026-11-01");
 
   const grid = page.getByRole("region", { name: "Monthly attendance grid" });
-  await expect(grid.getByText("SD", { exact: true })).toBeVisible();
+  await expect(grid.getByText("EE", { exact: true })).toBeVisible();
+  await expect(grid.getByText("SD", { exact: true })).toHaveCount(0);
+  await expect(grid.getByText("AL", { exact: true })).toBeVisible();
+  await expect(grid.getByText("Auto logout", { exact: false })).toHaveCount(1);
   await expect(grid.getByText("WOH", { exact: true })).toBeVisible();
   // Each badge announces its own meaning (not the day's status).
   await expect(grid.getByText("Late login", { exact: false })).toHaveCount(1);
   await expect(grid.getByText("Earned leave", { exact: false })).toHaveCount(1);
   const legend = page.getByRole("list", { name: "Attendance codes" });
-  for (const meaning of ["Short day", "Work on holiday", "Late login", "Casual leave", "Earned leave"]) {
+  for (const meaning of ["Early exit", "Auto logout", "Comp-off", "Work on holiday", "Late login", "Casual leave", "Earned leave"]) {
     await expect(legend.getByText(meaning, { exact: true })).toBeVisible();
   }
 
@@ -142,4 +146,70 @@ test("holidays have a year view and can repeat every year", async ({ page, baseU
   await expect(page.getByText("Holiday saved. It repeats every year.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath("attendance-holidays-390.png"), fullPage: true });
+});
+
+test("reviewers filter by attendance codes, kept in the link and sent to the export", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!);
+  const rosterQueries: URLSearchParams[] = [];
+  let exported: URLSearchParams | null = null;
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/codes")) return route.fulfill({ json: {
+      codes: [
+        { code: "P", label: "Present" }, { code: "HD", label: "Half day" }, { code: "LT", label: "Late login" },
+        { code: "EE", label: "Early exit" }, { code: "A", label: "Absent" }, { code: "AL", label: "Auto logout" },
+        { code: "H", label: "Holiday" }, { code: "SUN", label: "Weekly off" }, { code: "OD", label: "On duty" },
+        { code: "WOH", label: "Work on holiday" }, { code: "CO", label: "Comp-off" },
+      ],
+      leave_types: [
+        { leave_type: "annual", code: "ANN", label: "Annual leave", paid: true },
+        { leave_type: "lop", code: "LOP", label: "Loss of pay", paid: false },
+      ],
+    } });
+    if (url.pathname.endsWith("/policy")) return route.fulfill({ json: { active: null, scheduled: null, can_configure_leave_rules: false } });
+    if (url.pathname.endsWith("/export")) {
+      exported = url.searchParams;
+      return route.fulfill({ body: "staff_code,day,code\n", headers: { "content-type": "text/csv" } });
+    }
+    if (url.pathname.endsWith("/roster")) {
+      rosterQueries.push(url.searchParams);
+      return route.fulfill({ json: {
+        configured: true, total: 1,
+        members: [{ staff_profile_id: STAFF, name: "Code Officer", staff_code: "OF-12", role: "employee",
+          department: "loans", product_id: null, sub_admin_groups: [] }],
+        days: [day("2026-11-21", { status: "absent", check_out: null, worked_minutes: 0,
+          system_check_out: "2026-11-21T18:30:00Z", code: "AL", codes: ["AL"] })],
+      } });
+    }
+    return route.fulfill({ json: { requests: [], total: 0 } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/attendance-management", { waitUntil: "domcontentloaded" });
+  const codes = page.getByRole("button", { name: /^Attendance codes/ });
+  await codes.click({ timeout: 25_000 });
+  const choices = page.getByRole("group", { name: "All codes", exact: true });
+  await expect(choices.getByRole("checkbox", { name: "LOP · Loss of pay" })).toBeVisible();
+  await choices.getByRole("checkbox", { name: "AL · Auto logout" }).click();
+  await choices.getByRole("checkbox", { name: "EE · Early exit" }).click();
+  await page.keyboard.press("Escape");
+  await expect(codes).toBeFocused();
+  await expect.poll(() => rosterQueries.at(-1)?.getAll("code")).toEqual(["AL", "EE"]);
+  expect(rosterQueries.at(-1)?.toString()).toContain("code=AL&code=EE");
+  await expect(codes).toHaveAccessibleName("Attendance codes: AL, EE");
+  await expect(page).toHaveURL(/[?&]code=AL(,|%2C)EE/);
+  // The daily roster shows each day's code too.
+  await expect(page.getByRole("region", { name: "Daily roster table" }).getByTitle("Auto logout")).toHaveText("ALAuto logout");
+
+  const before = rosterQueries.length;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect.poll(() => rosterQueries.length, { timeout: 25_000 }).toBeGreaterThan(before);
+  expect(rosterQueries.at(-1)?.getAll("code")).toEqual(["AL", "EE"]);
+  await expect(page.getByRole("button", { name: "Attendance codes: AL, EE" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Monthly grid" }).click();
+  await expect.poll(() => rosterQueries.at(-1)?.get("start")).toBe("2026-11-01");
+  expect(rosterQueries.at(-1)?.getAll("code")).toEqual(["AL", "EE"]);
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  await expect.poll(() => exported?.getAll("code")).toEqual(["AL", "EE"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
