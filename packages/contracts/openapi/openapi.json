@@ -153,6 +153,18 @@
       },
       "AdminAssignedLeadRead": {
         "properties": {
+          "agent_expired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Expired At"
+          },
           "assigned_telecaller_name": {
             "anyOf": [
               {
@@ -205,6 +217,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
+          },
           "last_resubmitted_at": {
             "anyOf": [
               {
@@ -241,6 +265,16 @@
             ],
             "title": "Name"
           },
+          "officer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOfficerRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "origin": {
             "enum": [
               "direct",
@@ -248,6 +282,34 @@
             ],
             "title": "Origin",
             "type": "string"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
           },
           "resubmit_count": {
             "default": 0,
@@ -1093,6 +1155,18 @@
       },
       "AdminLeadRead": {
         "properties": {
+          "agent_expired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Expired At"
+          },
           "business_line": {
             "enum": [
               "loans",
@@ -1110,6 +1184,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
           },
           "last_resubmitted_at": {
             "anyOf": [
@@ -1147,6 +1233,16 @@
             ],
             "title": "Name"
           },
+          "officer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOfficerRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "origin": {
             "enum": [
               "direct",
@@ -1154,6 +1250,34 @@
             ],
             "title": "Origin",
             "type": "string"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
           },
           "resubmit_count": {
             "default": 0,
@@ -5679,6 +5803,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
+          },
           "last_resubmitted_at": {
             "anyOf": [
               {
@@ -5735,6 +5871,11 @@
               }
             ],
             "title": "Product Label"
+          },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
           },
           "registered": {
             "title": "Registered",
@@ -17049,6 +17190,31 @@
           "status"
         ],
         "title": "LeadLoanFacet",
+        "type": "object"
+      },
+      "LeadOfficerRead": {
+        "description": "The Officer working a lead (round 4 lead list filters): the assignee of\nthe lead's latest non-cancelled task, as display name and staff code only,\nlike the Agent list's Officer. Never a phone number, email or profile id.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_code"
+        ],
+        "title": "LeadOfficerRead",
         "type": "object"
       },
       "LeadReferrerRead": {
@@ -31435,6 +31601,18 @@
       },
       "TeamLeadRow": {
         "properties": {
+          "agent_expired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Expired At"
+          },
           "assigned_to": {
             "anyOf": [
               {
@@ -31480,6 +31658,30 @@
               }
             ]
           },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
+          },
+          "last_resubmitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Resubmitted At"
+          },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
             "examples": [
@@ -31504,6 +31706,16 @@
             ],
             "title": "Name"
           },
+          "officer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOfficerRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "product_id": {
             "anyOf": [
               {
@@ -31527,12 +31739,22 @@
             ],
             "title": "Product Label"
           },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
+          },
           "requests": {
             "items": {
               "$ref": "#/components/schemas/LeadRequestSummary"
             },
             "title": "Requests",
             "type": "array"
+          },
+          "resubmit_count": {
+            "default": 0,
+            "title": "Resubmit Count",
+            "type": "integer"
           },
           "signals": {
             "$ref": "#/components/schemas/TeamLeadSignals"
@@ -32769,6 +32991,18 @@
             "title": "Activities",
             "type": "array"
           },
+          "agent_expired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Expired At"
+          },
           "business_line": {
             "enum": [
               "loans",
@@ -32840,6 +33074,18 @@
               }
             ],
             "title": "Last Interest Level"
+          },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
           },
           "last_resubmitted_at": {
             "anyOf": [
@@ -32937,6 +33183,16 @@
             ],
             "title": "Next Follow Up At"
           },
+          "officer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOfficerRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "product_id": {
             "anyOf": [
               {
@@ -32975,6 +33231,11 @@
             },
             "title": "Property Enquiries",
             "type": "array"
+          },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
           },
           "referrer": {
             "anyOf": [
@@ -33062,6 +33323,18 @@
       },
       "TelecallerLeadRead": {
         "properties": {
+          "agent_expired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Expired At"
+          },
           "business_line": {
             "enum": [
               "loans",
@@ -33118,6 +33391,18 @@
               }
             ],
             "title": "Last Interest Level"
+          },
+          "last_reassigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reassigned At"
           },
           "last_resubmitted_at": {
             "anyOf": [
@@ -33199,6 +33484,16 @@
             ],
             "title": "Next Follow Up At"
           },
+          "officer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOfficerRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "product_id": {
             "anyOf": [
               {
@@ -33221,6 +33516,11 @@
               }
             ],
             "title": "Product Label"
+          },
+          "reassign_count": {
+            "default": 0,
+            "title": "Reassign Count",
+            "type": "integer"
           },
           "referrer": {
             "anyOf": [
@@ -37425,6 +37725,127 @@
               "description": "Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it.",
               "title": "Lead Ref"
             }
+          },
+          {
+            "description": "Only leads the Agent resubmitted (true) or never did (false).",
+            "in": "query",
+            "name": "resubmitted",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads the Agent resubmitted (true) or never did (false).",
+              "title": "Resubmitted"
+            }
+          },
+          {
+            "description": "Only leads whose Agent window ended (true) or did not (false).",
+            "in": "query",
+            "name": "expired",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads whose Agent window ended (true) or did not (false).",
+              "title": "Expired"
+            }
+          },
+          {
+            "description": "Only leads moved to a Telecaller after a hand-over (true) or never (false).",
+            "in": "query",
+            "name": "reassigned",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads moved to a Telecaller after a hand-over (true) or never (false).",
+              "title": "Reassigned"
+            }
+          },
+          {
+            "description": "The lead's product, or a loan application of it; any of these.",
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lead's product, or a loan application of it; any of these.",
+              "title": "Product Id"
+            }
+          },
+          {
+            "description": "Staff codes of the assigned Telecaller; any of these.",
+            "in": "query",
+            "name": "telecaller_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff codes of the assigned Telecaller; any of these.",
+              "title": "Telecaller Code"
+            }
+          },
+          {
+            "description": "Staff codes of the Officer on the latest open task; any of these.",
+            "in": "query",
+            "name": "officer_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff codes of the Officer on the latest open task; any of these.",
+              "title": "Officer Code"
+            }
           }
         ],
         "responses": {
@@ -37508,6 +37929,127 @@
               ],
               "description": "Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it.",
               "title": "Lead Ref"
+            }
+          },
+          {
+            "description": "Only leads the Agent resubmitted (true) or never did (false).",
+            "in": "query",
+            "name": "resubmitted",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads the Agent resubmitted (true) or never did (false).",
+              "title": "Resubmitted"
+            }
+          },
+          {
+            "description": "Only leads whose Agent window ended (true) or did not (false).",
+            "in": "query",
+            "name": "expired",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads whose Agent window ended (true) or did not (false).",
+              "title": "Expired"
+            }
+          },
+          {
+            "description": "Only leads moved to a Telecaller after a hand-over (true) or never (false).",
+            "in": "query",
+            "name": "reassigned",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads moved to a Telecaller after a hand-over (true) or never (false).",
+              "title": "Reassigned"
+            }
+          },
+          {
+            "description": "The lead's product, or a loan application of it; any of these.",
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lead's product, or a loan application of it; any of these.",
+              "title": "Product Id"
+            }
+          },
+          {
+            "description": "Staff codes of the assigned Telecaller; any of these.",
+            "in": "query",
+            "name": "telecaller_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff codes of the assigned Telecaller; any of these.",
+              "title": "Telecaller Code"
+            }
+          },
+          {
+            "description": "Staff codes of the Officer on the latest open task; any of these.",
+            "in": "query",
+            "name": "officer_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff codes of the Officer on the latest open task; any of these.",
+              "title": "Officer Code"
             }
           }
         ],

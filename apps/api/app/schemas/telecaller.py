@@ -84,6 +84,15 @@ class LeadReferrerRead(BaseModel):
     reference_id: str
 
 
+class LeadOfficerRead(BaseModel):
+    """The Officer working a lead (round 4 lead list filters): the assignee of
+    the lead's latest non-cancelled task, as display name and staff code only,
+    like the Agent list's Officer. Never a phone number, email or profile id."""
+
+    name: str | None = None
+    staff_code: str
+
+
 class LeadTransactionItem(BaseModel):
     """One recorded transaction; a part the Admin hides is null."""
 
@@ -264,6 +273,13 @@ class TelecallerLeadRead(BaseModel):
     # lead after its window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters: when the introducing Agent's window ended
+    # (null while it runs or for a direct lead), how often and when the lead
+    # moved to a Telecaller after a hand-over, and the lead's current Officer.
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
 
 
 class LoanTxnCreate(BaseModel):

@@ -229,10 +229,16 @@ test("a manager filters the team's work, changes a lead and leaves a note", asyn
   await expect(list).toContainText("Agent · AG-1042");
 
   const filters = page.getByRole("group", { name: "Work filters" });
-  await filters.getByRole("combobox", { name: "Filter by team member" }).click();
-  await page.getByRole("option", { name: "Bala Rao" }).click();
+  // Several team members can be chosen (round 4); one here.
+  await filters.getByRole("button", { name: "Filter by team member" }).click();
+  await page.getByRole("checkbox", { name: "Bala Rao" }).click();
+  await page.keyboard.press("Escape");
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list).toContainText("Priya Shah");
+  // The filter lives in the URL, so a reload keeps it.
+  await expect(page).toHaveURL(/[?&]member=/);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("list", { name: "Leads" }).getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear all" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await expect(list).toContainText("LD-00000101");
@@ -286,7 +292,7 @@ test("a manager moves a member's lead to a teammate", async ({ page, baseURL }, 
   await expect(page.getByRole("heading", { name: "Asha Rao" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Leads" })).toContainText("Kiran Kumar");
   // One member's page has no "team member" filter.
-  await expect(page.getByRole("combobox", { name: "Filter by team member" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Filter by team member/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Move Kiran Kumar" }).click();
   const dialog = page.getByRole("dialog", { name: "Move to a teammate" });

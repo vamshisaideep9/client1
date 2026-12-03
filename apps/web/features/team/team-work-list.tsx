@@ -35,10 +35,23 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { sortLeadsByDefaultOrder } from "@/features/dashboard/list-order";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
-import { optionsFromLabels } from "@/features/dashboard/filter-options";
-import { FilterSelect } from "@/features/dashboard/filter-select";
+import {
+  compactChips,
+  filterAriaLabel,
+  optionsFromLabels,
+  selectFilterChip,
+  type FilterOption,
+} from "@/features/dashboard/filter-options";
+import { staffOptions } from "@/features/dashboard/lead-list-url";
+import { ResubmissionBadge } from "@/features/dashboard/resubmission-badge";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
-import { leadSignalFilterGroups } from "@/features/telecaller/lead-signal-filter-fields";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
+import { MultiSelect } from "@/components/ui/multi-select";
+import {
+  LeadHistoryFilterFields,
+  leadPeopleFilterGroup,
+  leadSignalFilterGroups,
+} from "@/features/telecaller/lead-signal-filter-fields";
 import {
   DEFAULT_LEAD_SIGNAL_FILTERS,
   formatReferrer,
@@ -82,6 +95,8 @@ import { cn } from "@/lib/utils";
 import { ManagerNotesList } from "./manager-notes-panel";
 import {
   DEFAULT_TEAM_WORK_FILTERS,
+  DEFAULT_TEAM_WORK_URL_STATE,
+  TEAM_WORK_URL_SCHEMA,
   filterTeamLeads,
   filterTeamTasks,
   isOverdueLead,
@@ -636,6 +651,22 @@ function LeadRows({
                 {latest ? ` · ${latest.title}` : ""}
                 {referrer ? ` · ${referrer}` : ""}
               </p>
+              <ResubmissionBadge count={lead.resubmit_count ?? 0} at={lead.last_resubmitted_at} />
+              {lead.agent_expired_at || (lead.reassign_count ?? 0) > 0 || lead.officer ? (
+                <p className="mt-0.5 text-xs text-text-secondary">
+                  {[
+                    lead.agent_expired_at ? "Agent window ended" : null,
+                    (lead.reassign_count ?? 0) > 0
+                      ? `Reassigned ${lead.reassign_count === 1 ? "once" : `${lead.reassign_count} times`}`
+                      : null,
+                    lead.officer
+                      ? `Officer ${lead.officer.name ? `${lead.officer.name} · ` : ""}${lead.officer.staff_code}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
               <p className="mt-0.5 text-xs text-text-secondary">
                 {showAssignee && lead.assigned_to ? `${personName(lead.assigned_to)} · ` : ""}
                 {lead.last_call
@@ -730,6 +761,7 @@ function TeamWorkFilterBar({
   showAssignee,
   signalScope,
   signalOptions,
+  officerOptions,
 }: {
   team: StaffTeam;
   kind: Kind;
@@ -740,6 +772,8 @@ function TeamWorkFilterBar({
   showAssignee: boolean;
   signalScope: LeadSignalScope;
   signalOptions: LeadSignalOptions;
+  /** The Officers on the loaded leads (Telecaller teams). */
+  officerOptions: readonly FilterOption[];
 }) {
   const statusOptions = (
     kind === "leads"
@@ -790,19 +824,44 @@ function TeamWorkFilterBar({
           </>
         }
         extra={
-          showAssignee ? (
-            <FilterSelect
-              label="Team member"
-              value={filters.assignee}
-              options={memberOptions}
-              onValueChange={(assignee) => onChange({ assignee })}
-            />
-          ) : null
+          <>
+            {showAssignee ? (
+              <MultiSelect
+                label="Team member"
+                ariaLabel={filterAriaLabel("Team member")}
+                options={memberOptions}
+                value={filters.assignees}
+                onChange={(assignees) => onChange({ assignees })}
+              />
+            ) : null}
+            {kind === "leads" ? <LeadHistoryFilterFields filters={filters} onChange={onChange} /> : null}
+          </>
         }
-        more={leadSignalFilterGroups({ filters, onChange, scope: signalScope, options: signalOptions })}
-        moreActiveCount={leadSignalActiveCount(filters, signalScope)}
-        onClearMore={() => onChange(DEFAULT_LEAD_SIGNAL_FILTERS)}
-        chips={leadSignalChips(filters, onChange, signalScope, signalOptions)}
+        more={[
+          ...leadSignalFilterGroups({ filters, onChange, scope: signalScope, options: signalOptions }),
+          ...(kind === "leads"
+            ? [
+                leadPeopleFilterGroup({
+                  filters: { telecallerCodes: [], officerCodes: filters.officerCodes },
+                  onChange,
+                  officers: officerOptions,
+                }),
+              ]
+            : []),
+        ]}
+        moreActiveCount={leadSignalActiveCount(filters, signalScope) + (filters.officerCodes.length > 0 ? 1 : 0)}
+        onClearMore={() => onChange({ ...DEFAULT_LEAD_SIGNAL_FILTERS, officerCodes: [] })}
+        chips={[
+          ...leadSignalChips(filters, onChange, signalScope, signalOptions),
+          ...compactChips([
+            selectFilterChip("assignees", "Team member", filters.assignees, memberOptions, () =>
+              onChange({ assignees: [] }),
+            ),
+            selectFilterChip("officerCodes", "Officer", filters.officerCodes, officerOptions, () =>
+              onChange({ officerCodes: [] }),
+            ),
+          ]),
+        ]}
         onClear={() => onChange(DEFAULT_TEAM_WORK_FILTERS)}
         hasExternalFilters={teamWorkFiltersActive({ ...filters, ...scopedLeadSignalFilters(filters, signalScope) })}
       />
@@ -821,8 +880,11 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
   const { me } = useMe();
   const access = me?.subAdminAccess;
   const canEdit = !access || assignedLines(access, "team_manager", "edit").includes(team.business_line);
-  const [scope, setScope] = React.useState<"open" | "all">("open");
-  const [filters, setFilters] = React.useState<TeamWorkFilters>(DEFAULT_TEAM_WORK_FILTERS);
+  // Open / All and every filter live in the URL (round 4), so a reload or a
+  // shared link restores the same work view.
+  const [view, updateView] = useUrlFilters(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE);
+  const scope = view.scope;
+  const filters: TeamWorkFilters = view;
   const { state, retry } = useLoad<WorkData>(
     () => (memberId ? getMemberWork(team.id, memberId, scope) : getTeamWork(team.id, scope)),
     [team.id, memberId, scope],
@@ -848,6 +910,7 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
     [team.business_line, team.member_role, signalRows],
   );
   const signalOptions = React.useMemo(() => leadSignalOptions(catalogue, signalRows), [catalogue, signalRows]);
+  const officerOptions = React.useMemo(() => staffOptions(data ? data.leads.map((row) => row.officer) : []), [data]);
   // A hidden control never keeps narrowing, and a status the Open view does
   // not offer is not applied there.
   const effective = React.useMemo(() => {
@@ -893,19 +956,18 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
         team={team}
         kind={kind}
         filters={filters}
-        onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
+        onChange={(patch) => updateView(patch)}
         scope={scope}
         onScope={(next) => {
-          setScope(next);
           // A closed or released status is not offered under Open.
           const openStatuses = kind === "leads" ? OPEN_LEAD : OPEN_TASK;
-          if (next === "open" && filters.status !== "all" && !openStatuses.has(filters.status)) {
-            setFilters((current) => ({ ...current, status: "all" }));
-          }
+          const dropStatus = next === "open" && filters.status !== "all" && !openStatuses.has(filters.status);
+          updateView(dropStatus ? { scope: next, status: "all" } : { scope: next });
         }}
         showAssignee={showAssignee}
         signalScope={signalScope}
         signalOptions={signalOptions}
+        officerOptions={officerOptions}
       />
       {state.status === "error" ? (
         <FetchError status={state.code} message={state.error} onRetry={retry} />

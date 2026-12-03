@@ -50,6 +50,7 @@ from app.services.audit_log import record as record_audit
 from app.services.eligibility import EligibilityReason
 from app.services.lead_details import initial_ownership, owner, transfer_unclaimed_to_client
 from app.services.lead_intake_attempts import record_attempt as record_intake_attempt
+from app.services.lead_list_filters import LeadListFilters, lead_list_predicates
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
@@ -375,6 +376,18 @@ async def auto_assign_locked_lead(
     )
 
 
+def _count_reassignment(lead: Lead, at: datetime) -> None:
+    """Record one reassignment on the lead row (round 4 "Reassigned" filter).
+
+    Called on exactly the audited moves the b3d5f7a9c1e4 backfill counts:
+    ``sticky_resubmit`` and ``manual_reassignment`` here, and the Team
+    Manager move inside ``team_manager_reassign_lead``. Same transaction as
+    the audit row, so the two never disagree.
+    """
+    lead.reassign_count = (lead.reassign_count or 0) + 1
+    lead.last_reassigned_at = at
+
+
 async def sticky_assign_locked_lead(db: AsyncSession, lead: Lead) -> LeadAssignmentNotice | None:
     """Give a caller-owned locked lead back to its last Telecaller (CS-028).
 
@@ -407,9 +420,11 @@ async def sticky_assign_locked_lead(db: AsyncSession, lead: Lead) -> LeadAssignm
     if telecaller is None:
         return None
 
+    now = datetime.now(UTC)
     lead.assigned_telecaller_profile_uuid = telecaller.id
     lead.status = LeadStatus.ASSIGNED
-    lead.updated_at = datetime.now(UTC)
+    lead.updated_at = now
+    _count_reassignment(lead, now)
     await record_audit(
         db,
         action=AuditAction.LEAD_ASSIGNED,
@@ -1243,6 +1258,7 @@ async def release_lead_from_telecaller(
     if new_telecaller is not None:
         lead.assigned_telecaller_profile_uuid = new_telecaller.id
         lead.status = LeadStatus.ASSIGNED
+        _count_reassignment(lead, lead.released_at)
         await record_audit(
             db,
             action=AuditAction.LEAD_ASSIGNED,
@@ -1293,12 +1309,18 @@ async def release_lead_from_telecaller(
 
 
 async def list_unassigned_leads(
-    db: AsyncSession, limit: int = 100, offset: int = 0, *, lead_number: int | None = None
+    db: AsyncSession,
+    limit: int = 100,
+    offset: int = 0,
+    *,
+    lead_number: int | None = None,
+    filters: LeadListFilters | None = None,
 ) -> list[Lead]:
     """Customer leads currently awaiting automatic Telecaller capacity.
 
     Assigned/working orphan rows stay in the relationship view until the
-    scheduled repair releases and reassigns them.
+    scheduled repair releases and reassigns them. ``filters`` (round 4) only
+    narrow the page.
     """
     stmt = (
         select(Lead)
@@ -1308,6 +1330,7 @@ async def list_unassigned_leads(
             Lead.status.in_((LeadStatus.NEW, LeadStatus.RELEASED)),
             *customer_lead_predicates(),
             *lead_number_predicates(lead_number),
+            *lead_list_predicates(filters),
         )
         .order_by(Lead.created_at.desc())
         .limit(limit)
@@ -1322,11 +1345,13 @@ async def list_assigned_leads(
     offset: int = 0,
     *,
     lead_number: int | None = None,
+    filters: LeadListFilters | None = None,
 ) -> list[tuple[Lead, StaffProfile | None, User | None]]:
     """Read-only assigned/working customer relationships for Admin oversight.
 
     The outer joins keep stale assignee relationships visible while the
     scheduled automatic repair moves them to an eligible Telecaller.
+    ``filters`` (round 4) only narrow the page.
     """
     stmt = (
         select(Lead, StaffProfile, User)
@@ -1336,6 +1361,7 @@ async def list_assigned_leads(
             Lead.status.in_((LeadStatus.ASSIGNED, LeadStatus.WORKING)),
             *customer_lead_predicates(),
             *lead_number_predicates(lead_number),
+            *lead_list_predicates(filters),
         )
         .order_by(Lead.updated_at.desc())
         .limit(limit)

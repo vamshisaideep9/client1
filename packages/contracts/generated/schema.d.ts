@@ -7196,6 +7196,8 @@ export interface components {
         };
         /** AdminAssignedLeadRead */
         AdminAssignedLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /** Assigned Telecaller Name */
             assigned_telecaller_name: string | null;
             /** Assigned Telecaller Staff Code */
@@ -7217,6 +7219,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
@@ -7229,11 +7233,21 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
              * @enum {string}
              */
             origin: "direct" | "agent";
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /**
              * Resubmit Count
              * @default 0
@@ -7592,6 +7606,8 @@ export interface components {
         };
         /** AdminLeadRead */
         AdminLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -7607,6 +7623,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
@@ -7619,11 +7637,21 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
              * @enum {string}
              */
             origin: "direct" | "agent";
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /**
              * Resubmit Count
              * @default 0
@@ -9111,6 +9139,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at: string | null;
             /**
@@ -9126,6 +9156,11 @@ export interface components {
             officer?: components["schemas"]["AgentLeadStaff"] | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /** Registered */
             registered: boolean;
             /** Requirement */
@@ -13012,6 +13047,18 @@ export interface components {
              * @enum {string}
              */
             status: "new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold";
+        };
+        /**
+         * LeadOfficerRead
+         * @description The Officer working a lead (round 4 lead list filters): the assignee of
+         *     the lead's latest non-cancelled task, as display name and staff code only,
+         *     like the Agent list's Officer. Never a phone number, email or profile id.
+         */
+        LeadOfficerRead: {
+            /** Name */
+            name?: string | null;
+            /** Staff Code */
+            staff_code: string;
         };
         /**
          * LeadReferrerRead
@@ -18058,6 +18105,8 @@ export interface components {
         };
         /** TeamLeadRow */
         TeamLeadRow: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             assigned_to?: components["schemas"]["TeamAssignee"] | null;
             /**
              * Business Line
@@ -18077,6 +18126,10 @@ export interface components {
              */
             id: string;
             last_call: components["schemas"]["TeamLastCall"] | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
+            /** Last Resubmitted At */
+            last_resubmitted_at?: string | null;
             /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
@@ -18087,12 +18140,23 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /** Requests */
             requests: components["schemas"]["LeadRequestSummary"][];
+            /**
+             * Resubmit Count
+             * @default 0
+             */
+            resubmit_count: number;
             signals?: components["schemas"]["TeamLeadSignals"];
             /** Status */
             status: string;
@@ -18541,6 +18605,8 @@ export interface components {
         TelecallerLeadDetailRead: {
             /** Activities */
             activities: components["schemas"]["LeadActivityRead"][];
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -18568,6 +18634,8 @@ export interface components {
             last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
@@ -18595,6 +18663,7 @@ export interface components {
             name?: string | null;
             /** Next Follow Up At */
             next_follow_up_at?: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
@@ -18609,6 +18678,11 @@ export interface components {
              * @default []
              */
             property_enquiries: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             referrer?: components["schemas"]["LeadReferrerRead"] | null;
             /** Requirement */
             requirement?: {
@@ -18643,6 +18717,8 @@ export interface components {
         };
         /** TelecallerLeadRead */
         TelecallerLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -18663,6 +18739,8 @@ export interface components {
             last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
@@ -18680,10 +18758,16 @@ export interface components {
             name?: string | null;
             /** Next Follow Up At */
             next_follow_up_at?: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             referrer?: components["schemas"]["LeadReferrerRead"] | null;
             /** Requirement */
             requirement?: {
@@ -20590,6 +20674,18 @@ export interface operations {
                 offset?: number;
                 /** @description Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it. */
                 lead_ref?: string | null;
+                /** @description Only leads the Agent resubmitted (true) or never did (false). */
+                resubmitted?: boolean | null;
+                /** @description Only leads whose Agent window ended (true) or did not (false). */
+                expired?: boolean | null;
+                /** @description Only leads moved to a Telecaller after a hand-over (true) or never (false). */
+                reassigned?: boolean | null;
+                /** @description The lead's product, or a loan application of it; any of these. */
+                product_id?: string[] | null;
+                /** @description Staff codes of the assigned Telecaller; any of these. */
+                telecaller_code?: string[] | null;
+                /** @description Staff codes of the Officer on the latest open task; any of these. */
+                officer_code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -20624,6 +20720,18 @@ export interface operations {
                 offset?: number;
                 /** @description Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it. */
                 lead_ref?: string | null;
+                /** @description Only leads the Agent resubmitted (true) or never did (false). */
+                resubmitted?: boolean | null;
+                /** @description Only leads whose Agent window ended (true) or did not (false). */
+                expired?: boolean | null;
+                /** @description Only leads moved to a Telecaller after a hand-over (true) or never (false). */
+                reassigned?: boolean | null;
+                /** @description The lead's product, or a loan application of it; any of these. */
+                product_id?: string[] | null;
+                /** @description Staff codes of the assigned Telecaller; any of these. */
+                telecaller_code?: string[] | null;
+                /** @description Staff codes of the Officer on the latest open task; any of these. */
+                officer_code?: string[] | null;
             };
             header?: never;
             path?: never;
