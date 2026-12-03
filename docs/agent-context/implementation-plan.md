@@ -57,7 +57,10 @@ filters, filters that survive opening a lead and going back, a multi-select
 financial product filter, and a filter by Officer / assigned leads. Shipped
 as [upstream #432](https://github.com/brollysolutions/client1/pull/432) and
 [mirror #133](https://github.com/vamshisaideep9/client1/pull/133), awaiting
-merge.
+merge. Hosted CI (mirror run 47157395669) ran the full PostgreSQL suite:
+3,120 passed and 2 new tests failed because they passed a random
+`actor_uuid` (audit_log references auth_users); follow-up commit 20869c80
+seeds a real Admin actor. The product code was unaffected.
 
 - Definitions: Expired = `agent_expired_at` set; Reassigned =
   `reassign_count > 0`; Resubmitted = `resubmit_count > 0`.
