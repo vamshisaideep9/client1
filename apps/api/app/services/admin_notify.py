@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
 from app.core.config import settings
+from app.core.navigation import notification_path_or_none
 from app.models.audit_log import AuditAction
 from app.models.notification import Notification, NotificationType
 from app.models.profile import (
@@ -126,6 +127,8 @@ async def notify_admins(
     resolved here, so no call site can be induced to notify an arbitrary
     user.
     """
+    # Same fail-closed rule as emit_notification: only an app-relative path.
+    href = notification_path_or_none(href)
     try:
         async with db_session.AsyncSessionLocal() as session:
             admin_uuids = await _active_admin_uuids(session)

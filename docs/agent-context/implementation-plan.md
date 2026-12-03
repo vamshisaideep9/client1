@@ -1,6 +1,674 @@
 # Living implementation plan
 
-**In progress — Client feedback round 3: Agent leads, Relationship Managers,
+**In progress — Client feedback round 4, slice 10 of 10: Agent and Client
+earnings statements and a per-person GST deduction** (2026-12-04; user-approved
+ten-slice plan; branch `feat/agent-client-statements` stacked on slice 9 at
+7925de6f; API, additive migration `f219d4b6a8c1`, generated contracts and web;
+security review triggered by money flow, other people's earnings, RLS, line
+scope and the CSV export; recommended `tier-deep`, Opus extra-high). PR links
+are added when the slice ships.
+
+- GST: a new deny-all table `person_gst_rates` (user, department, rate in
+  basis points, reason, editor), separate from `tds_overrides` so a GST-only
+  rate never acts as a TDS override and removing one never removes the other.
+  Default 0 %. Set or removed only by the department's Account Manager with
+  the prepare grant or an Admin (`PUT /finance/gst/{user_id}?line=`), never
+  for oneself, only for an Agent or Client of the department; audited as
+  `gst_rate_updated` with the before and after rate. Listed with the TDS
+  settings (`GET /finance/tds` → `gst_rates`).
+- Withholding: GST is computed on the Gross Income like TDS, rounded half up
+  in integer paise, wherever `tds.withhold` runs (bulk run candidates, the
+  single-payout path, grouped commissions). It is recorded on the payout and
+  the ledger row (`gst_bps`, `gst_paise`); the split check is now
+  `gross = amount + tds + gst`. Authorization reads the run snapshot, so a
+  draft saved before GST behaves exactly as before, and a rate changed after
+  a draft was saved refuses submission until the draft is refreshed. Payouts
+  already authorized or paid keep their recorded amounts (legacy rows read as
+  no GST). Receipts and the transaction, commission and run views show a GST
+  line when some was withheld. CA confirmation is still owed, with TDS.
+- Statements: built only from PAID Agent and Client payouts (commission,
+  referral reward, contest prize, fee cashback) of one department, dated by
+  the ledger settlement time in IST. Weekly = ISO week Monday to Sunday,
+  monthly = calendar month, yearly = Indian financial year 1 April to 31 March
+  ("FY 2026-27"). Earnings are grouped (Commission for Agents, Referral rewards
+  for Clients, Special contest prize always shown; cashback only when paid),
+  one row per payout with date, references (Agent statements carry `LD-` and
+  `LN-`/`RE-` references; Client statements never show a lead reference) and
+  gross amount, with subtotals. Deductions are TDS and GST per recorded rate,
+  read from the payout snapshots. Totals: earnings, deductions, net paid and
+  net in words. Misaligned, pre-2000 or future starts are 422.
+- Endpoints (`/api/v1/finance`): `GET /me/statement` and `/me/statement/export`
+  (own; 404 unless an Agent or Client of the department);
+  `GET /statements/people?line=`, `/statements/{user_id}` and
+  `/statements/{user_id}/export` (the department's Account Manager with the
+  view grant or an Admin; an Agent or Client gets 404, other staff 403, a
+  target with no Agent or Client profile in the department 404). Responses
+  are `private, no-store`; CSV cells are formula-neutralised.
+- Web: a `Statement` component (Week/Month/Year, previous/next, department
+  when the person has two, earnings beside deductions stacked on phones,
+  totals and net in words, Print or save PDF through the pay-document print
+  CSS, Download CSV) on the Agent Earnings page, the Client Referrals page
+  and a new "Earnings statements" area in Payments (pick a person); a GST per
+  person section in Payment settings beside the TDS overrides.
+- Verification: see `feature-status.md`.
+- Next: round 4 is complete once slice 10 merges; remaining owed items are
+  the CA sign-off on TDS and GST and the mirror fork sync.
+
+**Shipped for review — Client feedback round 4, slice 9 of 10: payslip layout
+(web)** (2026-12-04; user-approved ten-slice plan; branch `feat/payslip-layout`
+stacked on slice 8 at 6b4cbc1f; web only, consumes the slice 8 `PayDocument`
+fields unchanged; no API, contract, migration or dependency change; print view
+only, no PDF library; recommended `tier-build`, Opus high). Shipped as
+[upstream #438](https://github.com/brollysolutions/client1/pull/438) and
+[mirror #139](https://github.com/vamshisaideep9/client1/pull/139), awaiting
+merge.
+
+- Layout (`features/payments/payslip.tsx`): the horizontal brand logo (its
+  wordmark is the company name) top left; centred "Dhanadhara Sole
+  Proprietorship, APHB Colony, Vikarabad, 501101"; "Payslip for the month of
+  November 2026". Employee details in two bordered columns: Emp ID, Emp name,
+  Department, Designation, Gender, DOB, Date of joining, Payable days, LOP and
+  No. of working days in the month; Location, Bank name, Bank A/c no (masked
+  by the API), IFSC code, PAN number (`ABCDE****F` from the API), UAN number
+  and PF number. A missing value is an em dash.
+- Earnings beside deductions (stacked below `md`, side by side in print), with
+  the API's keys and labels. Earnings: structure lines (base salary first),
+  a "Special allowance" row group (house rent, mobile, petrol), Allowance,
+  other earnings, Performance Bonus, Contest Prize, Advance. Deductions:
+  Professional Tax, PF, Gratuity, ESI, TDS, GST, Advance Recovery, Income Tax,
+  others. Zero lines are hidden (the base salary always shows). Filler rows
+  line both totals up. `DEDUCTION_ORDER` in `lib/payroll.ts` now follows the
+  client order, so the run review lists deductions the same way.
+- Totals: Total earnings, Total deductions, "Net salary (Gross income −
+  deductions)" as ₹ with Indian grouping, and in words through the existing
+  `amountInWords`, now "Rupees … and … Paise Only" (receipts change too).
+- The base salary label is a link-styled button that opens the slice 8
+  attendance calculation dialog (now a `DialogTrigger`, so focus returns to
+  it); in print it is plain text and the dialog is hidden. My pay drops its
+  separate toolbar trigger.
+- Print: A4 portrait, document only, black on white, table borders; the
+  payslip's own header and footer stay visible despite the global print rule
+  that hides `header`/`footer` (the receipt header had the same defect).
+- Verification: see `feature-status.md`.
+- Next: slice 10 of the approved round 4 plan (in progress above).
+
+**Shipped for review — Client feedback round 4, slice 8 of 10: payroll
+components, salary advances, statutory details and the attendance calculation**
+(2026-12-04; user-approved ten-slice plan; branch `feat/payroll-components`
+stacked on slice 7 at 205b848d; API, additive migration `e5c7a9b1d3f4`,
+generated contracts and minimal web wiring; the full payslip layout is slice
+9; security review triggered by staff PII (PAN, birth date, UAN, PF number),
+salary money flow, RLS and grants; recommended `tier-deep`, Opus extra-high).
+Shipped as [upstream #437](https://github.com/brollysolutions/client1/pull/437)
+and [mirror #138](https://github.com/vamshisaideep9/client1/pull/138), awaiting
+merge. Hosted CI (mirror run 47203737994, 2026-12-04) applied the migration and ran the
+full PostgreSQL suite: 3,268 passed and 3 tests failed. Two were the
+platform-scope policy ledger, which now documents `salary_advances_read`
+(same Admin / payroll-granted Account Manager / self branches as
+`payroll_requests_read`). The third read the oldest payslip because
+`personal_documents` lists newest first; it now selects June's payslip.
+Product code unaffected.
+
+- Earnings: base salary prorated by attendance; special allowances
+  `house_rent_allowance`, `mobile_allowance` and `petrol_allowance`, each a
+  salary-structure component (prorated exactly like the base salary) and/or
+  an Account Manager monthly entry in the run; performance bonus and
+  allowance; the contest prize; the advance in the month it is paid. Petrol
+  allowance is no longer Officer-only (`OFFICER_ONLY_INCENTIVES` removed;
+  existing rows stay valid). Free structure labels that imitate a named field
+  ("House rent allowance", "ESI", "Income tax", "Advance"…) are refused.
+- Deductions: PF, Gratuity, PT (unchanged); ESI as a structure rate or a
+  fixed amount (never both, default 0, no hard-coded legal rate); TDS (rate);
+  GST (rate, default 0); Income Tax (monthly entry, separate from TDS);
+  Advance Recovery (from the schedule, never entered). ESI, TDS and GST rates
+  apply to gross without the advance, rounded half up in integer paise.
+- Advances (`salary_advances`, `salary_advance_recoveries`): amount, paid
+  month, recovery start month and a fixed monthly installment (at most 60
+  months; the last installment is what remains). Candidates derive the
+  month's advance and `min(installment, outstanding)` recovery; approval
+  re-validates them against the saved snapshot and `salary_advances.
+  settle_item` marks the advance paid and records each recovery under the
+  advance row lock, so a regenerated or re-saved draft never double counts and
+  `(advance, month)` is recovered once. Supplemental runs carry neither.
+  Cancel only before payment (not while the paid month's run is submitted).
+- Statutory details (`staff_statutory_profiles`): PAN AES-256-GCM encrypted
+  with the payment-destination key and associated data bound to the staff
+  profile and a fresh version, write-only, returned and printed only as
+  `ABCDE****F`; UAN and PF number in full; birth date and work location;
+  gender reuses `auth_users.gender` (staff cannot edit their own profile, so
+  the payroll editor sets it). Audit records field names only.
+- Attendance calculation: `GET /finance/attendance-breakdown` returns per-day
+  codes and loss of pay, working, payable, loss-of-pay and paid days, and the
+  monthly and paid amount per structure component, using the payroll
+  candidate's own loaders; own month, or the department's Account Manager or
+  platform Admin; anyone else gets 404.
+- RLS and grants: `salary_advances` SELECT for `api_user` (Admin, the
+  department's payroll Account Manager, the person); the other two tables
+  deny-all with no `api_user` grant. All writes go through the owner-session
+  finance service behind `finance_access`.
+- Web: structure allowances, ESI rate or amount and GST rate in Payment
+  settings; allowance entries, income tax and ESI/TDS/GST rates in the run
+  review with Advance and Advance Recovery lines; Salary advances and
+  Statutory details panels; a reusable "View attendance calculation" dialog
+  on the base salary line and on the staff payslip view.
+- Verification: see `feature-status.md`.
+- Next: slice 9 of the approved round 4 plan (payslip layout, in progress above).
+
+**Shipped for review — Client feedback round 4, slice 7 of 10: attendance codes,
+filters, clickable days, comp-off and LOP forms (web)** (2026-12-04;
+user-approved ten-slice plan; branch `feat/attendance-codes-web` stacked on
+slice 6 at 325ff88d; web only, consumes the slice 6 API and contracts
+unchanged; no migration, no new dependency; recommended `tier-build`, Opus
+high). Client requests: "CO → Comp-off", "EE → Early Exit", "Make sure
+colors are unique", "Filters based on codes in Attendance", "When clicked on
+a day or date they can submit regularization", "only if work on holiday is
+approved can comp-off be submitted", "Request leave: leave type → Paid
+leaves and LOP", "Automatic logout → absent → unique symbol", "Attendance
+login laptop and phone should be in sync". Shipped as
+[upstream #436](https://github.com/brollysolutions/client1/pull/436) and
+[mirror #137](https://github.com/vamshisaideep9/client1/pull/137), awaiting
+merge.
+
+- Codes: `features/attendance/attendance-display.ts` shows the API's `codes`
+  (a local port of the server priority remains only for a response without
+  them). Labels follow `services/attendance_codes.py`: CO Comp-off, EE Early
+  exit (SD Short day is gone; stored `short_day` reads "Early exit"), AL Auto
+  logout. Each fixed code is a filled chip in its own hue family (P green, HD
+  orange, LT yellow, EE violet, A red, AL fuchsia, H blue, SUN slate, OD
+  teal, WOH indigo, CO lime); leave badges are outlined chips rotating
+  through hues no fixed code uses (CL sky, SL emerald, LOP rose, others by
+  their letters over amber, purple, cyan, pink, stone). Light and dark text
+  pairs meet WCAG AA; unit tests prove family uniqueness and contrast.
+- Filters: the management roster, grid and CSV export send a repeatable
+  `code` from a multi-select (options from `GET /attendance/codes`, falling
+  back to the local fixed codes), kept in the URL as `?code=AL,EE` with nuqs.
+  The deprecated `status` filter moved under More filters as "Recorded
+  status". The daily roster's Status column now shows the code chips and the
+  legend shows on both views with the API's leave types. My attendance has a
+  client-side code filter over the month.
+- Clickable days: each calendar date is a button (date and codes in its
+  accessible name, `aria-current="date"` for today) opening
+  `AttendanceRequestDialog` for that date with only the requests that fit it
+  (`attendance-requests.ts`): comp-off only for a date in `comp_off_days`
+  with an optional day off within 30 days; work on holiday for past or
+  current holidays and weekly offs; corrections, late waiver and early exit
+  for past or current days (the waivers only where the day is late or left
+  early); leave for current or future working days; on duty for any working
+  day. Focus returns to the date. API 409/422 messages show in the dialog.
+- Leave: types group as "Paid leave" (with the balance) and "LOP (unpaid)"
+  from `/me` `leave_types`, with a note that LOP uses no balance and is
+  deducted from salary.
+- AL: calendar, roster, grid, legend, the staff month summary and a new
+  "Auto logouts (AL)" column in the monthly close totals.
+- Sync: `use-attendance-state.ts` is the one hook behind the Home today card
+  and the Attendance page. It re-reads `/me` on focus, on becoming visible
+  and every 30 s while visible (`attendance-sync.ts` over the existing
+  `startQueueRefresh`, with a monotonic clock); a failed background read
+  keeps what is shown.
+- Verification: see `feature-status.md`.
+- Next: slice 8 (in progress above).
+
+**Shipped for review — Client feedback round 4, slice 6 of 10: attendance
+codes, comp-off and loss-of-pay API** (2026-12-04; user-approved ten-slice
+plan; branch `feat/attendance-codes-api` stacked on slice 5 at 7ed5b6b7; API
+and generated contracts, no migration; the web screens are slice 7, this
+slice only keeps the web compiling and hides the new unpaid balance row;
+security review triggered by attendance authorization, approval paths and
+loss of pay feeding payroll; recommended `tier-deep`, Opus extra-high).
+Shipped as [upstream #435](https://github.com/brollysolutions/client1/pull/435)
+and [mirror #136](https://github.com/vamshisaideep9/client1/pull/136),
+awaiting merge.
+
+- Codes: `services/attendance_codes.py` is the single source. Every day the
+  API returns (`/me`, check-in/out, roster, grid, CSV export) carries `code`
+  (one fixed `AttendanceCode`, else its first leave badge, else `null` for an
+  open login) and `codes` (the fixed code plus every leave badge). Priority:
+  CO, WOH, OD, open login, SUN, H, AL, A, EE, LT, HD, P. Leave badges never
+  borrow a fixed code or `LOP` (annual leave is now `ANN`, a configured
+  `loss_of_pay` type `LOS`); `CL`/`SL` are unchanged.
+- AL: a working day whose login the system closed at midnight
+  (`system_check_out` set, no `check_out`, status absent or a half-day
+  `on_leave`). It stays an absence with a full day's loss of pay everywhere;
+  month totals and the month CSV add `auto_logouts` beside `absences`.
+- Filters: roster and export take repeatable `code` (case-insensitive, at
+  most 50, fixed codes and known leave badges, 422 otherwise); `status` still
+  works and is marked deprecated in OpenAPI. Matching uses the same day reads
+  that are displayed, only over members the caller's RLS roster already
+  reaches. `GET /attendance/codes` (reviewers) lists the legend and every
+  known leave type with its badge and `paid` flag.
+- Comp-off: needs an approved work-on-holiday (WOH) for that day by the same
+  person and a full shift there (kept: a comp-off pays a whole working day).
+  The staff member may choose `end_day` (after the day worked, within 30
+  days, a scheduled working day with no work, leave or exception), default the
+  next scheduled working day. Approval keeps the WOH and adds `comp_off` on
+  the worked day (code CO) and creates the paid day off (`on_leave`, 2 leave
+  units, no loss of pay). Undoing the comp-off restores the WOH; the WOH
+  cannot be undone while its comp-off stands. Comp-offs approved before this
+  slice (which replaced the WOH) still undo as before. `MyAttendanceRead.
+  comp_off_days` lists the days that can take a comp-off now (a personal
+  list rather than a roster flag, so reviewer rows never carry a misleading
+  false).
+- Loss of pay: the reserved `lop` leave type (session clock only) is never
+  quota- or balance-checked and every half-day of it adds two unpaid
+  quarter-days to `lop_units` (derived in `recalculate_late_penalties` from
+  the owning leave request, so no schema change); payroll already deducts
+  `lop_units`. Approving or undoing session-clock leave, and the rollover
+  closing a leave day, now recompute the month. `lop` is rejected as a quota
+  or monthly-rule key; balances end with an always-available `lop` row
+  (`paid: false`), and `/me` lists `leave_types` (paid types, then `lop`).
+- Regularizations from a day: leave is current or future; corrections are
+  past or current; regularizations are past or current (on duty may be
+  future); a comp-off's worked day is past or current and its day off may be
+  past or future within the window; closed months are refused as before.
+- Verification: see `feature-status.md`.
+- Next: slice 7 (attendance web: codes, legend, filters, comp-off and LOP
+  forms).
+
+**Shipped for review — Client feedback round 4, slice 5 of 10: loan, deal and
+enquiry references** (2026-12-03; user-approved ten-slice plan; branch
+`feat/record-references` stacked on slice 4 at 5a6a7e5a; migration, API,
+contract and web; security review triggered by the migration and the new
+client-visible field; recommended `tier-build`, Opus high). Client request:
+"Loan-id ... any loan or any property or any insurance or credit card ...
+should reflect wherever it's possible." Mirrors the lead reference
+(`LD-00000123`). Shipped as
+[upstream #434](https://github.com/brollysolutions/client1/pull/434) and
+[mirror #135](https://github.com/vamshisaideep9/client1/pull/135), awaiting
+merge. Hosted CI
+(mirror run 47176953892, 2026-12-04) applied the migration and ran the
+full PostgreSQL suite: 3,195 passed and 1 new test failed because it called
+the Admin enquiry list at the wrong path (the route is
+`/api/v1/admin/operations/financial-service-enquiries`); the follow-up
+commit corrects the test. Product code unaffected.
+
+- Migration `d9f1b3c5e7a2` (down `b3d5f7a9c1e4`, additive):
+  `loan_applications.application_number` (`LN-`),
+  `property_deals.deal_number` (`RE-`) and
+  `financial_service_enquiries.enquiry_number` (`CC-` credit card, `IN-`
+  insurance). Each is `BIGINT NOT NULL UNIQUE` with its own sequence as the
+  column default (so every insert path is numbered by the database),
+  `api_user` has USAGE only on the sequence (PUBLIC revoked), existing rows
+  are numbered in creation order (`opened_at`/`submitted_at`, then id), and
+  a `BEFORE UPDATE` trigger rejects a changed number for every role. Card and
+  insurance enquiries share one sequence; the prefix comes from
+  `product_category`, which the same trigger freezes, so a reference never
+  changes and a number is unique across both prefixes (a column default
+  cannot depend on another column; per-category numbering would need an
+  insert trigger). No table grant, RLS policy or audit change. The confined
+  `agent_lead_history`, `agent_commission_ledger` and
+  `agent_transaction_detail` functions are patched in place to also return
+  the numbers for rows they already return.
+- API: `app/core/record_reference.py` formats and parses every reference
+  (8-digit minimum width, tolerant `ln-123` / `LN 123` / bare number input,
+  `LD-` rejected). `application_ref`, `deal_ref` and `enquiry_ref` are added
+  to the client, Admin and Telecaller reads of those records, the Agent
+  lead history, and `record_ref` / `record_refs` / `application_ref` to
+  commissions, eligible deals, covered payout items, Agent earnings and
+  transactions, payouts and fee cashbacks. Exact-reference search
+  (`application_ref`, `deal_ref`, `enquiry_ref` query parameters, 422 on
+  anything else) narrows the client's own lists and the Admin loan, deal and
+  enquiry lists; it never widens a caller's scope.
+- Web: `RecordRefText`, `RecordRefList` and `RecordRefBadge`
+  (`features/dashboard/record-ref.tsx`), with `LeadRefText` and
+  `LeadRefBadge` now thin wrappers keeping their API; `lib/record-ref.ts`
+  matches a prefixed reference exactly and a bare number by digits. References
+  show on Admin loans and deals (list, search, copy badge in the dialog),
+  the client's loans list, loan page and enquiry confirmation, Telecaller
+  requests, Agent lead history, earnings and transactions, commissions,
+  payout groups, payouts (replacing the deal UUID where a reference exists)
+  and fee cashbacks, and the Admin operational enquiry records.
+- Not covered: employee tasks (no loan or deal link), the Sub-admin scoped
+  finance overview (its commission rows carry no deal fields; the truncated
+  id there is a payout id), loan transaction history and loan documents.
+- Verification: see `feature-status.md`.
+- Next: slice 6 (in progress above).
+
+**Shipped for review — Client feedback round 4, slice 4 of 10: notification
+deep links** (2026-12-03; user-approved ten-slice plan; branch
+`feat/notification-deep-links` stacked on slice 3 at 93236ccb; API and web,
+no migration and no contract change; recommended `tier-build`, Opus high).
+Client request: "when I click on that notification it should redirect to the
+lead detail page" — every notification opens the record it is about wherever
+a detail view exists. Shipped as
+[upstream #433](https://github.com/brollysolutions/client1/pull/433) and
+[mirror #134](https://github.com/vamshisaideep9/client1/pull/134), awaiting
+merge.
+
+- API: `services/notification_links.py` builds every record link in one
+  place: `lead_href(audience, lead_id, team_id=None)` (Telecaller and Agent
+  `/dashboard/leads/<id>`; Admin `/dashboard/admin-leads?lead=<id>`; Team
+  Manager `/dashboard/team?team=<team>&section=work&lead=<id>`),
+  `task_href` (`/dashboard/tasks/<id>`), `team_task_href`,
+  `loan_application_href`, `support_ticket_href`
+  (`/dashboard/support?ticket=<id>`) and `CLIENT_PROPERTY_DEAL_PAGE`. Ids
+  are re-parsed as UUIDs; every result passes `notification_path_or_none`
+  and is at most 300 characters, else the list link is used.
+  `notify_admins` now applies the same href check as `emit_notification`.
+- Call sites: automatic, sticky and capture assignment, Admin manual assign
+  and release-and-reassign (new holder), Team Manager move, status change and
+  lead note, and the Agent expiry and reminder jobs open the lead; Officer
+  automatic assignment, Team Manager task move, due date, cancellation and
+  task note, and task-document review open the task; loan status opens the
+  application; support ticket received and resolved open the ticket. A
+  recipient who has lost the record (the previous holder of a moved lead or
+  task, the Telecaller of an expired Agent lead) keeps the list link. The
+  client property-deal link pointed at `/dashboard/property-deals/<id>`,
+  which never existed (the list is Admin-only); it now opens the client's
+  Site Visits page because clients have no property-deal page. Vehicle
+  pickups, site visits, payouts, referrals, attendance, loan documents,
+  campaigns, commission rates and account changes have no record view and
+  keep their list links; contests already deep-linked.
+- Web: `useLinkedRecord` (`features/dashboard/linked-record.ts`) reads
+  `?lead=`, `?task=` or `?ticket=` (canonical UUID only, history replace,
+  other parameters untouched). Admin Lead assignments opens
+  `LeadDetailsDialog` for it (Admin details endpoint, so a lead outside the
+  loaded page still opens); My team switches to Work and opens the team
+  lead/task details dialog through the team endpoints, closing with a "not
+  available" toast on 403/404; Support opens the ticket from the person's
+  own list or shows a toast. Closing removes only the linked parameter.
+  `NotificationLink` and `notificationHref` are shared by the bell, the
+  Notifications page and the new `NotificationPreviewList`, which makes the
+  Telecaller and Officer home previews clickable; `sw.js` already follows
+  the same stored href.
+- Existing notifications keep their stored list links; no data migration.
+- Verification: see `feature-status.md`.
+- Next: slice 5.
+
+**Shipped for review — Client feedback round 4, slice 3 of 10: lead list
+filters** (2026-12-03; user-approved ten-slice plan; branch
+`feat/lead-list-filters` stacked on slice 2 at f91524db; migration, API,
+contract and web; security-sensitive; recommended `tier-deep`, Opus
+extra-high). Client requests: Resubmission, Expiry and Reassign lead
+filters, filters that survive opening a lead and going back, a multi-select
+financial product filter, and a filter by Officer / assigned leads. Shipped
+as [upstream #432](https://github.com/brollysolutions/client1/pull/432) and
+[mirror #133](https://github.com/vamshisaideep9/client1/pull/133), awaiting
+merge. Hosted CI (mirror run 47157395669) ran the full PostgreSQL suite:
+3,120 passed and 2 new tests failed because they passed a random
+`actor_uuid` (audit_log references auth_users); follow-up commit 20869c80
+seeds a real Admin actor. The product code was unaffected.
+
+- Definitions: Expired = `agent_expired_at` set; Reassigned =
+  `reassign_count > 0`; Resubmitted = `resubmit_count > 0`.
+- Migration `b3d5f7a9c1e4` (down `f218c8e2a6b3`, additive): `leads` gains
+  `reassign_count` (not null, default 0, non-negative check) and
+  `last_reassigned_at`, backfilled from the `lead_manual_reassignment`,
+  `lead_sticky_resubmit` and team-manager move audit rows. The three move
+  paths count once each: Admin release-and-reassign (a plain release does
+  not), the sticky resubmit back to the last Telecaller (round-robin does
+  not), and `team_manager_reassign_lead` (recreated with the increment). A
+  new confined `lead_list_officers(uuid[])` (SECURITY DEFINER, fixed
+  `search_path`, EXECUTE to `api_user` only, at most 1000 ids) returns each
+  lead's Officer (latest non-cancelled task on the lead's line whose assignee
+  is an active Employee) only for leads the caller already reaches: platform
+  admin, the lead's assigned Telecaller on the request's line, or its Team
+  Manager (`team_manager_reaches`). No table grant, RLS policy or audit
+  change.
+- API: `TelecallerLeadRead`, `AdminLeadRead`, `AdminAssignedLeadRead` and
+  `TeamLeadRow` carry `agent_expired_at`, `resubmit_count`,
+  `reassign_count`, `last_reassigned_at` and `officer` (name + staff code);
+  Admin rows add `product_id` / `product_label`; `AgentLeadRead` adds the
+  reassignment fields. The Admin unassigned and assigned lists (paged on the
+  server) accept `resubmitted`, `expired`, `reassigned`, repeatable
+  `product_id`, `telecaller_code` and `officer_code` (at most 50 each,
+  staff codes validated, 422 otherwise) and stay platform-admin only.
+- Web: a shared `useUrlFilters` hook (nuqs, history replace, only
+  non-default values, validated parse with fallback to the default) keeps
+  every lead list's filters, sort, tab and page in the URL: Telecaller
+  leads, Agent leads, Admin lead assignments, Officer tasks, My team (team,
+  section and the work filters) and a team member's page. Detail pages read
+  a `back` parameter that `safeBackHref` accepts only as a same-origin path
+  equal to the list's own path (no scheme, `//`, backslash, control
+  characters or other paths), else the plain list. New filters:
+  Resubmission, Expiry and Reassignment; a multi-select Product filter
+  (the specialist "My product" default is a URL default, `product=all`
+  clears it); Telecaller and Officer multi-selects (Admin, Team, Agent;
+  Officer on Telecaller); several team members at once.
+  `ResubmissionBadge`, "Agent window ended", "Reassigned …" and the Officer
+  appear on Admin and Team rows.
+- Verification: see `feature-status.md`. PostgreSQL-backed pytest cases
+  (`test_lead_list_filters.py`) need Docker, which was unresponsive on the
+  Windows host; they run in the mirror PR's hosted CI.
+- Next: slice 4 (notification deep links, `feat/notification-deep-links`).
+
+**Shipped for review — Client feedback round 4, slice 2 of 10: multi-select
+analytics filters** (2026-12-03; user-approved ten-slice plan; branch
+`feat/analytics-multi-filters` stacked on slice 1 at 9bb5ba78; API, contract
+and web; recommended `tier-build`, Opus high). Client request: "Multiple
+filters select option everywhere, e.g. personal loan, Disbursed". Shipped as
+[upstream #431](https://github.com/brollysolutions/client1/pull/431) and
+[mirror #132](https://github.com/vamshisaideep9/client1/pull/132), awaiting
+merge.
+
+- API: every categorical analytics filter is a repeatable query parameter
+  (`?loan_status=sanctioned&loan_status=disbursed`) with the same names, so
+  single-value callers keep working. Values of one filter are alternatives
+  (SQL `IN`, or `OR` for lead source); different filters must all match, and
+  loan/deal filters still have to match one application or deal. Each value
+  is validated as before (enum or UUID) and at most 50 are accepted per
+  filter (`MAX_FILTER_VALUES`, 422 beyond). Covered: Admin reports, their CSV
+  and Excel exports (`reporting.py`, `ReportFilters` tuples), My analytics
+  (`staff_analytics.py`: call status, interest, loan status, lead source,
+  lead status, task type, product, bank, deal status, property category and
+  type, commission status) and Team analytics (`manager.py`
+  `_analytics_query`, `TeamAnalyticsQuery`). Department, property city,
+  amounts and the Sub Admin content filters stay single values. The product
+  dashboard has no categorical filters (period only), so it is unchanged.
+  Auth dependencies, line scoping and per-role filter rules are unchanged.
+  No migration.
+- Contract: OpenAPI and `schema.d.ts` regenerated; the changed parameters
+  are now arrays.
+- Web: `components/ui/multi-select.tsx` (Popover, optional search, labelled
+  checkbox list, clear action, "n selected" trigger) replaces the Agents
+  picker and every categorical filter in Admin Analytics, My analytics and
+  team analytics. Report URL state stores lists comma-separated
+  (`loans.loan=sanctioned,disbursed`), validates each value and still reads
+  old single-value links. Chips read "Product: Personal loan +1" and clear
+  the whole field.
+- Verification: see `feature-status.md`. PostgreSQL-backed pytest cases
+  need Docker, which was unresponsive on the Windows host.
+
+**Shipped for review — Client feedback round 4, slice 1 of 10: analytics tabs
+and departments** (2026-12-03; branch `fix/analytics-tabs-departments` from
+`main` 166b3e90; web only, no API or contract change). Shipped as
+[upstream #430](https://github.com/brollysolutions/client1/pull/430) and
+[mirror #131](https://github.com/vamshisaideep9/client1/pull/131), awaiting
+merge.
+
+- Department filter: the shared filter bar's default list drops the
+  redundant "Both departments" option (its select already offers "All"),
+  which Admin Analytics and the Activity log sent as `business_line=both`
+  and the API rejected with a 422 for every report, chart, option list and
+  export. `lib/business-line-filter.ts` maps anything but `loans` or
+  `real_estate` to no filter in the report, telecaller and audit-log request
+  builders. Sub Admin banners, offers, referral rules and the approval dialog
+  keep "Both departments" (`SHARED_LINE_OPTIONS`) because those records can
+  target both departments and are filtered in the browser.
+- Analytics tabs: the active tab (`tab`), each report tab's filters, sort
+  and page (`leads.*`, `loans.*`, `deals.*`, `agents.*`) and the
+  attendance month (`attendance.month`) live in the URL through nuqs, written
+  only when they differ from the defaults and with `history: "replace"`.
+  Malformed or stale URL values fall back to defaults. A page-scoped cache
+  (`report-cache.tsx`) reuses report, chart and filter-option reads, so a
+  tab switch neither refetches within 60 seconds nor flashes skeletons.
+- Copy: the Deals tab and its Admin Analytics labels read "Real Estate"
+  (chart "Real estate deals per week", filter "Real estate status"); the API
+  report kind stays `deals` and other "Property deals" screens are unchanged.
+- Verification: web lint, typecheck, Vitest and the mocked Chromium spec
+  `e2e/admin-analytics-filters.spec.ts`; the production build is not run on
+  the Windows host (standalone symlink EPERM).
+
+**Done — Payroll gap-fill on top of #424 (CS-031)** (2026-12-02; merged as
+#426–#429 into `main` 166b3e90; user-approved plan; four stacked slices, each
+PR against `main` on both repositories; recommended `tier-deep`, Opus
+extra-high, for money flow, RLS and migrations). Order: `feat/payroll-rules` → `feat/payroll-autodraft` →
+`feat/team-payroll-requests` → `feat/agent-client-tds`.
+
+Slice 1 — payroll rules (branch `feat/payroll-rules`, from `main` a2d8f268):
+
+- Sub Admins enrolled in attendance join the department payroll roster with
+  Officers and Telecallers; they can save a payment destination for that
+  department. Admins stay off payroll and #424 self-protection is unchanged.
+- `payroll_calculation.calculate_month` divides by working days (calendar
+  days minus Sundays). Unpaid quarter-days and working days outside the
+  employment window reduce pay; a full month without loss of pay equals the
+  structure exactly.
+- Named incentives `performance_bonus`, `allowance` and `petrol_allowance`
+  (Officers only); free labels stay for one-off items but may not imitate a
+  named field. Standing PF, Gratuity, PT (paise) and TDS (basis points) are
+  stored on the salary structure, pre-filled in each run and editable with a
+  reason. TDS is calculated on Gross Salary; a negative Net Salary blocks
+  save and submit.
+- Payslip print view in the standard Indian layout, with an amount-in-words
+  helper and staff designation (`PUT /finance/employees/{id}/designation`).
+  The IFSC is frozen into the item at approval from the already-decrypted
+  destination; the account number stays masked.
+- Additive migration `f215d9e3a6b1`: four `salary_structures` columns,
+  `staff_profiles.designation`, audit label `staff_designation_updated`. No
+  table, grant or policy change.
+- Rollout: apply the migration before the API. A salary run submitted before
+  the deploy fails its approval check against the new arithmetic; return it to
+  draft and save again.
+- Verification: host Ruff/format and 23 pure calculation tests; web lint,
+  typecheck, unit tests and four mocked Chromium journeys. PostgreSQL tests
+  (`test_payroll_rules.py`, `test_payroll_release.py`,
+  `test_seed_payment_scenarios.py`, `test_rls_coverage.py`) run in the mirror
+  PR's hosted CI because the local Docker engine was unresponsive. Synthetic
+  payroll employment is bounded to its month so the training seed and
+  month-close suites never see it. Hosted CI run 46834919708 (3,079 passed)
+  caught one regression, fixed here: submit and approval recalculated bulk
+  (non-salary) earnings as payroll and refused them; only salary items are
+  re-settled now.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-rules)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-rules).
+- Next: slice 2 (Account Manager attendance close and automatic drafts).
+
+Slice 2 — automatic payroll drafts (branch `feat/payroll-autodraft`, stacked
+on slice 1; security-sensitive):
+
+- The attendance month close is month-wide (one revision per month, no
+  department column), so an Account Manager may read, close or reopen it only
+  when their live payroll grant covers every department with employment or
+  attendance in that month. Their month view shows only their departments'
+  totals. An Account Manager's reopen is refused once a regular salary run for
+  the month is submitted or approved; the Admin path is unchanged because
+  corrections after release use supplemental payroll.
+- `services/payroll_drafts.py` creates each department's regular draft for a
+  closed month under the claim lock (`finance:{line}:salary:{month}`),
+  pre-filled with every payslip that has no issue, a non-negative net and a
+  verified destination. It is idempotent with `uq_regular_payroll`. The draft
+  is unowned until the first claim; the claimant's own item is removed because
+  a preparer's pay needs another preparer. History records "Generated" by
+  System.
+- Triggers: closing attendance (after the close commits, as a background
+  task), and the `payroll_autodraft` cron at 06:00 IST on the 1st for the
+  previous month, which also reminds Account Managers and Admins while
+  attendance is open. Notifications use the new `payroll_updated` type.
+- Web: an attendance month panel and "Claim draft" in Payments → Prepare salaries.
+- Additive migration `f216a4c8e2d7`: `payment_runs.owner_id` nullable with
+  `ck_payment_runs_owned_unless_draft`, notification type `payroll_updated`.
+  Tables stay deny-all for `api_user`. Rollback refuses while an unowned
+  draft exists.
+- Verification: host Ruff/format, scheduler unit test, web lint, typecheck
+  and five mocked Chromium journeys (including the existing Admin month
+  close). PostgreSQL tests in `test_payroll_autodraft.py` run in hosted CI;
+  run 46836659538 (3,081 passed) exposed two test-setup defects, fixed here:
+  the second department's draft expectation and attendance months, which
+  start in 2000.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayroll-autodraft).
+- Next: slice 3 (Team Manager payroll status and amount requests).
+
+Slice 3 — team payroll requests (branch `feat/team-payroll-requests`,
+stacked on slice 2; security-sensitive):
+
+- `GET /manager/payroll?month=` gives a Team Manager the read-only payroll
+  status of their live team members (run state, inclusion, Gross and Net
+  Salary, transfer state, requests). `POST /manager/payroll/requests` and
+  `/requests/{id}/cancel` create or withdraw a performance bonus, allowance or
+  Officer-only petrol allowance request for last month's or this month's
+  payroll; one open request per member, department, month and kind. Requests
+  need the Team Manager edit grant; reads need view.
+- Account Managers with the payroll grant list requests
+  (`GET /finance/requests`) and accept (optionally changing the amount with
+  a note) or reject with a note (`POST /finance/requests/{id}/decision`).
+  The requester or the member cannot decide; nothing changes once that
+  month's regular payroll is submitted or approved. Every change is audited
+  and notifies the other side.
+- Accepted amounts pre-fill the named incentives in that month's regular
+  payroll (no extra reason needed). A submit is refused when accepted
+  requests changed after the draft was saved; the review merges the new
+  amounts into saved rows while keeping manual changes. Payroll review gains
+  a team filter.
+- Additive migration `f217b6d0c4e9`: `payroll_requests` (RLS enabled; SELECT
+  only for `api_user`: platform Admin, Account Managers with an active
+  payroll grant for the row's department, or the Team Manager reaching the
+  member via `team_manager_reaches`; no write grants), two audit labels.
+  The strict grant predicate replaces `sub_admin_has_line`, whose legacy
+  fallback admits Sub Admins without an access row.
+- Verification: host Ruff/format, route authorization, operational coverage
+  and line classification contracts; web lint, typecheck, unit tests and
+  mocked Chromium journeys for the Team Manager and Account Manager flows.
+  PostgreSQL tests in `test_team_payroll_requests.py` (RBAC, RLS, prefill,
+  stale-submit guard) run in hosted CI.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fteam-payroll-requests).
+- Next: slice 4 (Agent and Client TDS).
+
+Slice 4 — Agent and Client TDS (branch `feat/agent-client-tds`, stacked on
+slice 3; security-sensitive):
+
+- `services/tds.py` is the one rule: for commission, cashback, referral bonus
+  and Agent contest prize payouts the net is gross − round-half-up(gross ×
+  rate); the rate is the recipient's department override, else the
+  department default for the category, else zero. It runs in payment-run
+  candidates (the review and run totals show Net Income), at run
+  authorization (the reviewed split is recorded), in the generic
+  `payments.create_payout` used by the cashback, referral, contest-prize and
+  Admin payout routes, and in grouped commission payouts. Salary is never
+  withheld here (payroll TDS is CS-031).
+- Payouts and their ledger transactions record `gross_amount_paise`,
+  `tds_bps` and `tds_paise` (`gross = amount + tds`); clawbacks mirror them
+  negatively; legacy rows stay NULL and read as gross = amount, no TDS.
+  Commission payout items keep the full commission amount.
+- `GET /finance/tds`, `PUT /finance/tds/rates/{category}` and
+  `PUT /finance/tds/overrides/{user_id}` (Account Manager with the
+  department's prepare grant, or Admin; overrides need a reason, cannot target
+  the editor and only an Agent or Client of the department), audited as
+  `tds_rate_updated`. A run item with nothing payable after TDS is blocked.
+- Web: TDS panel in Payment settings; Net Income with the split in bulk run
+  review; Gross Income / TDS / Net Income on Agent commission and
+  transaction details, Client transaction details and Agent/Client receipts
+  (receipt layout with Indian-numbered words).
+- Additive migration `f218c8e2a6b3`: `tds_rates`, `tds_overrides` (RLS
+  enabled, deny-all for `api_user`), split columns with CHECKs on `payouts`
+  and `transactions`, audit label. Downgrade refuses once any TDS was
+  withheld.
+- Verification: host Ruff/format, pure TDS and legacy-receipt tests, contract
+  inventories; web lint, typecheck, unit tests and mocked Chromium journeys.
+  PostgreSQL `test_agent_client_tds.py` runs in hosted CI; run 46855977803
+  (3,087 passed) found bulk candidates withheld from a zero gross, fixed here
+  by taking the Gross Income from the source amount.
+- Reviews: [upstream](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fagent-client-tds)
+  and [mirror](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fagent-client-tds).
+- Next priority after the stack merges: Finance reconciles a closed shadow
+  month (payroll and TDS) on dev before live release; rates need the
+  business's accountant sign-off.
+
+**Payments workspace.** The department home groups submissions for review and recent payments. Salary and other payment preparation, settings and practice each open separately. Local Chromium verified the independent review and mobile preparation flows. Next step is hosted verification of the two preparation paths and independent release control. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fsimplify-admin-payments).
+
+**Payroll and payment runs.** The payment workspace supports named Account Manager ownership, department and payroll permissions, independent Admin release, individual settlement and confirmed-failure retries. Recipient documents preserve the approved payroll figures and link settled receipts. The next operational step is Finance reconciliation of a closed shadow month before authorizing live release. The access inventories cover five finance tables and the two restrictive salary-read policies. Verification covered 18 focused payroll, payments, seed and PostgreSQL RLS checks, 1,188 web unit tests and desktop and mobile Chromium journeys. [Upstream review](https://github.com/brollysolutions/client1/pull/424) and [mirror review](https://github.com/vamshisaideep9/client1/pull/125).
+
+**Pickup assignment readiness.** Immediate and scheduled assignment share the transport check with Admin status transitions. The scheduler filters incomplete pickups before applying the batch limit. A PostgreSQL test reproduced the old assignment and exercised a one-item batch followed by Admin repair. The vehicle API, RLS, state-machine and employee assignment checks passed. The Admin transport form supports repairing incomplete Arranged and Assigned pickups. A browser regression covers both statuses and verifies that saving repairs only the edited details. The next verification is the hosted web build and API and scheduler health. [Upstream review](https://github.com/brollysolutions/client1/pull/423) and [mirror review](https://github.com/vamshisaideep9/client1/pull/124).
+
+**Vehicle pickup demo data.** Base the synthetic driver details on transport status, including arranged pickups waiting for an Officer. The seed integration test reads an unassigned arranged pickup and checks both driver fields. Hosted dev showed a successful completion after the targeted data repair. The next fresh demo seed uses the same fixture rule. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fvehicle-pickup-demo-details).
+
+**Attendance controls, calendar and review.** Updated staff punch controls, monthly legends and history, management filters and request review stages. The scoped review read uses the same RLS context as the inbox and checks current reviewer eligibility. Generated API and web contracts include the review action and optional note. Next step after review is hosted dev verification with staff, Team Manager and Admin accounts.
+
+Verification covered 20 PostgreSQL-backed attendance tests and six Chromium attendance journeys. The local production build exhausted disk space. The two review branches are tracked in the [upstream pull requests](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls) and [mirror pull requests](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afix%2Fattendance-review-and-punch-controls-mirror).
+
+
+**Implemented, final slice in review — Client feedback round 3: Agent leads, Relationship Managers,
 Department naming, attendance and banner video** (2026-11-26; user-approved
 plan; seven stacked slices, each PR against `main` on both repositories)
 
@@ -123,6 +791,8 @@ slice 3):
 - The "SD" and "WOH" codes are display codes computed by the web (slice 5);
   the API keeps the raw `early_exit` and `holiday_work` fields.
 
+- Recurring holiday verification: the two exact RLS inventories now include the read policy. Both original assertions failed on a freshly migrated PostgreSQL 18 database before the correction. All 11 policy tests passed afterwards, including seven role/scope cases. No grants or migrations changed. Next: verify the correction in both repositories and refresh the Department and banner mirror PRs. [Upstream #420](https://github.com/brollysolutions/client1/pull/420) and [mirror #120](https://github.com/vamshisaideep9/client1/pull/120).
+
 Slice 5 — attendance web (branch `feat/round3-5-attendance-web`, stacked on
 slice 4):
 
@@ -143,6 +813,35 @@ slice 4):
 - Policy: shift, half-day and full-day thresholds are hours and minutes with
   a "9h 0m" readout; grace stays in minutes. Holidays have a Month/Year view,
   a "Repeat every year" option, "Yearly" markers and "Stop repeating".
+- PRs: slice 3 [upstream #415](https://github.com/brollysolutions/client1/pull/415)
+  · [mirror #115](https://github.com/vamshisaideep9/client1/pull/115); slice 4
+  [upstream #416](https://github.com/brollysolutions/client1/pull/416) ·
+  [mirror #116](https://github.com/vamshisaideep9/client1/pull/116); slice 5
+  [upstream #417](https://github.com/brollysolutions/client1/pull/417) ·
+  [mirror #117](https://github.com/vamshisaideep9/client1/pull/117).
+
+Slice 6 — "Department" labels (branch `feat/round3-6-department-labels`,
+stacked on slice 5; web copy only):
+
+- Every dashboard label, column, filter, placeholder, validation message
+  and description that said "Business line", "Line", "Line scope",
+  "Line-scoped roles", "Both lines" or "business line(s)" now says
+  "Department" (for example "Leads by department", "Both departments",
+  "Department-scoped roles"); the filter bar's default label is
+  "Department". "Agent commission rates" is "Agent Commission" (navigation
+  and page title). Values stay "Loans" and "Real Estate" (attendance and
+  analytics now spell "Real Estate" the same way). The API enum
+  `business_line`, code identifiers and comments are unchanged; the public
+  site, cookie notice and agent application are out of scope.
+- Verification: web lint and typecheck passed. One full Vitest run passed all 1,187 tests; subsequent runs hit five-second timeouts in the source scan and workbook export. Chromium passed the analytics and attendance month-close journeys. The Windows build generated 124 pages before standalone symlink creation failed with EPERM.
+- All changed browser assertions passed. The broader mobile run stopped at the missing Relationship Manager fixture after 76 passes. The full browser run stopped at a navigation timeout on the loan configuration page after four passes (557 unrun).
+- [Upstream #418](https://github.com/brollysolutions/client1/pull/418) and [mirror #118](https://github.com/vamshisaideep9/client1/pull/118). Next: review the final banner video slice.
+
+Slice 7 — public banner video (branch `feat/round3-7-banner-video`, from upstream Department merge `026cde74`):
+
+- Public carousel videos fill the slide; sponsored videos fill their card. Campaign copy and badges are hidden for video. An icon retains the accessible campaign destination. Uploaded videos advance on natural completion. A clicked YouTube player can advance only its own selected slide.
+- The image timer, manual navigation, reduced-motion and Save-Data behavior are retained. The single sponsor card has no next slide. No CSP, upload limit, dashboard placement or API changes.
+- Web lint and typecheck passed; 1,188 unit tests and all four opt-in Chromium journeys passed, including a seven-second MP4 at 390 and 1,440 px. The YouTube embed was simulated. The Windows production build exhausted local disk space; review the Linux CI result before merging. [Upstream #419](https://github.com/brollysolutions/client1/pull/419) and [mirror #119](https://github.com/vamshisaideep9/client1/pull/119).
 
 **Merged upstream 2026-11-26 — Product specialists for Telecallers and
 Officers, with dashboards** (#409–#412, mirror #109–#112; `main` a3e09ce1)

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { PhoneCall, SearchX } from "lucide-react";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
@@ -21,20 +21,27 @@ import {
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
 import { compactChips, optionsFromLabels, selectFilterChip } from "@/features/dashboard/filter-options";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ListEmptyState } from "@/features/dashboard/list-states";
 import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { sortLeadsByDefaultOrder } from "@/features/dashboard/list-order";
+import { detailHref } from "@/features/dashboard/url-filters";
 import { useEligibility } from "@/features/dashboard/use-eligibility";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
-import { leadSignalFilterGroups } from "@/features/telecaller/lead-signal-filter-fields";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import {
+  LeadHistoryFilterFields,
+  leadPeopleFilterGroup,
+  leadSignalFilterGroups,
+} from "@/features/telecaller/lead-signal-filter-fields";
+import {
+  DEFAULT_LEAD_PEOPLE_FILTERS,
   clearedLeadSignalFilters,
+  leadHistoryFiltersActive,
   leadSignalActiveCount,
   leadSignalChips,
   leadSignalOptions,
-  RESUBMISSION_OPTIONS,
-  type ResubmissionFilter,
 } from "@/features/telecaller/lead-signal-filters";
 import { getAgentLeadEligibility, listAgentLeadAttempts, resubmitAgentLead } from "@/lib/agent-api";
 import { formatMobile } from "@/lib/phone";
@@ -42,10 +49,13 @@ import { cn } from "@/lib/utils";
 
 import {
   AGENT_LEAD_STATUS_LABEL,
+  AGENT_LEAD_URL_SCHEMA,
   DEFAULT_AGENT_LEAD_FILTERS,
+  DEFAULT_AGENT_LEAD_URL_STATE,
   agentLeadScope,
   filterAgentLeads,
   type AgentLeadFilters,
+  type AgentLeadUrlState,
 } from "./agent-lead-filters";
 import { AssignedStaff, assignedStaffText } from "./assigned-staff";
 import { useAgentLeads } from "./use-agent-leads";
@@ -71,11 +81,14 @@ const NOUN = { one: "lead", many: "leads" };
 // and a "Not accepted" tab of introductions the platform turned away.
 export function AgentLeadsView() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { items: loaded, loading, error, reload } = useAgentLeads();
   const eligibility = useEligibility(getAgentLeadEligibility, listAgentLeadAttempts);
-  const [tab, setTab] = React.useState("leads");
-  const [filters, setFilters] = React.useState<AgentLeadFilters>(DEFAULT_AGENT_LEAD_FILTERS);
+  // Tab, filters and page live in the URL (round 4): opening a lead and
+  // coming Back restores this exact view.
+  const [view, updateView, listSearch] = useUrlFilters(AGENT_LEAD_URL_SCHEMA, DEFAULT_AGENT_LEAD_URL_STATE, "page");
+  const filters: AgentLeadFilters = view;
+  const tab = view.tab;
+  const setTab = (next: string) => updateView({ tab: next as AgentLeadUrlState["tab"], page: view.page });
 
   const scope = React.useMemo(() => agentLeadScope(loaded), [loaded]);
   const catalogue = useProductCatalogue(scope.loans);
@@ -83,24 +96,40 @@ export function AgentLeadsView() {
   // Open leads first (New > Assigned > Working > Converted > Closed > Released > Expired).
   const sorted = React.useMemo(() => sortLeadsByDefaultOrder(loaded, (lead) => lead.status), [loaded]);
   const items = React.useMemo(() => filterAgentLeads(sorted, filters, scope), [sorted, filters, scope]);
+  const telecallerOptions = React.useMemo(() => staffOptions(loaded.map((lead) => lead.telecaller)), [loaded]);
+  const officerOptions = React.useMemo(() => staffOptions(loaded.map((lead) => lead.officer)), [loaded]);
 
-  const requestedPage = Number(searchParams.get("page") ?? 1);
-  const page = clampPaginationPage(Number.isSafeInteger(requestedPage) ? requestedPage - 1 : 0, items.length);
+  // Clamped for display only, so a list still loading never rewrites the URL.
+  const page = clampPaginationPage(view.page, items.length);
   const pageItems = paginateItems(items, page);
-  const setPage = (next: number) => router.replace(`/dashboard/leads?page=${next + 1}`, { scroll: false });
+  const setPage = (next: number) => updateView({ page: next });
 
-  const patch = (next: Partial<AgentLeadFilters>) => {
-    setFilters((current) => ({ ...current, ...next }));
-    if (page !== 0) setPage(0);
-  };
-  const moreActive = leadSignalActiveCount(filters, scope);
-  const more = leadSignalFilterGroups({ filters, onChange: patch, scope, options, lead: false });
+  const patch = (next: Partial<AgentLeadFilters>) => updateView(next);
+  const peopleActive = (filters.telecallerCodes.length > 0 ? 1 : 0) + (filters.officerCodes.length > 0 ? 1 : 0);
+  const moreActive = leadSignalActiveCount(filters, scope) + peopleActive;
+  const more = [
+    ...leadSignalFilterGroups({ filters, onChange: patch, scope, options, lead: false }),
+    leadPeopleFilterGroup({
+      filters,
+      onChange: patch,
+      telecallers: telecallerOptions,
+      officers: officerOptions,
+    }),
+  ];
   const chips = compactChips([
     selectFilterChip("eligibility", "Eligibility", filters.eligibility, ROW_ELIGIBILITY_OPTIONS, () =>
       patch({ eligibility: "all" }),
     ),
     ...leadSignalChips(filters, patch, scope, options),
+    selectFilterChip("telecallerCodes", "Telecaller", filters.telecallerCodes, telecallerOptions, () =>
+      patch({ telecallerCodes: [] }),
+    ),
+    selectFilterChip("officerCodes", "Officer", filters.officerCodes, officerOptions, () =>
+      patch({ officerCodes: [] }),
+    ),
   ]);
+  // The detail page's Back link returns to this exact view (validated there).
+  const leadHref = (id: string) => detailHref(`/dashboard/leads/${id}`, "/dashboard/leads", listSearch);
 
   const reloadAll = () => {
     void reload();
@@ -168,19 +197,15 @@ export function AgentLeadsView() {
                     options={ROW_ELIGIBILITY_OPTIONS}
                     onValueChange={(value) => patch({ eligibility: value })}
                   />
-                  <FilterSelect label="Resubmission" value={filters.resubmission} options={RESUBMISSION_OPTIONS}
-                    onValueChange={(value) => patch({ resubmission: value as ResubmissionFilter })} />
+                  <LeadHistoryFilterFields filters={filters} onChange={patch} />
                   </div>
                 }
-                hasExternalFilters={filters.eligibility !== "all" || filters.resubmission !== "all"}
+                hasExternalFilters={filters.eligibility !== "all" || leadHistoryFiltersActive(filters)}
                 more={more}
                 moreActiveCount={moreActive}
-                onClearMore={() => patch(clearedLeadSignalFilters(filters))}
+                onClearMore={() => patch({ ...clearedLeadSignalFilters(filters), ...DEFAULT_LEAD_PEOPLE_FILTERS })}
                 chips={chips}
-                onClear={() => {
-                  setFilters(DEFAULT_AGENT_LEAD_FILTERS);
-                  if (page !== 0) setPage(0);
-                }}
+                onClear={() => patch(DEFAULT_AGENT_LEAD_FILTERS)}
               />
               <DashboardPanel
                 title="Introduced leads"
@@ -212,11 +237,11 @@ export function AgentLeadsView() {
                           {pageItems.map((lead) => (
                             <tr
                               key={lead.id}
-                              onClick={() => router.push(`/dashboard/leads/${lead.id}?page=${page + 1}`)}
+                              onClick={() => router.push(leadHref(lead.id))}
                               className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <td className="px-5 py-4">
-                                <Link href={`/dashboard/leads/${lead.id}?page=${page + 1}`} onClick={(event) => event.stopPropagation()} className="inline-flex min-h-11 items-center rounded font-semibold text-brand-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{lead.name ?? "Unnamed lead"}</Link>
+                                <Link href={leadHref(lead.id)} onClick={(event) => event.stopPropagation()} className="inline-flex min-h-11 items-center rounded font-semibold text-brand-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{lead.name ?? "Unnamed lead"}</Link>
                                 <p className="text-xs text-text-secondary">
                                   {formatMobile(lead.mobile)}
                                   {lead.lead_ref ? " · " : null}

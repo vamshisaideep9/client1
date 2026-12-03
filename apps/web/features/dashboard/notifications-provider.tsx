@@ -187,3 +187,8 @@ export function useNotifications(): NotificationsContextValue {
   if (!value) throw new Error("useNotifications must be used within NotificationsProvider.");
   return value;
 }
+
+/** The provider when one is mounted (the dashboard shell), else null. */
+export function useOptionalNotifications(): NotificationsContextValue | null {
+  return React.useContext(NotificationsContext);
+}

@@ -44,6 +44,11 @@ from app.models.bookmark import Bookmark  # noqa
 from app.models.notification import Notification  # noqa
 from app.models.transaction import Transaction  # noqa
 from app.models.payout import Payout  # noqa
+from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem, SalaryStructure  # noqa
+from app.models.payroll_request import PayrollRequest  # noqa
+from app.models.salary_advance import SalaryAdvance, SalaryAdvanceRecovery  # noqa
+from app.models.statutory_profile import StaffStatutoryProfile  # noqa
+from app.models.tds import PersonGstRate, TdsOverride, TdsRate  # noqa
 from app.models.property import Property, PropertyCatalogType  # noqa
 from app.models.property_submission import PropertySubmission  # noqa
 from app.models.property_media import PropertyMedia, PropertySubmissionMedia  # noqa

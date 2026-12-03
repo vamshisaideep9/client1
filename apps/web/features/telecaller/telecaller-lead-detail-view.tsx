@@ -29,6 +29,7 @@ import {
   DashboardPanel,
 } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import {
   apiIssuesToFieldErrors,
   focusFirstInvalidField,
@@ -124,6 +125,7 @@ function RequestWorkspace({
 }
 
 export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
+  const backHref = useBackHref("/dashboard/leads");
   const {
     lead,
     status,
@@ -259,7 +261,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
 
   return (
     <DashboardPage>
-      <DashboardBackLink href="/dashboard/leads">Back to leads</DashboardBackLink>
+      <DashboardBackLink href={backHref}>Back to leads</DashboardBackLink>
 
       <DashboardHeader
         title={leadName}
