@@ -64,6 +64,8 @@ class NotificationType(enum.StrEnum):
     CONTEST_UPDATED = "contest_updated"
     ATTENDANCE_REQUEST_UPDATED = "attendance_request_updated"
     CONTEST_WON = "contest_won"
+    # CS-032: a generated payroll draft is ready, or attendance must close first.
+    PAYROLL_UPDATED = "payroll_updated"
     # CS-028 commission rates: a Sub Admin's proposal awaits review (platform
     # Admins), or was approved / rejected (the proposing Sub Admin).
     COMMISSION_RATE_SUBMITTED = "commission_rate_submitted"

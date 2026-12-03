@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
@@ -20,6 +21,7 @@ import {
   requestAttendanceLeave, setAttendanceClock, type AttendanceAdjustment, type AttendanceLeave, type AttendanceMine,
 } from "@/lib/attendance-api";
 import { ADJUSTMENT_LABELS, ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceTime, duration, istDay, leaveLabel, monthDays, previousMonth, requestLabel } from "./attendance-display";
+import { AttendanceLegend } from "./attendance-legend";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
 import { prepareAttendanceChime } from "./attendance-chime";
 
@@ -79,7 +81,7 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
     const expired = response.ok && running && response.data.system_check_out && !response.data.check_out;
     chime?.(response.ok && !expired);
     if (response.ok) {
-      setMessage(expired ? "Your previous shift closed at midnight IST without a check-out." : running ? "Checked out." : "Checked in.");
+      setMessage(expired ? "Your previous shift closed at midnight IST without a logout." : running ? "Attendance logout recorded." : "Attendance login recorded.");
       refresh();
     } else {
       setMessage(response.error);
@@ -99,11 +101,11 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
         {row?.late ? <StatusBadge tone="warning">Late</StatusBadge> : null}
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
-        <div><dt className="text-text-secondary">Check-in (IST)</dt><dd>{attendanceTime(row?.check_in ?? null)}</dd></div>
-        <div><dt className="text-text-secondary">{row?.system_check_out && !row.original_check_out && row.system_check_out === row.check_out ? "System logout (IST)" : "Check-out (IST)"}</dt><dd>{attendanceTime(row?.check_out ?? null)}</dd></div>
+        <div><dt className="text-text-secondary">Login (IST)</dt><dd>{attendanceTime(row?.check_in ?? null)}</dd></div>
+        <div><dt className="text-text-secondary">{row?.system_check_out && !row.original_check_out && row.system_check_out === row.check_out ? "System logout (IST)" : "Logout (IST)"}</dt><dd>{attendanceTime(row?.check_out ?? null)}</dd></div>
         <div><dt className="text-text-secondary">{running ? "Elapsed (estimate)" : "Worked"}</dt><dd>{duration(running ? elapsed : row?.worked_minutes ?? 0)}</dd></div>
       </dl>
-      {clockAvailable ? <Button disabled={busy} onClick={() => void punch()}>{running ? "Check out" : "Check in"}</Button> : null}
+      {clockAvailable ? <Button disabled={busy} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
       {outsideEmployment && !running ? <p className="text-sm text-text-secondary">This work date is outside your recorded employment period.</p> : null}
       {message ? <p role="status" className="text-sm text-text-secondary">{message}</p> : null}
     </div>
@@ -161,6 +163,7 @@ export function StaffAttendanceView() {
                   ? ` · ${payload.days.reduce((total, day) => total + (day.lop_units ?? 0), 0) / 4} LOP days`
                   : ""}
               </p>
+              <AttendanceLegend days={payload.days} />
               <div className="grid grid-cols-7 gap-1 text-xs" role="group" aria-label="Attendance calendar">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
                   <span key={day} className="text-center text-text-secondary">{day}</span>
@@ -184,14 +187,20 @@ export function StaffAttendanceView() {
                 })}
               </div>
               {payload.days.length ? (
-                <ul aria-label="Daily attendance history" className="mt-4 divide-y divide-border">
-                  {payload.days.map((day) => (
-                    <li key={day.day} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                      <span>{attendanceDate(day.day)} · {ATTENDANCE_STATUS[day.status]}{day.lop_units ? ` · ${day.lop_units / 4} day LOP` : ""}</span>
-                      <span className="text-text-secondary">{attendanceTime(day.check_in)} – {attendanceTime(day.check_out ?? day.system_check_out ?? null)}{day.system_check_out && !day.check_out ? " (system)" : ""} · {duration(day.worked_minutes)}</span>
-                    </li>
-                  ))}
-                </ul>
+                <details key={month} className="group mt-4 border-t border-border">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                    Daily attendance details
+                    <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+                  </summary>
+                  <ul aria-label="Daily attendance history" className="divide-y divide-border">
+                    {payload.days.map((day) => (
+                      <li key={day.day} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                        <span>{attendanceDate(day.day)} · {ATTENDANCE_STATUS[day.status]}{day.lop_units ? ` · ${day.lop_units / 4} day LOP` : ""}</span>
+                        <span className="text-text-secondary">{attendanceTime(day.check_in)} – {attendanceTime(day.check_out ?? day.system_check_out ?? null)}{day.system_check_out && !day.check_out ? " (system)" : ""} · {duration(day.worked_minutes)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ) : <p className="mt-3 text-sm text-text-secondary">No attendance recorded this month.</p>}
             </DashboardPanel>
             <DashboardPanel title="Leave and corrections">
@@ -202,9 +211,10 @@ export function StaffAttendanceView() {
                   {payload.policy.session_clock ? <Button variant="outline" onClick={() => setRequest("late_waiver")}>Request regularization</Button> : null}
                 </div>
               ) : <p className="text-sm text-text-secondary">Leave and corrections open after Admin setup.</p>}
-              {payload.balances.length ? (
+              {/* Loss-of-pay leave (paid: false) has no balance to show here. */}
+              {payload.balances.some((balance) => balance.paid !== false) ? (
                 <ul className="mt-4 space-y-1 text-sm" aria-label={`Leave balance for ${payload.balance_year}`}>
-                  {payload.balances.map((balance) => <li key={balance.leave_type}>
+                  {payload.balances.filter((balance) => balance.paid !== false).map((balance) => <li key={balance.leave_type}>
                     {leaveLabel(balance.leave_type)} · {Math.max(0, balance.allocated_units - balance.used_units) / 2} days left of {balance.allocated_units / 2} ({balance.month ? new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(balance.month)) : payload.balance_year})
                   </li>)}
                 </ul>
@@ -277,7 +287,7 @@ function AttendanceRequestDialog({ kind, payload, close, saved }: {
     <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
       <DialogContent preventOutsideClose className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>{leave ? "Request leave" : adjustment ? "Request regularization" : "Request an attendance correction"}</DialogTitle>
-          <DialogDescription>{leave ? "Choose the days and leave type to send for review." : adjustment ? "Select the recorded work date and the exception you want reviewed." : "Enter the original work date and the correct times in IST."}</DialogDescription>
+          <DialogDescription>{leave ? "Choose the days and leave type to send for review." : adjustment ? "Select the recorded work date and the exception you want reviewed." : "Enter the correct login and logout times in IST. Approval updates the hours and attendance status for that day. The original punches stay on record."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           {leave ? <>
@@ -306,8 +316,8 @@ function AttendanceRequestDialog({ kind, payload, close, saved }: {
             <div><Label htmlFor="regularization-day">Work date</Label><Input id="regularization-day" name="day" type="date" required max={adjustmentType === "on_duty" ? undefined : today} defaultValue={payload.work_day} /></div>
           </> : <>
             <div><Label htmlFor="correction-day">Work date</Label><Input id="correction-day" name="day" type="date" required max={today} defaultValue={payload.work_day} /></div>
-            <div><Label htmlFor="correction-in">Correct check-in (IST)</Label><Input id="correction-in" name="check_in" type="datetime-local" required /></div>
-            <div><Label htmlFor="correction-out">Correct check-out (IST)</Label><Input id="correction-out" name="check_out" type="datetime-local" required /></div>
+            <div><Label htmlFor="correction-in">Correct login time (IST)</Label><Input id="correction-in" name="check_in" type="datetime-local" required /></div>
+            <div><Label htmlFor="correction-out">Correct logout time (IST)</Label><Input id="correction-out" name="check_out" type="datetime-local" required /></div>
           </>}
           <div><Label htmlFor="attendance-reason">Reason</Label><Textarea id="attendance-reason" name="reason" maxLength={500} required /></div>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}

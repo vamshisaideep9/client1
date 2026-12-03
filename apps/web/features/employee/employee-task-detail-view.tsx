@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LongNoteField } from "@/features/dashboard/long-note-field";
 import { staffNoteLimitError } from "@/features/dashboard/long-note";
 import { DashboardBackLink, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import type { ApiResponse } from "@/lib/api/client";
 import {
@@ -79,6 +80,7 @@ function statusVariant(status: string): "secondary" | "default" | "outline" {
 }
 
 export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
+  const backHref = useBackHref("/dashboard/tasks");
   const { task, status, error, errorStatus, retry, updateTask } = useEmployeeTaskDetail(taskId);
   const [notes, setNotes] = React.useState("");
   const [outcome, setOutcome] = React.useState<string>("");
@@ -198,7 +200,7 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
 
   return (
     <DashboardPage className="max-w-3xl">
-      <DashboardBackLink href="/dashboard/tasks">Back to tasks</DashboardBackLink>
+      <DashboardBackLink href={backHref}>Back to tasks</DashboardBackLink>
 
       {/* DashboardPanel titles below render as <h2> — give the page an <h1>
           so screen-reader heading navigation has a top-level landmark. */}

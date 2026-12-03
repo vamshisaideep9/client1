@@ -147,7 +147,10 @@ for (const line of ["loans", "real_estate"] as const) {
     }));
     await page.route("**/api/v1/agent/leads**", (route) => {
       const id = new URL(route.request().url()).pathname.split("/").pop();
-      return route.fulfill({ json: id === "leads" ? leads : leads.find((lead) => lead.id === id) });
+      if (id === "leads") return route.fulfill({ json: leads });
+      const lead = leads.find((item) => item.id === id);
+      // Sub-resources such as the lead's money history use the contract fixtures.
+      return lead ? route.fulfill({ json: lead }) : route.fallback();
     });
     await page.goto("/dashboard/leads?page=2", { waitUntil: "domcontentloaded" });
     const lead = page.getByRole("link", { name: "Synthetic Lead 26", exact: true });

@@ -5,7 +5,9 @@ import { CheckCircle2, Loader2, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { LeadRefList, LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefList, RecordRefText } from "@/features/dashboard/record-ref";
 import { matchesAnyLeadRef } from "@/lib/lead-ref";
+import { matchesAnyRecordRef } from "@/lib/record-ref";
 import { useAuth } from "@/components/auth/session-provider";
 import { listCoveredCommissions } from "@/lib/admin-commissions-api";
 import { Button } from "@/components/ui/button";
@@ -164,6 +166,7 @@ export function PayoutsView() {
           isInDateRange(payout.created_at, filters.from, filters.to) &&
           (!filters.search ||
             matchesAnyLeadRef(filters.search, payout.lead_refs) ||
+            matchesAnyRecordRef(filters.search, payout.record_refs) ||
             matchesSearch(
               `${payout.recipient_name ?? ""} ${payout.recipient_code ?? ""} ${
                 payout.maker_name ?? ""
@@ -310,6 +313,8 @@ export function PayoutsView() {
             subtitle={
               <>
                 {payout.business_line === "real_estate" ? "Real Estate" : "Loans"}
+                {payout.record_refs?.length ? " · " : ""}
+                <RecordRefList values={payout.record_refs} />
                 {payout.lead_refs?.length ? " · " : ""}
                 <LeadRefList values={payout.lead_refs} />
               </>
@@ -424,7 +429,7 @@ export function PayoutsView() {
         description={
           canReview
             ? "Approve, reject, and settle cashback, referral, and commission disbursements."
-            : scoped ? "Review payouts in your assigned business lines." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
+            : scoped ? "Review payouts in your assigned departments." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
         }
         actions={canPrepare ? <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button> : undefined}
       />
@@ -450,7 +455,7 @@ export function PayoutsView() {
       ) : (
         <DashboardPanel
           title={canReview || scoped ? "Payout ledger" : "My requests"}
-          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned business lines." : "Maker-side status for requests raised by your account."}
+          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned departments." : "Maker-side status for requests raised by your account."}
           bodyClassName="p-0"
         >
           {status === "loading" ? (
@@ -539,10 +544,15 @@ export function PayoutsView() {
                           <li key={item.id} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
                             <span className="min-w-0">
                               {item.deal_type === "loan_application" ? "Loan commission" : "Property commission"}
+                              {item.record_ref ? (
+                                <span className="block"><RecordRefText value={item.record_ref} /></span>
+                              ) : null}
                               {item.lead_ref ? (
                                 <span className="block"><LeadRefText value={item.lead_ref} /></span>
                               ) : null}
-                              <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              {item.record_ref ? null : (
+                                <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              )}
                             </span>
                             <span className="font-semibold tabular-nums">{formatPaise(item.amount_paise)}</span>
                           </li>

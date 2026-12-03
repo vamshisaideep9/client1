@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import type { ApiResponse } from "@/lib/api/client";
@@ -138,6 +139,7 @@ export function TelecallerLoanAppsSection({
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3.5 sm:px-5">
               <div>
                 <h3 className="font-semibold text-text-primary">{application.loan_type_name}</h3>
+                <RecordRefText value={application.application_ref} className="block" />
                 <p className="mt-0.5 text-sm text-text-secondary">
                   {application.bank_name ?? "Bank not assigned"}
                   {application.amount_requested

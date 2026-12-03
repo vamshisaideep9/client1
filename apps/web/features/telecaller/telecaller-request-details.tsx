@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import type {
   TelecallerFinancialEnquiry,
   TelecallerPropertyEnquiry,
@@ -55,6 +56,10 @@ export function TelecallerRequestDetails({ request }: { request: DetailRequest }
       >
         <Fields
           rows={[
+            {
+              label: "Reference",
+              value: item.enquiry_ref ? <RecordRefText value={item.enquiry_ref} className="text-sm" /> : "—",
+            },
             { label: "Product type", value: statusLabel(item.product_category) },
             { label: "Applied", value: formatAppliedAt(item.submitted_at) },
           ]}

@@ -28,6 +28,7 @@ from app.cache.redis_keys import RedisCache
 from app.core.client_ip import get_client_ip
 from app.core.deps import CurrentUser, get_cache, require_platform_admin
 from app.core.lead_reference import lead_number_filter
+from app.core.record_reference import application_number_filter, deal_number_filter
 from app.db.session import get_db
 from app.models.audit_log import AuditAction
 from app.models.profile import AgentApplication, AgentProfile, StaffRole, SubmissionStatus
@@ -177,6 +178,8 @@ from app.services.lead_details import (
 from app.services.lead_details import (
     to_read as to_lead_details_read,
 )
+from app.services.lead_list_filters import STAFF_CODE_PATTERN, LeadListFilters, lead_officers
+from app.services.lead_products import product_labels
 from app.services.leads import list_assigned_leads, list_unassigned_leads
 from app.services.loan_applications import (
     BankNotAvailableForLoanType,
@@ -231,6 +234,7 @@ from app.services.property_deals import (
 from app.services.property_deals import (
     apply_progress_update as apply_deal_progress_update,
 )
+from app.services.staff_analytics import MAX_FILTER_VALUES, filter_values
 from app.services.sub_admin_access import (
     InvalidSubAdminAgents,
     RelationshipAgentInactive,
@@ -278,6 +282,7 @@ async def home(
 def _to_admin_loan_application_read(application) -> AdminLoanApplicationRead:  # noqa: ANN001
     return AdminLoanApplicationRead(
         id=application.id,
+        application_ref=application.application_ref,
         lead_uuid=application.lead_uuid,
         customer_code=application.client_profile.customer_code,
         loan_type_id=application.loan_type_id,
@@ -303,6 +308,7 @@ def _to_admin_loan_application_read(application) -> AdminLoanApplicationRead:  #
 def _to_admin_property_deal_read(deal) -> AdminPropertyDealRead:  # noqa: ANN001
     return AdminPropertyDealRead(
         id=deal.id,
+        deal_ref=deal.deal_ref,
         lead_uuid=deal.lead_uuid,
         customer_code=deal.client_profile.customer_code,
         property_title=deal.property.title,
@@ -1052,16 +1058,73 @@ async def list_employees(
     ]
 
 
+def admin_lead_list_filters(
+    resubmitted: bool | None = Query(
+        default=None, description="Only leads the Agent resubmitted (true) or never did (false)."
+    ),
+    expired: bool | None = Query(
+        default=None, description="Only leads whose Agent window ended (true) or did not (false)."
+    ),
+    reassigned: bool | None = Query(
+        default=None,
+        description="Only leads moved to a Telecaller after a hand-over (true) or never (false).",
+    ),
+    product_id: list[UUID] | None = Query(
+        default=None,
+        max_length=MAX_FILTER_VALUES,
+        description="The lead's product, or a loan application of it; any of these.",
+    ),
+    telecaller_code: list[str] | None = Query(
+        default=None,
+        max_length=MAX_FILTER_VALUES,
+        description="Staff codes of the assigned Telecaller; any of these.",
+    ),
+    officer_code: list[str] | None = Query(
+        default=None,
+        max_length=MAX_FILTER_VALUES,
+        description="Staff codes of the Officer on the latest open task; any of these.",
+    ),
+) -> LeadListFilters:
+    """Round 4 lead list filters for the Admin lead lists (server-side, since
+    those lists are paginated). Values of one filter are alternatives and at
+    most 50 are accepted; a malformed staff code is a 422."""
+    codes = {"telecaller_code": telecaller_code, "officer_code": officer_code}
+    for name, values in codes.items():
+        if any(not STAFF_CODE_PATTERN.fullmatch(value) for value in values or ()):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"{name} must be a staff code."
+            )
+    return LeadListFilters(
+        resubmitted=resubmitted,
+        expired=expired,
+        reassigned=reassigned,
+        product_ids=filter_values(product_id),
+        telecaller_codes=filter_values(telecaller_code),
+        officer_codes=filter_values(officer_code),
+    )
+
+
 @router.get("/leads", response_model=list[AdminLeadRead])
 async def list_leads(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     current_user: CurrentUser = Depends(require_platform_admin),
     lead_number: int | None = Depends(lead_number_filter),
+    filters: LeadListFilters = Depends(admin_lead_list_filters),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdminLeadRead]:
-    leads = await list_unassigned_leads(db, limit, offset, lead_number=lead_number)
-    return [AdminLeadRead.model_validate(lead, from_attributes=True) for lead in leads]
+    leads = await list_unassigned_leads(db, limit, offset, lead_number=lead_number, filters=filters)
+    labels = await product_labels(db, (lead.product_id for lead in leads))
+    officers = await lead_officers(db, (lead.id for lead in leads))
+    return [
+        AdminLeadRead.model_validate(lead, from_attributes=True).model_copy(
+            update={
+                "product_label": labels.get(lead.product_id) if lead.product_id else None,
+                "officer": officers.get(lead.id),
+            }
+        )
+        for lead in leads
+    ]
 
 
 @router.get("/leads/assigned", response_model=list[AdminAssignedLeadRead])
@@ -1070,9 +1133,12 @@ async def list_assigned(
     offset: int = Query(default=0, ge=0),
     current_user: CurrentUser = Depends(require_platform_admin),
     lead_number: int | None = Depends(lead_number_filter),
+    filters: LeadListFilters = Depends(admin_lead_list_filters),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdminAssignedLeadRead]:
-    rows = await list_assigned_leads(db, limit, offset, lead_number=lead_number)
+    rows = await list_assigned_leads(db, limit, offset, lead_number=lead_number, filters=filters)
+    labels = await product_labels(db, (lead.product_id for lead, _, _ in rows))
+    officers = await lead_officers(db, (lead.id for lead, _, _ in rows))
     return [
         AdminAssignedLeadRead(
             id=lead.id,
@@ -1091,6 +1157,12 @@ async def list_assigned(
             updated_at=lead.updated_at,
             resubmit_count=lead.resubmit_count,
             last_resubmitted_at=lead.last_resubmitted_at,
+            product_id=lead.product_id,
+            product_label=labels.get(lead.product_id) if lead.product_id else None,
+            agent_expired_at=lead.agent_expired_at,
+            reassign_count=lead.reassign_count,
+            last_reassigned_at=lead.last_reassigned_at,
+            officer=officers.get(lead.id),
         )
         for lead, staff, user in rows
     ]
@@ -1224,9 +1296,10 @@ async def list_loan_applications(
     status_filter: str | None = None,
     current_user: CurrentUser = Depends(require_platform_admin),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    application_number: int | None = Depends(application_number_filter),
 ) -> AdminLoanApplicationListResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    applications = await list_applications_for_admin(db, status_filter)
+    applications = await list_applications_for_admin(db, status_filter, application_number)
     return AdminLoanApplicationListResponse(
         applications=[_to_admin_loan_application_read(a) for a in applications]
     )
@@ -1295,8 +1368,9 @@ async def list_property_deals(
     status_filter: str | None = None,
     current_user: CurrentUser = Depends(require_platform_admin),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    deal_number: int | None = Depends(deal_number_filter),
 ) -> AdminPropertyDealListResponse:
-    deals = await list_deals_for_admin(db, status_filter)
+    deals = await list_deals_for_admin(db, status_filter, deal_number)
     return AdminPropertyDealListResponse(deals=[_to_admin_property_deal_read(d) for d in deals])
 
 

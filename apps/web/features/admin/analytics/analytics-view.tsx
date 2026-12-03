@@ -14,6 +14,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { parseAsString, useQueryState, useQueryStates } from "nuqs";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import {
   MetricCard,
   MetricGrid,
 } from "@/features/dashboard/dashboard-ui";
-import { formatConversionRate, resolveDatePreset } from "@/lib/reports";
+import { formatConversionRate, nextSort } from "@/lib/reports";
 import {
   downloadReportCsv,
   downloadReportExcel,
@@ -38,14 +39,29 @@ import {
   type TeamPerformanceSummary,
 } from "@/lib/reports-api";
 import { ReportCharts } from "./report-charts";
+import { ReportCacheProvider } from "./report-cache";
 import { ReportFilterBar, type ReportFilterValue } from "./report-filter-bar";
 import { ReportTable, type ReportColumn } from "./report-table";
-import { useReport } from "./use-report";
+import {
+  ANALYTICS_URL_OPTIONS,
+  ATTENDANCE_MONTH_QUERY_KEY,
+  REPORT_QUERY_PARSERS,
+  REPORT_URL_KEYS,
+  TAB_QUERY_KEY,
+  attendanceMonthFromQuery,
+  defaultReportFilters,
+  reportViewFromQuery,
+  reportViewToQuery,
+  tabParser,
+  type AnalyticsTab,
+  type ReportView,
+} from "./report-url-state";
+import { REPORT_PAGE_SIZE, useReport } from "./use-report";
 
-const REPORT_KINDS: { value: ReportKind; label: string }[] = [
+const REPORT_TABS: { value: ReportKind; label: string }[] = [
   { value: "leads", label: "Leads" },
   { value: "loans", label: "Loans" },
-  { value: "deals", label: "Deals" },
+  { value: "deals", label: "Real Estate" },
   { value: "agents", label: "Agents" },
 ];
 
@@ -66,7 +82,7 @@ function journeyColumns(totalLabel: string): ReportColumn<JourneyRow>[] {
     { key: "bucket_start", header: "Period", sortable: true, render: (r) => formatBucket(r.bucket_start) },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       sortable: true,
       render: (r) => LINE_LABEL[r.business_line] ?? r.business_line,
     },
@@ -85,7 +101,7 @@ const AGENTS_COLUMNS: ReportColumn<AgentsReportRow>[] = [
   { key: "agent_code", header: "Agent", sortable: true, render: (r) => `${r.agent_name} (${r.agent_code})` },
   {
     key: "business_line",
-    header: "Line",
+    header: "Department",
     sortable: true,
     render: (r) => LINE_LABEL[r.business_line] ?? r.business_line,
   },
@@ -105,7 +121,7 @@ const AGENTS_COLUMNS: ReportColumn<AgentsReportRow>[] = [
     align: "right",
     render: (r) => String(r.loans_converted),
   },
-  { key: "deals_total", header: "Deals", sortable: true, align: "right", render: (r) => String(r.deals_total) },
+  { key: "deals_total", header: "Real Estate", sortable: true, align: "right", render: (r) => String(r.deals_total) },
   {
     key: "deals_converted",
     header: "Closed",
@@ -119,7 +135,7 @@ const AGENTS_COLUMNS: ReportColumn<AgentsReportRow>[] = [
 const COLUMN_DEFS: Record<ReportKind, ReportColumn<any>[]> = {
   leads: journeyColumns("Leads"),
   loans: journeyColumns("Applications"),
-  deals: journeyColumns("Deals"),
+  deals: journeyColumns("Real Estate"),
   agents: AGENTS_COLUMNS,
 };
 
@@ -151,7 +167,7 @@ function agentsTiles(summary: AgentsSummary | null): MetricTile[] {
     { label: "Agents", value: String(summary.agent_count), icon: Users },
     { label: "Leads", value: String(summary.leads_total), icon: PhoneCall },
     { label: "Loans disbursed", value: String(summary.loans_converted), icon: Landmark },
-    { label: "Deals closed", value: String(summary.deals_converted), icon: Building2 },
+    { label: "Real Estate closed", value: String(summary.deals_converted), icon: Building2 },
   ];
 }
 
@@ -164,7 +180,7 @@ function TeamPerformance({ teams }: { teams: TeamPerformanceSummary[] }) {
           Team performance
         </h2>
         <p className="text-xs text-text-secondary">
-          Teams are the established business lines. These totals use the selected Agent group.
+          Teams are the established departments. These totals use the selected Agent group.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -197,7 +213,7 @@ function TeamPerformance({ teams }: { teams: TeamPerformanceSummary[] }) {
                 </dd>
               </div>
               <div className="col-span-2">
-                <dt className="text-text-secondary">Deals</dt>
+                <dt className="text-text-secondary">Real Estate</dt>
                 <dd className="font-medium text-text-primary">
                   {team.deals_total} total · {team.deals_converted} closed
                 </dd>
@@ -210,30 +226,38 @@ function TeamPerformance({ teams }: { teams: TeamPerformanceSummary[] }) {
   );
 }
 
-function defaultFilters(): ReportFilterValue {
-  const { dateFrom, dateTo } = resolveDatePreset("this_month", new Date());
-  return { dateFrom, dateTo, bucket: "week", businessLine: undefined, agentProfileUuids: [], detail: {} };
-}
-
+// Filters, sort and page live in the URL under the tab's own prefix (see
+// report-url-state.ts), so this panel can unmount on a tab switch and come
+// back exactly as it was.
 function ReportPanel({ kind }: { kind: ReportKind }) {
-  const [filters, setFilters] = React.useState<ReportFilterValue>(defaultFilters);
-  const {
-    data,
-    rows,
-    summary,
-    total,
-    loading,
-    error,
-    reload,
-    sortBy,
-    sortDir,
-    toggleSort,
-    offset,
-    hasNextPage,
-    hasPrevPage,
-    nextPage,
-    prevPage,
-  } = useReport(kind, filters);
+  const [defaults] = React.useState(() => defaultReportFilters());
+  const [query, setQuery] = useQueryStates(REPORT_QUERY_PARSERS, {
+    ...ANALYTICS_URL_OPTIONS,
+    urlKeys: REPORT_URL_KEYS[kind],
+  });
+  const view = React.useMemo(() => reportViewFromQuery(kind, query, defaults), [kind, query, defaults]);
+  const { filters, sortBy, sortDir, page } = view;
+  const offset = (page - 1) * REPORT_PAGE_SIZE;
+
+  const setView = React.useCallback(
+    (next: ReportView) => void setQuery(reportViewToQuery(next, defaults)),
+    [setQuery, defaults],
+  );
+  // A filter or sort change starts again from the first page.
+  const setFilters = (next: ReportFilterValue) => setView({ ...view, filters: next, page: 1 });
+  const toggleSort = (column: string) => setView({ ...view, ...nextSort({ sortBy, sortDir }, column), page: 1 });
+
+  const { data, current, rows, summary, total, loading, error, reload, hasNextPage, hasPrevPage } = useReport(
+    kind,
+    filters,
+    { sortBy, sortDir, offset },
+  );
+
+  // A page past the end (an old link, or fewer rows since) goes back to the first.
+  React.useEffect(() => {
+    if (current && data && page > 1 && offset >= data.total) setView({ ...view, page: 1 });
+  }, [current, data, page, offset, view, setView]);
+
   const [exporting, setExporting] = React.useState(false);
 
   async function onExport(format: "csv" | "xlsx") {
@@ -324,10 +348,15 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
             Showing {offset + 1}-{offset + rows.length} of {total}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={prevPage} disabled={!hasPrevPage}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setView({ ...view, page: Math.max(1, page - 1) })}
+              disabled={!hasPrevPage}
+            >
               Previous
             </Button>
-            <Button variant="outline" size="sm" onClick={nextPage} disabled={!hasNextPage}>
+            <Button variant="outline" size="sm" onClick={() => setView({ ...view, page: page + 1 })} disabled={!hasNextPage}>
               Next
             </Button>
           </div>
@@ -340,33 +369,49 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
 }
 
 // FR-16.1-16.3: weekly/monthly views, date/line/agent filtering, per-report
-// sorting, and CSV export, across leads/loans/deals/agents. One Tabs shell
-// so each report keeps its own filter + sort + pagination state
-// independently (matching loan-config-view.tsx's per-tab-hook convention).
+// sorting, and CSV export, across leads/loans/deals/agents. One Tabs shell;
+// the active tab and each report's filter + sort + page sit in the URL, so
+// every tab keeps its own state across tab switches, reloads and Back. Reads
+// already made on this page are reused (ReportCacheProvider), so returning to
+// a tab shows its data at once instead of skeletons.
 export function AnalyticsView() {
-  return (
-    <DashboardPage>
-      <DashboardHeader
-        title="Analytics & reports"
-        description="Lead, loan, and deal activity, per-agent performance, and attendance across both business lines."
-      />
+  const [tab, setTab] = useQueryState(TAB_QUERY_KEY, tabParser);
+  const [monthParam, setMonthParam] = useQueryState(
+    ATTENDANCE_MONTH_QUERY_KEY,
+    parseAsString.withOptions(ANALYTICS_URL_OPTIONS),
+  );
+  const month = attendanceMonthFromQuery(monthParam);
 
-      <Tabs defaultValue="leads">
-        <TabsList className="h-auto w-full justify-start overflow-x-auto">
-          {REPORT_KINDS.map((k) => (
-            <TabsTrigger key={k.value} value={k.value}>
-              {k.label}
-            </TabsTrigger>
+  return (
+    <ReportCacheProvider>
+      <DashboardPage>
+        <DashboardHeader
+          title="Analytics & reports"
+          description="Lead, loan, and real estate activity, per-agent performance, and attendance across both departments."
+        />
+
+        <Tabs value={tab} onValueChange={(next) => void setTab(next as AnalyticsTab)}>
+          <TabsList className="h-auto w-full justify-start overflow-x-auto">
+            {REPORT_TABS.map((k) => (
+              <TabsTrigger key={k.value} value={k.value}>
+                {k.label}
+              </TabsTrigger>
+            ))}
+            <TabsTrigger value="attendance">Attendance</TabsTrigger>
+          </TabsList>
+          {REPORT_TABS.map((k) => (
+            <TabsContent key={k.value} value={k.value} className="mt-4">
+              <ReportPanel kind={k.value} />
+            </TabsContent>
           ))}
-          <TabsTrigger value="attendance">Attendance</TabsTrigger>
-        </TabsList>
-        {REPORT_KINDS.map((k) => (
-          <TabsContent key={k.value} value={k.value} className="mt-4">
-            <ReportPanel kind={k.value} />
+          <TabsContent value="attendance" className="mt-4">
+            <AttendanceMonthPanel
+              month={month}
+              onMonthChange={(next) => void setMonthParam(next === attendanceMonthFromQuery(null) ? null : next)}
+            />
           </TabsContent>
-        ))}
-        <TabsContent value="attendance" className="mt-4"><AttendanceMonthPanel /></TabsContent>
-      </Tabs>
-    </DashboardPage>
+        </Tabs>
+      </DashboardPage>
+    </ReportCacheProvider>
   );
 }
