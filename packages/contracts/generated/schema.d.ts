@@ -21714,16 +21714,17 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -21763,16 +21764,17 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -21812,16 +21814,17 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -21865,25 +21868,27 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -21923,25 +21928,27 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -21981,25 +21988,27 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -22043,15 +22052,16 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -22091,15 +22101,16 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -22139,15 +22150,16 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -29331,26 +29343,26 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller teams: call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller teams: interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller teams: leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller teams: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Employee teams: task type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Loans teams: leads with an application for this product. */
-                loan_type_id?: string | null;
-                /** @description Loans teams: applications with this bank. */
-                bank_id?: string | null;
-                /** @description Real estate teams: deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Real estate teams: deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Real estate teams: deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Telecaller teams: call outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller teams: interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller teams: leads with a loan application in these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller teams: leads from these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Employee teams: task types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Loans teams: leads with an application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Loans teams: applications at these banks. */
+                bank_id?: string[] | null;
+                /** @description Real estate teams: deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Real estate teams: deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Real estate teams: deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 /** @description Telecaller teams, rupees: requested loan amount or quoted property price, while the Admin shows it to Telecallers. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -29432,26 +29444,26 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller teams: call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller teams: interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller teams: leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller teams: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Employee teams: task type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Loans teams: leads with an application for this product. */
-                loan_type_id?: string | null;
-                /** @description Loans teams: applications with this bank. */
-                bank_id?: string | null;
-                /** @description Real estate teams: deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Real estate teams: deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Real estate teams: deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Telecaller teams: call outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller teams: interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller teams: leads with a loan application in these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller teams: leads from these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Employee teams: task types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Loans teams: leads with an application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Loans teams: applications at these banks. */
+                bank_id?: string[] | null;
+                /** @description Real estate teams: deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Real estate teams: deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Real estate teams: deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 /** @description Telecaller teams, rupees: requested loan amount or quoted property price, while the Admin shows it to Telecallers. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -29671,30 +29683,30 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller: calls with outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller: calls with this interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Agent: leads in this status. */
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Employee: tasks of this type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application for this financial product. With bank_id, loan_status and (Telecaller) the amount, one application must match them all. */
-                loan_type_id?: string | null;
-                /** @description Telecaller, Employee, Agent (loans line): applications with this bank. */
-                bank_id?: string | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
-                /** @description Agent: commissions in this status (and the leads behind them). */
-                commission_status?: ("pending" | "paid" | "cancelled") | null;
+                /** @description Telecaller: calls with any of these outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller: calls with any of these interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller: leads from any of these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Agent: leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Employee: tasks of any of these types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application for any of these financial products. With bank_id, loan_status and (Telecaller) the amount, one application must match them all. */
+                loan_type_id?: string[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): applications with these banks. */
+                bank_id?: string[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
+                /** @description Agent: commissions in these statuses (and the leads behind them). */
+                commission_status?: ("pending" | "paid" | "cancelled")[] | null;
                 /** @description Rupees. Telecaller: requested loan amount or quoted property price, while the Admin shows it to Telecallers. Agent: agreed commission. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */

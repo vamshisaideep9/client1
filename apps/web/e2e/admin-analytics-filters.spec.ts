@@ -8,6 +8,15 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.setTimeout(120_000);
 
 const summary = { total_count: 12, converted_count: 3 };
+const PERSONAL_LOAN = "72000000-0000-4000-8000-000000000001";
+const HOME_LOAN = "72000000-0000-4000-8000-000000000002";
+
+/** Opens a multi-value filter and ticks each named option, then closes it. */
+async function pick(page: Page, filter: string, ...options: string[]) {
+  await page.getByRole("button", { name: new RegExp(`^${filter}`) }).click();
+  for (const option of options) await page.getByRole("checkbox", { name: option, exact: true }).click();
+  await page.keyboard.press("Escape");
+}
 
 async function mockReports(page: Page, { tableTotal = 1 }: { tableTotal?: number } = {}) {
   await mockMobileApi(page, "admin");
@@ -44,7 +53,15 @@ async function mockReports(page: Page, { tableTotal = 1 }: { tableTotal?: number
     });
   });
   await page.route("**/api/v1/admin/loan-types", (route) =>
-    route.fulfill({ json: { loan_types: [] } }),
+    route.fulfill({
+      json: {
+        loan_types: [
+          { id: PERSONAL_LOAN, label: "Personal loan", category: "loan" },
+          { id: HOME_LOAN, label: "Home loan", category: "loan" },
+          { id: "72000000-0000-4000-8000-000000000003", label: "Gold loan", category: "loan" },
+        ],
+      },
+    }),
   );
   await page.route("**/api/v1/admin/banks", (route) => route.fulfill({ json: { banks: [] } }));
   return requests;
@@ -67,18 +84,15 @@ test("admin analytics filters by calendar range and lead filters", async ({ page
   await expect.poll(() => leadsRequests(requests).some((url) => url.searchParams.get("date_from")?.endsWith("-01"))).toBe(true);
 
   await page.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by lead source" }).click();
-  await page.getByRole("option", { name: "Referred by client" }).click();
+  await pick(page, "Filter by lead source", "Referred by client");
   await expect.poll(() => leadsRequests(requests).at(-1)?.searchParams.get("lead_source")).toBe("client");
 
-  await page.getByRole("combobox", { name: "Filter by telecaller" }).click();
-  await page.getByRole("option", { name: "Ravi Kumar (TC-0001)" }).click();
+  await pick(page, "Filter by telecaller", "Ravi Kumar (TC-0001)");
   await expect
     .poll(() => leadsRequests(requests).at(-1)?.searchParams.get("telecaller_profile_uuid"))
     .toBe("71000000-0000-4000-8000-000000000001");
 
-  await page.getByRole("combobox", { name: "Filter by call status" }).click();
-  await page.getByRole("option", { name: "Busy", exact: true }).click();
+  await pick(page, "Filter by call status", "Busy");
   await expect.poll(() => leadsRequests(requests).at(-1)?.searchParams.get("call_status")).toBe("busy");
   await page.screenshot({ path: testInfo.outputPath("admin-analytics-filters.png"), fullPage: true });
 });
@@ -148,8 +162,7 @@ test("deals tab offers property filters", async ({ page, baseURL }) => {
 
   await page.getByRole("tab", { name: "Real Estate" }).click();
   await page.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by property category" }).click();
-  await page.getByRole("option", { name: "Villas" }).click();
+  await pick(page, "Filter by property category", "Villas");
   await page.getByRole("textbox", { name: "Property city" }).fill("Hyderabad");
   await expect
     .poll(() => {
@@ -203,8 +216,7 @@ test("each report tab keeps its filters, sort and page across tab switches, relo
   await leadsPanel.getByRole("combobox", { name: "Filter by department" }).click();
   await page.getByRole("option", { name: "Loans" }).click();
   await leadsPanel.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by lead source" }).click();
-  await page.getByRole("option", { name: "Referred by client" }).click();
+  await pick(page, "Filter by lead source", "Referred by client");
   await page.getByRole("dialog", { name: "More filters" }).getByRole("button", { name: "Done" }).click();
   await leadsPanel.getByRole("button", { name: "Converted", exact: true }).click();
   await leadsPanel.getByRole("button", { name: "Next" }).click();
@@ -252,4 +264,83 @@ test("each report tab keeps its filters, sort and page across tab switches, relo
   await expect.poll(() => page.url()).toBe(analyticsUrl);
   await expect(leadsPanel.getByRole("combobox", { name: "Filter by department" })).toHaveText("Loans");
   await expect(leadsPanel.getByText("Showing 26-26 of 60")).toBeVisible();
+});
+
+const loansTable = (requests: URL[]) => tableRequests(requests, "loans");
+
+test("several products and loan statuses at once go to the API as repeated parameters", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const requests = await mockReports(page);
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/analytics?tab=loans", { waitUntil: "domcontentloaded" });
+  const loansPanel = page.getByRole("tabpanel", { name: "Loans" });
+
+  // Loan status stays in the first row: Disbursed and Approved (sanctioned).
+  await loansPanel.getByRole("button", { name: /^Filter by loan status/ }).click();
+  await page.getByRole("checkbox", { name: "Disbursed", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Approved", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(loansPanel.getByRole("button", { name: "Filter by loan status: 2 selected" })).toBeVisible();
+
+  // Products sit behind More filters: Personal loan and Home loan.
+  await loansPanel.getByRole("button", { name: "More filters" }).click();
+  await pick(page, "Filter by product", "Personal loan", "Home loan");
+  await expect
+    .poll(() => {
+      const last = loansTable(requests).at(-1);
+      return last ? [last.searchParams.getAll("loan_type_id"), last.searchParams.getAll("loan_status")] : [];
+    })
+    .toEqual([
+      [PERSONAL_LOAN, HOME_LOAN],
+      ["disbursed", "sanctioned"],
+    ]);
+  const url = new URL(page.url());
+  expect(url.searchParams.get("loans.product")).toBe(`${PERSONAL_LOAN},${HOME_LOAN}`);
+  expect(url.searchParams.get("loans.loan")).toBe("disbursed,sanctioned");
+  await page.getByRole("dialog", { name: "More filters" }).getByRole("button", { name: "Done" }).click();
+
+  // One chip per field names the first value and counts the rest; removing it clears the field.
+  const chip = loansPanel.getByText("Product: Personal loan +1");
+  await expect(chip).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("admin-analytics-multi-filters.png"), fullPage: true });
+  await loansPanel.getByRole("button", { name: "Remove filter Product: Personal loan +1" }).click();
+  // The statuses-only view was read before, so the page cache shows it without a new request.
+  await expect.poll(() => new URL(page.url()).searchParams.has("loans.product")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("loans.loan")).toBe("disbursed,sanctioned");
+  await expect(chip).toHaveCount(0);
+  await expect(loansPanel.getByRole("button", { name: "More filters", exact: true })).toBeVisible();
+
+  // The exports carry the same repeated parameters.
+  const exportRequest = page.waitForRequest((request) => request.url().includes("/reports/loans/export"));
+  await loansPanel.getByRole("button", { name: "Export CSV" }).click();
+  const exported = new URL((await exportRequest).url());
+  expect(exported.searchParams.getAll("loan_status")).toEqual(["disbursed", "sanctioned"]);
+});
+
+test("the multi-select works by keyboard and fits a 390px phone", async ({ page, baseURL }) => {
+  const requests = await mockReports(page);
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/analytics?tab=loans&loans.loan=disbursed", { waitUntil: "domcontentloaded" });
+  const loansPanel = page.getByRole("tabpanel", { name: "Loans" });
+
+  // An old single-value link still applies.
+  const trigger = loansPanel.getByRole("button", { name: "Filter by loan status: Disbursed" });
+  await expect(trigger).toBeVisible();
+  await expect.poll(() => loansTable(requests).at(-1)?.searchParams.getAll("loan_status")).toEqual(["disbursed"]);
+
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const approved = page.getByRole("checkbox", { name: "Approved", exact: true });
+  await expect(approved).toBeVisible();
+  await approved.focus();
+  await page.keyboard.press("Space");
+  await expect(approved).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(trigger.or(loansPanel.getByRole("button", { name: "Filter by loan status: 2 selected" }))).toBeFocused();
+  await expect.poll(() => loansTable(requests).at(-1)?.searchParams.getAll("loan_status")).toEqual(["disbursed", "sanctioned"]);
 });

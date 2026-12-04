@@ -39569,18 +39569,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -39614,14 +39618,18 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -39637,18 +39645,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -39679,73 +39691,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -39916,18 +39942,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -39961,14 +39991,18 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -39984,18 +40018,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -40026,73 +40064,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -40261,18 +40313,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -40306,14 +40362,18 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -40329,18 +40389,22 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -40371,73 +40435,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -40653,180 +40731,210 @@
             }
           },
           {
+            "description": "Leads in any of these statuses.",
             "in": "query",
             "name": "lead_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "working",
-                    "converted",
-                    "closed",
-                    "released"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "working",
+                      "converted",
+                      "closed",
+                      "released"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Leads in any of these statuses.",
               "title": "Lead Status"
             }
           },
           {
-            "description": "Leads with a loan application in this status.",
+            "description": "Leads with a loan application in any of these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application in this status.",
+              "description": "Leads with a loan application in any of these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Leads with a loan application for this product.",
+            "description": "Leads with a loan application for any of these products.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application for this product.",
+              "description": "Leads with a loan application for any of these products.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Leads with a loan application at this bank.",
+            "description": "Leads with a loan application at these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application at this bank.",
+              "description": "Leads with a loan application at these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Leads with a property deal in this status.",
+            "description": "Leads with a property deal in any of these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a property deal in this status.",
+              "description": "Leads with a property deal in any of these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Leads with a deal on a property of this category.",
+            "description": "Leads with a deal on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this category.",
+              "description": "Leads with a deal on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Leads with a deal on a property of this subtype.",
+            "description": "Leads with a deal on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this subtype.",
+              "description": "Leads with a deal on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
@@ -40852,73 +40960,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -41083,180 +41205,210 @@
             }
           },
           {
+            "description": "Leads in any of these statuses.",
             "in": "query",
             "name": "lead_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "working",
-                    "converted",
-                    "closed",
-                    "released"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "working",
+                      "converted",
+                      "closed",
+                      "released"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Leads in any of these statuses.",
               "title": "Lead Status"
             }
           },
           {
-            "description": "Leads with a loan application in this status.",
+            "description": "Leads with a loan application in any of these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application in this status.",
+              "description": "Leads with a loan application in any of these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Leads with a loan application for this product.",
+            "description": "Leads with a loan application for any of these products.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application for this product.",
+              "description": "Leads with a loan application for any of these products.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Leads with a loan application at this bank.",
+            "description": "Leads with a loan application at these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application at this bank.",
+              "description": "Leads with a loan application at these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Leads with a property deal in this status.",
+            "description": "Leads with a property deal in any of these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a property deal in this status.",
+              "description": "Leads with a property deal in any of these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Leads with a deal on a property of this category.",
+            "description": "Leads with a deal on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this category.",
+              "description": "Leads with a deal on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Leads with a deal on a property of this subtype.",
+            "description": "Leads with a deal on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this subtype.",
+              "description": "Leads with a deal on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
@@ -41282,73 +41434,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -41511,180 +41677,210 @@
             }
           },
           {
+            "description": "Leads in any of these statuses.",
             "in": "query",
             "name": "lead_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "working",
-                    "converted",
-                    "closed",
-                    "released"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "working",
+                      "converted",
+                      "closed",
+                      "released"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Leads in any of these statuses.",
               "title": "Lead Status"
             }
           },
           {
-            "description": "Leads with a loan application in this status.",
+            "description": "Leads with a loan application in any of these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application in this status.",
+              "description": "Leads with a loan application in any of these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Leads with a loan application for this product.",
+            "description": "Leads with a loan application for any of these products.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application for this product.",
+              "description": "Leads with a loan application for any of these products.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Leads with a loan application at this bank.",
+            "description": "Leads with a loan application at these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a loan application at this bank.",
+              "description": "Leads with a loan application at these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Leads with a property deal in this status.",
+            "description": "Leads with a property deal in any of these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a property deal in this status.",
+              "description": "Leads with a property deal in any of these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Leads with a deal on a property of this category.",
+            "description": "Leads with a deal on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this category.",
+              "description": "Leads with a deal on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Leads with a deal on a property of this subtype.",
+            "description": "Leads with a deal on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leads with a deal on a property of this subtype.",
+              "description": "Leads with a deal on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
@@ -41710,73 +41906,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -41998,22 +42208,26 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42029,8 +42243,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42046,8 +42264,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42078,73 +42300,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -42315,22 +42551,26 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42346,8 +42586,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42363,8 +42607,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42395,73 +42643,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -42630,22 +42892,26 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42661,8 +42927,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42678,8 +42948,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -42710,73 +42984,87 @@
             }
           },
           {
+            "description": "Lead referral sources (repeatable).",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Lead referral sources (repeatable).",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Latest call outcome.",
+            "description": "Latest call outcomes (repeatable).",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call outcome.",
+              "description": "Latest call outcomes (repeatable).",
               "title": "Call Status"
             }
           },
           {
-            "description": "Latest call interest level.",
+            "description": "Latest call interest levels (repeatable).",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Latest call interest level.",
+              "description": "Latest call interest levels (repeatable).",
               "title": "Interest"
             }
           },
@@ -55037,252 +55325,292 @@
             }
           },
           {
-            "description": "Telecaller teams: call outcome.",
+            "description": "Telecaller teams: call outcomes.",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: call outcome.",
+              "description": "Telecaller teams: call outcomes.",
               "title": "Call Status"
             }
           },
           {
-            "description": "Telecaller teams: interest level.",
+            "description": "Telecaller teams: interest levels.",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: interest level.",
+              "description": "Telecaller teams: interest levels.",
               "title": "Interest"
             }
           },
           {
-            "description": "Telecaller teams: leads with a loan application in this status.",
+            "description": "Telecaller teams: leads with a loan application in these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: leads with a loan application in this status.",
+              "description": "Telecaller teams: leads with a loan application in these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Telecaller teams: leads from this referral source.",
+            "description": "Telecaller teams: leads from these referral sources.",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: leads from this referral source.",
+              "description": "Telecaller teams: leads from these referral sources.",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Employee teams: task type.",
+            "description": "Employee teams: task types.",
             "in": "query",
             "name": "task_type",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "document_collection",
-                    "property_visit",
-                    "background_check"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "document_collection",
+                      "property_visit",
+                      "background_check"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Employee teams: task type.",
+              "description": "Employee teams: task types.",
               "title": "Task Type"
             }
           },
           {
-            "description": "Loans teams: leads with an application for this product.",
+            "description": "Loans teams: leads with an application for any of these products.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Loans teams: leads with an application for this product.",
+              "description": "Loans teams: leads with an application for any of these products.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Loans teams: applications with this bank.",
+            "description": "Loans teams: applications at these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Loans teams: applications with this bank.",
+              "description": "Loans teams: applications at these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Real estate teams: deals in this status.",
+            "description": "Real estate teams: deals in these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals in this status.",
+              "description": "Real estate teams: deals in these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Real estate teams: deals on a property of this category.",
+            "description": "Real estate teams: deals on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals on a property of this category.",
+              "description": "Real estate teams: deals on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Real estate teams: deals on a property of this subtype.",
+            "description": "Real estate teams: deals on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals on a property of this subtype.",
+              "description": "Real estate teams: deals on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
@@ -55545,252 +55873,292 @@
             }
           },
           {
-            "description": "Telecaller teams: call outcome.",
+            "description": "Telecaller teams: call outcomes.",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: call outcome.",
+              "description": "Telecaller teams: call outcomes.",
               "title": "Call Status"
             }
           },
           {
-            "description": "Telecaller teams: interest level.",
+            "description": "Telecaller teams: interest levels.",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: interest level.",
+              "description": "Telecaller teams: interest levels.",
               "title": "Interest"
             }
           },
           {
-            "description": "Telecaller teams: leads with a loan application in this status.",
+            "description": "Telecaller teams: leads with a loan application in these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: leads with a loan application in this status.",
+              "description": "Telecaller teams: leads with a loan application in these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Telecaller teams: leads from this referral source.",
+            "description": "Telecaller teams: leads from these referral sources.",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller teams: leads from this referral source.",
+              "description": "Telecaller teams: leads from these referral sources.",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Employee teams: task type.",
+            "description": "Employee teams: task types.",
             "in": "query",
             "name": "task_type",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "document_collection",
-                    "property_visit",
-                    "background_check"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "document_collection",
+                      "property_visit",
+                      "background_check"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Employee teams: task type.",
+              "description": "Employee teams: task types.",
               "title": "Task Type"
             }
           },
           {
-            "description": "Loans teams: leads with an application for this product.",
+            "description": "Loans teams: leads with an application for any of these products.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Loans teams: leads with an application for this product.",
+              "description": "Loans teams: leads with an application for any of these products.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Loans teams: applications with this bank.",
+            "description": "Loans teams: applications at these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Loans teams: applications with this bank.",
+              "description": "Loans teams: applications at these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Real estate teams: deals in this status.",
+            "description": "Real estate teams: deals in these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals in this status.",
+              "description": "Real estate teams: deals in these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Real estate teams: deals on a property of this category.",
+            "description": "Real estate teams: deals on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals on a property of this category.",
+              "description": "Real estate teams: deals on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Real estate teams: deals on a property of this subtype.",
+            "description": "Real estate teams: deals on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Real estate teams: deals on a property of this subtype.",
+              "description": "Real estate teams: deals on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
@@ -56293,301 +56661,349 @@
             }
           },
           {
-            "description": "Telecaller: calls with outcome.",
+            "description": "Telecaller: calls with any of these outcomes.",
             "in": "query",
             "name": "call_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "connected",
-                    "no_answer",
-                    "busy",
-                    "switched_off",
-                    "wrong_number",
-                    "callback_requested",
-                    "not_interested"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "connected",
+                      "no_answer",
+                      "busy",
+                      "switched_off",
+                      "wrong_number",
+                      "callback_requested",
+                      "not_interested"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller: calls with outcome.",
+              "description": "Telecaller: calls with any of these outcomes.",
               "title": "Call Status"
             }
           },
           {
-            "description": "Telecaller: calls with this interest level.",
+            "description": "Telecaller: calls with any of these interest levels.",
             "in": "query",
             "name": "interest",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "hot",
-                    "warm",
-                    "cold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "hot",
+                      "warm",
+                      "cold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller: calls with this interest level.",
+              "description": "Telecaller: calls with any of these interest levels.",
               "title": "Interest"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (loans line): leads with a loan application in this status.",
+            "description": "Telecaller, Employee, Agent (loans line): leads with a loan application in any of these statuses.",
             "in": "query",
             "name": "loan_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "contacted",
-                    "docs_collected",
-                    "submitted_to_bank",
-                    "under_review",
-                    "sanctioned",
-                    "agreement_collected",
-                    "agreement_submitted_to_bank",
-                    "disbursed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "contacted",
+                      "docs_collected",
+                      "submitted_to_bank",
+                      "under_review",
+                      "sanctioned",
+                      "agreement_collected",
+                      "agreement_submitted_to_bank",
+                      "disbursed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (loans line): leads with a loan application in this status.",
+              "description": "Telecaller, Employee, Agent (loans line): leads with a loan application in any of these statuses.",
               "title": "Loan Status"
             }
           },
           {
-            "description": "Telecaller: leads from this referral source.",
+            "description": "Telecaller: leads from any of these referral sources.",
             "in": "query",
             "name": "lead_source",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "direct",
-                    "agent",
-                    "client"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "direct",
+                      "agent",
+                      "client"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller: leads from this referral source.",
+              "description": "Telecaller: leads from any of these referral sources.",
               "title": "Lead Source"
             }
           },
           {
-            "description": "Agent: leads in this status.",
+            "description": "Agent: leads in any of these statuses.",
             "in": "query",
             "name": "lead_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "assigned",
-                    "working",
-                    "converted",
-                    "closed",
-                    "released"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "assigned",
+                      "working",
+                      "converted",
+                      "closed",
+                      "released"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Agent: leads in this status.",
+              "description": "Agent: leads in any of these statuses.",
               "title": "Lead Status"
             }
           },
           {
-            "description": "Employee: tasks of this type.",
+            "description": "Employee: tasks of any of these types.",
             "in": "query",
             "name": "task_type",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "document_collection",
-                    "property_visit",
-                    "background_check"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "document_collection",
+                      "property_visit",
+                      "background_check"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Employee: tasks of this type.",
+              "description": "Employee: tasks of any of these types.",
               "title": "Task Type"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (loans line): leads with a loan application for this financial product. With bank_id, loan_status and (Telecaller) the amount, one application must match them all.",
+            "description": "Telecaller, Employee, Agent (loans line): leads with a loan application for any of these financial products. With bank_id, loan_status and (Telecaller) the amount, one application must match them all.",
             "in": "query",
             "name": "loan_type_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (loans line): leads with a loan application for this financial product. With bank_id, loan_status and (Telecaller) the amount, one application must match them all.",
+              "description": "Telecaller, Employee, Agent (loans line): leads with a loan application for any of these financial products. With bank_id, loan_status and (Telecaller) the amount, one application must match them all.",
               "title": "Loan Type Id"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (loans line): applications with this bank.",
+            "description": "Telecaller, Employee, Agent (loans line): applications with these banks.",
             "in": "query",
             "name": "bank_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "format": "uuid",
-                  "type": "string"
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (loans line): applications with this bank.",
+              "description": "Telecaller, Employee, Agent (loans line): applications with these banks.",
               "title": "Bank Id"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (real estate line): deals in this status.",
+            "description": "Telecaller, Employee, Agent (real estate line): deals in these statuses.",
             "in": "query",
             "name": "deal_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "new",
-                    "contacted",
-                    "site_visit_done",
-                    "negotiation",
-                    "booked",
-                    "agreement_signed",
-                    "closed",
-                    "rejected",
-                    "on_hold"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "site_visit_done",
+                      "negotiation",
+                      "booked",
+                      "agreement_signed",
+                      "closed",
+                      "rejected",
+                      "on_hold"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (real estate line): deals in this status.",
+              "description": "Telecaller, Employee, Agent (real estate line): deals in these statuses.",
               "title": "Deal Status"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (real estate line): deals on a property of this category.",
+            "description": "Telecaller, Employee, Agent (real estate line): deals on a property of any of these categories.",
             "in": "query",
             "name": "property_category",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "houses",
-                    "apartments",
-                    "villas",
-                    "plots",
-                    "commercial"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "houses",
+                      "apartments",
+                      "villas",
+                      "plots",
+                      "commercial"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (real estate line): deals on a property of this category.",
+              "description": "Telecaller, Employee, Agent (real estate line): deals on a property of any of these categories.",
               "title": "Property Category"
             }
           },
           {
-            "description": "Telecaller, Employee, Agent (real estate line): deals on a property of this subtype.",
+            "description": "Telecaller, Employee, Agent (real estate line): deals on a property of any of these subtypes.",
             "in": "query",
             "name": "property_subtype",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "individual_house",
-                    "standalone_apartment",
-                    "gated_community_apartment",
-                    "villa",
-                    "locked_space",
-                    "unlocked_space",
-                    "plot",
-                    "farmland",
-                    "agriland"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "individual_house",
+                      "standalone_apartment",
+                      "gated_community_apartment",
+                      "villa",
+                      "locked_space",
+                      "unlocked_space",
+                      "plot",
+                      "farmland",
+                      "agriland"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Telecaller, Employee, Agent (real estate line): deals on a property of this subtype.",
+              "description": "Telecaller, Employee, Agent (real estate line): deals on a property of any of these subtypes.",
               "title": "Property Subtype"
             }
           },
           {
-            "description": "Agent: commissions in this status (and the leads behind them).",
+            "description": "Agent: commissions in these statuses (and the leads behind them).",
             "in": "query",
             "name": "commission_status",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "pending",
-                    "paid",
-                    "cancelled"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "pending",
+                      "paid",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Agent: commissions in this status (and the leads behind them).",
+              "description": "Agent: commissions in these statuses (and the leads behind them).",
               "title": "Commission Status"
             }
           },

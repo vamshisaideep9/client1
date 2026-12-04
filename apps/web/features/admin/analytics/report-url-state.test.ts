@@ -5,6 +5,7 @@ import {
   REPORT_QUERY_PARSERS,
   REPORT_URL_KEYS,
   attendanceMonthFromQuery,
+  detailValuesFromQuery,
   defaultReportFilters,
   reportViewFromQuery,
   reportViewToQuery,
@@ -39,7 +40,7 @@ describe("analytics report URL state", () => {
             bucket: "month",
             businessLine: "real_estate",
             agentProfileUuids: [AGENT],
-            detail: { leadSource: "client", propertyCity: "Hyderabad", amountMin: "" },
+            detail: { leadSource: ["client"], propertyCity: "Hyderabad", amountMin: "" },
           },
           sortBy: "total",
           sortDir: "asc",
@@ -71,7 +72,12 @@ describe("analytics report URL state", () => {
         dateTo: "2026-10-31",
         businessLine: "loans",
         agentProfileUuids: [AGENT],
-        detail: { loanStatus: "disbursed", telecallerProfileUuid: AGENT, amountMax: "500000" },
+        detail: {
+          loanStatus: ["disbursed", "sanctioned"],
+          loanTypeId: [AGENT],
+          telecallerProfileUuid: [AGENT],
+          amountMax: "500000",
+        },
       },
       sortBy: "converted",
       sortDir: "desc",
@@ -118,11 +124,47 @@ describe("analytics report URL state", () => {
   });
 
   it("drops an inverted date range and the per-report filters on the Agents tab", () => {
-    const query = { from: "2026-11-30", to: "2026-11-01", leadStatus: "new" };
+    const query = { from: "2026-11-30", to: "2026-11-01", leadStatus: ["new"] };
     const agents = reportViewFromQuery("agents", query, DEFAULTS);
     expect(agents.filters.dateFrom).toBe(DEFAULTS.dateFrom);
     expect(agents.filters.dateTo).toBe(DEFAULTS.dateTo);
     expect(agents.filters.detail).toEqual({});
+  });
+
+  it("reads several values per filter and still reads an old single-value link", () => {
+    const params = new URLSearchParams(
+      ["leads.loan=sanctioned,disbursed", "leads.status=new", "leads.product=" + AGENT].join("&"),
+    );
+    expect(reportViewFromQuery("leads", loadLeads(params), DEFAULTS).filters.detail).toEqual({
+      loanStatus: ["sanctioned", "disbursed"],
+      leadStatus: ["new"],
+      loanTypeId: [AGENT],
+    });
+    // Several values are written comma-separated under the same key.
+    const written = new URLSearchParams(
+      serializeLeads(
+        reportViewToQuery(view({ filters: { ...DEFAULTS, detail: { loanStatus: ["sanctioned", "disbursed"] } } }), DEFAULTS),
+      ),
+    );
+    expect(written.get("leads.loan")).toBe("sanctioned,disbursed");
+  });
+
+  it("drops invalid, repeated and excess values of a multi-value filter", () => {
+    const params = new URLSearchParams(
+      [
+        "leads.loan=sanctioned,maybe,sanctioned,disbursed",
+        "leads.source=client,everyone",
+        "leads.product=not-a-uuid," + AGENT,
+        "leads.call=" + Array.from({ length: 60 }, () => "busy").join(","),
+      ].join("&"),
+    );
+    expect(reportViewFromQuery("leads", loadLeads(params), DEFAULTS).filters.detail).toEqual({
+      loanStatus: ["sanctioned", "disbursed"],
+      leadSource: ["client"],
+      loanTypeId: [AGENT],
+      callStatus: ["busy"],
+    });
+    expect(detailValuesFromQuery("bankId", Array.from({ length: 60 }, (_, i) => `${AGENT.slice(0, -2)}${String(i).padStart(2, "0")}`))).toHaveLength(50);
   });
 
   it("ignores a sort direction without a sort column", () => {
