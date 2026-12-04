@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatPaise } from "@/lib/format";
 import { finance, message, type FinanceSchema, type Line } from "./finance-client";
@@ -143,11 +144,19 @@ export function AttendanceBreakdownDialog({
   month,
   userId,
   name,
+  children = "View attendance calculation",
+  triggerClassName = "h-auto p-0",
+  triggerLabel,
 }: {
   line: Line;
   month: string;
   userId?: string;
   name?: string;
+  /** Trigger content; the payslip uses its base salary label. */
+  children?: React.ReactNode;
+  triggerClassName?: string;
+  /** Accessible name when the trigger shows a bare label. */
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   const [data, setData] = React.useState<AttendanceBreakdown>();
@@ -175,31 +184,38 @@ export function AttendanceBreakdownDialog({
     timeZone: "UTC",
   });
   return (
-    <>
-      <Button type="button" size="sm" variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
-        View attendance calculation
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Attendance calculation · {period}</DialogTitle>
-            <DialogDescription>
-              {who && <span className="block font-medium text-foreground">{who}</span>}
-              How attendance and loss of pay set this month&apos;s base salary and prorated
-              allowances.
-            </DialogDescription>
-          </DialogHeader>
-          {error ? (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          ) : data ? (
-            <AttendanceBreakdownView breakdown={data} />
-          ) : (
-            <p role="status">Loading attendance…</p>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+    // DialogTrigger gives the dialog its trigger, so focus returns to it on close.
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="link"
+          className={triggerClassName}
+          aria-label={triggerLabel}
+        >
+          {children}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Attendance calculation · {period}</DialogTitle>
+          <DialogDescription>
+            {who && <span className="block font-medium text-foreground">{who}</span>}
+            How attendance and loss of pay set this month&apos;s base salary and prorated
+            allowances.
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : data ? (
+          <AttendanceBreakdownView breakdown={data} />
+        ) : (
+          <p role="status">Loading attendance…</p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

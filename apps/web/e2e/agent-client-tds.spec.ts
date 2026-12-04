@@ -45,7 +45,7 @@ test("an Agent receipt shows Gross Income, TDS and Net Income in words", async (
   await expect(doc.getByRole("rowheader", { name: "Gross Income (A)" })).toBeVisible();
   await expect(doc.getByRole("rowheader", { name: "TDS (10%)" })).toBeVisible();
   await expect(doc.getByText("90,000.00")).toBeVisible();
-  await expect(doc.getByText("Ninety Thousand Rupees only")).toBeVisible();
+  await expect(doc.getByText("Rupees Ninety Thousand Only")).toBeVisible();
 });
 
 test("Finance sets a department TDS rate and sees Net Income in a bulk run", async ({

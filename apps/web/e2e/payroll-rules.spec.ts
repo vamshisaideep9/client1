@@ -102,7 +102,10 @@ test("payroll review shows Gross and Net Salary, petrol for every role and a neg
   await expect(page.getByRole("button", { name: "Save reviewed selection" })).toBeDisabled();
 });
 
-test("payslip follows the Indian layout with net salary in words", async ({ page, baseURL }) => {
+test("a payslip saved before round 4 still prints in the client layout", async ({
+  page,
+  baseURL,
+}) => {
   await mockMobileApi(page, "employee");
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   const slip = {
@@ -154,17 +157,31 @@ test("payslip follows the Indian layout with net salary in words", async ({ page
   );
   await page.goto("/dashboard/my-pay", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "View payslip" }).click();
-  const payslip = page.getByRole("article", { name: /Payslip for OCT 2026/ });
-  await expect(payslip.getByRole("heading", { name: /PAYSLIP\s+OCT 2026/ })).toBeVisible();
+  const payslip = page.getByRole("article", { name: "Payslip for October 2026" });
+  await expect(
+    payslip.getByRole("heading", { name: "Payslip for the month of October 2026" }),
+  ).toBeVisible();
   await expect(payslip.getByText("Senior Loan Officer")).toBeVisible();
   await expect(payslip.getByText("XXXX1777")).toBeVisible();
-  await expect(payslip.getByRole("columnheader", { name: "Actual Amount" })).toBeVisible();
-  await expect(payslip.getByRole("rowheader", { name: "Gross Salary (A)" })).toBeVisible();
-  await expect(payslip.getByRole("rowheader", { name: "Total Deductions (B)" })).toBeVisible();
-  await expect(payslip.getByText("1,20,896.00")).toBeVisible();
+  // No statutory details were recorded for this older payslip: gender, DOB,
+  // location, PAN, UAN and PF number read as em dashes.
+  await expect(payslip.getByRole("definition").filter({ hasText: /^—$/ })).toHaveCount(6);
+  // The petrol allowance (no group on this older line) sits under Special allowance.
+  await expect(payslip.getByRole("table", { name: "Earnings" }).getByRole("rowheader")).toHaveText([
+    /^Basic/,
+    "Special allowance",
+    "Petrol Allowance",
+    "Performance Bonus",
+    "Contest Prize",
+    "Total earnings",
+  ]);
   await expect(
-    payslip.getByText("One Lakh Twenty Thousand Eight Hundred and Ninety Six Rupees only"),
+    payslip.getByRole("table", { name: "Deductions" }).getByRole("rowheader"),
+  ).toHaveText(["Professional Tax", "Provident Fund", "TDS (10%)", "Total deductions"]);
+  await expect(payslip.getByText("₹1,20,896.00")).toBeVisible();
+  await expect(
+    payslip.getByText("Rupees One Lakh Twenty Thousand Eight Hundred and Ninety Six Only"),
   ).toBeVisible();
-  await expect(payslip.getByText("0.50", { exact: true })).toBeVisible();
-  await expect(payslip.getByText(/computer-generated statement/)).toBeVisible();
+  await expect(payslip.getByText("0.5", { exact: true })).toBeVisible();
+  await expect(payslip.getByText(/computer-generated payslip/)).toBeVisible();
 });

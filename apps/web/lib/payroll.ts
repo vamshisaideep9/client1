@@ -58,15 +58,69 @@ export const DEDUCTION_LABELS: Record<string, string> = {
   advance_recovery: "Advance Recovery",
 };
 
-/** Payslip order of the named deductions; other labels follow. */
-export const DEDUCTION_ORDER = [
-  ...Object.keys(STATUTORY_DEDUCTIONS),
+/**
+ * Payslip order of the named deductions (client feedback round 4): Professional
+ * Tax, PF, Gratuity, ESI, TDS, GST, Advance Recovery, Income Tax; others follow.
+ */
+export const DEDUCTION_ORDER: string[] = [
+  "professional_tax",
+  "provident_fund",
+  "gratuity",
   ESI_KEY,
   TDS_KEY,
   GST_KEY,
-  INCOME_TAX_KEY,
   ADVANCE_RECOVERY_KEY,
+  INCOME_TAX_KEY,
 ];
+
+/** A special allowance line, grouped under "Special allowance" on the payslip. */
+export function isSpecialAllowanceLine(line: { key: string; group?: string | null }): boolean {
+  return line.group === "special_allowance" || isSpecialAllowance(line.key);
+}
+
+/** Where a payslip earning line sits in the client's order (CS-031, round 4). */
+function earningRank(line: { key: string; group?: string | null }): number {
+  if (line.key.startsWith("salary:")) return 0;
+  if (isSpecialAllowanceLine(line)) return 1;
+  if (line.key === "allowance") return 2;
+  if (line.key.startsWith("other:")) return 3;
+  if (line.key === "performance_bonus") return 4;
+  if (line.key === "contest_prize") return 5;
+  if (line.key === ADVANCE_KEY) return 7;
+  return 6;
+}
+
+/**
+ * Payslip earnings: the base salary and other structure components, the
+ * special allowances, incentives, the performance bonus, the contest prize and
+ * the advance last. The API's order is kept inside each rank; zero lines other
+ * than the base salary are dropped.
+ */
+export function payslipEarnings<T extends { key: string; paid: number; group?: string | null }>(
+  lines: readonly T[],
+): T[] {
+  const firstSalary = lines.find((line) => line.key.startsWith("salary:"));
+  return lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => line.paid !== 0 || line === firstSalary)
+    .sort((a, b) => earningRank(a.line) - earningRank(b.line) || a.index - b.index)
+    .map(({ line }) => line);
+}
+
+/** Payslip deductions in `DEDUCTION_ORDER`, then other labels; zero lines dropped. */
+export function payslipDeductions<T extends { key: string; paid: number }>(
+  lines: readonly T[],
+): T[] {
+  const rank = (key: string) => {
+    const index = DEDUCTION_ORDER.indexOf(key);
+    return index === -1 ? DEDUCTION_ORDER.length : index;
+  };
+  return lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => line.paid !== 0)
+    .sort((a, b) => rank(a.line.key) - rank(b.line.key) || a.index - b.index)
+    .map(({ line }) => line);
+}
 
 export type Rates = { tdsBps?: number | null; esiBps?: number | null; gstBps?: number | null };
 
@@ -242,15 +296,21 @@ export function indianWords(value: number): string {
   return (value < 0 ? "Minus " : "") + parts.join(" ");
 }
 
-/** "One Lakh Twenty Thousand Eight Hundred and Ninety Six Rupees only". */
+/**
+ * Paise in Indian English words, as printed on payslips and receipts:
+ * 12089650 -> "Rupees One Lakh Twenty Thousand Eight Hundred and Ninety Six and
+ * Fifty Paise Only". Under one rupee only the paise are named ("Ninety Nine
+ * Paise Only", "One Paisa Only"); zero is "Rupees Zero Only".
+ */
 export function amountInWords(paise: number): string {
   const sign = paise < 0 ? "Minus " : "";
   const absolute = Math.abs(Math.round(paise));
   const rupees = Math.floor(absolute / 100);
   const remainder = absolute % 100;
-  const unit = rupees === 1 ? "Rupee" : "Rupees";
-  const main = `${sign}${indianWords(rupees)} ${unit}`;
-  return remainder ? `${main} and ${indianWords(remainder)} Paise only` : `${main} only`;
+  const fraction = `${indianWords(remainder)} ${remainder === 1 ? "Paisa" : "Paise"}`;
+  if (!rupees && remainder) return `${sign}${fraction} Only`;
+  const main = `${sign}Rupees ${indianWords(rupees)}`;
+  return remainder ? `${main} and ${fraction} Only` : `${main} Only`;
 }
 
 /**

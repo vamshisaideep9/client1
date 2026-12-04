@@ -1,15 +1,51 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 8 of 10: payroll components,
-salary advances, statutory details and the attendance calculation**
+**In progress — Client feedback round 4, slice 9 of 10: payslip layout (web)**
+(2026-12-04; user-approved ten-slice plan; branch `feat/payslip-layout`
+stacked on slice 8 at 6b4cbc1f; web only, consumes the slice 8 `PayDocument`
+fields unchanged; no API, contract, migration or dependency change; print view
+only, no PDF library; recommended `tier-build`, Opus high). PR links are added
+when the slice ships.
+
+- Layout (`features/payments/payslip.tsx`): the horizontal brand logo (its
+  wordmark is the company name) top left; centred "Dhanadhara Sole
+  Proprietorship, APHB Colony, Vikarabad, 501101"; "Payslip for the month of
+  November 2026". Employee details in two bordered columns: Emp ID, Emp name,
+  Department, Designation, Gender, DOB, Date of joining, Payable days, LOP and
+  No. of working days in the month; Location, Bank name, Bank A/c no (masked
+  by the API), IFSC code, PAN number (`ABCDE****F` from the API), UAN number
+  and PF number. A missing value is an em dash.
+- Earnings beside deductions (stacked below `md`, side by side in print), with
+  the API's keys and labels. Earnings: structure lines (base salary first),
+  a "Special allowance" row group (house rent, mobile, petrol), Allowance,
+  other earnings, Performance Bonus, Contest Prize, Advance. Deductions:
+  Professional Tax, PF, Gratuity, ESI, TDS, GST, Advance Recovery, Income Tax,
+  others. Zero lines are hidden (the base salary always shows). Filler rows
+  line both totals up. `DEDUCTION_ORDER` in `lib/payroll.ts` now follows the
+  client order, so the run review lists deductions the same way.
+- Totals: Total earnings, Total deductions, "Net salary (Gross income −
+  deductions)" as ₹ with Indian grouping, and in words through the existing
+  `amountInWords`, now "Rupees … and … Paise Only" (receipts change too).
+- The base salary label is a link-styled button that opens the slice 8
+  attendance calculation dialog (now a `DialogTrigger`, so focus returns to
+  it); in print it is plain text and the dialog is hidden. My pay drops its
+  separate toolbar trigger.
+- Print: A4 portrait, document only, black on white, table borders; the
+  payslip's own header and footer stay visible despite the global print rule
+  that hides `header`/`footer` (the receipt header had the same defect).
+- Verification: see `feature-status.md`.
+- Next: slice 10 of the approved round 4 plan.
+
+**Shipped for review — Client feedback round 4, slice 8 of 10: payroll
+components, salary advances, statutory details and the attendance calculation**
 (2026-12-04; user-approved ten-slice plan; branch `feat/payroll-components`
 stacked on slice 7 at 205b848d; API, additive migration `e5c7a9b1d3f4`,
 generated contracts and minimal web wiring; the full payslip layout is slice
 9; security review triggered by staff PII (PAN, birth date, UAN, PF number),
 salary money flow, RLS and grants; recommended `tier-deep`, Opus extra-high).
 Shipped as [upstream #437](https://github.com/brollysolutions/client1/pull/437)
-and [mirror #138](https://github.com/vamshisaideep9/client1/pull/138). Hosted
-CI (mirror run 47203737994, 2026-12-04) applied the migration and ran the
+and [mirror #138](https://github.com/vamshisaideep9/client1/pull/138), awaiting
+merge. Hosted CI (mirror run 47203737994, 2026-12-04) applied the migration and ran the
 full PostgreSQL suite: 3,268 passed and 3 tests failed. Two were the
 platform-scope policy ledger, which now documents `salary_advances_read`
 (same Admin / payroll-granted Account Manager / self branches as
@@ -60,7 +96,7 @@ Product code unaffected.
   Statutory details panels; a reusable "View attendance calculation" dialog
   on the base salary line and on the staff payslip view.
 - Verification: see `feature-status.md`.
-- Next: slice 9 of the approved round 4 plan (payslip layout).
+- Next: slice 9 of the approved round 4 plan (payslip layout, in progress above).
 
 **Shipped for review — Client feedback round 4, slice 7 of 10: attendance codes,
 filters, clickable days, comp-off and LOP forms (web)** (2026-12-04;
