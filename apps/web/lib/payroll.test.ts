@@ -3,10 +3,12 @@ import {
   amountInWords,
   deductionLabel,
   formatAmount,
-  incentiveKindsFor,
+  REQUEST_KINDS,
   indianWords,
   payrollTotals,
+  orderedDeductions,
   percentToBps,
+  rateAmount,
   rupeesToPaise,
   tdsAmount,
 } from "./payroll";
@@ -61,10 +63,62 @@ describe("payroll totals", () => {
     expect(deductionLabel("tds", 1_050)).toBe("TDS (10.5%)");
   });
 
-  it("offers petrol allowance to Officers only", () => {
-    expect(incentiveKindsFor("employee")).toContain("petrol_allowance");
-    expect(incentiveKindsFor("telecaller")).not.toContain("petrol_allowance");
-    expect(incentiveKindsFor("sub_admin")).not.toContain("petrol_allowance");
+  it("lets Team Managers request petrol allowance for every payroll role", () => {
+    expect(REQUEST_KINDS).toEqual(["performance_bonus", "allowance", "petrol_allowance"]);
+  });
+
+  it("adds ESI, GST, income tax, the advance and its recovery like the API", () => {
+    const totals = payrollTotals({
+      fixed: { Basic: 2_000_000, house_rent_allowance: 500_000 },
+      awards: { award: 100_000 },
+      incentives: { performance_bonus: 33_333 },
+      deductions: {
+        provident_fund: 180_000,
+        professional_tax: 20_000,
+        income_tax: 150_000,
+        tds: 1,
+        gst: 2,
+        advance_recovery: 3,
+      },
+      advances: { "adv-1": 1_000_000 },
+      recoveries: { "adv-0": 250_000 },
+      tdsBps: 1_000,
+      esiBps: 75,
+      gstBps: 1_800,
+    });
+    // Same figures as test_payroll_components_calculation.py.
+    expect(totals.rateBase).toBe(2_633_333);
+    expect(totals.gross).toBe(3_633_333);
+    expect(totals.deductions).toEqual({
+      provident_fund: 180_000,
+      professional_tax: 20_000,
+      income_tax: 150_000,
+      esi: 19_750,
+      tds: 263_333,
+      gst: 474_000,
+      advance_recovery: 250_000,
+    });
+    expect(totals.net).toBe(totals.gross - totals.totalDeductions);
+    expect(rateAmount(12_345, 250)).toBe(309);
+  });
+
+  it("keeps a fixed ESI amount unless a rate applies and labels rates", () => {
+    expect(payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 } }).deductions).toEqual({
+      esi: 7_500,
+    });
+    expect(
+      payrollTotals({ fixed: { Basic: 1_000_000 }, deductions: { esi: 7_500 }, esiBps: 100 }).deductions,
+    ).toEqual({ esi: 10_000 });
+    expect(deductionLabel("esi")).toBe("ESI");
+    expect(deductionLabel("esi", { esiBps: 75 })).toBe("ESI (0.75%)");
+    expect(deductionLabel("gst", { gstBps: 1_800 })).toBe("GST (18%)");
+    expect(deductionLabel("income_tax")).toBe("Income Tax");
+    expect(deductionLabel("advance_recovery")).toBe("Advance Recovery");
+    expect(
+      orderedDeductions({ Canteen: 1, advance_recovery: 2, tds: 3, provident_fund: 4, esi: 5 }).map(
+        ([key]) => key,
+      ),
+    ).toEqual(["provident_fund", "esi", "tds", "advance_recovery", "Canteen"]);
   });
 });
 

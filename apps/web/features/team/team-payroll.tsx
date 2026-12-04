@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { apiRequest } from "@/lib/api/client";
 import { formatPaise } from "@/lib/format";
-import { incentiveKindsFor, incentiveLabel, rupeesToPaise } from "@/lib/payroll";
+import { REQUEST_KINDS, incentiveLabel, rupeesToPaise } from "@/lib/payroll";
 
 type Schema = components["schemas"];
 type Status = Schema["TeamPayrollStatus"];
@@ -43,7 +43,8 @@ function RequestForm({
   month: string;
   onDone: (message: string) => void;
 }) {
-  const kinds = incentiveKindsFor(member.role);
+  // Round 4: every payroll role can receive any of the requestable kinds.
+  const kinds: readonly Kind[] = REQUEST_KINDS;
   const [kind, setKind] = React.useState<Kind>(kinds[0] as Kind);
   const [rupees, setRupees] = React.useState("");
   const [note, setNote] = React.useState("");

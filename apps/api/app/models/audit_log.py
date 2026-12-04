@@ -206,6 +206,14 @@ class AuditAction(enum.StrEnum):
     # CS-034 TDS rates (migration f218c8e2a6b3), written by services/tds.py:
     # category or recipient id and the previous and new basis points.
     TDS_RATE_UPDATED = "tds_rate_updated"
+    # Round 4 payroll components (migration e5c7a9b1d3f4). services/salary_advances.py
+    # writes the advance id, staff profile id, amounts in paise, months and status;
+    # services/statutory_profiles.py writes only the names of the changed fields,
+    # never a PAN, UAN, PF number, date of birth or location value.
+    SALARY_ADVANCE_CREATED = "salary_advance_created"
+    SALARY_ADVANCE_CANCELLED = "salary_advance_cancelled"
+    SALARY_ADVANCE_SETTLED = "salary_advance_settled"
+    STAFF_STATUTORY_UPDATED = "staff_statutory_updated"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

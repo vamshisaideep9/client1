@@ -4,8 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
-import { percentToBps, rupeesToPaise } from "@/lib/payroll";
+import { SPECIAL_ALLOWANCES, percentToBps, rupeesToPaise, type SpecialAllowance } from "@/lib/payroll";
 import { finance, message, selectClass, type FinanceSchema, type Line } from "./finance-client";
+import { SalaryAdvancesPanel } from "./salary-advances";
+import { StatutoryDetailsPanel } from "./statutory-details";
 import { TdsSettingsPanel } from "./tds-settings";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -17,8 +19,14 @@ const STANDING_FIELDS = [
   ["provident_fund_paise", "Provident Fund"],
   ["gratuity_paise", "Gratuity"],
   ["professional_tax_paise", "Professional Tax"],
+  ["esi_paise", "ESI (fixed amount)"],
 ] as const;
 type StandingKey = (typeof STANDING_FIELDS)[number][0];
+const ALLOWANCE_KEYS = Object.keys(SPECIAL_ALLOWANCES) as SpecialAllowance[];
+const NO_ALLOWANCES = Object.fromEntries(ALLOWANCE_KEYS.map((k) => [k, ""])) as Record<
+  SpecialAllowance,
+  string
+>;
 
 export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) {
   const [people, setPeople] = React.useState<FinanceSchema["PayrollEmployee"][]>([]);
@@ -26,8 +34,12 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
     provident_fund_paise: "",
     gratuity_paise: "",
     professional_tax_paise: "",
+    esi_paise: "",
   });
   const [tdsRate, setTdsRate] = React.useState("");
+  const [esiRate, setEsiRate] = React.useState("");
+  const [gstRate, setGstRate] = React.useState("");
+  const [allowances, setAllowances] = React.useState<Record<SpecialAllowance, string>>(NO_ALLOWANCES);
   const [designation, setDesignation] = React.useState("");
   const [destinations, setDest] = React.useState<FinanceSchema["BeneficiaryRead"][]>([]);
   const [staff, setStaff] = React.useState("");
@@ -101,8 +113,21 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
       STANDING_FIELDS.map(([key]) => [key, rupeesToPaise(standing[key])]),
     ) as Record<StandingKey, number | null>;
     const tds_bps = percentToBps(tdsRate);
-    if (Object.values(fixed).some((v) => v === null) || tds_bps === null) {
-      setFeedback("Enter deductions in rupees and a TDS rate between 0 and 100%.");
+    const esi_bps = percentToBps(esiRate);
+    const gst_bps = percentToBps(gstRate);
+    const allowancePaise = ALLOWANCE_KEYS.map((key) => [key, rupeesToPaise(allowances[key])] as const);
+    if (
+      Object.values(fixed).some((v) => v === null) ||
+      allowancePaise.some(([, v]) => v === null) ||
+      tds_bps === null ||
+      esi_bps === null ||
+      gst_bps === null
+    ) {
+      setFeedback("Enter amounts in rupees and rates between 0 and 100%.");
+      return;
+    }
+    if (fixed.esi_paise && esi_bps) {
+      setFeedback("Enter ESI as a rate or an amount, not both.");
       return;
     }
     setBusy(true);
@@ -114,11 +139,15 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
           effective_from: day,
           opening_earnings: opening ? Math.round(Number(opening) * 100) : null,
           opening_deductions: withheld ? Math.round(Number(withheld) * 100) : null,
-          components: Object.fromEntries(
-            parts.map((p) => [p.name.trim(), Math.round(Number(p.rupees) * 100)]),
-          ),
+          components: Object.fromEntries([
+            ...parts.map((p) => [p.name.trim(), Math.round(Number(p.rupees) * 100)]),
+            // Special allowances are prorated by attendance like the base salary.
+            ...allowancePaise.filter(([, v]) => v),
+          ]),
           ...fixed,
           tds_bps,
+          esi_bps,
+          gst_bps,
         },
       });
       setFeedback("Effective-dated salary structure saved.");
@@ -260,6 +289,25 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
                 )}
               </div>
             ))}
+            <fieldset className="grid gap-3 sm:grid-cols-3">
+              <legend className="mb-1 font-semibold">Special allowances</legend>
+              {ALLOWANCE_KEYS.map((key) => (
+                <label key={key} className="grid gap-1">
+                  {SPECIAL_ALLOWANCES[key]} (₹ a month)
+                  <Input
+                    type="number"
+                    min="0"
+                    step=".01"
+                    value={allowances[key]}
+                    onChange={(e) => setAllowances({ ...allowances, [key]: e.target.value })}
+                  />
+                </label>
+              ))}
+              <p className="text-sm text-muted-foreground sm:col-span-3">
+                Structure allowances are prorated by attendance like the base salary. A one-off
+                amount for a month is entered in that month&apos;s payroll run instead.
+              </p>
+            </fieldset>
             <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <legend className="mb-1 font-semibold">Standing monthly deductions</legend>
               {STANDING_FIELDS.map(([key, label]) => (
@@ -274,21 +322,31 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
                   />
                 </label>
               ))}
-              <label className="grid gap-1">
-                TDS (% of Gross Salary)
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step=".01"
-                  value={tdsRate}
-                  onChange={(e) => setTdsRate(e.target.value)}
-                />
-              </label>
+              {(
+                [
+                  ["ESI (% of Gross Salary)", esiRate, setEsiRate],
+                  ["TDS (% of Gross Salary)", tdsRate, setTdsRate],
+                  ["GST (% of Gross Salary)", gstRate, setGstRate],
+                ] as const
+              ).map(([label, value, set]) => (
+                <label key={label} className="grid gap-1">
+                  {label}
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step=".01"
+                    value={value}
+                    onChange={(e) => set(e.target.value)}
+                  />
+                </label>
+              ))}
               <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">
                 These amounts are pre-filled in every payroll run from this date. The Account
-                Manager can change them in a run with a reason. Net Salary = Gross Salary − PF −
-                Gratuity − Professional Tax − TDS.
+                Manager can change them in a run with a reason. ESI is a rate or a fixed amount
+                (default 0); ESI, TDS and GST rates apply to Gross Salary without any advance.
+                Net Salary = Gross Salary − PF − Gratuity − Professional Tax − ESI − TDS − GST −
+                Income Tax − Advance Recovery.
               </p>
             </fieldset>
             <div className="flex flex-wrap items-center gap-3">
@@ -301,13 +359,18 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
               </Button>
               <strong>
                 Monthly total{" "}
-                {formatPaise(parts.reduce((v, p) => v + Math.round(Number(p.rupees) * 100), 0))}
+                {formatPaise(
+                  parts.reduce((v, p) => v + Math.round(Number(p.rupees) * 100), 0) +
+                    ALLOWANCE_KEYS.reduce((v, k) => v + (rupeesToPaise(allowances[k]) ?? 0), 0),
+                )}
               </strong>
               <Button disabled={busy}>Save salary structure</Button>
             </div>
           </form>
         </DashboardPanel>
       )}
+      {salary && <StatutoryDetailsPanel line={line} people={people} />}
+      {salary && <SalaryAdvancesPanel line={line} people={people} />}
       <DashboardPanel
         title="Beneficiary verification"
         description="Verify the recipient and destination against Finance’s approved records before confirming."

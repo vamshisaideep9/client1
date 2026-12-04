@@ -34,11 +34,27 @@ from app.schemas.payment_runs import (
     TdsRateInput,
     TdsSettings,
 )
+from app.schemas.payroll_components import (
+    AdvanceStatus,
+    AttendanceBreakdown,
+    SalaryAdvanceCancel,
+    SalaryAdvanceInput,
+    SalaryAdvanceRead,
+    StatutoryProfileInput,
+    StatutoryProfileRead,
+)
 from app.schemas.payroll_requests import PayrollRequestDecision, PayrollRequestRead, RequestStatus
 from app.schemas.sub_admin_access import AccessLine
+from app.services import (
+    attendance_breakdown,
+    payments,
+    payroll_requests,
+    salary_advances,
+    statutory_profiles,
+    tds,
+)
 from app.services import payment_runs as runs
 from app.services import payment_setup as setup
-from app.services import payments, payroll_requests, tds
 from app.services.finance_access import finance_access
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
@@ -270,3 +286,82 @@ async def save_destination(
 @router.get("/me/destination", response_model=list[BeneficiaryRead])
 async def my_destination(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
     return await setup.beneficiaries(db, line, actor.id)
+
+
+# Round 4 payroll components: salary advances, statutory details and the
+# attendance calculation behind the prorated salary.
+
+
+@router.get("/advances", response_model=list[SalaryAdvanceRead])
+async def list_salary_advances(
+    line: AccessLine,
+    staff_id: UUID | None = None,
+    status: AdvanceStatus | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, payroll=True)
+    return await salary_advances.list_for_line(db, line, staff_id, status)
+
+
+@router.post("/advances", response_model=SalaryAdvanceRead, status_code=201)
+async def record_salary_advance(
+    line: AccessLine, data: SalaryAdvanceInput, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    return await salary_advances.create(db, actor, line, data)
+
+
+@router.post("/advances/{advance_id}/cancel", response_model=SalaryAdvanceRead)
+async def cancel_salary_advance(
+    advance_id: UUID, data: SalaryAdvanceCancel, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    row = await salary_advances.locked_advance(db, advance_id)
+    await finance_access(db, actor, row.business_line, prepare=True, payroll=True)
+    return await salary_advances.cancel(db, actor, row, data.note)
+
+
+@router.get("/me/advances", response_model=list[SalaryAdvanceRead])
+async def my_salary_advances(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await salary_advances.list_own(db, actor)
+
+
+@router.get("/employees/{staff_id}/statutory", response_model=StatutoryProfileRead)
+async def read_statutory_profile(
+    staff_id: UUID, line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    await finance_access(db, actor, line, payroll=True)
+    return await statutory_profiles.for_staff(db, line, staff_id)
+
+
+@router.put("/employees/{staff_id}/statutory", response_model=StatutoryProfileRead)
+async def update_statutory_profile(
+    staff_id: UUID,
+    line: AccessLine,
+    data: StatutoryProfileInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, prepare=True, payroll=True)
+    return await statutory_profiles.update(db, actor, line, staff_id, data)
+
+
+@router.get("/me/statutory", response_model=StatutoryProfileRead)
+async def my_statutory_profile(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await statutory_profiles.own(db, actor)
+
+
+@router.get("/attendance-breakdown", response_model=AttendanceBreakdown)
+async def payroll_attendance_breakdown(
+    line: AccessLine,
+    month: date,
+    user_id: UUID | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    """Per-day codes, loss of pay and the proration behind a month's salary.
+
+    Omit ``user_id`` for your own month. Another person's month needs the
+    department's payroll grant (or platform Admin); otherwise the answer is 404.
+    """
+    return await attendance_breakdown.breakdown(db, actor, line, month, user_id)

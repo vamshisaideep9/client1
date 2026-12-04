@@ -8,6 +8,7 @@ from app.models.payout import PayoutDestination
 from app.schemas.agent_payout_details import AccountNumber, Ifsc, UpiId
 from app.schemas.payments import PayoutDestinationInput, validate_destination
 from app.schemas.sub_admin_access import AccessLine
+from app.services.payroll_calculation import structure_component_problem
 
 Category = Literal["salary", "commission", "cashback", "referral_bonus", "contest_reward"]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -20,6 +21,9 @@ Designation = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 class SalaryInput(BaseModel):
     staff_id: UUID
     effective_from: date
+    # Free labels (for example "Basic") plus the named special allowances
+    # house_rent_allowance, mobile_allowance and petrol_allowance, which prorate
+    # with attendance exactly like the base salary.
     components: Components = Field(min_length=1)
     opening_earnings: Amount | None = None
     opening_deductions: Amount | None = None
@@ -28,6 +32,20 @@ class SalaryInput(BaseModel):
     gratuity_paise: Amount = 0
     professional_tax_paise: Amount = 0
     tds_bps: TdsBps = 0
+    # Round 4: the employee's ESI share as an amount or a rate (not both) and a GST
+    # rate, on the same base as TDS. Zero unless the Account Manager enters them.
+    esi_paise: Amount = 0
+    esi_bps: TdsBps = 0
+    gst_bps: TdsBps = 0
+
+    @model_validator(mode="after")
+    def check_components(self):
+        for label in self.components:
+            if problem := structure_component_problem(label):
+                raise ValueError(problem)
+        if self.esi_paise and self.esi_bps:
+            raise ValueError("Enter ESI as a rate or an amount, not both.")
+        return self
 
 
 class DesignationInput(BaseModel):
@@ -125,6 +143,16 @@ class Candidate(BaseModel):
     standard_tds_bps: int = 0
     # Accepted Team Manager requests (CS-033) that pre-fill the named incentives.
     requested: Components = Field(default_factory=dict)
+    # Round 4. Advances paid in this month (advance id -> paise, an earning
+    # outside the rate base) and this month's scheduled recoveries (advance id ->
+    # paise, the "advance_recovery" deduction). Both come from the advance
+    # schedule and cannot be edited in a run.
+    advances: dict[str, int] = Field(default_factory=dict)
+    recoveries: dict[str, int] = Field(default_factory=dict)
+    esi_bps: int = 0
+    gst_bps: int = 0
+    standard_esi_bps: int = 0
+    standard_gst_bps: int = 0
     team: str = ""
     destination_method: str = ""
     issue: str = ""
@@ -148,10 +176,12 @@ class RunDetail(BaseModel):
 
 class Selection(BaseModel):
     key: str
-    # Omitted incentives, deductions or TDS rate keep the run's pre-filled values.
+    # Omitted incentives, deductions or rates keep the run's pre-filled values.
     incentives: Components | None = None
     deductions: Components | None = None
     tds_bps: TdsBps | None = None
+    esi_bps: TdsBps | None = None
+    gst_bps: TdsBps | None = None
     reason: str = Field(default="", max_length=240)
 
 

@@ -11,7 +11,20 @@ from app.models.profile import StaffProfile
 from app.models.transaction import Transaction
 from app.schemas.pay_documents import PayDocument, PayLine
 from app.services.finance_access import person_name
-from app.services.payroll_calculation import INCENTIVE_KINDS, STATUTORY_DEDUCTIONS, TDS_KEY
+from app.services.payroll_calculation import (
+    ADVANCE_KEY,
+    ADVANCE_RECOVERY_KEY,
+    CONTEST_PRIZE_KEY,
+    DEDUCTION_LABELS,
+    ESI_KEY,
+    GST_KEY,
+    INCENTIVE_KINDS,
+    INCOME_TAX_KEY,
+    SPECIAL_ALLOWANCES,
+    STATUTORY_DEDUCTIONS,
+    TDS_KEY,
+)
+from app.services.statutory_profiles import payslip_details
 
 
 async def freeze_totals(db, item, run):
@@ -46,9 +59,13 @@ async def freeze_totals(db, item, run):
     snapshots = [s for s, _ in prior] + [item.snapshot]
     item.snapshot = {
         **item.snapshot,
+        # Every payslip earning line, the round 4 advance included (its recovery is
+        # a deduction line, so both totals stay consistent with the payslips).
         "ytd_earnings": (opening.earnings if opening else 0)
         + sum(
-            sum(s[k].values()) for s in snapshots for k in ("fixed", "earned_awards", "incentives")
+            sum((s.get(k) or {}).values())
+            for s in snapshots
+            for k in ("fixed", "earned_awards", "incentives", "advances")
         ),
         "ytd_deductions": (opening.deductions if opening else 0)
         + sum(sum(s["deductions"].values()) for s in snapshots),
@@ -56,39 +73,72 @@ async def freeze_totals(db, item, run):
     }
 
 
+SPECIAL_ALLOWANCE_GROUP = "special_allowance"
+# Deduction lines in payslip order; rate-based lines show their rate.
+DEDUCTION_ORDER = (
+    *STATUTORY_DEDUCTIONS,
+    ESI_KEY,
+    TDS_KEY,
+    GST_KEY,
+    INCOME_TAX_KEY,
+    ADVANCE_RECOVERY_KEY,
+)
+RATE_FIELDS = {TDS_KEY: "tds_bps", ESI_KEY: "esi_bps", GST_KEY: "gst_bps"}
+
+
 def payslip_lines(snap: dict) -> tuple[list[PayLine], list[PayLine]]:
-    """Ordered payslip rows from a frozen payroll snapshot (legacy snapshots included)."""
+    """Ordered payslip rows from a frozen payroll snapshot (legacy snapshots included).
+
+    Earnings: structure components (base salary first as entered), the special
+    allowances (structure part prorated plus any monthly entry, one line each),
+    the named incentives, the contest prize, other earnings, then the advance.
+    """
     actual = snap.get("actual") or {}
+    fixed = snap["fixed"]
+    incentives = snap["incentives"]
     earnings = [
         PayLine(key=f"salary:{label}", label=label, paid=paid, actual=actual.get(label))
-        for label, paid in snap["fixed"].items()
+        for label, paid in fixed.items()
+        if label not in SPECIAL_ALLOWANCES
     ]
-    if prize := sum(snap["earned_awards"].values()):
-        earnings.append(PayLine(key="contest_prize", label="Contest Prize", paid=prize))
-    incentives = snap["incentives"]
+    for key, label in SPECIAL_ALLOWANCES.items():
+        paid = fixed.get(key, 0) + incentives.get(key, 0)
+        if paid or actual.get(key):
+            earnings.append(
+                PayLine(
+                    key=key,
+                    label=label,
+                    paid=paid,
+                    actual=actual.get(key),
+                    group=SPECIAL_ALLOWANCE_GROUP,
+                )
+            )
     for key, label in INCENTIVE_KINDS.items():
-        if incentives.get(key):
+        if key not in SPECIAL_ALLOWANCES and incentives.get(key):
             earnings.append(PayLine(key=key, label=label, paid=incentives[key]))
+    if prize := sum(snap["earned_awards"].values()):
+        earnings.append(PayLine(key=CONTEST_PRIZE_KEY, label="Contest Prize", paid=prize))
     earnings += [
         PayLine(key=f"other:{label}", label=label, paid=paid)
         for label, paid in incentives.items()
         if label not in INCENTIVE_KINDS and paid
     ]
+    if advance := sum((snap.get("advances") or {}).values()):
+        earnings.append(PayLine(key=ADVANCE_KEY, label="Advance", paid=advance))
     deductions_map = snap["deductions"]
-    deductions = [
-        PayLine(key=key, label=label, paid=deductions_map[key])
-        for key, label in STATUTORY_DEDUCTIONS.items()
-        if deductions_map.get(key)
-    ]
-    if deductions_map.get(TDS_KEY):
-        rate = snap.get("tds_bps", 0) / 100
-        deductions.append(
-            PayLine(key=TDS_KEY, label=f"TDS ({rate:g}%)", paid=deductions_map[TDS_KEY])
-        )
+    deductions = []
+    for key in DEDUCTION_ORDER:
+        if not deductions_map.get(key):
+            continue
+        label = DEDUCTION_LABELS[key]
+        # TDS always shows its rate; ESI and GST only when they were rate-based.
+        if key in RATE_FIELDS and (key == TDS_KEY or snap.get(RATE_FIELDS[key])):
+            label = f"{label} ({snap.get(RATE_FIELDS[key], 0) / 100:g}%)"
+        deductions.append(PayLine(key=key, label=label, paid=deductions_map[key]))
     deductions += [
         PayLine(key=f"other:{label}", label=label, paid=paid)
         for label, paid in deductions_map.items()
-        if label not in STATUTORY_DEDUCTIONS and label != TDS_KEY and paid
+        if label not in DEDUCTION_ORDER and paid
     ]
     return earnings, deductions
 
@@ -142,6 +192,8 @@ async def personal_documents(db, actor):
         )
     ).all()
     result = []
+    # Round 4: the payslip owner's statutory details (masked PAN only), read once.
+    statutory = await payslip_details(db, actor) if rows else {}
     for item, run, status in rows:
         snap = item.snapshot
         earnings = {**snap["fixed"]}
@@ -151,6 +203,10 @@ async def personal_documents(db, actor):
             earnings["Staff contest awards"] = earnings.get("Staff contest awards", 0) + sum(
                 snap["earned_awards"].values()
             )
+        if advance := sum((snap.get("advances") or {}).values()):
+            earnings["Advance"] = earnings.get("Advance", 0) + advance
+        lop_days = snap["loss_units"] / 4
+        payable = snap.get("payable_days", 0)
         issued = next(e["at"] for e in run.history if e["action"] == "Approved for release")
         earning_lines, deduction_lines = payslip_lines(snap)
         gross = sum(line.paid for line in earning_lines)
@@ -167,8 +223,11 @@ async def personal_documents(db, actor):
                 ifsc=snap.get("ifsc", ""),
                 bank_account=account,
                 working_days=snap.get("working_days", 0),
-                payable_days=snap.get("payable_days", 0),
+                payable_days=payable,
+                lop_days=lop_days,
+                paid_days=max(0.0, payable - lop_days),
                 tds_bps=snap.get("tds_bps", 0),
+                **statutory,
                 gross_paise=gross,
                 deductions_paise=sum(line.paid for line in deduction_lines),
                 earning_lines=earning_lines,

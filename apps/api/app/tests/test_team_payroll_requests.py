@@ -113,9 +113,11 @@ async def test_team_manager_requests_reviewed_by_account_manager_prefill_payroll
     bonus = await ask(tm, "performance_bonus", 50_000)
     petrol = await ask(tm, "petrol_allowance", 20_000)
     assert bonus.status == "pending" and bonus.team_name == loans_team.name and bonus.mine
+    # Round 4: petrol allowance is a special allowance for every payroll role.
+    caller_petrol = await ask(tm, "petrol_allowance", 20_000, line="real_estate", target=caller)
+    assert caller_petrol.status == "pending"
     for who, kind, kwargs, code in (
         (tm, "performance_bonus", {}, 409),  # one open request per kind
-        (tm, "petrol_allowance", {"line": "real_estate", "target": caller}, 422),  # Officers only
         (tm, "allowance", {"target": caller}, 404),  # not in the loans team
         (outsider, "allowance", {}, 403),  # view-only grant cannot request
     ):

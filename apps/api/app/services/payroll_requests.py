@@ -308,10 +308,7 @@ async def create(
     team, member, user = found
     if member.status != "active" or user.status != "active":
         raise HTTPException(409, "Requests are only for active team members.")
-    if data.kind == "petrol_allowance" and str(getattr(member.role, "value", member.role)) != (
-        "employee"
-    ):
-        raise HTTPException(422, "Petrol allowance applies to Officers only.")
+    # Round 4: petrol allowance is a special allowance for every payroll role.
     if (await _regular_state(db, data.business_line, data.month)) in LOCKED_STATES:
         raise HTTPException(409, "This month's payroll is already submitted for approval.")
     if await db.scalar(

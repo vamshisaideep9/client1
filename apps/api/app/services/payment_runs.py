@@ -31,13 +31,17 @@ from app.services.finance_access import finance_access, person_name
 from app.services.pay_documents import freeze_totals
 from app.services.payment_candidates import candidates, closed_revision, settle
 from app.services.payroll_calculation import (
+    ADVANCE_KEY,
+    ADVANCE_RECOVERY_KEY,
+    ENTERED_DEDUCTIONS,
+    ESI_KEY,
+    GST_KEY,
     INCENTIVE_KINDS,
-    OFFICER_ONLY_INCENTIVES,
     RESERVED_KEYS,
-    STATUTORY_DEDUCTIONS,
     TDS_KEY,
     reserved_alias,
 )
+from app.services.salary_advances import settle_item as settle_advances
 from app.services.tds import Withholding
 
 GENERATED = "Generated"
@@ -287,32 +291,44 @@ def require_owner(run, actor):
 def apply_selection(run, candidate: Candidate, row) -> bool:
     """Apply a reviewed row to its candidate; return whether it departs from the defaults."""
     if run.category != "salary":
-        if row.incentives or row.deductions or row.tds_bps:
+        if row.incentives or row.deductions or row.tds_bps or row.esi_bps or row.gst_bps:
             raise conflict("Payroll adjustments must include a reason.")
         return False
     incentives = candidate.incentives if row.incentives is None else row.incentives
     deductions = candidate.standard_deductions if row.deductions is None else row.deductions
     tds_bps = candidate.standard_tds_bps if row.tds_bps is None else row.tds_bps
+    esi_bps = candidate.standard_esi_bps if row.esi_bps is None else row.esi_bps
+    gst_bps = candidate.standard_gst_bps if row.gst_bps is None else row.gst_bps
     if TDS_KEY in deductions:
         raise conflict("TDS is calculated from the TDS rate. Change the rate instead.")
+    if GST_KEY in deductions:
+        raise conflict("GST is calculated from the GST rate. Change the rate instead.")
+    if ADVANCE_RECOVERY_KEY in deductions or ADVANCE_KEY in incentives:
+        raise conflict(
+            "Advances and their recovery follow the advance schedule. "
+            "Change or cancel the advance instead."
+        )
+    if esi_bps and deductions.get(ESI_KEY):
+        raise conflict("Enter ESI as a rate or an amount, not both.")
     misplaced = (set(incentives) - set(INCENTIVE_KINDS)) | (
-        set(deductions) - set(STATUTORY_DEDUCTIONS)
+        set(deductions) - set(ENTERED_DEDUCTIONS)
     )
     if misplaced & RESERVED_KEYS:
         raise conflict("Enter each named pay field in its own section.")
     for label in [*incentives, *deductions]:
         if alias := reserved_alias(label):
             raise conflict(f"Use the named {alias.replace('_', ' ')} field instead of a label.")
-    if OFFICER_ONLY_INCENTIVES & {k for k, v in incentives.items() if v} and (
-        candidate.role != "employee"
-    ):
-        raise conflict("Petrol allowance applies to Officers only.")
-    defaults = (candidate.incentives, candidate.standard_deductions, candidate.standard_tds_bps)
-    settle(candidate, incentives, deductions, tds_bps)
+    # Round 4: petrol allowance is a special allowance for every payroll role.
+    defaults = (
+        candidate.incentives,
+        candidate.standard_deductions,
+        (candidate.standard_tds_bps, candidate.standard_esi_bps, candidate.standard_gst_bps),
+    )
+    settle(candidate, incentives, deductions, tds_bps, esi_bps, gst_bps)
     return (
         {k: v for k, v in incentives.items() if v},
         {k: v for k, v in deductions.items() if v},
-        tds_bps,
+        (tds_bps, esi_bps, gst_bps),
     ) != (
         {k: v for k, v in defaults[0].items() if v},
         {k: v for k, v in defaults[1].items() if v},
@@ -405,7 +421,14 @@ async def validate_items(db, run, items):
             )
         if current and run.category == "salary":
             # Bulk earnings carry no payroll adjustments; their amount is the source amount.
-            settle(current, saved.incentives, saved.deductions, saved.tds_bps)
+            settle(
+                current,
+                saved.incentives,
+                saved.deductions,
+                saved.tds_bps,
+                saved.esi_bps,
+                saved.gst_bps,
+            )
         if (
             not current
             or current.issue
@@ -414,6 +437,10 @@ async def validate_items(db, run, items):
             or current.fixed != saved.fixed
             or current.loss_units != saved.loss_units
             or current.earned_awards != saved.earned_awards
+            # Round 4: an advance recorded, cancelled, paid or recovered since the
+            # draft was saved changes the payslip.
+            or current.advances != saved.advances
+            or current.recoveries != saved.recoveries
             or current.recipient_id != item.user_id
             or current.deductions != saved.deductions
             or current.amount_paise != item.amount_paise
@@ -476,6 +503,9 @@ async def change(db, run, actor, action, body: RunAction):
             for item in items:
                 if run.category == "salary":
                     await freeze_totals(db, item, run)
+                    # Round 4: the advances this payslip pays and recovers settle
+                    # with the approval, under each advance's row lock.
+                    await settle_advances(db, run, item, actor)
                 await authorize_item(db, run, item, actor)
             run.state = "approved"
             event(run, actor.id, "Approved for release")

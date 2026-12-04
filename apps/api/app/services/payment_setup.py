@@ -109,6 +109,9 @@ async def add_salary(db, actor, line, data):
             gratuity_paise=data.gratuity_paise,
             professional_tax_paise=data.professional_tax_paise,
             tds_bps=data.tds_bps,
+            esi_paise=data.esi_paise,
+            esi_bps=data.esi_bps,
+            gst_bps=data.gst_bps,
         )
         .on_conflict_do_nothing()
         .returning(SalaryStructure.staff_id)

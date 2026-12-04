@@ -23,12 +23,18 @@ class SalaryStructure(Base):
     gratuity_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     professional_tax_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     tds_bps: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Round 4: the employee's ESI share as a fixed amount or a rate (never both),
+    # and a GST rate. All default to zero; the Account Manager enters them.
+    esi_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    esi_bps: Mapped[int] = mapped_column(default=0, server_default="0")
+    gst_bps: Mapped[int] = mapped_column(default=0, server_default="0")
 
     def statutory(self) -> dict[str, int]:
         return {
             "provident_fund": self.provident_fund_paise or 0,
             "gratuity": self.gratuity_paise or 0,
             "professional_tax": self.professional_tax_paise or 0,
+            "esi": self.esi_paise or 0,
         }
 
 

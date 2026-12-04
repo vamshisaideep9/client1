@@ -3,6 +3,7 @@
 from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
+from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import or_, select
@@ -26,6 +27,7 @@ from app.services.payroll_calculation import (
     working_days,
 )
 from app.services.payroll_requests import accepted_incentives, team_names
+from app.services.salary_advances import scheduled_for_month
 
 
 async def closed_revision(db: AsyncSession, month: date) -> int:
@@ -69,14 +71,72 @@ def settle(
     incentives: dict[str, int],
     deductions: dict[str, int],
     tds_bps: int,
+    esi_bps: int = 0,
+    gst_bps: int = 0,
 ) -> Candidate:
-    """Apply incentives and deductions and derive gross, TDS and net pay."""
+    """Apply incentives, deductions and rates; derive gross, computed lines and net pay.
+
+    The advance earning and its recovery come from the candidate itself (the
+    advance schedule), never from the reviewed row.
+    """
     item.incentives = dict(incentives)
-    item.tds_bps = tds_bps
+    item.tds_bps, item.esi_bps, item.gst_bps = tds_bps, esi_bps, gst_bps
     item.gross_paise, item.deductions, item.amount_paise = totals(
-        item.fixed, item.earned_awards, item.incentives, deductions, tds_bps
+        item.fixed,
+        item.earned_awards,
+        item.incentives,
+        deductions,
+        tds_bps,
+        advances=item.advances,
+        recoveries=item.recoveries,
+        esi_bps=esi_bps,
+        gst_bps=gst_bps,
     )
     return item
+
+
+async def salary_structures(
+    db: AsyncSession, line: str, last: date, staff_ids: list[UUID]
+) -> tuple[dict, dict]:
+    """Effective-dated components and standing deductions/rates by staff profile."""
+    rates: dict[UUID, dict[date, dict[str, int]]] = defaultdict(dict)
+    standing: dict[UUID, dict[date, SalaryStructure]] = defaultdict(dict)
+    for row in await db.scalars(
+        select(SalaryStructure).where(
+            SalaryStructure.staff_id.in_(staff_ids),
+            SalaryStructure.business_line == line,
+            SalaryStructure.effective_from <= last,
+        )
+    ):
+        rates[row.staff_id][row.effective_from] = row.components
+        standing[row.staff_id][row.effective_from] = row
+    return rates, standing
+
+
+async def loss_units(
+    db: AsyncSession, month: date, last: date, staff_ids: list[UUID]
+) -> dict[UUID, dict[date, int | None]]:
+    losses: dict[UUID, dict[date, int | None]] = defaultdict(dict)
+    for row in await db.scalars(
+        select(AttendanceDay).where(
+            AttendanceDay.staff_profile_id.in_(staff_ids),
+            AttendanceDay.day.between(month, last),
+        )
+    ):
+        losses[row.staff_profile_id][row.day] = row.lop_units
+    return losses
+
+
+def prorate(
+    month: date, first: date, end: date, rates: dict, loss: dict[date, int | None]
+) -> tuple[dict[str, int], str]:
+    """Attendance-prorated structure amounts for the employment window, or an issue."""
+    if any(units is None for units in loss.values()) or len(loss) != (end - first).days + 1:
+        return {}, "Resolve missing attendance or loss-of-pay units."
+    try:
+        return calculate_month(month, first, end, rates, loss), ""
+    except ValueError as exc:
+        return {}, str(exc)
 
 
 def payroll_roster(line: str, first: date, last: date):
@@ -99,26 +159,10 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
     last = run.month.replace(day=days)
     roster = (await db.execute(payroll_roster(run.business_line, run.month, last))).all()
     staff_ids = [staff.id for _, staff, _ in roster]
-    rates = defaultdict(dict)
-    standing = defaultdict(dict)
-    for row in await db.scalars(
-        select(SalaryStructure).where(
-            SalaryStructure.staff_id.in_(staff_ids),
-            SalaryStructure.business_line == run.business_line,
-            SalaryStructure.effective_from <= last,
-        )
-    ):
-        rates[row.staff_id][row.effective_from] = row.components
-        standing[row.staff_id][row.effective_from] = (row.statutory(), row.tds_bps or 0)
-    losses = defaultdict(dict)
-    for row in await db.scalars(
-        select(AttendanceDay).where(
-            AttendanceDay.staff_profile_id.in_(staff_ids),
-            AttendanceDay.day.between(run.month, last),
-        )
-    ):
-        losses[row.staff_profile_id][row.day] = row.lop_units
+    rates, standing = await salary_structures(db, run.business_line, last, staff_ids)
+    losses = await loss_units(db, run.month, last, staff_ids)
     requested = await accepted_incentives(db, run.business_line, run.month, staff_ids)
+    advances, recoveries = await scheduled_for_month(db, run.business_line, run.month, staff_ids)
     teams = await team_names(db, run.business_line, staff_ids)
     awards = defaultdict(dict)
     for reward, _contest in (
@@ -134,19 +178,18 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
         first = max(run.month, employment.start_day)
         end = min(last, employment.end_day or last)
         loss = {day: units for day, units in losses[staff.id].items() if first <= day <= end}
-        issue = ""
-        fixed = {}
-        if any(units is None for units in loss.values()) or len(loss) != (end - first).days + 1:
-            issue = "Resolve missing attendance or loss-of-pay units."
-        else:
-            try:
-                fixed = calculate_month(run.month, first, end, rates[staff.id], loss)
-            except ValueError as exc:
-                issue = str(exc)
+        fixed, issue = prorate(run.month, first, end, rates[staff.id], loss)
         current = structure_for_month(rates[staff.id], run.month, end)
-        statutory, tds_bps = ({}, 0)
+        statutory, rate = {}, {"tds": 0, "esi": 0, "gst": 0}
         if current:
-            statutory, tds_bps = standing[staff.id][current[0]]
+            structure = standing[staff.id][current[0]]
+            statutory = structure.statutory()
+            rate = {
+                "tds": structure.tds_bps or 0,
+                "esi": structure.esi_bps or 0,
+                "gst": structure.gst_bps or 0,
+            }
+        tds_bps = rate["tds"]
         standard = {key: value for key, value in statutory.items() if value}
         candidate = Candidate(
             key=f"salary:{user.id}:{run.month}",
@@ -167,11 +210,17 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
             actual=current[1] if current else {},
             standard_deductions=standard,
             standard_tds_bps=tds_bps,
+            standard_esi_bps=rate["esi"],
+            standard_gst_bps=rate["gst"],
             requested=requested.get(staff.id, {}),
+            advances=advances.get(staff.id, {}),
+            recoveries=recoveries.get(staff.id, {}),
             team=teams.get(staff.id, ""),
             issue=issue,
         )
-        result.append(settle(candidate, candidate.requested, standard, tds_bps))
+        result.append(
+            settle(candidate, candidate.requested, standard, tds_bps, rate["esi"], rate["gst"])
+        )
     return result
 
 
@@ -257,10 +306,12 @@ async def candidates(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
                 item.corrects_payslip = original
                 item.key = f"adjust:{run.id}:{item.recipient_id}"
                 item.fixed = {}
-                # Standing deductions were applied on the original payslip.
+                # Standing deductions, rates, the month's advances and their
+                # recoveries were applied on the original payslip.
                 item.standard_deductions = {}
-                item.standard_tds_bps = 0
+                item.standard_tds_bps = item.standard_esi_bps = item.standard_gst_bps = 0
                 item.requested = {}
+                item.advances, item.recoveries = {}, {}
                 settle(item, {}, {}, 0)
                 item.issue = ""
     destinations = {
