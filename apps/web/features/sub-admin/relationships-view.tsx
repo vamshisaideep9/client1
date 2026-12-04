@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { useMe } from "@/features/dashboard/me-provider";
@@ -13,12 +15,41 @@ import {
   type RelationshipLead,
 } from "@/lib/sub-admin-access";
 
+import { RelationshipClients } from "./relationship-clients";
+
 const LEAD_STATUS: Record<string, string> = {
   new: "New", assigned: "Assigned", working: "Working", converted: "Converted",
   closed: "Closed", released: "Released", expired: "Expired",
 };
 
+const RELATIONSHIP_TABS = ["agents", "clients"] as const;
+const TAB_QUERY = parseAsStringLiteral(RELATIONSHIP_TABS)
+  .withDefault("agents")
+  .withOptions({ history: "replace", scroll: false });
+
+/** A Relationship Manager's Agents and Clients, one tab each; the tab and
+ * the open Client live in the URL. */
 export function RelationshipsView() {
+  const [tab, setTab] = useQueryState("tab", TAB_QUERY);
+  const [, setClient] = useQueryState("client");
+  return <DashboardPage>
+    <DashboardHeader title="Relationships" />
+    <Tabs value={tab} onValueChange={(next) => {
+      const value = next === "clients" ? "clients" : "agents";
+      void setTab(value);
+      if (value === "agents") void setClient(null);
+    }}>
+      <TabsList aria-label="Relationship sections">
+        <TabsTrigger value="agents">Agents</TabsTrigger>
+        <TabsTrigger value="clients">Clients</TabsTrigger>
+      </TabsList>
+      <TabsContent value="agents" className="mt-5 space-y-5 sm:space-y-6"><RelationshipAgents /></TabsContent>
+      <TabsContent value="clients" className="mt-5 space-y-5 sm:space-y-6"><RelationshipClients /></TabsContent>
+    </Tabs>
+  </DashboardPage>;
+}
+
+function RelationshipAgents() {
   const { me } = useMe();
   const [agents, setAgents] = React.useState<RelationshipAgent[]>();
   const [selected, setSelected] = React.useState<RelationshipAgent>();
@@ -35,8 +66,7 @@ export function RelationshipsView() {
     return () => { live = false; };
   }, [attempt]);
 
-  return <DashboardPage>
-    <DashboardHeader title="Agent relationships" />
+  return <>
     <DashboardPanel title="Assigned Agents">
       {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Button></div>
         : agents === undefined ? <p role="status" className="text-sm">Loading Agents…</p>
@@ -53,7 +83,7 @@ export function RelationshipsView() {
     </DashboardPanel>
     {selected ? <AgentLeads key={`leads-${selected.id}`} agent={selected} /> : null}
     {selected ? <Activity key={selected.id} agent={selected} writable={assignedLines(me?.subAdminAccess, "relationship_manager", "follow_up").includes(selected.business_line)} /> : null}
-  </DashboardPage>;
+  </>;
 }
 
 function Activity({ agent, writable }: { agent: RelationshipAgent; writable: boolean }) {

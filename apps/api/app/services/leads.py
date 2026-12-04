@@ -47,6 +47,9 @@ from app.models.profile import (
 )
 from app.models.user import User
 from app.services.audit_log import record as record_audit
+from app.services.client_relationships import (
+    ensure_assigned_best_effort as ensure_relationship_manager,
+)
 from app.services.eligibility import EligibilityReason
 from app.services.lead_details import initial_ownership, owner, transfer_unclaimed_to_client
 from app.services.lead_intake_attempts import record_attempt as record_intake_attempt
@@ -997,7 +1000,15 @@ async def _ensure_client_line_lead(
             lead.detail_ownership = ownership
         lead.updated_at = datetime.now(UTC)
 
-    return lead, await auto_assign_locked_lead(db, lead, product_id=product_id)
+    notice = await auto_assign_locked_lead(db, lead, product_id=product_id)
+    # Round 4 slice 11: the client's first record on this department gives the
+    # client profile its Relationship Manager (a no-op once one is set). Every
+    # caller holds an owner session here: registration, a client's application
+    # or enquiry, or a site visit.
+    await ensure_relationship_manager(
+        db, client_profile_uuid=client_profile_uuid, business_line=business_line
+    )
+    return lead, notice
 
 
 async def bind_registered_client_leads(
@@ -1138,6 +1149,10 @@ async def resolve_realestate_client_profile(mobile: str) -> UUID | None:
                 Lead.client_profile_uuid.is_(None),
             )
             .values(client_profile_uuid=client_profile_id)
+        )
+        # Round 4 slice 11: a property deal is a client record too.
+        await ensure_relationship_manager(
+            session, client_profile_uuid=client_profile_id, business_line="real_estate"
         )
         await session.commit()
         return client_profile_id

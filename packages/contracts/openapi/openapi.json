@@ -562,6 +562,16 @@
             "title": "Id",
             "type": "string"
           },
+          "relationship_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientRelationshipManagerName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "enum": [
               "active",
@@ -9319,7 +9329,8 @@
           "salary_advance_cancelled",
           "salary_advance_settled",
           "staff_statutory_updated",
-          "gst_rate_updated"
+          "gst_rate_updated",
+          "client_relationship_manager_set"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -12327,6 +12338,234 @@
           "customer_code"
         ],
         "title": "ClientProfileSummary",
+        "type": "object"
+      },
+      "ClientRelationshipManagerName": {
+        "description": "A Relationship Manager as Admins see them: profile id, name, code.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_profile_id": {
+            "format": "uuid",
+            "title": "Staff Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_profile_id",
+          "name",
+          "staff_code"
+        ],
+        "title": "ClientRelationshipManagerName",
+        "type": "object"
+      },
+      "ClientRelationshipManagerOption": {
+        "description": "An active Sub Admin with a Relationship Manager grant on the client's\ndepartment, with how many clients they already have there.",
+        "properties": {
+          "client_count": {
+            "title": "Client Count",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_profile_id": {
+            "format": "uuid",
+            "title": "Staff Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_profile_id",
+          "name",
+          "staff_code",
+          "client_count",
+          "current"
+        ],
+        "title": "ClientRelationshipManagerOption",
+        "type": "object"
+      },
+      "ClientRelationshipManagerOptions": {
+        "properties": {
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "client_profile_id": {
+            "format": "uuid",
+            "title": "Client Profile Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ClientRelationshipManagerOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "relationship_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientRelationshipManagerName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "agent",
+                  "admin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "client_profile_id",
+          "business_line",
+          "relationship_manager",
+          "options"
+        ],
+        "title": "ClientRelationshipManagerOptions",
+        "type": "object"
+      },
+      "ClientRelationshipManagerRead": {
+        "properties": {
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "client_profile_id": {
+            "format": "uuid",
+            "title": "Client Profile Id",
+            "type": "string"
+          },
+          "relationship_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientRelationshipManagerName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "agent",
+                  "admin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "client_profile_id",
+          "business_line",
+          "relationship_manager"
+        ],
+        "title": "ClientRelationshipManagerRead",
+        "type": "object"
+      },
+      "ClientRelationshipManagerUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "sub_admin_profile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Admin Profile Id"
+          }
+        },
+        "required": [
+          "sub_admin_profile_id"
+        ],
+        "title": "ClientRelationshipManagerUpdate",
         "type": "object"
       },
       "CommercialOwnership": {
@@ -21180,6 +21419,41 @@
         "title": "MyReferralResponse",
         "type": "object"
       },
+      "MyRelationshipManager": {
+        "description": "The Client's own Relationship Manager on one department: display name\nand staff code only (no phone number or email).",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_line",
+          "name",
+          "staff_code"
+        ],
+        "title": "MyRelationshipManager",
+        "type": "object"
+      },
       "MyStanding": {
         "description": "The caller's own standing (or their team's, for a manager).",
         "properties": {
@@ -28128,6 +28402,251 @@
           "approved_at"
         ],
         "title": "RelationshipAgent",
+        "type": "object"
+      },
+      "RelationshipClient": {
+        "description": "A client assigned to the calling Relationship Manager.",
+        "properties": {
+          "application_count": {
+            "title": "Application Count",
+            "type": "integer"
+          },
+          "assigned_at": {
+            "format": "date-time",
+            "title": "Assigned At",
+            "type": "string"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "deal_count": {
+            "title": "Deal Count",
+            "type": "integer"
+          },
+          "enquiry_count": {
+            "title": "Enquiry Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest At"
+          },
+          "latest_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lead",
+                  "loan_application",
+                  "property_deal",
+                  "service_enquiry",
+                  "property_enquiry"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Kind"
+          },
+          "latest_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Status"
+          },
+          "lead_count": {
+            "title": "Lead Count",
+            "type": "integer"
+          },
+          "mobile": {
+            "title": "Mobile",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "customer_code",
+          "mobile",
+          "business_line",
+          "lead_count",
+          "application_count",
+          "deal_count",
+          "enquiry_count",
+          "latest_kind",
+          "latest_status",
+          "latest_at",
+          "assigned_at"
+        ],
+        "title": "RelationshipClient",
+        "type": "object"
+      },
+      "RelationshipClientList": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/RelationshipClient"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clients",
+          "total"
+        ],
+        "title": "RelationshipClientList",
+        "type": "object"
+      },
+      "RelationshipClientRecord": {
+        "description": "One read-only record of an assigned client: a lead (``LD-``), loan\napplication (``LN-``), property deal (``RE-``), credit-card or insurance\nenquiry (``CC-``/``IN-``), property enquiry or referral (no reference).",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lead",
+              "loan_application",
+              "property_deal",
+              "service_enquiry",
+              "property_enquiry",
+              "referral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "LN-00000123"
+            ],
+            "title": "Ref"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "ref",
+          "business_line",
+          "status",
+          "product_label",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RelationshipClientRecord",
+        "type": "object"
+      },
+      "RelationshipClientRecords": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/RelationshipClient"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RelationshipClientRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client",
+          "records"
+        ],
+        "title": "RelationshipClientRecords",
         "type": "object"
       },
       "RelationshipLead": {
@@ -37947,6 +38466,112 @@
           }
         ],
         "summary": "Set Provider Logo",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/clients/{client_profile_id}/relationship-manager": {
+      "get": {
+        "description": "A client profile's Relationship Manager and the active Relationship\nManagers on its department, with their client counts. Main Admin only.",
+        "operationId": "get_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRelationshipManagerOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Client Relationship Manager",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Give a client profile one Relationship Manager on its department, or\nnone (which also stops automatic assignment for it). Main Admin only.",
+        "operationId": "set_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientRelationshipManagerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRelationshipManagerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Client Relationship Manager",
         "tags": [
           "admin"
         ]
@@ -52739,6 +53364,36 @@
         ]
       }
     },
+    "/api/v1/client/relationship-managers": {
+      "get": {
+        "operationId": "list_my_relationship_managers_api_v1_client_relationship_managers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyRelationshipManager"
+                  },
+                  "title": "Response List My Relationship Managers Api V1 Client Relationship Managers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List My Relationship Managers",
+        "tags": [
+          "client"
+        ]
+      }
+    },
     "/api/v1/commission-rates": {
       "get": {
         "description": "Every loan product with its approved rate, any proposal awaiting\napproval, and up to 20 earlier entries with maker and checker names.\nSub Admins see only approved rates and their own workflow rows.",
@@ -65255,6 +65910,265 @@
           }
         ],
         "summary": "List Relationship Agents",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
+    "/api/v1/relationships/clients": {
+      "get": {
+        "description": "The caller's assigned Clients: name, customer code, mobile, department,\nrecord counts and the latest status. Search matches name, customer code or\nmobile.",
+        "operationId": "list_relationship_clients_api_v1_relationships_clients_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipClientList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Relationship Clients",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
+    "/api/v1/relationships/clients/{client_id}/activity": {
+      "get": {
+        "operationId": "list_relationship_client_activity_api_v1_relationships_clients__client_id__activity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RelationshipActivity"
+                  },
+                  "title": "Response List Relationship Client Activity Api V1 Relationships Clients  Client Id  Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Relationship Client Activity",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
+    "/api/v1/relationships/clients/{client_id}/notes": {
+      "post": {
+        "operationId": "add_relationship_client_note_api_v1_relationships_clients__client_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipActivityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipActivity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Relationship Client Note",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
+    "/api/v1/relationships/clients/{client_id}/records": {
+      "get": {
+        "description": "One assigned Client's leads, loan applications, property deals,\nenquiries and referrals, read-only: reference, status, product and dates.\nNo KYC, documents, PAN, bank details or form answers.",
+        "operationId": "list_relationship_client_records_api_v1_relationships_clients__client_id__records_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipClientRecords"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Relationship Client Records",
         "tags": [
           "relationships"
         ]

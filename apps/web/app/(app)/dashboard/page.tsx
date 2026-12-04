@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminHome } from "@/features/admin/admin-home";
 import { AgentHome } from "@/features/agent/agent-home";
+import { ClientRelationshipManagerCard } from "@/features/dashboard/client-relationship-manager";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { useLine } from "@/features/dashboard/line-provider";
 import { LoansApplications } from "@/features/dashboard/loans-applications";
@@ -83,11 +84,11 @@ export default function DashboardPage() {
   }
 
   if (activeLine === "real_estate") {
-    return <><PersonalizedPlacements businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense></>;
+    return <><PersonalizedPlacements businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense><ClientRelationshipManagerCard line="real_estate" /></>;
   }
 
   // profiles may be empty briefly right after signup (backfilled by the scheduler);
   // the applications view still renders its own empty state, so nothing to gate on me here.
   void me;
-  return <><PersonalizedPlacements businessLine="loans" /><LoansApplications /></>;
+  return <><PersonalizedPlacements businessLine="loans" /><LoansApplications /><ClientRelationshipManagerCard line="loans" /></>;
 }

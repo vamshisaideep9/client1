@@ -537,6 +537,22 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
         audit_expectation="Creation/deletion follows identity lifecycle evidence; no arbitrary profile mutation is allowed.",
         rationale="The user list identifies distinct Loans and Real Estate profile records without exposing private profile facts.",
     ),
+    "client_relationship_managers": _entry(
+        domain="Client Relationship Manager per department",
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.CONFIGURATION_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=(
+            "/api/v1/admin/clients/{client_profile_id}/relationship-manager",
+            "/api/v1/admin/users",
+        ),
+        ui_surfaces=("/dashboard/users",),
+        rls_expectation="Platform Admins read assignments; only the Main Admin sets or clears one. An assigned Relationship Manager reads only their own rows through a definer that re-checks the active grant on the row's department; a Client reads only their own RM's name and staff code.",
+        audit_expectation="Every automatic, Main Admin, grant-removal and repair change records the reason, source and previous and new staff profile ids, with no contact details.",
+        rationale="Each client profile has at most one Relationship Manager on its department, chosen from the introducing Agent's RM or the least-loaded RM, so follow-up ownership is explicit.",
+    ),
     "commission_payout_items": _entry(
         domain="Covered commissions for a payout",
         sensitivity=(DataSensitivity.FINANCIAL,),

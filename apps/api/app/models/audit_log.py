@@ -217,6 +217,11 @@ class AuditAction(enum.StrEnum):
     # Round 4 slice 10 per-person GST (migration f219d4b6a8c1), written by
     # services/tds.py: the recipient id and the previous and new basis points.
     GST_RATE_UPDATED = "gst_rate_updated"
+    # Round 4 slice 11 client Relationship Managers (migration c4e8a2d6f0b3),
+    # written by services/client_relationships.py against the client profile:
+    # the reason, the row source and the previous and new RM staff profile ids.
+    # No actor when the system chose (first record, backfill, repair).
+    CLIENT_RELATIONSHIP_MANAGER_SET = "client_relationship_manager_set"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

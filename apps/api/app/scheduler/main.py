@@ -25,6 +25,9 @@ from app.jobs.assign_unassigned_employee_work import assign_unassigned_employee_
 from app.jobs.assign_unassigned_leads import assign_unassigned_leads
 from app.jobs.attendance_rollover import attendance_rollover
 from app.jobs.audit_paid_payouts import audit_paid_payouts
+from app.jobs.backfill_client_relationship_managers import (
+    backfill_client_relationship_managers,
+)
 from app.jobs.backfill_customer_codes import backfill_customer_codes
 from app.jobs.backfill_referral_codes import backfill_referral_codes
 from app.jobs.cms_activation import cms_activation
@@ -174,6 +177,16 @@ def build_scheduler() -> AsyncIOScheduler:
         hours=6,  # safety net; GET /referrals/me self-heals on visit, so hits
         # trend toward 0 as the active client population opens the page
         id="backfill_referral_codes",
+        max_instances=1,
+        coalesce=True,
+        replace_existing=True,
+    )
+    add_operational_job(
+        backfill_client_relationship_managers,
+        trigger="interval",
+        hours=6,  # round 4 slice 11: first-run backfill, then a safety net that
+        # repairs clients of deactivated or deleted Relationship Managers
+        id="backfill_client_relationship_managers",
         max_instances=1,
         coalesce=True,
         replace_existing=True,

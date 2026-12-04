@@ -81,3 +81,4 @@ from app.models.contact_change import ContactChangeHistory, ContactChangeRequest
 from app.models.pincode import Pincode  # noqa
 from app.models.contest import Contest, ContestResult  # noqa
 from app.models.commission_rate import ProductCommissionRate  # noqa
+from app.models.client_relationship import ClientRelationshipManager  # noqa
