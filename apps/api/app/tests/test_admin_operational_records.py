@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -393,6 +394,7 @@ async def test_platform_admin_lists_only_minimized_operational_fields(client: As
     )
     assert set(financial_service_enquiry) == {
         "id",
+        "enquiry_ref",
         "product_label",
         "product_category",
         "status",
@@ -403,6 +405,7 @@ async def test_platform_admin_lists_only_minimized_operational_fields(client: As
     assert financial_service_enquiry["product_category"] == "credit_card"
     assert financial_service_enquiry["status"] == "submitted"
     assert financial_service_enquiry["form_version"] == 7
+    assert re.fullmatch(r"CC-\d{8,}", financial_service_enquiry["enquiry_ref"])
     serialized_enquiries = financial_service_enquiry_response.text
     assert record_ids["client_mobile"] not in serialized_enquiries
     assert "Sensitive application facts" not in serialized_enquiries

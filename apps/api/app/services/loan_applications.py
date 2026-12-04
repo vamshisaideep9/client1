@@ -330,7 +330,9 @@ async def apply_progress_update(
 
 
 async def list_applications_for_admin(
-    db: AsyncSession, status_filter: str | None = None
+    db: AsyncSession,
+    status_filter: str | None = None,
+    application_number: int | None = None,
 ) -> list[LoanApplication]:
     stmt = (
         select(LoanApplication)
@@ -343,6 +345,8 @@ async def list_applications_for_admin(
     )
     if status_filter is not None:
         stmt = stmt.where(LoanApplication.status == LoanStatus(status_filter))
+    if application_number is not None:
+        stmt = stmt.where(LoanApplication.application_number == application_number)
     result = await db.scalars(stmt)
     return list(result.unique().all())
 

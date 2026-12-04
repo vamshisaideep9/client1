@@ -5,6 +5,7 @@ import { IndianRupee, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -106,7 +107,13 @@ export function CommissionsView() {
         render: (deal) => (
           <DataTablePrimaryCell
             title={dealTypeLabel(deal.deal_type)}
-            subtitle={<LeadRefText value={deal.lead_ref} />}
+            subtitle={
+              <>
+                <RecordRefText value={deal.record_ref} />
+                {deal.record_ref && deal.lead_ref ? " · " : null}
+                <LeadRefText value={deal.lead_ref} />
+              </>
+            }
           />
         ),
       },
@@ -148,7 +155,13 @@ export function CommissionsView() {
         render: (commission) => (
           <DataTablePrimaryCell
             title={dealTypeLabel(commission.deal_type)}
-            subtitle={<LeadRefText value={commission.lead_ref} />}
+            subtitle={
+              <>
+                <RecordRefText value={commission.record_ref} />
+                {commission.record_ref && commission.lead_ref ? " · " : null}
+                <LeadRefText value={commission.lead_ref} />
+              </>
+            }
           />
         ),
       },
@@ -223,10 +236,11 @@ export function CommissionsView() {
     rowKey: (deal) => `${deal.deal_type}:${deal.deal_uuid}`,
     searchText: (deal) => `${deal.agent_name ?? ""} ${deal.agent_code} ${deal.deal_type}`,
     leadRefs: (deal) => [deal.lead_ref],
+    recordRefs: (deal) => [deal.record_ref],
     line: (deal) => deal.business_line,
     date: (deal) => deal.eligible_since,
     searchLabel: "Search eligible commission deals",
-    searchPlaceholder: "Agent, code, outcome or lead ref",
+    searchPlaceholder: "Agent, code, outcome, LN-/RE- or lead ref",
     emptyIcon: IndianRupee,
     emptyTitle: "No deals are waiting for a commission entry",
     emptyDescription: "A disbursed loan or closed property deal will appear here when eligible.",
@@ -241,6 +255,7 @@ export function CommissionsView() {
     searchText: (commission) =>
       `${commission.agent_name ?? ""} ${commission.agent_code} ${commission.cancelled_reason ?? ""}`,
     leadRefs: (commission) => [commission.lead_ref],
+    recordRefs: (commission) => [commission.record_ref],
     status: (commission) => commission.status,
     line: (commission) => commission.business_line,
     date: (commission) => commission.created_at,
@@ -249,7 +264,7 @@ export function CommissionsView() {
     initialStatus: statusFilter,
     onStatusChange: setStatusFilter,
     searchLabel: "Search commissions",
-    searchPlaceholder: "Agent, code, lead ref or reason",
+    searchPlaceholder: "Agent, code, LN-/RE- or lead ref, or reason",
     emptyIcon: IndianRupee,
     emptyTitle: "No commissions match these filters",
     emptyDescription: "Clear or adjust the filters to return to the ledger.",

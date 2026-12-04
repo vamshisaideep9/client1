@@ -304,7 +304,9 @@ async def apply_progress_update(
 
 
 async def list_deals_for_admin(
-    db: AsyncSession, status_filter: str | None = None
+    db: AsyncSession,
+    status_filter: str | None = None,
+    deal_number: int | None = None,
 ) -> list[PropertyDeal]:
     stmt = (
         select(PropertyDeal)
@@ -316,6 +318,8 @@ async def list_deals_for_admin(
     )
     if status_filter is not None:
         stmt = stmt.where(PropertyDeal.status == PropertyDealStatus(status_filter))
+    if deal_number is not None:
+        stmt = stmt.where(PropertyDeal.deal_number == deal_number)
     result = await db.scalars(stmt)
     return list(result.unique().all())
 

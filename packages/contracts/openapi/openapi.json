@@ -799,6 +799,15 @@
       },
       "AdminFinancialServiceEnquiryRead": {
         "properties": {
+          "enquiry_ref": {
+            "description": "Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.",
+            "examples": [
+              "CC-00000123"
+            ],
+            "pattern": "^(CC|IN)-\\d{8,}$",
+            "title": "Enquiry Ref",
+            "type": "string"
+          },
           "form_version": {
             "title": "Form Version",
             "type": "integer"
@@ -833,6 +842,7 @@
         },
         "required": [
           "id",
+          "enquiry_ref",
           "product_label",
           "product_category",
           "status",
@@ -1339,6 +1349,15 @@
             ],
             "title": "Amount Sanctioned"
           },
+          "application_ref": {
+            "description": "Read-only, human-readable loan application reference.",
+            "examples": [
+              "LN-00000123"
+            ],
+            "pattern": "^LN-\\d{8,}$",
+            "title": "Application Ref",
+            "type": "string"
+          },
           "bank_id": {
             "anyOf": [
               {
@@ -1528,6 +1547,7 @@
         },
         "required": [
           "id",
+          "application_ref",
           "lead_uuid",
           "customer_code",
           "loan_type_id",
@@ -2288,6 +2308,15 @@
             "title": "Customer Code",
             "type": "string"
           },
+          "deal_ref": {
+            "description": "Read-only, human-readable property deal reference.",
+            "examples": [
+              "RE-00000123"
+            ],
+            "pattern": "^RE-\\d{8,}$",
+            "title": "Deal Ref",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2360,6 +2389,7 @@
         },
         "required": [
           "id",
+          "deal_ref",
           "lead_uuid",
           "customer_code",
           "property_title",
@@ -4384,6 +4414,22 @@
             ],
             "title": "Property Uuid"
           },
+          "record_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^(LN|RE)-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Ref"
+          },
           "status": {
             "enum": [
               "pending",
@@ -4500,6 +4546,22 @@
               }
             ],
             "title": "Amount Sanctioned"
+          },
+          "application_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only, human-readable loan application reference.",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^LN-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Ref"
           },
           "bank_name": {
             "anyOf": [
@@ -4673,6 +4735,22 @@
               }
             ],
             "title": "Closed At"
+          },
+          "deal_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only, human-readable property deal reference.",
+                "examples": [
+                  "RE-00000123"
+                ],
+                "pattern": "^RE-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Ref"
           },
           "id": {
             "format": "uuid",
@@ -4858,6 +4936,22 @@
       },
       "AgentHistoryServiceEnquiry": {
         "properties": {
+          "enquiry_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.",
+                "examples": [
+                  "CC-00000123"
+                ],
+                "pattern": "^(CC|IN)-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enquiry Ref"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6661,6 +6755,22 @@
               }
             ],
             "title": "Property Title"
+          },
+          "record_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^(LN|RE)-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Ref"
           },
           "status": {
             "enum": [
@@ -12484,6 +12594,22 @@
             ],
             "title": "Payout Uuid"
           },
+          "record_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^(LN|RE)-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Ref"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -14576,6 +14702,22 @@
               }
             ],
             "title": "Lead Ref"
+          },
+          "record_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^(LN|RE)-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Ref"
           }
         },
         "required": [
@@ -14961,6 +15103,15 @@
             ],
             "title": "Product Label"
           },
+          "record_ref": {
+            "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+            "examples": [
+              "LN-00000123"
+            ],
+            "pattern": "^(LN|RE)-\\d{8,}$",
+            "title": "Record Ref",
+            "type": "string"
+          },
           "suggested_amount_paise": {
             "anyOf": [
               {
@@ -14998,6 +15149,7 @@
           "agent_name",
           "lead_uuid",
           "lead_ref",
+          "record_ref",
           "eligible_since"
         ],
         "title": "EligibleDeal",
@@ -15087,6 +15239,22 @@
       "EligibleFeeApplication": {
         "description": "One row in the Admin entry queue: a disbursed loan application with\nfee_outcome='cashback', a positive processing_fee, and no live cashback\nrow yet.",
         "properties": {
+          "application_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only, human-readable loan application reference.",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^LN-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Ref"
+          },
           "business_line": {
             "title": "Business Line",
             "type": "string"
@@ -15903,6 +16071,22 @@
             "title": "Amount Paise",
             "type": "integer"
           },
+          "application_ref": {
+            "anyOf": [
+              {
+                "description": "Read-only, human-readable loan application reference.",
+                "examples": [
+                  "LN-00000123"
+                ],
+                "pattern": "^LN-\\d{8,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Ref"
+          },
           "business_line": {
             "title": "Business Line",
             "type": "string"
@@ -16125,6 +16309,15 @@
       },
       "FinancialServiceEnquiryRead": {
         "properties": {
+          "enquiry_ref": {
+            "description": "Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.",
+            "examples": [
+              "CC-00000123"
+            ],
+            "pattern": "^(CC|IN)-\\d{8,}$",
+            "title": "Enquiry Ref",
+            "type": "string"
+          },
           "form_answers": {
             "anyOf": [
               {
@@ -16186,6 +16379,7 @@
         },
         "required": [
           "id",
+          "enquiry_ref",
           "product",
           "status",
           "form_version",
@@ -17763,6 +17957,15 @@
             ],
             "title": "Amount Sanctioned"
           },
+          "application_ref": {
+            "description": "Read-only, human-readable loan application reference.",
+            "examples": [
+              "LN-00000123"
+            ],
+            "pattern": "^LN-\\d{8,}$",
+            "title": "Application Ref",
+            "type": "string"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -17894,6 +18097,7 @@
         },
         "required": [
           "id",
+          "application_ref",
           "loan_type",
           "status",
           "status_reason",
@@ -22028,6 +22232,18 @@
             ],
             "title": "Recipient User Uuid"
           },
+          "record_refs": {
+            "items": {
+              "description": "Read-only reference of the loan application (LN-) or property deal (RE-).",
+              "examples": [
+                "LN-00000123"
+              ],
+              "pattern": "^(LN|RE)-\\d{8,}$",
+              "type": "string"
+            },
+            "title": "Record Refs",
+            "type": "array"
+          },
           "reject_reason": {
             "anyOf": [
               {
@@ -23995,6 +24211,15 @@
             ],
             "title": "Closed At"
           },
+          "deal_ref": {
+            "description": "Read-only, human-readable property deal reference.",
+            "examples": [
+              "RE-00000123"
+            ],
+            "pattern": "^RE-\\d{8,}$",
+            "title": "Deal Ref",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -24049,6 +24274,7 @@
         },
         "required": [
           "id",
+          "deal_ref",
           "property",
           "status",
           "status_reason",
@@ -32862,6 +33088,15 @@
       "TelecallerFinancialEnquiryRead": {
         "description": "A credit-card or insurance request (outside the loan pipeline).",
         "properties": {
+          "enquiry_ref": {
+            "description": "Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.",
+            "examples": [
+              "CC-00000123"
+            ],
+            "pattern": "^(CC|IN)-\\d{8,}$",
+            "title": "Enquiry Ref",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -32887,6 +33122,7 @@
         },
         "required": [
           "id",
+          "enquiry_ref",
           "product_name",
           "product_category",
           "status",
@@ -33638,6 +33874,15 @@
             ],
             "title": "Amount Sanctioned"
           },
+          "application_ref": {
+            "description": "Read-only, human-readable loan application reference.",
+            "examples": [
+              "LN-00000123"
+            ],
+            "pattern": "^LN-\\d{8,}$",
+            "title": "Application Ref",
+            "type": "string"
+          },
           "bank_id": {
             "anyOf": [
               {
@@ -33817,6 +34062,7 @@
         },
         "required": [
           "id",
+          "application_ref",
           "loan_type_id",
           "loan_type_name",
           "status",
@@ -33851,6 +34097,15 @@
               }
             ],
             "title": "Closed At"
+          },
+          "deal_ref": {
+            "description": "Read-only, human-readable property deal reference.",
+            "examples": [
+              "RE-00000123"
+            ],
+            "pattern": "^RE-\\d{8,}$",
+            "title": "Deal Ref",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
@@ -33923,6 +34178,7 @@
         },
         "required": [
           "id",
+          "deal_ref",
           "property_title",
           "property_location",
           "status",
@@ -38438,6 +38694,25 @@
               ],
               "title": "Status Filter"
             }
+          },
+          {
+            "description": "Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "application_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Application Ref"
+            }
           }
         ],
         "responses": {
@@ -38881,6 +39156,25 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "enquiry_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Enquiry Ref"
             }
           }
         ],
@@ -39334,6 +39628,25 @@
                 }
               ],
               "title": "Status Filter"
+            }
+          },
+          {
+            "description": "Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "deal_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Deal Ref"
             }
           }
         ],
@@ -54794,6 +55107,27 @@
     "/api/v1/loans/applications": {
       "get": {
         "operationId": "list_loan_applications_api_v1_loans_applications_get",
+        "parameters": [
+          {
+            "description": "Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "application_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Application Ref"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -54804,6 +55138,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -55207,6 +55551,27 @@
     "/api/v1/loans/enquiries": {
       "get": {
         "operationId": "list_service_enquiries_api_v1_loans_enquiries_get",
+        "parameters": [
+          {
+            "description": "Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "enquiry_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Enquiry Ref"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -55217,6 +55582,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -60340,6 +60715,27 @@
     "/api/v1/property-deals": {
       "get": {
         "operationId": "list_property_deals_api_v1_property_deals_get",
+        "parameters": [
+          {
+            "description": "Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it.",
+            "in": "query",
+            "name": "deal_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it.",
+              "title": "Deal Ref"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -60350,6 +60746,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

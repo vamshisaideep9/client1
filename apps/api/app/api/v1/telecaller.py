@@ -117,6 +117,7 @@ def _to_telecaller_property_deal_read(
 ) -> TelecallerPropertyDealRead:
     return TelecallerPropertyDealRead(
         id=deal.id,
+        deal_ref=deal.deal_ref,
         property_title=deal.property.title,
         property_location=deal.property.location,
         status=deal.status,
@@ -142,6 +143,7 @@ def _to_telecaller_loan_application_read(
 ) -> TelecallerLoanApplicationRead:
     return TelecallerLoanApplicationRead(
         id=application.id,
+        application_ref=application.application_ref,
         loan_type_id=application.loan_type_id,
         loan_type_name=application.loan_type.label,
         bank_id=application.bank_id,
@@ -301,6 +303,7 @@ async def get_lead(
         financial_enquiries = [
             TelecallerFinancialEnquiryRead(
                 id=enquiry.id,
+                enquiry_ref=enquiry.enquiry_ref,
                 product_name=enquiry.product.label,
                 product_category=enquiry.product_category,
                 status=enquiry.status,

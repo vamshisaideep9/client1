@@ -28,6 +28,7 @@ from app.cache.redis_keys import RedisCache
 from app.core.client_ip import get_client_ip
 from app.core.deps import CurrentUser, get_cache, require_platform_admin
 from app.core.lead_reference import lead_number_filter
+from app.core.record_reference import application_number_filter, deal_number_filter
 from app.db.session import get_db
 from app.models.audit_log import AuditAction
 from app.models.profile import AgentApplication, AgentProfile, StaffRole, SubmissionStatus
@@ -281,6 +282,7 @@ async def home(
 def _to_admin_loan_application_read(application) -> AdminLoanApplicationRead:  # noqa: ANN001
     return AdminLoanApplicationRead(
         id=application.id,
+        application_ref=application.application_ref,
         lead_uuid=application.lead_uuid,
         customer_code=application.client_profile.customer_code,
         loan_type_id=application.loan_type_id,
@@ -306,6 +308,7 @@ def _to_admin_loan_application_read(application) -> AdminLoanApplicationRead:  #
 def _to_admin_property_deal_read(deal) -> AdminPropertyDealRead:  # noqa: ANN001
     return AdminPropertyDealRead(
         id=deal.id,
+        deal_ref=deal.deal_ref,
         lead_uuid=deal.lead_uuid,
         customer_code=deal.client_profile.customer_code,
         property_title=deal.property.title,
@@ -1293,9 +1296,10 @@ async def list_loan_applications(
     status_filter: str | None = None,
     current_user: CurrentUser = Depends(require_platform_admin),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    application_number: int | None = Depends(application_number_filter),
 ) -> AdminLoanApplicationListResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    applications = await list_applications_for_admin(db, status_filter)
+    applications = await list_applications_for_admin(db, status_filter, application_number)
     return AdminLoanApplicationListResponse(
         applications=[_to_admin_loan_application_read(a) for a in applications]
     )
@@ -1364,8 +1368,9 @@ async def list_property_deals(
     status_filter: str | None = None,
     current_user: CurrentUser = Depends(require_platform_admin),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    deal_number: int | None = Depends(deal_number_filter),
 ) -> AdminPropertyDealListResponse:
-    deals = await list_deals_for_admin(db, status_filter)
+    deals = await list_deals_for_admin(db, status_filter, deal_number)
     return AdminPropertyDealListResponse(deals=[_to_admin_property_deal_read(d) for d in deals])
 
 

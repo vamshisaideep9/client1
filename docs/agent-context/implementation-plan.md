@@ -1,12 +1,73 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 4 of 10: notification deep
-links** (2026-12-03; user-approved ten-slice plan; branch
+**In progress — Client feedback round 4, slice 5 of 10: loan, deal and
+enquiry references** (2026-12-03; user-approved ten-slice plan; branch
+`feat/record-references` stacked on slice 4 at 5a6a7e5a; migration, API,
+contract and web; security review triggered by the migration and the new
+client-visible field; recommended `tier-build`, Opus high). Client request:
+"Loan-id ... any loan or any property or any insurance or credit card ...
+should reflect wherever it's possible." Mirrors the lead reference
+(`LD-00000123`). Shipped as
+[upstream #434](https://github.com/brollysolutions/client1/pull/434) and
+[mirror #135](https://github.com/vamshisaideep9/client1/pull/135). Hosted CI
+(mirror run 47176953892, 2026-12-04) applied the migration and ran the
+full PostgreSQL suite: 3,195 passed and 1 new test failed because it called
+the Admin enquiry list at the wrong path (the route is
+`/api/v1/admin/operations/financial-service-enquiries`); the follow-up
+commit corrects the test. Product code unaffected.
+
+- Migration `d9f1b3c5e7a2` (down `b3d5f7a9c1e4`, additive):
+  `loan_applications.application_number` (`LN-`),
+  `property_deals.deal_number` (`RE-`) and
+  `financial_service_enquiries.enquiry_number` (`CC-` credit card, `IN-`
+  insurance). Each is `BIGINT NOT NULL UNIQUE` with its own sequence as the
+  column default (so every insert path is numbered by the database),
+  `api_user` has USAGE only on the sequence (PUBLIC revoked), existing rows
+  are numbered in creation order (`opened_at`/`submitted_at`, then id), and
+  a `BEFORE UPDATE` trigger rejects a changed number for every role. Card and
+  insurance enquiries share one sequence; the prefix comes from
+  `product_category`, which the same trigger freezes, so a reference never
+  changes and a number is unique across both prefixes (a column default
+  cannot depend on another column; per-category numbering would need an
+  insert trigger). No table grant, RLS policy or audit change. The confined
+  `agent_lead_history`, `agent_commission_ledger` and
+  `agent_transaction_detail` functions are patched in place to also return
+  the numbers for rows they already return.
+- API: `app/core/record_reference.py` formats and parses every reference
+  (8-digit minimum width, tolerant `ln-123` / `LN 123` / bare number input,
+  `LD-` rejected). `application_ref`, `deal_ref` and `enquiry_ref` are added
+  to the client, Admin and Telecaller reads of those records, the Agent
+  lead history, and `record_ref` / `record_refs` / `application_ref` to
+  commissions, eligible deals, covered payout items, Agent earnings and
+  transactions, payouts and fee cashbacks. Exact-reference search
+  (`application_ref`, `deal_ref`, `enquiry_ref` query parameters, 422 on
+  anything else) narrows the client's own lists and the Admin loan, deal and
+  enquiry lists; it never widens a caller's scope.
+- Web: `RecordRefText`, `RecordRefList` and `RecordRefBadge`
+  (`features/dashboard/record-ref.tsx`), with `LeadRefText` and
+  `LeadRefBadge` now thin wrappers keeping their API; `lib/record-ref.ts`
+  matches a prefixed reference exactly and a bare number by digits. References
+  show on Admin loans and deals (list, search, copy badge in the dialog),
+  the client's loans list, loan page and enquiry confirmation, Telecaller
+  requests, Agent lead history, earnings and transactions, commissions,
+  payout groups, payouts (replacing the deal UUID where a reference exists)
+  and fee cashbacks, and the Admin operational enquiry records.
+- Not covered: employee tasks (no loan or deal link), the Sub-admin scoped
+  finance overview (its commission rows carry no deal fields; the truncated
+  id there is a payout id), loan transaction history and loan documents.
+- Verification: see `feature-status.md`.
+- Next: slice 6.
+
+**Shipped for review — Client feedback round 4, slice 4 of 10: notification
+deep links** (2026-12-03; user-approved ten-slice plan; branch
 `feat/notification-deep-links` stacked on slice 3 at 93236ccb; API and web,
 no migration and no contract change; recommended `tier-build`, Opus high).
 Client request: "when I click on that notification it should redirect to the
 lead detail page" — every notification opens the record it is about wherever
-a detail view exists. PR links are added when the slice ships.
+a detail view exists. Shipped as
+[upstream #433](https://github.com/brollysolutions/client1/pull/433) and
+[mirror #134](https://github.com/vamshisaideep9/client1/pull/134), awaiting
+merge.
 
 - API: `services/notification_links.py` builds every record link in one
   place: `lead_href(audience, lead_id, team_id=None)` (Telecaller and Agent
