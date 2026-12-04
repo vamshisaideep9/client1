@@ -3,7 +3,6 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.db import session as database
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
@@ -11,16 +10,17 @@ from app.models.commission import Commission
 from app.models.profile import StaffRole
 from app.schemas.payment_runs import BeneficiaryInput, RunAction, RunPeriod, RunSelection
 from app.services import payment_runs as runs
-from app.services import payment_setup, payments
+from app.services import payment_setup
 from app.services.payment_candidates import candidates
 from app.services.payment_reservations import reserved
+from app.tests.payout_gateway_support import deliver, hold_at_gateway
 from app.tests.test_commission_payout_api import _seed_agent, _seed_commission
 from app.tests.test_payment_runs import actor
 
 
 @pytest.mark.asyncio
 async def test_bulk_commission_preserves_source_and_reconciles_each_transfer(monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
+    hold_at_gateway(monkeypatch)
     manager, checker = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     uid, profile = await _seed_agent()
     recipient = CurrentUser(
@@ -77,9 +77,7 @@ async def test_bulk_commission_preserves_source_and_reconciles_each_transfer(mon
     await dispatch_payment_runs()
     ids = {row.key: row.payout_id for row in paid.items}
     for source, outcome in zip(source_ids, ("payout.processed", "payout.failed"), strict=True):
-        await payments.simulate_gateway_event(
-            payout_id=ids[f"commission:{source}"], event=outcome, actor_user_uuid=checker.id
-        )
+        await deliver(ids[f"commission:{source}"], outcome)
     async with database.AsyncSessionLocal() as db:
         first, second = [await db.get(Commission, UUID(s)) for s in source_ids]
         assert first.status == "paid" and second.status == "pending"

@@ -143,7 +143,7 @@ test("an Account Manager records an advance that payroll pays, recovers and expl
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/eligible")) return route.fulfill({ json: [candidate] });
     if (path.endsWith("/run-salary"))
-      return route.fulfill({ json: { run: salaryRun, demo: true, items: [], history: [] } });
+      return route.fulfill({ json: { run: salaryRun, items: [], history: [] } });
     return route.fulfill({ json: [salaryRun] });
   });
 

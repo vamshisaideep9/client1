@@ -49,7 +49,6 @@ test("closing attendance prepares a payroll draft that a manager claims", async 
       return route.fulfill({
         json: {
           run: run(),
-          demo: true,
           items: [],
           history: [
             { action: "Generated", actor: null, actor_name: "System", at: "2026-12-01T06:00:00Z" },

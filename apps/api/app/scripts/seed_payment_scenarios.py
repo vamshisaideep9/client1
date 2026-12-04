@@ -1,4 +1,14 @@
-"""Insert an atomic, repeatable training dataset using only the local payout simulator."""
+"""Insert a repeatable payment training dataset in development mock mode.
+
+The fixtures (people, attendance, runs and approved transfers) are written in
+one transaction. Approved bank transfers are then left in flight under
+synthetic ``pout_training_`` gateway ids, which a real RazorpayX payout id
+never matches. After that commit, each case's outcome (settled, failed,
+reversed, retried) is applied as the matching RazorpayX webhook event through
+``payments.settle_from_webhook``, so ledger rows settle exactly as in live
+mode. The queued case stays in flight. Refused outside development and
+whenever provider credentials or live release are configured.
+"""
 
 import argparse
 import asyncio
@@ -51,18 +61,40 @@ BULK = (
     ("referral_bonus", "loans", "returned"),
     ("contest_reward", "loans", "submitted"),
 )
+# A RazorpayX payout id is "pout_" and 14 characters, so these synthetic ids can
+# never match, or be matched by, a live payout.
+TRAINING_GATEWAY_PREFIX = "pout_training_"
+# The RazorpayX webhook events each in-flight training transfer receives. The
+# retried transfer fails first and an independent Admin retries it.
+OUTCOMES = {
+    "settled": ("payout.processed",),
+    "failed": ("payout.failed",),
+    "reversed": ("payout.processed", "payout.reversed"),
+    "retried": ("payout.failed", "payout.processed"),
+}
 
 
 def dev_only():
     if (
-        not payments.gateway_simulator_active()
+        settings.ENV != "development"
         or settings.FINANCE_RUNS_LIVE_RELEASE
         or settings.RAZORPAY_KEY_ID
         or settings.RAZORPAY_KEY_SECRET
     ):
         raise RuntimeError(
-            "Payment training requires the development simulator and empty provider credentials."
+            "Payment training is development-only and requires empty provider credentials."
         )
+
+
+def salary_runs():
+    return [fixture_id(f"run:salary:{line}") for line in LINES]
+
+
+def hand_off(payout):
+    """Leave an approved transfer in flight, as a RazorpayX hand-off does before its webhook."""
+    payout.gateway_payout_id = TRAINING_GATEWAY_PREFIX + payout.id.hex[:14]
+    payout.gateway_status = "queued"
+    payout.status = PayoutStatus.INITIATED
 
 
 async def start(db, category, line, maker, *, supplemental=False):
@@ -173,38 +205,80 @@ async def payroll(db, people, admin, checker):
         await prepare(db, run, people["backup"], rows)
         await action(db, run, people["backup"], "submit")
         await action(db, run, checker, "approve")
+        # Hand every bank transfer to the gateway before commit, so the scheduled
+        # dispatcher never settles a training transfer itself. The cheque is
+        # manual and the zero-net payslip has no transfer.
         for key, wanted in CASES.items():
-            if people[key].id not in options or wanted == "zero_net":
+            if people[key].id not in options or wanted == "zero_net" or key == "cheque":
                 continue
             item = await db.scalar(
                 select(PaymentRunItem).where(
                     PaymentRunItem.run_id == run.id, PaymentRunItem.user_id == people[key].id
                 )
             )
-            payout = await db.get(Payout, item.payout_id)
-            if key == "cheque":
-                continue
-            payout.gateway_payout_id = payments.SIMULATED_GATEWAY_PREFIX + payout.id.hex[:14]
-            payout.gateway_status = "queued"
-            payout.status = PayoutStatus.INITIATED
-            if key in ("failed", "retried"):
-                payout.gateway_status = "failed"
-                payout.status = PayoutStatus.FAILED
-                if key == "retried":
-                    await db.flush()
-                    await runs.retry(db, run, checker, payout.id, run.version)
-                    payout = await db.get(Payout, item.payout_id)
-                    payout.gateway_payout_id = (
-                        payments.SIMULATED_GATEWAY_PREFIX + payout.id.hex[:14]
+            hand_off(await db.get(Payout, item.payout_id))
+        await db.flush()
+
+
+def next_step(key, payout):
+    """The webhook event (or the retry) that moves a training transfer toward its case."""
+    first, *later = OUTCOMES[key]
+    # payment_runs.retry keys the replacement transfer "rty-<failed payout id>".
+    retried = payout.idempotency_key.startswith("rty-")
+    if payout.status == PayoutStatus.INITIATED:
+        return later[0] if retried else first
+    if payout.status == PayoutStatus.FAILED and key == "retried" and not retried:
+        return "retry"
+    if payout.status == PayoutStatus.PAID and key == "reversed":
+        return later[0]
+    return None
+
+
+async def retry_transfer(run_id, payout_id):
+    async with database.AsyncSessionLocal() as db, db.begin():
+        checker = as_staff(
+            await db.get(User, demo_uuid("user:admin_checker")),
+            await db.get(StaffProfile, demo_uuid("staff:admin_checker")),
+        )
+        run = await db.get(PaymentRun, run_id, with_for_update=True)
+        item = await db.scalar(select(PaymentRunItem).where(PaymentRunItem.payout_id == payout_id))
+        if item is None:
+            return  # a concurrent pass already retried it under the run lock
+        # The retry points the same item at a newly approved transfer.
+        await runs.retry(db, run, checker, payout_id, run.version)
+        hand_off(await db.get(Payout, item.payout_id))
+
+
+async def gateway_outcomes():
+    """Deliver each training transfer's RazorpayX events through the webhook path.
+
+    Runs after the fixtures commit, because settle_from_webhook settles on its
+    own session. Each step first reads the transfer's current state, so a rerun
+    completes an interrupted pass and otherwise changes nothing.
+    """
+    for key in OUTCOMES:
+        for _attempt in range(len(OUTCOMES[key]) + 2):
+            async with database.AsyncSessionLocal() as db:
+                item = await db.scalar(
+                    select(PaymentRunItem).where(
+                        PaymentRunItem.run_id.in_(salary_runs()),
+                        PaymentRunItem.user_id == fixture_id("user:" + key),
                     )
-            if wanted in ("paid", "reversed"):
-                payout.gateway_status = "processed"
-                await payments._settle_paid(db, payout)
-                if wanted == "reversed":
-                    payout.reversal_transaction_id = await payments._emit_clawback_row(db, payout)
-                    payout.gateway_status = "reversed"
-                    payout.status = PayoutStatus.REVERSED
-            await db.flush()
+                )
+                payout = await db.get(Payout, item.payout_id)
+            step = next_step(key, payout)
+            if step is None:
+                break
+            if step == "retry":
+                await retry_transfer(item.run_id, payout.id)
+                continue
+            if not payout.gateway_payout_id.startswith(TRAINING_GATEWAY_PREFIX):
+                raise RuntimeError("A training transfer is not on a synthetic gateway id.")
+            await payments.settle_from_webhook(
+                event=step, gateway_payout_id=payout.gateway_payout_id
+            )
+        else:
+            raise RuntimeError(f"The {key} training transfer did not reach its outcome.")
 
 
 async def bulk_sources(db, people, admin):
@@ -380,11 +454,40 @@ async def seed(db):
     await db.flush()
 
 
+def training_runs():
+    return salary_runs() + [fixture_id(f"run:{cat}:{line}") for cat, line, _ in BULK]
+
+
+async def report():
+    ids = training_runs()
+    async with database.AsyncSessionLocal() as db:
+        extra = await db.get(PaymentRun, fixture_id("run:salary:loans:supplemental"))
+        batches = (await db.scalars(select(PaymentRun).where(PaymentRun.id.in_(ids)))).all()
+        items = (
+            await db.execute(
+                select(PaymentRunItem, Payout.status)
+                .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
+                .where(PaymentRunItem.run_id.in_(ids))
+            )
+        ).all()
+        return {
+            "period": MONTH.isoformat(),
+            "supplemental": extra.state,
+            "runs": {f"{r.business_line}/{r.category}": r.state for r in batches},
+            "salary": {
+                key: next(
+                    (s or "zero_net" for i, s in items if i.user_id == fixture_id("user:" + key)),
+                    None,
+                )
+                for key in CASES
+            },
+            "items": len(items),
+        }
+
+
 async def scenarios(*, verify_only=False):
     dev_only()
-    ids = [fixture_id(f"run:salary:{line}") for line in LINES] + [
-        fixture_id(f"run:{cat}:{line}") for cat, line, _ in BULK
-    ]
+    ids = training_runs()
     async with database.AsyncSessionLocal() as db, db.begin():
         await runs.transaction_lock(db, "payment-training-v1")
         count = await db.scalar(
@@ -430,27 +533,9 @@ async def scenarios(*, verify_only=False):
             # Only existing authorized Finance staff operate the hosted queue after commit.
             await restrict_hosted_accounts(db)
             await db.flush()
-        batches = (await db.scalars(select(PaymentRun).where(PaymentRun.id.in_(ids)))).all()
-        items = (
-            await db.execute(
-                select(PaymentRunItem, Payout.status)
-                .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
-                .where(PaymentRunItem.run_id.in_(ids))
-            )
-        ).all()
-        return {
-            "period": MONTH.isoformat(),
-            "supplemental": extra.state,
-            "runs": {f"{r.business_line}/{r.category}": r.state for r in batches},
-            "salary": {
-                key: next(
-                    (s or "zero_net" for i, s in items if i.user_id == fixture_id("user:" + key)),
-                    None,
-                )
-                for key in CASES
-            },
-            "items": len(items),
-        }
+    if not verify_only:
+        await gateway_outcomes()
+    return await report()
 
 
 if __name__ == "__main__":

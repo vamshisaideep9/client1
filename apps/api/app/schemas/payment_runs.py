@@ -163,12 +163,10 @@ class Candidate(BaseModel):
     payout_id: UUID | None = None
     transfer_status: str | None = None
     retryable: bool = False
-    simulate_events: list[str] = Field(default_factory=list)
 
 
 class RunDetail(BaseModel):
     approval_blocked_reason: str = ""
-    demo: bool = False
     run: RunSummary
     items: list[Candidate]
     history: list[RunEvent]

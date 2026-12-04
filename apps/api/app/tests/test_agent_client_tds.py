@@ -9,7 +9,6 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
-from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.db import session as database
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
@@ -29,6 +28,7 @@ from app.services import payment_runs as runs
 from app.services import payment_setup, payments, tds
 from app.services.pay_documents import income_lines, personal_documents
 from app.services.payment_candidates import candidates
+from app.tests.payout_gateway_support import deliver, hold_at_gateway
 from app.tests.test_commission_payout_api import _seed_agent, _seed_commission
 from app.tests.test_payment_runs import actor
 
@@ -79,7 +79,7 @@ async def agent(manager):
 
 @pytest.mark.asyncio
 async def test_rates_and_overrides_make_runs_and_single_payouts_pay_the_net(monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
+    hold_at_gateway(monkeypatch)
     manager, checker = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     (first, first_source), (second, second_source) = await agent(manager), await agent(manager)
     async with database.AsyncSessionLocal() as db:
@@ -129,9 +129,7 @@ async def test_rates_and_overrides_make_runs_and_single_payouts_pay_the_net(monk
             paid = await runs.change(db, run, checker, "approve", RunAction(version=run.version))
         payout_id = next(i.payout_id for i in paid.items if i.recipient_id == first.id)
         await dispatch_payment_runs()
-        await payments.simulate_gateway_event(
-            payout_id=payout_id, event="payout.processed", actor_user_uuid=checker.id
-        )
+        await deliver(payout_id, "payout.processed")
         async with database.AsyncSessionLocal() as db:
             payout = await db.get(Payout, payout_id)
             assert (payout.amount_paise, payout.gross_amount_paise) == (90_000, 100_000)

@@ -4,7 +4,6 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.core.config import settings
 from app.db import session as database
 from app.models.audit_log import AuditLog
 from app.models.profile import StaffProfile, StaffRole
@@ -25,7 +24,6 @@ async def attempt(manager, run_id, rows):
 
 @pytest.mark.asyncio
 async def test_sub_admins_structured_pay_standing_deductions_and_payslip(monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
     manager, checker = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     month = unique_month()
     policy = await attendance_policy(month)

@@ -1,5 +1,34 @@
 # Living implementation plan
 
+**In progress — Remove the development Razorpay payout test mode and demo
+payment surfaces** (2026-12-04; user request "Remove razorpay demo thing
+completely"; branch `chore/remove-payout-simulator` stacked on slice 11 at
+83a2b530; API, generated contracts, web, dev-droplet overlay and docs; security
+review triggered by money movement and an Admin settlement route; no
+migration, head stays `c4e8a2d6f0b3`). Supersedes the #355 test mode below.
+
+- Removed: `PAYOUT_GATEWAY_SIMULATOR` and its validator; the simulator helpers,
+  constants and `simulating` claim status in `services/payments.py`; the Admin
+  `POST /api/v1/payouts/{id}/simulate-gateway` route, `PayoutGatewaySimulation`
+  and `PayoutRead.simulate_events`; the `simulator` provider mode and
+  `Candidate.simulate_events`; the Payouts "Razorpay test payout" dialog, the
+  run review outcome buttons, the Payments "Practice a transfer" walkthrough
+  and every "Demo · No real money" label; the droplet overlay flag.
+- `demo` left the API responses (`RunDetail.demo`, `PayDocument.demo`): only
+  those labels read it. Authorization still writes `demo` and `provider_mode`
+  into each run item snapshot as audit data, and stored snapshots are not
+  rewritten. Mock mode (no keys, no external call) stays, and approving a run
+  in mock mode outside development is still refused.
+- Payment training seed: development-only, no provider credentials or live
+  release. Transfers wait under synthetic `pout_training_` ids; after the
+  fixture commit each case's RazorpayX event goes through
+  `payments.settle_from_webhook` (failed transfer retried by the independent
+  Admin). Tests use a stand-in gateway helper in `app/tests` and deliver
+  events the same way; no backdoor endpoint.
+- Verification: see `feature-status.md`.
+- Next: ship as stacked PRs (upstream and mirror), redeploy the dev droplet
+  (recreate API and scheduler), then the CA sign-off on TDS and GST.
+
 **Shipped for review — Client feedback round 4, slice 11: Relationship
 Managers for Clients** (2026-12-04; user-approved addition to the round 4
 plan; branch `feat/rm-clients` stacked on slice 10 at ff02849b; API, additive
@@ -2324,6 +2353,9 @@ Lead notes are reached only through the lead's Telecaller (review fix).
 Next: user review and merge of both PRs, then a dev-droplet deploy.
 Non-goals: roster/team settings for managers, client-detail edits, completing
 tasks for Employees, routing. Recommended: Opus 5.5 / xhigh.
+
+**Superseded 2026-12-04** by "Remove the development Razorpay payout test mode
+and demo payment surfaces" (top of this file). History below is unchanged.
 
 **In review — Razorpay payout test mode on dev** (2026-11-15; branch
 `feat/razorpay-payout-simulator` from `upstream/main` `1454770`; user decision

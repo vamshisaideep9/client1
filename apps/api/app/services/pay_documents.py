@@ -240,7 +240,6 @@ async def personal_documents(db, actor):
                 earning_lines=earning_lines,
                 deduction_lines=deduction_lines,
                 id=item.id,
-                demo=snap.get("demo", False),
                 kind="payslip",
                 title="Monthly payslip",
                 recipient=snap["name"],
@@ -288,9 +287,6 @@ async def personal_documents(db, actor):
                 bank=bank,
                 bank_account=account,
                 id=payout.id,
-                demo=item.snapshot.get("demo", False)
-                if item
-                else (payout.gateway_payout_id or "").startswith(("pout_sim_", "pout_mock_")),
                 related_payslip=item.id if item and payout.type == "salary" else None,
                 kind="receipt",
                 title="Payment receipt",

@@ -10,7 +10,6 @@ type Doc = FinanceSchema["PayDocument"];
 // Fictional payslip only: no real names, accounts, PAN or codes.
 const full: Doc = {
   id: "00000000-0000-4000-8000-000000000009",
-  demo: false,
   kind: "payslip",
   title: "Monthly payslip",
   recipient: "Demo Officer",

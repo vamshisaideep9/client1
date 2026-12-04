@@ -74,7 +74,7 @@ test("payroll review shows Gross and Net Salary, petrol for every role and a neg
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/eligible")) return route.fulfill({ json: [officer, telecaller] });
     if (path.endsWith("/run-salary"))
-      return route.fulfill({ json: { run: salaryRun, demo: true, items: [], history: [] } });
+      return route.fulfill({ json: { run: salaryRun, items: [], history: [] } });
     return route.fulfill({ json: [salaryRun] });
   });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
@@ -110,7 +110,6 @@ test("a payslip saved before round 4 still prints in the client layout", async (
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   const slip = {
     id: "00000000-0000-4000-8000-000000000001",
-    demo: true,
     kind: "payslip",
     title: "Monthly payslip",
     recipient: "Demo Officer",
