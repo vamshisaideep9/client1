@@ -51,6 +51,7 @@ from app.services.eligibility import EligibilityReason
 from app.services.lead_details import initial_ownership, owner, transfer_unclaimed_to_client
 from app.services.lead_intake_attempts import record_attempt as record_intake_attempt
 from app.services.lead_list_filters import LeadListFilters, lead_list_predicates
+from app.services.notification_links import LEADS_LIST, LinkAudience, lead_href
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
@@ -453,7 +454,7 @@ async def notify_lead_assignments(notices: list[LeadAssignmentNotice]) -> None:
             notification_type=NotificationType.LEAD_ASSIGNED,
             title="New lead assigned",
             body=f"A new {notice.business_line} lead has been assigned to you.",
-            href="/dashboard/leads",
+            href=lead_href(LinkAudience.TELECALLER, notice.lead_id),
         )
 
 
@@ -1200,7 +1201,7 @@ async def assign_lead_to_telecaller(
         notification_type=NotificationType.LEAD_ASSIGNED,
         title="New lead assigned",
         body=f"A new {lead.business_line} lead has been assigned to you.",
-        href="/dashboard/leads",
+        href=lead_href(LinkAudience.TELECALLER, lead.id),
     )
     return lead
 
@@ -1295,7 +1296,9 @@ async def release_lead_from_telecaller(
                 if new_telecaller is not None
                 else f"A {lead.business_line} lead has been released back to the queue."
             ),
-            href="/dashboard/leads",
+            # The previous Telecaller no longer holds the lead, so its page
+            # would only say "not found": their list is the useful place.
+            href=LEADS_LIST,
         )
     if new_telecaller is not None:
         await emit_notification(
@@ -1303,7 +1306,7 @@ async def release_lead_from_telecaller(
             notification_type=NotificationType.LEAD_ASSIGNED,
             title="New lead assigned",
             body=f"A {lead.business_line} lead has been assigned to you.",
-            href="/dashboard/leads",
+            href=lead_href(LinkAudience.TELECALLER, lead.id),
         )
     return lead, previous_telecaller_uuid
 

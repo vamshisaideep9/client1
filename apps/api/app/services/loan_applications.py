@@ -32,6 +32,7 @@ from app.schemas.loans import LoanApplicationProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
 from app.services.loan_config import is_bank_available
+from app.services.notification_links import loan_application_href
 from app.services.notifications import emit_notification
 
 _ORDER = [
@@ -311,7 +312,7 @@ async def apply_progress_update(
                 notification_type=NotificationType.LOAN_STATUS_UPDATED,
                 title="Loan application update",
                 body=f"Your loan application is now {label}.",
-                href=f"/dashboard/loans/{application.id}",
+                href=loan_application_href(application.id),
             )
             # Referral conversion trigger (docs/specs/referral-program.md):
             # disbursed is the terminal-success event for loans. Best-effort —

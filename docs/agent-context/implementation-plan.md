@@ -1,18 +1,66 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 3 of 10: lead list filters**
-(2026-12-03; user-approved ten-slice plan; branch `feat/lead-list-filters`
-stacked on slice 2 at f91524db; migration, API, contract and web;
-security-sensitive; recommended `tier-deep`, Opus extra-high). Client
-requests: Resubmission, Expiry and Reassign lead filters, filters that
-survive opening a lead and going back, a multi-select financial product
-filter, and a filter by Officer / assigned leads. Shipped as
-[upstream #432](https://github.com/brollysolutions/client1/pull/432) and
-[mirror #133](https://github.com/vamshisaideep9/client1/pull/133). Hosted CI
-(mirror run 47157395669, 2026-12-03) ran the full PostgreSQL suite: 3,120
-passed and 2 new tests failed because they passed a random `actor_uuid`
-(audit_log references auth_users); the follow-up commit seeds a real Admin
-actor. The product code was unaffected.
+**In progress — Client feedback round 4, slice 4 of 10: notification deep
+links** (2026-12-03; user-approved ten-slice plan; branch
+`feat/notification-deep-links` stacked on slice 3 at 93236ccb; API and web,
+no migration and no contract change; recommended `tier-build`, Opus high).
+Client request: "when I click on that notification it should redirect to the
+lead detail page" — every notification opens the record it is about wherever
+a detail view exists. PR links are added when the slice ships.
+
+- API: `services/notification_links.py` builds every record link in one
+  place: `lead_href(audience, lead_id, team_id=None)` (Telecaller and Agent
+  `/dashboard/leads/<id>`; Admin `/dashboard/admin-leads?lead=<id>`; Team
+  Manager `/dashboard/team?team=<team>&section=work&lead=<id>`),
+  `task_href` (`/dashboard/tasks/<id>`), `team_task_href`,
+  `loan_application_href`, `support_ticket_href`
+  (`/dashboard/support?ticket=<id>`) and `CLIENT_PROPERTY_DEAL_PAGE`. Ids
+  are re-parsed as UUIDs; every result passes `notification_path_or_none`
+  and is at most 300 characters, else the list link is used.
+  `notify_admins` now applies the same href check as `emit_notification`.
+- Call sites: automatic, sticky and capture assignment, Admin manual assign
+  and release-and-reassign (new holder), Team Manager move, status change and
+  lead note, and the Agent expiry and reminder jobs open the lead; Officer
+  automatic assignment, Team Manager task move, due date, cancellation and
+  task note, and task-document review open the task; loan status opens the
+  application; support ticket received and resolved open the ticket. A
+  recipient who has lost the record (the previous holder of a moved lead or
+  task, the Telecaller of an expired Agent lead) keeps the list link. The
+  client property-deal link pointed at `/dashboard/property-deals/<id>`,
+  which never existed (the list is Admin-only); it now opens the client's
+  Site Visits page because clients have no property-deal page. Vehicle
+  pickups, site visits, payouts, referrals, attendance, loan documents,
+  campaigns, commission rates and account changes have no record view and
+  keep their list links; contests already deep-linked.
+- Web: `useLinkedRecord` (`features/dashboard/linked-record.ts`) reads
+  `?lead=`, `?task=` or `?ticket=` (canonical UUID only, history replace,
+  other parameters untouched). Admin Lead assignments opens
+  `LeadDetailsDialog` for it (Admin details endpoint, so a lead outside the
+  loaded page still opens); My team switches to Work and opens the team
+  lead/task details dialog through the team endpoints, closing with a "not
+  available" toast on 403/404; Support opens the ticket from the person's
+  own list or shows a toast. Closing removes only the linked parameter.
+  `NotificationLink` and `notificationHref` are shared by the bell, the
+  Notifications page and the new `NotificationPreviewList`, which makes the
+  Telecaller and Officer home previews clickable; `sw.js` already follows
+  the same stored href.
+- Existing notifications keep their stored list links; no data migration.
+- Verification: see `feature-status.md`.
+- Next: slice 5.
+
+**Shipped for review — Client feedback round 4, slice 3 of 10: lead list
+filters** (2026-12-03; user-approved ten-slice plan; branch
+`feat/lead-list-filters` stacked on slice 2 at f91524db; migration, API,
+contract and web; security-sensitive; recommended `tier-deep`, Opus
+extra-high). Client requests: Resubmission, Expiry and Reassign lead
+filters, filters that survive opening a lead and going back, a multi-select
+financial product filter, and a filter by Officer / assigned leads. Shipped
+as [upstream #432](https://github.com/brollysolutions/client1/pull/432) and
+[mirror #133](https://github.com/vamshisaideep9/client1/pull/133), awaiting
+merge. Hosted CI (mirror run 47157395669) ran the full PostgreSQL suite:
+3,120 passed and 2 new tests failed because they passed a random
+`actor_uuid` (audit_log references auth_users); follow-up commit 20869c80
+seeds a real Admin actor. The product code was unaffected.
 
 - Definitions: Expired = `agent_expired_at` set; Reassigned =
   `reassign_count > 0`; Resubmitted = `resubmit_count > 0`.
