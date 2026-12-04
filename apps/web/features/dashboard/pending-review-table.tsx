@@ -31,7 +31,7 @@ export type PendingReviewRow = {
 export const REVIEW_LINE_LABEL: Record<string, string> = {
   loans: "Loans",
   real_estate: "Real Estate",
-  both: "Both lines",
+  both: "Both departments",
 };
 
 export function PendingReviewTable({
@@ -75,7 +75,7 @@ export function PendingReviewTable({
     },
     {
       key: "business_line",
-      header: "Business line",
+      header: "Department",
       render: (row) => (
         <span className="text-text-secondary">
           {REVIEW_LINE_LABEL[row.business_line] ?? row.business_line}

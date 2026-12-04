@@ -30,6 +30,7 @@ from app.api.v1.banners import router as banners_router
 from app.api.v1.bookmarks import router as bookmarks_router
 from app.api.v1.campaign_media import router as campaign_media_router
 from app.api.v1.client_lead_details import router as client_lead_details_router
+from app.api.v1.client_relationships import router as client_relationships_router
 from app.api.v1.commission_rates import router as commission_rates_router
 from app.api.v1.commissions import router as commissions_router
 from app.api.v1.contact_change import admin_router as contact_change_admin_router
@@ -49,6 +50,7 @@ from app.api.v1.mobile_change import router as mobile_change_router
 from app.api.v1.my_contests import router as my_contests_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.offers import router as offers_router
+from app.api.v1.payment_runs import router as payment_runs_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.personalization import router as personalization_router
 from app.api.v1.pincodes import router as pincodes_router
@@ -69,6 +71,7 @@ from app.api.v1.staff_analytics import router as staff_analytics_router
 from app.api.v1.staff_invites import router as staff_invites_router
 from app.api.v1.sub_admin import router as sub_admin_router
 from app.api.v1.support_tickets import router as support_tickets_router
+from app.api.v1.team_payroll import router as team_payroll_router
 from app.api.v1.telecaller import router as telecaller_router
 from app.api.v1.transactions import router as transactions_router
 from app.api.v1.website_content import public_router as public_website_content_router
@@ -180,6 +183,7 @@ app.include_router(notifications_router, prefix="/api/v1/notifications", tags=["
 app.include_router(push_router, prefix="/api/v1/push", tags=["push"])
 app.include_router(transactions_router, prefix="/api/v1/transactions", tags=["transactions"])
 app.include_router(referrals_router, prefix="/api/v1/referrals", tags=["referrals"])
+app.include_router(payment_runs_router, prefix="/api/v1/finance", tags=["finance"])
 app.include_router(payments_router, prefix="/api/v1/payouts", tags=["payouts"])
 app.include_router(telecaller_router, prefix="/api/v1/telecaller", tags=["telecaller"])
 app.include_router(staff_analytics_router, prefix="/api/v1/me", tags=["analytics"])
@@ -187,6 +191,11 @@ app.include_router(agent_router, prefix="/api/v1/agent", tags=["agent"])
 app.include_router(
     client_lead_details_router,
     prefix="/api/v1/client/lead-details",
+    tags=["client"],
+)
+app.include_router(
+    client_relationships_router,
+    prefix="/api/v1/client/relationship-managers",
     tags=["client"],
 )
 app.include_router(employee_router, prefix="/api/v1/employee", tags=["employee"])
@@ -221,6 +230,7 @@ app.include_router(
 app.include_router(reporting_router, prefix="/api/v1/admin/reports", tags=["reports"])
 app.include_router(admin_teams_router, prefix="/api/v1/admin/teams", tags=["teams"])
 app.include_router(manager_router, prefix="/api/v1/manager", tags=["manager"])
+app.include_router(team_payroll_router, prefix="/api/v1/manager/payroll", tags=["manager"])
 app.include_router(product_dashboard_router, prefix="/api/v1/products", tags=["products"])
 app.include_router(commissions_router, prefix="/api/v1/admin/commissions", tags=["commissions"])
 app.include_router(contests_router, prefix="/api/v1/contests", tags=["contests"])

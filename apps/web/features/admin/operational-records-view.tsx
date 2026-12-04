@@ -158,6 +158,7 @@ export function financialServiceEnquiryRecord(
     subtitle: `${humanize(row.product_category)} enquiry`,
     status: humanize(row.status),
     fields: [
+      { label: "Reference", value: row.enquiry_ref },
       { label: "Form version", value: String(row.form_version) },
       { label: "Submitted", value: formatWhen(row.submitted_at) },
     ],

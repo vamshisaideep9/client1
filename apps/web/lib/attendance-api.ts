@@ -10,6 +10,7 @@ export type AttendanceLeave = Schema["AttendanceLeaveInput"];
 export type AttendanceCorrection = Schema["AttendanceCorrectionInput"];
 export type AttendanceAdjustment = Schema["AttendanceAdjustmentInput"];
 export type AttendanceDecision = Schema["AttendanceDecisionInput"];
+export type AttendanceReview = Schema["AttendanceReviewRead"];
 export type AttendanceRoster = Schema["AttendanceRosterRead"];
 export type AttendanceInbox = Schema["AttendanceInboxRead"];
 export type AttendancePolicy = Schema["AttendancePolicyInput"];
@@ -19,6 +20,14 @@ export type AttendanceEmployment = Schema["AttendanceEmploymentRead"];
 export type AttendanceEmploymentInput = Schema["AttendanceEmploymentInput"];
 export type AttendanceLine = AttendanceEmploymentInput["business_line"];
 export type AttendanceMonth = Schema["AttendanceMonthRead"];
+export type AttendanceCodes = Schema["AttendanceCodesRead"];
+export type AttendanceFixedCode = Schema["AttendanceCodeRead"]["code"];
+export type AttendanceLeaveType = Schema["AttendanceLeaveTypeRead"];
+
+/** The legend and code-filter choices (reviewers only). */
+export function getAttendanceCodes() {
+  return apiRequest<AttendanceCodes>(`${ATTENDANCE_API}/codes`);
+}
 
 export function getAttendanceRoster(params: URLSearchParams) {
   return apiRequest<AttendanceRoster>(`${ATTENDANCE_API}/roster?${params}`);
@@ -26,6 +35,10 @@ export function getAttendanceRoster(params: URLSearchParams) {
 
 export function getAttendanceInbox(params: URLSearchParams) {
   return apiRequest<AttendanceInbox>(`${ATTENDANCE_API}/requests?${params}`);
+}
+
+export function getAttendanceReview(id: string) {
+  return apiRequest<AttendanceReview>(`${ATTENDANCE_API}/requests/${encodeURIComponent(id)}/review`);
 }
 
 export function decideAttendanceRequest(id: string, body: AttendanceDecision) {

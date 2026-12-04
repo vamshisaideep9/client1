@@ -201,9 +201,13 @@ test("a manager filters team analytics by period and call outcome", async ({ pag
 
   const filters = page.getByRole("group", { name: "Analytics filters" });
   await filters.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by call status" }).click();
-  await page.getByRole("option", { name: "Connected", exact: true }).click();
-  await expect.poll(() => calls.overview.some((query) => query.includes("call_status=connected"))).toBe(true);
+  await page.getByRole("button", { name: /^Filter by call status/ }).click();
+  await page.getByRole("checkbox", { name: "Connected", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Busy", exact: true }).click();
+  await expect
+    .poll(() => calls.overview.some((query) => query.includes("call_status=connected&call_status=busy")))
+    .toBe(true);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   await filters.getByRole("button", { name: "Members" }).click();
@@ -225,10 +229,16 @@ test("a manager filters the team's work, changes a lead and leaves a note", asyn
   await expect(list).toContainText("Agent · AG-1042");
 
   const filters = page.getByRole("group", { name: "Work filters" });
-  await filters.getByRole("combobox", { name: "Filter by team member" }).click();
-  await page.getByRole("option", { name: "Bala Rao" }).click();
+  // Several team members can be chosen (round 4); one here.
+  await filters.getByRole("button", { name: "Filter by team member" }).click();
+  await page.getByRole("checkbox", { name: "Bala Rao" }).click();
+  await page.keyboard.press("Escape");
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list).toContainText("Priya Shah");
+  // The filter lives in the URL, so a reload keeps it.
+  await expect(page).toHaveURL(/[?&]member=/);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("list", { name: "Leads" }).getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear all" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await expect(list).toContainText("LD-00000101");
@@ -282,7 +292,7 @@ test("a manager moves a member's lead to a teammate", async ({ page, baseURL }, 
   await expect(page.getByRole("heading", { name: "Asha Rao" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Leads" })).toContainText("Kiran Kumar");
   // One member's page has no "team member" filter.
-  await expect(page.getByRole("combobox", { name: "Filter by team member" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Filter by team member/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Move Kiran Kumar" }).click();
   const dialog = page.getByRole("dialog", { name: "Move to a teammate" });
@@ -391,4 +401,29 @@ test("the Main Admin creates a team and manages its members", async ({ page, bas
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: testInfo.outputPath("teams-360.png"), fullPage: true });
+});
+
+// Round 4, slice 4: a notification link opens the lead's details on My team.
+test("a notification link opens a team lead's details on the Work tab", async ({ page, baseURL }) => {
+  await mockManager(page, [team]);
+  await signIn(page, baseURL);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/dashboard/team?team=${TEAM_ID}&lead=${LEAD}`, { waitUntil: "domcontentloaded" });
+
+  const details = page.getByRole("dialog", { name: "Kiran Kumar" });
+  await expect(details.getByText("Asked us to call after salary credit.")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/[?&]lead=/);
+  await expect(page).toHaveURL(/[?&]section=work/);
+  await expect(page).toHaveURL(new RegExp(`[?&]team=${TEAM_ID}`));
+
+  // Work the team no longer holds closes with a short note, not an error panel.
+  await page.goto(`/dashboard/team?team=${TEAM_ID}&section=work&lead=${PRIYA_LEAD.replace(/2$/, "9")}`, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.getByText("This work is not available")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]lead=/);
 });

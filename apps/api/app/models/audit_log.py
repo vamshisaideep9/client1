@@ -196,6 +196,32 @@ class AuditAction(enum.StrEnum):
     COMMISSION_RATE_APPROVED = "commission_rate_approved"
     COMMISSION_RATE_REJECTED = "commission_rate_rejected"
     COMMISSION_RATE_WITHDRAWN = "commission_rate_withdrawn"
+    # CS-031 payslip designation (migration f215d9e3a6b1), written by
+    # services/payment_setup.py: the previous and new job title only.
+    STAFF_DESIGNATION_UPDATED = "staff_designation_updated"
+    # CS-033 Team Manager payroll requests (migration f217b6d0c4e9), written by
+    # services/payroll_requests.py: request id, member profile id, kind, paise, status.
+    PAYROLL_REQUEST_CREATED = "payroll_request_created"
+    PAYROLL_REQUEST_DECIDED = "payroll_request_decided"
+    # CS-034 TDS rates (migration f218c8e2a6b3), written by services/tds.py:
+    # category or recipient id and the previous and new basis points.
+    TDS_RATE_UPDATED = "tds_rate_updated"
+    # Round 4 payroll components (migration e5c7a9b1d3f4). services/salary_advances.py
+    # writes the advance id, staff profile id, amounts in paise, months and status;
+    # services/statutory_profiles.py writes only the names of the changed fields,
+    # never a PAN, UAN, PF number, date of birth or location value.
+    SALARY_ADVANCE_CREATED = "salary_advance_created"
+    SALARY_ADVANCE_CANCELLED = "salary_advance_cancelled"
+    SALARY_ADVANCE_SETTLED = "salary_advance_settled"
+    STAFF_STATUTORY_UPDATED = "staff_statutory_updated"
+    # Round 4 slice 10 per-person GST (migration f219d4b6a8c1), written by
+    # services/tds.py: the recipient id and the previous and new basis points.
+    GST_RATE_UPDATED = "gst_rate_updated"
+    # Round 4 slice 11 client Relationship Managers (migration c4e8a2d6f0b3),
+    # written by services/client_relationships.py against the client profile:
+    # the reason, the row source and the previous and new RM staff profile ids.
+    # No actor when the system chose (first record, backfill, repair).
+    CLIENT_RELATIONSHIP_MANAGER_SET = "client_relationship_manager_set"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731
