@@ -1,12 +1,20 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 11: Relationship Managers for
-Clients** (2026-12-04; user-approved addition to the round 4 plan; branch
-`feat/rm-clients` stacked on slice 10 at ff02849b; API, additive migration
-`c4e8a2d6f0b3`, generated contracts and web; security review triggered by
-PII reach (client name and mobile), RLS, authorization, a migration and
-audit; recommended `tier-deep`, Opus extra-high). PR links are added when the
-slice ships.
+**Shipped for review — Client feedback round 4, slice 11: Relationship
+Managers for Clients** (2026-12-04; user-approved addition to the round 4
+plan; branch `feat/rm-clients` stacked on slice 10 at ff02849b; API, additive
+migration `c4e8a2d6f0b3`, generated contracts and web; security review
+triggered by PII reach (client name and mobile), RLS, authorization, a
+migration and audit; recommended `tier-deep`, Opus extra-high). Shipped as
+[upstream #440](https://github.com/brollysolutions/client1/pull/440) and
+[mirror #141](https://github.com/vamshisaideep9/client1/pull/141), awaiting
+merge. Hosted CI (mirror run 47232748445) applied the migration and ran the
+full PostgreSQL suite: 3,296 passed and 5 new tests errored in the
+`only_new_relationship_managers` fixture, which paused RMs by setting
+`sub_admin_access.status = 'inactive'` while keeping grants
+(`ck_sub_admin_access_valid_grants` allows grants only on active rows). The
+fixture now saves each paused row's grants, empties them while paused and
+restores both. Product code unaffected.
 
 - Storage: `client_relationship_managers`, one row per client profile (so one
   RM per Client per department): RM staff profile, department (checked

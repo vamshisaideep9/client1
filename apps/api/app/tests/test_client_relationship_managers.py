@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -145,31 +146,40 @@ async def only_new_relationship_managers() -> AsyncIterator[None]:
     """Temporarily take every existing Relationship Manager out of the pool so
     least-loaded choices only see the RMs a test creates. Their rows are not
     touched (no release runs), and the access state is restored afterwards."""
+    # ck_sub_admin_access_valid_grants: only an active row may hold grants, so a
+    # paused row is set inactive with no grants, and both are restored afterwards.
     async with _session() as db:
-        paused = list(
-            (
-                await db.scalars(
-                    text("""
-                        UPDATE sub_admin_access SET status = 'inactive'
+        paused = (
+            await db.execute(
+                text("""
+                    WITH targets AS (
+                        SELECT staff_profile_uuid, grants FROM sub_admin_access
                         WHERE status = 'active'
                           AND grants @> '[{"assignment": "relationship_manager"}]'::jsonb
-                        RETURNING staff_profile_uuid
-                    """)
-                )
-            ).all()
-        )
+                        FOR UPDATE
+                    )
+                    UPDATE sub_admin_access AS access
+                    SET status = 'inactive', grants = '[]'::jsonb
+                    FROM targets
+                    WHERE access.staff_profile_uuid = targets.staff_profile_uuid
+                    RETURNING targets.staff_profile_uuid, targets.grants
+                """)
+            )
+        ).all()
         await db.commit()
     try:
         yield
     finally:
         async with _session() as db:
-            await db.execute(
-                text(
-                    "UPDATE sub_admin_access SET status = 'active' "
-                    "WHERE staff_profile_uuid = ANY (CAST(:ids AS uuid[]))"
-                ),
-                {"ids": paused},
-            )
+            for staff_id, grants in paused:
+                await db.execute(
+                    text(
+                        "UPDATE sub_admin_access "
+                        "SET status = 'active', grants = CAST(:grants AS jsonb) "
+                        "WHERE staff_profile_uuid = :id"
+                    ),
+                    {"id": staff_id, "grants": json.dumps(grants)},
+                )
             await db.commit()
 
 
