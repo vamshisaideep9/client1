@@ -5,6 +5,7 @@ import { Banknote, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -87,7 +88,9 @@ export function FeeCashbacksView() {
             title={application.client_name ?? "Unknown client"}
             subtitle={
               <>
-                Disbursed loan{application.lead_ref ? " · " : ""}
+                Disbursed loan{application.application_ref ? " · " : ""}
+                <RecordRefText value={application.application_ref} />
+                {application.lead_ref ? " · " : ""}
                 <LeadRefText value={application.lead_ref} />
               </>
             }
@@ -96,7 +99,7 @@ export function FeeCashbacksView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (application) =>
           LINE_LABEL[application.business_line] ?? application.business_line,
       },
@@ -138,6 +141,8 @@ export function FeeCashbacksView() {
             subtitle={
               <>
                 Fee charged: {formatPaise(cashback.processing_fee_paise)}
+                {cashback.application_ref ? " · " : ""}
+                <RecordRefText value={cashback.application_ref} />
                 {cashback.lead_ref ? " · " : ""}
                 <LeadRefText value={cashback.lead_ref} />
               </>
@@ -147,7 +152,7 @@ export function FeeCashbacksView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (cashback) => LINE_LABEL[cashback.business_line] ?? cashback.business_line,
       },
       {
@@ -219,6 +224,7 @@ export function FeeCashbacksView() {
     rowKey: (application) => application.loan_application_uuid,
     searchText: (application) => `${application.client_name ?? ""} loan disbursed`,
     leadRefs: (application) => [application.lead_ref],
+    recordRefs: (application) => [application.application_ref],
     line: (application) => application.business_line,
     date: (application) => application.eligible_since,
     searchLabel: "Search eligible cashback applications",
@@ -236,6 +242,7 @@ export function FeeCashbacksView() {
     rowKey: (cashback) => cashback.id,
     searchText: (cashback) => `${cashback.client_name ?? ""} ${cashback.cancelled_reason ?? ""}`,
     leadRefs: (cashback) => [cashback.lead_ref],
+    recordRefs: (cashback) => [cashback.application_ref],
     status: (cashback) => cashback.status,
     line: (cashback) => cashback.business_line,
     date: (cashback) => cashback.created_at,

@@ -160,7 +160,7 @@ export function LeadDetailsDialog({
         <DialogHeader>
           <DialogTitle>Correct lead details</DialogTitle>
           <DialogDescription>
-            {leadName ?? "Unnamed lead"}. Admin corrections keep the original creator ownership and
+            {leadName ?? details?.name ?? "Unnamed lead"}. Admin corrections keep the original creator ownership and
             require an audit reason.
           </DialogDescription>
         </DialogHeader>

@@ -6,22 +6,40 @@ except for the documented Sub Admin exceptions. This introspects
 pg_policies directly (no seeding, no api_user context) so it fails the moment
 any future migration reintroduces the bare copy-paste bypass on a new table.
 
-Requires the Docker stack with migrations applied; auto-skips without Redis
-(via the shared `client` fixture import).
+Requires PostgreSQL with migrations applied. The row-visibility cases use the API role.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import text
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select, text
 
 import app.db.session as _session_mod
+from app.core.deps import _set_rls_context
+from app.models.attendance import AttendanceRecurringHoliday
 
 # Policies whose predicate mentions BOTH app.platform_scope and 'sub_admin'
 # somewhere in the same USING/WITH CHECK string — a coarse substring check, so
 # it also catches owner/line-scoped Sub Admin branches that share a policy
 # with an independent platform-Admin disjunct. Any new entry here must be a
 # deliberate, reviewed policy change.
+# f214c8ed507c adds restrictive salary filters alongside the existing policies.
+# Only a platform Admin uses the platform bypass. Sub Admins need an active,
+# line-matching Account Manager payroll grant. Recipients can see their own ledger.
+_PAYROLL_READ_POLICIES = {("payouts", "payroll_read"), ("transactions", "payroll_read")}
+# f217b6d0c4e9 (CS-033): Admin, payroll-granted Account Managers on the row's
+# department, or the Team Manager reaching the member may read payroll requests.
+_PAYROLL_READ_POLICIES |= {("payroll_requests", "payroll_requests_read")}
+# e5c7a9b1d3f4 (round 4 payroll): the same three branches for salary advances:
+# platform Admin, payroll-granted Account Managers on the row's department, or
+# the staff member themselves. No Sub Admin platform bypass.
+_PAYROLL_READ_POLICIES |= {("salary_advances", "salary_advances_read")}
+
 _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
+    *_PAYROLL_READ_POLICIES,
     # Live: sub_admin actually reads through the platform_scope branch itself.
     ("transactions", "transactions_rls"),
     ("payouts", "payouts_rls"),
@@ -67,6 +85,7 @@ _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
     # through a separate role disjunct. Staff records use scoped policies.
     ("attendance_policies", "attendance_policies_read"),
     ("attendance_holidays", "attendance_holidays_read"),
+    ("attendance_recurring_holidays", "attendance_recurring_holidays_read"),
     # Scoped access combines a self-read or Sub Admin target check with an
     # independent Main Admin check. No Sub Admin receives a platform bypass.
     ("sub_admin_access", "sub_admin_access_select"),
@@ -79,6 +98,7 @@ _DOCUMENTED_SUB_ADMIN_EXCEPTIONS = {
 # f5a6b7c8d9e0 added the loan-document policies later; keep this ledger aligned
 # with those additive migrations rather than the earlier policy names.
 _ALL_PLATFORM_SCOPE_POLICIES = {
+    *_PAYROLL_READ_POLICIES,
     # The platform branch requires Admin. Telecallers use the assigned-lead branch.
     ("chat_inquiries", "chat_inquiries_read"),
     ("property_catalog_types", "property_catalog_type_admin"),
@@ -180,10 +200,19 @@ _ALL_PLATFORM_SCOPE_POLICIES = {
     ("product_commission_rates", "product_commission_rates_select"),
     ("attendance_policies", "attendance_policies_read"),
     ("attendance_holidays", "attendance_holidays_read"),
+    ("attendance_recurring_holidays", "attendance_recurring_holidays_read"),
     ("sub_admin_access", "sub_admin_access_select"),
     ("sub_admin_access", "sub_admin_access_insert"),
     ("sub_admin_access", "sub_admin_access_update"),
     ("relationship_activity", "relationship_activity_select"),
+    # c4e8a2d6f0b3 (round 4 slice 11): platform Admins read client
+    # Relationship Manager assignments; only the Main Admin writes them.
+    # No sub_admin branch: an RM reads their own rows through the
+    # client_relationship_is_mine() definer, without platform scope.
+    ("client_relationship_managers", "client_relationship_managers_admin_read"),
+    ("client_relationship_managers", "client_relationship_managers_admin_insert"),
+    ("client_relationship_managers", "client_relationship_managers_admin_update"),
+    ("client_relationship_managers", "client_relationship_managers_admin_delete"),
     ("attendance_employment", "attendance_employment_read"),
     ("attendance_line_holidays", "attendance_line_holidays_read"),
     ("attendance_month_revisions", "attendance_month_admin_read"),
@@ -276,3 +305,53 @@ async def test_provider_offer_select_policy_keeps_drafts_admin_only() -> None:
     assert "published" in predicate
     assert "app.platform_scope" in predicate
     assert "app.role" in predicate
+
+
+@pytest.mark.parametrize(
+    ("role", "line", "scope", "visible"),
+    [
+        ("admin", "", "true", {None, "loans", "real_estate"}),
+        ("admin", "", "false", set()),
+        ("sub_admin", "", "true", {None}),
+        ("sub_admin", "", "false", {None}),
+        ("employee", "loans", "false", {None, "loans"}),
+        ("telecaller", "real_estate", "false", {None, "real_estate"}),
+        ("client", "", "true", set()),
+    ],
+)
+async def test_recurring_holiday_read_scope(
+    role: str, line: str, scope: str, visible: set[str | None]
+) -> None:
+    # Closed series avoid the unique open-series index. Closing the session
+    # rolls back the fixture rows and the transaction-local api_user context.
+    day = date(2030, 1, 1)
+    async with _session_mod.AsyncSessionLocal() as db:
+        holidays = [
+            AttendanceRecurringHoliday(
+                business_line=department,
+                month=1,
+                day=1,
+                name="RLS test",
+                starts_on=day,
+                ends_on=day,
+            )
+            for department in (None, "loans", "real_estate")
+        ]
+        db.add_all(holidays)
+        await db.flush()
+        await _set_rls_context(
+            db,
+            user_uuid=str(uuid4()),
+            role=role,
+            business_line=line,
+            platform_scope=scope,
+            client_profile_uuid="",
+            agent_profile_uuid="",
+            staff_profile_uuid="",
+        )
+        rows = await db.scalars(
+            select(AttendanceRecurringHoliday.business_line).where(
+                AttendanceRecurringHoliday.id.in_([holiday.id for holiday in holidays])
+            )
+        )
+        assert set(rows) == visible

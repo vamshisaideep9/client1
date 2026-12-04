@@ -32,6 +32,7 @@ from app.schemas.loans import LoanApplicationProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
 from app.services.loan_config import is_bank_available
+from app.services.notification_links import loan_application_href
 from app.services.notifications import emit_notification
 
 _ORDER = [
@@ -311,7 +312,7 @@ async def apply_progress_update(
                 notification_type=NotificationType.LOAN_STATUS_UPDATED,
                 title="Loan application update",
                 body=f"Your loan application is now {label}.",
-                href=f"/dashboard/loans/{application.id}",
+                href=loan_application_href(application.id),
             )
             # Referral conversion trigger (docs/specs/referral-program.md):
             # disbursed is the terminal-success event for loans. Best-effort —
@@ -329,7 +330,9 @@ async def apply_progress_update(
 
 
 async def list_applications_for_admin(
-    db: AsyncSession, status_filter: str | None = None
+    db: AsyncSession,
+    status_filter: str | None = None,
+    application_number: int | None = None,
 ) -> list[LoanApplication]:
     stmt = (
         select(LoanApplication)
@@ -342,6 +345,8 @@ async def list_applications_for_admin(
     )
     if status_filter is not None:
         stmt = stmt.where(LoanApplication.status == LoanStatus(status_filter))
+    if application_number is not None:
+        stmt = stmt.where(LoanApplication.application_number == application_number)
     result = await db.scalars(stmt)
     return list(result.unique().all())
 

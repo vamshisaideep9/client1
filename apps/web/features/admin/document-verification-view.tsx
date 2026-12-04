@@ -237,7 +237,7 @@ export function DocumentVerificationView() {
     },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       render: (subject) => (
         <span className="text-text-secondary">
           {LINE_LABEL[subject.business_line] ?? subject.business_line}
@@ -292,7 +292,7 @@ export function DocumentVerificationView() {
         ]}
         dateFromLabel="Uploaded from"
         dateToLabel="Uploaded to"
-        note="Review state and business line narrow the query; search, source, and dates narrow the page below."
+        note="Review state and department narrow the query; search, source, and dates narrow the page below."
       />
 
       {loading ? (
