@@ -68,6 +68,8 @@ function Details({ data }: { data: TransactionDetail }) {
           gross={data.gross_amount_paise}
           tds={data.tds_paise}
           bps={data.tds_bps}
+          gst={data.gst_paise}
+          gstBps={data.gst_bps}
           net={data.amount_paise}
         />
       </div>

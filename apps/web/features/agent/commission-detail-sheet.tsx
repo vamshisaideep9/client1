@@ -149,6 +149,8 @@ export function CommissionDetailSheet({
                     gross={row.payout_gross_paise}
                     tds={row.payout_tds_paise}
                     bps={row.payout_tds_bps}
+                    gst={row.payout_gst_paise}
+                    gstBps={row.payout_gst_bps}
                     net={row.payout_net_paise}
                   />
                 </>

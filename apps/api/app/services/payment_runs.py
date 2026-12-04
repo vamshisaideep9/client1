@@ -615,11 +615,16 @@ async def authorize_item(db, run, item, actor, *, retry_key=None):
         item.snapshot = {**item.snapshot, "ifsc": str(data["ifsc"]).upper()}
     withholding = None
     if category != "salary" and item.snapshot.get("gross_paise"):
-        # CS-034: the reviewed split; validate_items already re-derived it from current rates.
+        # CS-034 and round 4: the reviewed split; validate_items already re-derived
+        # it from current rates. A draft saved before GST has no GST line.
+        gross = item.snapshot["gross_paise"]
+        gst = (item.snapshot.get("deductions") or {}).get(GST_KEY, 0)
         withholding = Withholding(
-            gross=item.snapshot["gross_paise"],
+            gross=gross,
             bps=item.snapshot.get("tds_bps", 0),
-            tds=item.snapshot["gross_paise"] - item.amount_paise,
+            tds=gross - item.amount_paise - gst,
+            gst_bps=item.snapshot.get("gst_bps", 0),
+            gst=gst,
         )
     payout = await payments.prepare_payout(
         db,

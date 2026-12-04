@@ -28,6 +28,9 @@ class TransactionRead(BaseModel):
     gross_amount_paise: int | None = None
     tds_bps: int | None = None
     tds_paise: int | None = None
+    # Round 4 slice 10: GST withheld with TDS; null on rows recorded before GST.
+    gst_bps: int | None = None
+    gst_paise: int | None = None
 
 
 class TransactionListResponse(BaseModel):

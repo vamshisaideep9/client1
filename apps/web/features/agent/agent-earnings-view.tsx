@@ -46,6 +46,7 @@ import {
 } from "./agent-earnings-filters";
 import { formatWhen } from "./agent-history-format";
 import { CommissionDetailSheet } from "./commission-detail-sheet";
+import { Statement } from "@/features/payments/statement";
 import { useAgentEarnings } from "./use-agent-earnings";
 
 const STATUS_TONE = { pending: "warning", paid: "success", cancelled: "neutral" } as const;
@@ -332,6 +333,14 @@ export function AgentEarningsView() {
           </DashboardPanel>
         </>
       )}
+
+      <DashboardPanel
+        id="earnings-statement"
+        title="Earnings statement"
+        description="Commissions and contest prizes paid to you, with the TDS and GST withheld, by week, month or financial year."
+      >
+        <Statement source={{ kind: "me" }} />
+      </DashboardPanel>
 
       <CommissionDetailSheet
         row={selected}

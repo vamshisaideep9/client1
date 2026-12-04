@@ -10,9 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.brand import branded_filename
 from app.core.deps import CurrentUser, get_personal_user
 from app.db import session as database
 from app.models.payment_run import PaymentRun
+from app.schemas.earnings_statements import EarningsStatement, StatementPeriod, StatementPerson
 from app.schemas.pay_documents import PayDocument
 from app.schemas.payment_runs import (
     BeneficiaryInput,
@@ -20,6 +22,8 @@ from app.schemas.payment_runs import (
     Candidate,
     DesignationInput,
     FinancePerson,
+    GstRateInput,
+    GstRateRead,
     PayrollEmployee,
     RunAction,
     RunDetail,
@@ -53,6 +57,7 @@ from app.services import (
     statutory_profiles,
     tds,
 )
+from app.services import earnings_statements as statements
 from app.services import payment_runs as runs
 from app.services import payment_setup as setup
 from app.services.finance_access import finance_access
@@ -187,6 +192,16 @@ async def tds_settings(line: AccessLine, actor: CurrentUser = USER, db: AsyncSes
             )
             for row, name in overrides
         ],
+        gst_rates=[
+            GstRateRead(
+                user_id=row.user_id,
+                name=name,
+                rate_bps=row.rate_bps,
+                note=row.note,
+                updated_at=row.updated_at,
+            )
+            for row, name in await tds.gst_settings_for(db, line)
+        ],
     )
 
 
@@ -212,6 +227,97 @@ async def tds_override(
 ):
     await finance_access(db, actor, line, prepare=True)
     await tds.set_override(db, actor, line, user_id, data.rate_bps, data.note)
+
+
+@router.put("/gst/{user_id}", status_code=204)
+async def gst_rate(
+    user_id: UUID,
+    line: AccessLine,
+    data: GstRateInput,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    """Set or remove an Agent's or Client's GST rate (round 4 slice 10).
+
+    Only payouts authorized afterwards use it; recorded payouts keep their GST.
+    """
+    await finance_access(db, actor, line, prepare=True)
+    await tds.set_gst(db, actor, line, user_id, data.rate_bps, data.note)
+
+
+# Round 4 slice 10: weekly, monthly and financial-year earnings statements for
+# Agents and Clients, from paid payouts and their recorded TDS and GST.
+
+
+def _csv(doc: EarningsStatement) -> Response:
+    return Response(
+        content=statements.csv_text(doc).encode(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{branded_filename(statements.csv_filename(doc))}"'
+            ),
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/me/statement", response_model=EarningsStatement)
+async def my_statement(
+    period: StatementPeriod,
+    start: date,
+    line: AccessLine | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    """Your own statement; omit ``line`` for your first department."""
+    subject = await statements.own_subject(db, actor, line)
+    return await statements.statement(db, subject, period, start)
+
+
+@router.get("/me/statement/export", response_class=Response)
+async def my_statement_csv(
+    period: StatementPeriod,
+    start: date,
+    line: AccessLine | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    subject = await statements.own_subject(db, actor, line)
+    return _csv(await statements.statement(db, subject, period, start))
+
+
+@router.get("/statements/people", response_model=list[StatementPerson])
+async def statement_people(line: AccessLine, actor: CurrentUser = USER, db: AsyncSession = DB):
+    """Agents and Clients with paid payouts in the department (view grant or Admin)."""
+    return await statements.people(db, actor, line)
+
+
+@router.get("/statements/{user_id}", response_model=EarningsStatement)
+async def person_statement(
+    user_id: UUID,
+    period: StatementPeriod,
+    start: date,
+    line: AccessLine,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    """An Agent's or Client's statement for the department's Account Manager or an Admin."""
+    subject = await statements.person_subject(db, actor, user_id, line)
+    return await statements.statement(db, subject, period, start)
+
+
+@router.get("/statements/{user_id}/export", response_class=Response)
+async def person_statement_csv(
+    user_id: UUID,
+    period: StatementPeriod,
+    start: date,
+    line: AccessLine,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    subject = await statements.person_subject(db, actor, user_id, line)
+    return _csv(await statements.statement(db, subject, period, start))
 
 
 @router.get("/managers", response_model=list[FinancePerson])

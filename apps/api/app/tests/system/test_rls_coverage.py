@@ -47,6 +47,7 @@ DENY_ALL_TABLES: dict[str, str] = {
     "payroll_opening_balances": "Opening YTD figures are private employee compensation.",
     "tds_rates": "Department TDS defaults are changed only through the finance service.",
     "tds_overrides": "A person's TDS rate is private and finance-service only.",
+    "person_gst_rates": "A person's GST rate is private and finance-service only.",
     "salary_advance_recoveries": "Recoveries are written at payroll release by finance only.",
     "staff_statutory_profiles": "PAN ciphertext and statutory identifiers are finance only.",
     "employee_assignment_cursors": _CURSOR_REASON,

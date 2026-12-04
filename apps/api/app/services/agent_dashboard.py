@@ -260,6 +260,8 @@ async def list_earnings(
             )
             row.payout_tds_bps = txn.tds_bps or 0
             row.payout_tds_paise = txn.tds_paise or 0
+            row.payout_gst_bps = txn.gst_bps or 0
+            row.payout_gst_paise = txn.gst_paise or 0
 
     first_day, last_day, start, end = previous_month(_utcnow())
     pending = sum(r.agreed_amount_paise for r in rows if r.status == "pending")
@@ -395,6 +397,8 @@ async def transaction_detail(
         gross_amount_paise=txn.gross_amount_paise,
         tds_bps=txn.tds_bps,
         tds_paise=txn.tds_paise,
+        gst_bps=txn.gst_bps,
+        gst_paise=txn.gst_paise,
         currency=txn.currency,
         description=txn.description,
         created_at=txn.created_at,

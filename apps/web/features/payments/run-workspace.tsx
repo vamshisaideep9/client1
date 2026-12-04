@@ -21,6 +21,7 @@ import {
 } from "./finance-client";
 import { AttendanceMonthPanel } from "./attendance-month";
 import { RunReview } from "./run-review";
+import { StatementWorkspace } from "./statement";
 import { TeamRequestsPanel } from "./team-requests";
 import { FinanceSetup } from "./setup";
 import { TransferDemo } from "./transfer-demo";
@@ -68,7 +69,7 @@ export function RunWorkspace() {
   );
 }
 
-type Area = "home" | "salary" | "bulk" | "setup" | "demo";
+type Area = "home" | "salary" | "bulk" | "setup" | "demo" | "statements";
 
 function PaymentWorkspace({
   line,
@@ -285,6 +286,9 @@ function PaymentWorkspace({
                 Payment settings
               </button>
             )}
+            <button className="underline" disabled={busy} onClick={() => setArea("statements")}>
+              Earnings statements
+            </button>
             <Link className="underline" href="/dashboard/my-pay">
               My pay and payments
             </Link>
@@ -307,6 +311,13 @@ function PaymentWorkspace({
             <FinanceSetup line={line} salary={salary} />
           ) : area === "demo" ? (
             <TransferDemo />
+          ) : area === "statements" ? (
+            <DashboardPanel
+              title="Agent and Client earnings statements"
+              description="Settled commissions, referral rewards and contest prizes with the TDS and GST withheld, by week, month or financial year."
+            >
+              <StatementWorkspace line={line} />
+            </DashboardPanel>
           ) : (
             <>
               {payroll && prepare && (

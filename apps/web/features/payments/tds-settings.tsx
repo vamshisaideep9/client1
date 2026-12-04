@@ -79,6 +79,9 @@ export function TdsSettingsPanel({ line }: { line: Line }) {
   const [person, setPerson] = React.useState("");
   const [rate, setRate] = React.useState("");
   const [note, setNote] = React.useState("");
+  const [gstPerson, setGstPerson] = React.useState("");
+  const [gstRate, setGstRate] = React.useState("");
+  const [gstNote, setGstNote] = React.useState("");
   const [feedback, setFeedback] = React.useState("");
   const [revision, setRevision] = React.useState(0);
   React.useEffect(() => {
@@ -117,12 +120,28 @@ export function TdsSettingsPanel({ line }: { line: Line }) {
       setFeedback(message(error));
     }
   }
+  async function saveGst(userId: string, bps: number | null, reason: string) {
+    try {
+      await finance(`/gst/${userId}?line=${line}`, {
+        method: "PUT",
+        body: { rate_bps: bps, note: reason },
+      });
+      setGstPerson("");
+      setGstRate("");
+      setGstNote("");
+      done(bps === null ? "GST rate removed." : "GST rate saved.");
+    } catch (error) {
+      setFeedback(message(error));
+    }
+  }
   const overrideBps = percentToBps(rate);
+  const gstBps = percentToBps(gstRate);
+  const gstRates = settings?.gst_rates ?? [];
   return (
     <DashboardPanel
       id="tds-settings"
       title="TDS for Agents and Clients"
-      description="Agent and Client payments pay the Net Income: Gross Income minus TDS at these rates. Rates are entered by Finance; confirm them with your accountant."
+      description="Agent and Client payments pay the Net Income: Gross Income minus TDS at these rates and any GST set for the person. Rates are entered by Finance; confirm them with your accountant."
     >
       {!settings && !feedback && <p role="status">Loading TDS rates…</p>}
       {settings && (
@@ -201,6 +220,82 @@ export function TdsSettingsPanel({ line }: { line: Line }) {
                 onClick={() => void saveOverride(person, overrideBps, note.trim())}
               >
                 Save this person&rsquo;s rate
+              </Button>
+            </div>
+          </section>
+          <section aria-label="Per-person GST" className="space-y-3">
+            <h3 className="font-semibold">GST per person</h3>
+            <p className="text-sm text-text-secondary">
+              GST is withheld from the Gross Income alongside TDS, at 0% unless you set a rate.
+              A new rate applies only to payments authorized after it is saved.
+            </p>
+            {gstRates.length ? (
+              <ul className="divide-y">
+                {gstRates.map((item) => (
+                  <li
+                    key={item.user_id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <span>
+                      <strong>{item.name}</strong> · GST {formatRate(item.rate_bps)}% · {item.note}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Remove GST for ${item.name}`}
+                      onClick={() => void saveGst(item.user_id, null, "")}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-text-secondary">No one has a GST rate.</p>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-sm">
+                Agent or Client
+                <select
+                  className={selectClass}
+                  value={gstPerson}
+                  onChange={(e) => setGstPerson(e.target.value)}
+                >
+                  <option value="">Choose a recipient</option>
+                  {people.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                GST (%)
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="100"
+                  step=".01"
+                  value={gstRate}
+                  aria-invalid={gstBps === null}
+                  onChange={(e) => setGstRate(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                Reason
+                <Input
+                  maxLength={240}
+                  value={gstNote}
+                  onChange={(e) => setGstNote(e.target.value)}
+                />
+              </label>
+              <Button
+                size="sm"
+                disabled={!gstPerson || !gstRate.trim() || gstBps === null || !gstNote.trim()}
+                onClick={() => void saveGst(gstPerson, gstBps, gstNote.trim())}
+              >
+                Save GST rate
               </Button>
             </div>
           </section>

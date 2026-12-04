@@ -305,6 +305,8 @@ export function RunReview({
                   gross={item.gross_paise || item.amount_paise}
                   tds={item.deductions?.tds ?? 0}
                   bps={item.tds_bps}
+                  gst={item.deductions?.gst ?? 0}
+                  gstBps={item.gst_bps}
                   net={item.amount_paise}
                 />
               )}

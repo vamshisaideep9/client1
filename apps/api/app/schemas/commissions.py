@@ -134,6 +134,8 @@ class AgentEarningsRow(BaseModel):
     payout_gross_paise: int | None = None
     payout_tds_bps: int | None = None
     payout_tds_paise: int | None = None
+    payout_gst_bps: int | None = None
+    payout_gst_paise: int | None = None
     payout_net_paise: int | None = None
     created_at: datetime
     lead_uuid: UUID | None
@@ -231,6 +233,9 @@ class AgentTransactionDetail(BaseModel):
     gross_amount_paise: int | None = None
     tds_bps: int | None = None
     tds_paise: int | None = None
+    # Round 4 slice 10: GST withheld with TDS; null on rows recorded before GST.
+    gst_bps: int | None = None
+    gst_paise: int | None = None
     payout: AgentPayoutTrail | None
     items: list[AgentTransactionItem]
     # Agent field rules the Admin switched off ("client_name", "deal_amount",

@@ -212,11 +212,23 @@ class TdsOverrideRead(BaseModel):
     updated_at: datetime
 
 
+class GstRateRead(BaseModel):
+    """A person's GST rate in one department (round 4 slice 10); absent means 0 %."""
+
+    user_id: UUID
+    name: str
+    rate_bps: int
+    note: str
+    updated_at: datetime
+
+
 class TdsSettings(BaseModel):
-    """User-entered TDS for Agent and Client payouts in one department (CS-034)."""
+    """User-entered TDS for Agent and Client payouts in one department (CS-034),
+    plus each person's GST rate (round 4 slice 10)."""
 
     rates: list[TdsCategoryRate]
     overrides: list[TdsOverrideRead]
+    gst_rates: list[GstRateRead] = Field(default_factory=list)
 
 
 class TdsRateInput(BaseModel):
@@ -232,6 +244,18 @@ class TdsOverrideInput(BaseModel):
     def needs_reason(self):
         if self.rate_bps is not None and not self.note:
             raise ValueError("Give a reason for this person's TDS rate.")
+        return self
+
+
+class GstRateInput(BaseModel):
+    # Null removes the person's rate, so later payouts withhold no GST.
+    rate_bps: TdsBps | None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+
+    @model_validator(mode="after")
+    def needs_reason(self):
+        if self.rate_bps is not None and not self.note:
+            raise ValueError("Give a reason for this person's GST rate.")
         return self
 
 

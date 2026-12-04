@@ -291,7 +291,7 @@ async def create_payout(
     scoped_staff_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
     # CS-034: ``amount_paise`` is the gross earning. Agent and Client categories
-    # pay the net after the recipient's TDS rate; the split is recorded.
+    # pay the net after the recipient's TDS and GST rates; the split is recorded.
     """Validate the safety guards, provision the gateway fund account (real
     mode), and persist a payout. Main Admin payouts start approved; all others
     require a different Admin checker. Returns the new payout id.
@@ -361,11 +361,11 @@ async def prepare_payout(
 ) -> Payout:
     """Prepare a payout in the caller's bypass transaction without initiating it.
 
-    ``withholding`` (services.tds.Withholding) records the gross and TDS of an
+    ``withholding`` (services.tds.Withholding) records the gross, TDS and GST of an
     Agent or Client earning; ``amount_paise`` must already be its net.
     """
     if withholding is not None and withholding.net != amount_paise:
-        raise PayoutAmountExceeded("The payout amount must equal the earning after TDS.")
+        raise PayoutAmountExceeded("The payout amount must equal the earning after TDS and GST.")
     if not 0 < amount_paise <= 10_000_000_000:
         raise PayoutAmountExceeded("Amount must be greater than 0 and within the payout bound.")
     from app.services.payment_reservations import domain_key, reserved
@@ -536,6 +536,8 @@ async def prepare_payout(
         gross_amount_paise=withholding.gross if withholding else None,
         tds_bps=withholding.bps if withholding else None,
         tds_paise=withholding.tds if withholding else None,
+        gst_bps=withholding.gst_bps if withholding else None,
+        gst_paise=withholding.gst if withholding else None,
     )
     db.add(payout)
     try:
@@ -1289,6 +1291,8 @@ async def _emit_ledger_row(db, payout: Payout) -> uuid.UUID:
         gross_amount_paise=payout.gross_amount_paise,
         tds_bps=payout.tds_bps,
         tds_paise=payout.tds_paise,
+        gst_bps=payout.gst_bps,
+        gst_paise=payout.gst_paise,
         currency=payout.currency,
         description=_ledger_description(payout.type),
         reference=_ledger_reference(payout),
@@ -1337,6 +1341,8 @@ async def _emit_clawback_row(db, payout: Payout) -> uuid.UUID:
         ),
         tds_bps=payout.tds_bps,
         tds_paise=-payout.tds_paise if payout.tds_paise is not None else None,
+        gst_bps=payout.gst_bps,
+        gst_paise=-payout.gst_paise if payout.gst_paise is not None else None,
         currency=payout.currency,
         description=_clawback_description(payout.type),
         reference=_ledger_reference(payout),

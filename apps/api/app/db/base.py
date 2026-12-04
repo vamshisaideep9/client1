@@ -48,7 +48,7 @@ from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunIte
 from app.models.payroll_request import PayrollRequest  # noqa
 from app.models.salary_advance import SalaryAdvance, SalaryAdvanceRecovery  # noqa
 from app.models.statutory_profile import StaffStatutoryProfile  # noqa
-from app.models.tds import TdsOverride, TdsRate  # noqa
+from app.models.tds import PersonGstRate, TdsOverride, TdsRate  # noqa
 from app.models.property import Property, PropertyCatalogType  # noqa
 from app.models.property_submission import PropertySubmission  # noqa
 from app.models.property_media import PropertyMedia, PropertySubmissionMedia  # noqa
