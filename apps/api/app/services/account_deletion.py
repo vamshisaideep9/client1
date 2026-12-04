@@ -70,7 +70,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
@@ -86,6 +86,12 @@ from app.models.loan import FinancialServiceEnquiry, LoanApplication
 from app.models.loan_document import LoanDocument
 from app.models.mobile_change import MobileChangeRequest, MobileChangeStatus
 from app.models.notification import NotificationType
+from app.models.payment_run import (
+    PaymentDestination,
+    PaymentRunItem,
+    PayrollOpeningBalance,
+    SalaryStructure,
+)
 from app.models.payout import Payout, PayoutStatus, PayoutType
 from app.models.profile import (
     AgentApplication,
@@ -443,6 +449,41 @@ async def delete_account(
                 )
             )
 
+            await session.execute(
+                delete(PaymentDestination).where(
+                    PaymentDestination.user_id == target_auth_user_uuid
+                )
+            )
+            staff_ids = select(StaffProfile.id).where(
+                StaffProfile.auth_user_uuid == target_auth_user_uuid
+            )
+            await session.execute(
+                delete(SalaryStructure).where(SalaryStructure.staff_id.in_(staff_ids))
+            )
+            await session.execute(
+                delete(PayrollOpeningBalance).where(PayrollOpeningBalance.staff_id.in_(staff_ids))
+            )
+            finance_items = await session.scalars(
+                select(PaymentRunItem)
+                .where(PaymentRunItem.user_id == target_auth_user_uuid)
+                .with_for_update()
+            )
+            for item in finance_items:
+                item.user_id = None
+                item.source_key = f"delinked:{item.id}"
+                item.destination_version = None
+                item.snapshot = {
+                    **item.snapshot,
+                    "key": item.source_key,
+                    "recipient_id": None,
+                    "name": "Deleted account",
+                    "destination": "",
+                    "destination_version": None,
+                    "adjustment_reason": "",
+                    "incentives": {},
+                    "deductions": {},
+                    "fixed": {},
+                }
             # Reject any payout that has not yet left the platform — see
             # _REJECTABLE_ON_DELETION and the module docstring. rejected_by_user_uuid
             # stays NULL: this is a platform action, not a human checker's decision

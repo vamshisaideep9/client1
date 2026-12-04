@@ -78,6 +78,7 @@ describe("financial service enquiry operational records", () => {
   it("projects public workflow metadata without applicant or form details", () => {
     const record = financialServiceEnquiryRecord({
       id: "f04ceace-aa51-44b6-a7ee-8d52b7fe7b17",
+      enquiry_ref: "CC-00000012",
       product_label: "Operations credit card",
       product_category: "credit_card",
       status: "submitted",
@@ -90,8 +91,10 @@ describe("financial service enquiry operational records", () => {
     expect(record.subtitle).toBe("Credit Card enquiry");
     expect(record.status).toBe("Submitted");
     expect(record.fields.map((field) => field.label)).toEqual([
+      "Reference",
       "Form version",
       "Submitted",
     ]);
+    expect(record.fields[0].value).toBe("CC-00000012");
   });
 });

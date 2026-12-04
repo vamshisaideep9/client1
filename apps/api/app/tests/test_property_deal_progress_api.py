@@ -558,6 +558,37 @@ async def test_client_sees_own_deal_via_client_get(client: AsyncClient) -> None:
     assert res.json()["property"]["title"] == "Deal Test Apartment"
 
 
+@pytest.mark.asyncio
+async def test_deal_status_notification_links_a_client_page(client: AsyncClient) -> None:
+    """Round 4: the client's deal-status notification used to point at
+    /dashboard/property-deals/<id>, which never existed (that list is
+    Admin-only). It now opens the client's own Site Visits page."""
+    tc_uid, tc_staff_uuid = await _seed_telecaller()
+    tc_headers = {"Authorization": f"Bearer {_telecaller_token(tc_uid, tc_staff_uuid)}"}
+    mobile, lead_id = await _seed_registered_lead(client, tc_staff_uuid)
+    property_id = await _seed_property()
+    deal = await _create_deal(client, lead_id, property_id, tc_headers)
+
+    res = await client.patch(
+        f"/api/v1/telecaller/property-deals/{deal['id']}",
+        json={"status": "contacted"},
+        headers=tc_headers,
+    )
+    assert res.status_code == 200, res.text
+
+    client_token = await do_login(client, mobile)
+    listed = await client.get(
+        "/api/v1/notifications", headers={"Authorization": f"Bearer {client_token}"}
+    )
+    assert listed.status_code == 200, listed.text
+    hrefs = {
+        n["href"]
+        for n in listed.json()["notifications"]
+        if n["type"] == "property_deal_status_updated"
+    }
+    assert hrefs == {"/dashboard/site-visits"}
+
+
 async def _mobile_for_lead(lead_id: str) -> str:
     import app.db.session as _session_mod
     from app.models.lead import Lead

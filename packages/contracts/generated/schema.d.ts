@@ -312,6 +312,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clients/{client_profile_id}/relationship-manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Client Relationship Manager
+         * @description A client profile's Relationship Manager and the active Relationship
+         *     Managers on its department, with their client counts. Main Admin only.
+         */
+        get: operations["get_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_get"];
+        /**
+         * Set Client Relationship Manager
+         * @description Give a client profile one Relationship Manager on its department, or
+         *     none (which also stops automatic assignment for it). Main Admin only.
+         */
+        put: operations["set_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/commissions": {
         parameters: {
             query?: never;
@@ -2280,6 +2306,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Codes
+         * @description The legend and code-filter choices: fixed day codes in legend order and
+         *     every known leave type with its badge (loss-of-pay last).
+         */
+        get: operations["get_codes_api_v1_attendance_codes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/corrections": {
         parameters: {
             query?: never;
@@ -2339,7 +2386,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export Attendance */
+        /**
+         * Export Attendance
+         * @description The roster's days as CSV; with ``code``, only the days showing one.
+         */
         get: operations["export_attendance_api_v1_attendance_export_get"];
         put?: never;
         post?: never;
@@ -2619,6 +2669,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/requests/{request_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Request */
+        get: operations["review_request_api_v1_attendance_requests__request_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/roster": {
         parameters: {
             query?: never;
@@ -2629,7 +2696,8 @@ export interface paths {
         /**
          * Get Roster
          * @description Members the caller may review, filtered. Department also matches
-         *     dual-line members; leave type matches approved leave in the range.
+         *     dual-line members; leave type matches approved leave in the range; code
+         *     matches members with a day in the range showing any of those codes.
          */
         get: operations["get_roster_api_v1_attendance_roster_get"];
         put?: never;
@@ -3485,6 +3553,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/relationship-managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Relationship Managers */
+        get: operations["list_my_relationship_managers_api_v1_client_relationship_managers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/commission-rates": {
         parameters: {
             query?: never;
@@ -4145,6 +4230,560 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Salary Advances */
+        get: operations["list_salary_advances_api_v1_finance_advances_get"];
+        put?: never;
+        /** Record Salary Advance */
+        post: operations["record_salary_advance_api_v1_finance_advances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/advances/{advance_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Salary Advance */
+        post: operations["cancel_salary_advance_api_v1_finance_advances__advance_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/attendance-breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payroll Attendance Breakdown
+         * @description Per-day codes, loss of pay and the proration behind a month's salary.
+         *
+         *     Omit ``user_id`` for your own month. Another person's month needs the
+         *     department's payroll grant (or platform Admin); otherwise the answer is 404.
+         */
+        get: operations["payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/beneficiaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Beneficiaries */
+        get: operations["beneficiaries_api_v1_finance_beneficiaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/beneficiaries/{user_id}/verify/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify */
+        post: operations["verify_api_v1_finance_beneficiaries__user_id__verify__version__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Employees */
+        get: operations["employees_api_v1_finance_employees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/employees/{staff_id}/designation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Designation */
+        put: operations["designation_api_v1_finance_employees__staff_id__designation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/employees/{staff_id}/statutory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Statutory Profile */
+        get: operations["read_statutory_profile_api_v1_finance_employees__staff_id__statutory_get"];
+        /** Update Statutory Profile */
+        put: operations["update_statutory_profile_api_v1_finance_employees__staff_id__statutory_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/gst/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Gst Rate
+         * @description Set or remove an Agent's or Client's GST rate (round 4 slice 10).
+         *
+         *     Only payouts authorized afterwards use it; recorded payouts keep their GST.
+         */
+        put: operations["gst_rate_api_v1_finance_gst__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Managers */
+        get: operations["managers_api_v1_finance_managers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Salary Advances */
+        get: operations["my_salary_advances_api_v1_finance_me_advances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Destination */
+        get: operations["my_destination_api_v1_finance_me_destination_get"];
+        /** Save Destination */
+        put: operations["save_destination_api_v1_finance_me_destination_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents */
+        get: operations["documents_api_v1_finance_me_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Statement
+         * @description Your own statement; omit ``line`` for your first department.
+         */
+        get: operations["my_statement_api_v1_finance_me_statement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Statement Csv */
+        get: operations["my_statement_csv_api_v1_finance_me_statement_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/statutory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Statutory Profile */
+        get: operations["my_statutory_profile_api_v1_finance_me_statutory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payroll Requests Inbox
+         * @description Team Manager amount requests for one department and pay month (CS-033).
+         */
+        get: operations["payroll_requests_inbox_api_v1_finance_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/requests/{request_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Payroll Request */
+        post: operations["decide_payroll_request_api_v1_finance_requests__request_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_api_v1_finance_runs_get"];
+        put?: never;
+        /** Claim Run */
+        post: operations["claim_run_api_v1_finance_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Run */
+        get: operations["read_run_api_v1_finance_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act */
+        post: operations["act_api_v1_finance_runs__run_id__actions__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/eligible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eligibility */
+        get: operations["eligibility_api_v1_finance_runs__run_id__eligible_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Run */
+        put: operations["edit_run_api_v1_finance_runs__run_id__items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/runs/{run_id}/retry/{payout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_v1_finance_runs__run_id__retry__payout_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/salaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Salary */
+        post: operations["salary_api_v1_finance_salaries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement People
+         * @description Agents and Clients with paid payouts in the department (view grant or Admin).
+         */
+        get: operations["statement_people_api_v1_finance_statements_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Person Statement
+         * @description An Agent's or Client's statement for the department's Account Manager or an Admin.
+         */
+        get: operations["person_statement_api_v1_finance_statements__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/statements/{user_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Person Statement Csv */
+        get: operations["person_statement_csv_api_v1_finance_statements__user_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tds Settings */
+        get: operations["tds_settings_api_v1_finance_tds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tds/overrides/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tds Override */
+        put: operations["tds_override_api_v1_finance_tds_overrides__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tds/rates/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tds Rate */
+        put: operations["tds_rate_api_v1_finance_tds_rates__category__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads": {
         parameters: {
             query?: never;
@@ -4390,6 +5029,57 @@ export interface paths {
         get: operations["get_my_loan_officer_contact_api_v1_loans_officer_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/payroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Status */
+        get: operations["team_status_api_v1_manager_payroll_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/payroll/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Request */
+        post: operations["create_request_api_v1_manager_payroll_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/payroll/requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Request */
+        post: operations["cancel_request_api_v1_manager_payroll_requests__request_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5301,29 +5991,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/payouts/{payout_id}/simulate-gateway": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Simulate Gateway
-         * @description Development-only RazorpayX test mode: an Admin picks the gateway outcome.
-         *
-         *     404 unless PAYOUT_GATEWAY_SIMULATOR is on, ENV is development and no live
-         *     Razorpay credentials exist; the outcome then runs through settle_from_webhook.
-         */
-        post: operations["simulate_gateway_api_v1_payouts__payout_id__simulate_gateway_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/personalization/location": {
         parameters: {
             query?: never;
@@ -6188,6 +6855,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/relationships/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Relationship Clients
+         * @description The caller's assigned Clients: name, customer code, mobile, department,
+         *     record counts and the latest status. Search matches name, customer code or
+         *     mobile.
+         */
+        get: operations["list_relationship_clients_api_v1_relationships_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Relationship Client Activity */
+        get: operations["list_relationship_client_activity_api_v1_relationships_clients__client_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Relationship Client Note */
+        post: operations["add_relationship_client_note_api_v1_relationships_clients__client_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/clients/{client_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Relationship Client Records
+         * @description One assigned Client's leads, loan applications, property deals,
+         *     enquiries and referrals, read-only: reference, status, product and dates.
+         *     No KYC, documents, PAN, bank details or form answers.
+         */
+        get: operations["list_relationship_client_records_api_v1_relationships_clients__client_id__records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/relationships/options": {
         parameters: {
             query?: never;
@@ -6800,6 +7545,8 @@ export interface components {
         };
         /** AdminAssignedLeadRead */
         AdminAssignedLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /** Assigned Telecaller Name */
             assigned_telecaller_name: string | null;
             /** Assigned Telecaller Staff Code */
@@ -6821,6 +7568,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
@@ -6833,11 +7582,21 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
              * @enum {string}
              */
             origin: "direct" | "agent";
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /**
              * Resubmit Count
              * @default 0
@@ -6941,6 +7700,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            relationship_manager?: components["schemas"]["ClientRelationshipManagerName"] | null;
             /**
              * Status
              * @enum {string}
@@ -7053,6 +7813,12 @@ export interface components {
         };
         /** AdminFinancialServiceEnquiryRead */
         AdminFinancialServiceEnquiryRead: {
+            /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
             /** Form Version */
             form_version: number;
             /**
@@ -7196,6 +7962,8 @@ export interface components {
         };
         /** AdminLeadRead */
         AdminLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -7211,6 +7979,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
@@ -7223,11 +7993,21 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
              * @enum {string}
              */
             origin: "direct" | "agent";
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /**
              * Resubmit Count
              * @default 0
@@ -7245,6 +8025,12 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Bank Id */
             bank_id: string | null;
             /** Bank Name */
@@ -7549,6 +8335,12 @@ export interface components {
             closed_at: string | null;
             /** Customer Code */
             customer_code: string;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -8248,6 +9040,18 @@ export interface components {
             lead_uuid: string | null;
             /** Paid At */
             paid_at: string | null;
+            /** Payout Gross Paise */
+            payout_gross_paise?: number | null;
+            /** Payout Gst Bps */
+            payout_gst_bps?: number | null;
+            /** Payout Gst Paise */
+            payout_gst_paise?: number | null;
+            /** Payout Net Paise */
+            payout_net_paise?: number | null;
+            /** Payout Tds Bps */
+            payout_tds_bps?: number | null;
+            /** Payout Tds Paise */
+            payout_tds_paise?: number | null;
             /** Payout Txn Uuid */
             payout_txn_uuid: string | null;
             /** Product Label */
@@ -8260,6 +9064,8 @@ export interface components {
             property_title: string | null;
             /** Property Uuid */
             property_uuid: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /**
              * Status
              * @enum {string}
@@ -8291,6 +9097,8 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /** Application Ref */
+            application_ref?: string | null;
             /** Bank Name */
             bank_name: string | null;
             /** Closed At */
@@ -8339,6 +9147,8 @@ export interface components {
             booking_amount: string | null;
             /** Closed At */
             closed_at: string | null;
+            /** Deal Ref */
+            deal_ref?: string | null;
             /**
              * Id
              * Format: uuid
@@ -8400,6 +9210,8 @@ export interface components {
         };
         /** AgentHistoryServiceEnquiry */
         AgentHistoryServiceEnquiry: {
+            /** Enquiry Ref */
+            enquiry_ref?: string | null;
             /**
              * Id
              * Format: uuid
@@ -8707,6 +9519,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at: string | null;
             /**
@@ -8722,6 +9536,11 @@ export interface components {
             officer?: components["schemas"]["AgentLeadStaff"] | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /** Registered */
             registered: boolean;
             /** Requirement */
@@ -8900,6 +9719,12 @@ export interface components {
             currency: string;
             /** Description */
             description: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /** Hidden Fields */
             hidden_fields: string[];
             /**
@@ -8911,6 +9736,10 @@ export interface components {
             items: components["schemas"]["AgentTransactionItem"][];
             payout: components["schemas"]["AgentPayoutTrail"] | null;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /**
@@ -8959,6 +9788,8 @@ export interface components {
             product_label: string | null;
             /** Property Title */
             property_title: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /**
              * Status
              * @enum {string}
@@ -9120,6 +9951,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** End Day */
+            end_day?: string | null;
             /** Reason */
             reason: string;
         };
@@ -9131,8 +9964,120 @@ export interface components {
             leave_type: string;
             /** Month */
             month?: string | null;
+            /**
+             * Paid
+             * @default true
+             */
+            paid: boolean;
             /** Used Units */
             used_units: number;
+        };
+        /**
+         * AttendanceBreakdown
+         * @description How attendance produced the prorated base salary and allowances for a month.
+         *
+         *     Paid = monthly × (4 × payable days − unpaid quarter-days) ÷ (4 × working days),
+         *     rounded half up, per structure in force on each day.
+         */
+        AttendanceBreakdown: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Components */
+            components?: components["schemas"]["AttendanceBreakdownComponent"][];
+            /** Days */
+            days?: components["schemas"]["AttendanceBreakdownDay"][];
+            /** Employment End */
+            employment_end?: string | null;
+            /** Employment Start */
+            employment_start?: string | null;
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /** Lop Days */
+            lop_days: number;
+            /** Lop Units */
+            lop_units: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Name */
+            name: string;
+            /** Paid Days */
+            paid_days: number;
+            /** Payable Days */
+            payable_days: number;
+            /** Staff Code */
+            staff_code: string;
+            /** Working Days */
+            working_days: number;
+        };
+        /** AttendanceBreakdownComponent */
+        AttendanceBreakdownComponent: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Monthly Paise */
+            monthly_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+        };
+        /** AttendanceBreakdownDay */
+        AttendanceBreakdownDay: {
+            /** Code */
+            code?: string | null;
+            /** Codes */
+            codes?: string[];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Employed
+             * @default true
+             */
+            employed: boolean;
+            /** Lop Units */
+            lop_units?: number | null;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /**
+             * Sunday
+             * @default false
+             */
+            sunday: boolean;
+        };
+        /** AttendanceCodeRead */
+        AttendanceCodeRead: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "P" | "HD" | "LT" | "EE" | "A" | "AL" | "H" | "SUN" | "OD" | "WOH" | "CO";
+            /** Label */
+            label: string;
+        };
+        /**
+         * AttendanceCodesRead
+         * @description Every code the roster ``code`` filter accepts: the fixed codes in
+         *     legend order and the leave types with their badges.
+         */
+        AttendanceCodesRead: {
+            /** Codes */
+            codes: components["schemas"]["AttendanceCodeRead"][];
+            /** Leave Types */
+            leave_types: components["schemas"]["AttendanceLeaveTypeRead"][];
         };
         /** AttendanceCorrectionInput */
         AttendanceCorrectionInput: {
@@ -9166,6 +10111,10 @@ export interface components {
             check_in: string | null;
             /** Check Out */
             check_out: string | null;
+            /** Code */
+            code?: string | null;
+            /** Codes */
+            codes?: string[];
             /**
              * Day
              * Format: date
@@ -9220,7 +10169,10 @@ export interface components {
         AttendanceDecisionInput: {
             /** Expected Decisions */
             expected_decisions: number;
-            /** Note */
+            /**
+             * Note
+             * @default
+             */
             note: string;
             /**
              * Stage
@@ -9374,6 +10326,20 @@ export interface components {
              */
             start_day: string;
         };
+        /**
+         * AttendanceLeaveTypeRead
+         * @description A leave type with its badge. ``paid`` is false only for loss-of-pay.
+         */
+        AttendanceLeaveTypeRead: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            /** Leave Type */
+            leave_type: string;
+            /** Paid */
+            paid: boolean;
+        };
         /** AttendanceMonthAction */
         AttendanceMonthAction: {
             /** Expected Version */
@@ -9415,6 +10381,11 @@ export interface components {
         AttendanceMonthTotal: {
             /** Absences */
             absences: number;
+            /**
+             * Auto Logouts
+             * @default 0
+             */
+            auto_logouts: number;
             /** Business Line */
             business_line: ("loans" | "real_estate") | null;
             /** Late Days */
@@ -9595,6 +10566,15 @@ export interface components {
              */
             two_stage: boolean;
         };
+        /** AttendanceReviewRead */
+        AttendanceReviewRead: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "recommendation" | "decision" | "awaiting_recommendation" | "awaiting_admin" | "read_only";
+            request: components["schemas"]["AttendanceRequestRead"];
+        };
         /** AttendanceRosterMember */
         AttendanceRosterMember: {
             /** Department */
@@ -9692,7 +10672,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn";
+        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "gst_rate_updated" | "client_relationship_manager_set";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -10169,6 +11149,31 @@ export interface components {
             /** Youtube Url */
             youtube_url?: string | null;
         };
+        /** BeneficiaryInput */
+        BeneficiaryInput: {
+            destination: components["schemas"]["PayoutDestinationInput"];
+            method: components["schemas"]["PayoutDestination"];
+        };
+        /** BeneficiaryRead */
+        BeneficiaryRead: {
+            /** Hint */
+            hint: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            method: components["schemas"]["PayoutDestination"];
+            /** Name */
+            name: string;
+            /** Verified */
+            verified: boolean;
+            /**
+             * Version
+             * Format: uuid
+             */
+            version: string;
+        };
         /** Body_attach_certificate_api_v1_attendance_requests__request_id__certificate_post */
         Body_attach_certificate_api_v1_attendance_requests__request_id__certificate_post: {
             /** File */
@@ -10412,6 +11417,168 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Candidate */
+        Candidate: {
+            /** Actual */
+            actual?: {
+                [key: string]: number;
+            };
+            /**
+             * Adjustment Reason
+             * @default
+             */
+            adjustment_reason: string;
+            /** Advances */
+            advances?: {
+                [key: string]: number;
+            };
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Calendar Days
+             * @default 0
+             */
+            calendar_days: number;
+            /** Corrects Payslip */
+            corrects_payslip?: string | null;
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            };
+            /**
+             * Designation
+             * @default
+             */
+            designation: string;
+            /**
+             * Destination
+             * @default
+             */
+            destination: string;
+            /**
+             * Destination Method
+             * @default
+             */
+            destination_method: string;
+            /** Destination Version */
+            destination_version?: string | null;
+            /** Earned Awards */
+            earned_awards?: {
+                [key: string]: number;
+            };
+            /**
+             * Employment Days
+             * @default 0
+             */
+            employment_days: number;
+            /**
+             * Esi Bps
+             * @default 0
+             */
+            esi_bps: number;
+            /** Fixed */
+            fixed?: {
+                [key: string]: number;
+            };
+            /**
+             * Gross Paise
+             * @default 0
+             */
+            gross_paise: number;
+            /**
+             * Gst Bps
+             * @default 0
+             */
+            gst_bps: number;
+            /** Incentives */
+            incentives?: {
+                [key: string]: number;
+            };
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /** Joined On */
+            joined_on?: string | null;
+            /** Key */
+            key: string;
+            /**
+             * Loss Units
+             * @default 0
+             */
+            loss_units: number;
+            /** Name */
+            name: string;
+            /**
+             * Payable Days
+             * @default 0
+             */
+            payable_days: number;
+            /** Payout Id */
+            payout_id?: string | null;
+            /** Recipient Id */
+            recipient_id: string | null;
+            /** Recoveries */
+            recoveries?: {
+                [key: string]: number;
+            };
+            /** Requested */
+            requested?: {
+                [key: string]: number;
+            };
+            /**
+             * Retryable
+             * @default false
+             */
+            retryable: boolean;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /**
+             * Staff Code
+             * @default
+             */
+            staff_code: string;
+            /** Standard Deductions */
+            standard_deductions?: {
+                [key: string]: number;
+            };
+            /**
+             * Standard Esi Bps
+             * @default 0
+             */
+            standard_esi_bps: number;
+            /**
+             * Standard Gst Bps
+             * @default 0
+             */
+            standard_gst_bps: number;
+            /**
+             * Standard Tds Bps
+             * @default 0
+             */
+            standard_tds_bps: number;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
+            /**
+             * Team
+             * @default
+             */
+            team: string;
+            /** Transfer Status */
+            transfer_status?: string | null;
+            /**
+             * Working Days
+             * @default 0
+             */
+            working_days: number;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Confirm Password */
@@ -10542,6 +11709,84 @@ export interface components {
             business_line: "loans" | "real_estate";
             /** Customer Code */
             customer_code: string;
+        };
+        /**
+         * ClientRelationshipManagerName
+         * @description A Relationship Manager as Admins see them: profile id, name, code.
+         */
+        ClientRelationshipManagerName: {
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+        };
+        /**
+         * ClientRelationshipManagerOption
+         * @description An active Sub Admin with a Relationship Manager grant on the client's
+         *     department, with how many clients they already have there.
+         */
+        ClientRelationshipManagerOption: {
+            /** Client Count */
+            client_count: number;
+            /** Current */
+            current: boolean;
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+        };
+        /** ClientRelationshipManagerOptions */
+        ClientRelationshipManagerOptions: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Client Profile Id
+             * Format: uuid
+             */
+            client_profile_id: string;
+            /** Options */
+            options: components["schemas"]["ClientRelationshipManagerOption"][];
+            relationship_manager: components["schemas"]["ClientRelationshipManagerName"] | null;
+            /** Source */
+            source?: ("auto" | "agent" | "admin") | null;
+        };
+        /** ClientRelationshipManagerRead */
+        ClientRelationshipManagerRead: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Client Profile Id
+             * Format: uuid
+             */
+            client_profile_id: string;
+            relationship_manager: components["schemas"]["ClientRelationshipManagerName"] | null;
+            /** Source */
+            source?: ("auto" | "agent" | "admin") | null;
+        };
+        /** ClientRelationshipManagerUpdate */
+        ClientRelationshipManagerUpdate: {
+            /** Sub Admin Profile Id */
+            sub_admin_profile_id: string | null;
         };
         /**
          * CommercialOwnership
@@ -10779,6 +12024,8 @@ export interface components {
             notes: string | null;
             /** Payout Uuid */
             payout_uuid: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
             /** Status */
             status: string;
             /**
@@ -11510,6 +12757,8 @@ export interface components {
             id: string;
             /** Lead Ref */
             lead_ref?: string | null;
+            /** Record Ref */
+            record_ref?: string | null;
         };
         /** DealPropertySummary */
         DealPropertySummary: {
@@ -11544,6 +12793,11 @@ export interface components {
             converted: number;
             /** Total */
             total: number;
+        };
+        /** DesignationInput */
+        DesignationInput: {
+            /** Designation */
+            designation?: string | null;
         };
         /** DocumentSubjectListResponse */
         DocumentSubjectListResponse: {
@@ -11593,6 +12847,66 @@ export interface components {
             review_note?: string | null;
             /** Verified */
             verified: boolean;
+        };
+        /** EarningsStatement */
+        EarningsStatement: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Code */
+            code: string;
+            /** Deductions */
+            deductions: components["schemas"]["StatementDeduction"][];
+            /** Earnings */
+            earnings: components["schemas"]["StatementGroup"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Label */
+            label: string;
+            /** Lines */
+            lines: ("loans" | "real_estate")[];
+            /** Net Paid Paise */
+            net_paid_paise: number;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "week" | "month" | "year";
+            /** Recipient */
+            recipient: string;
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "agent" | "client";
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Total Deductions Paise */
+            total_deductions_paise: number;
+            /** Total Earnings Paise */
+            total_earnings_paise: number;
+            /** Total Gst Paise */
+            total_gst_paise: number;
+            /** Total Tds Paise */
+            total_tds_paise: number;
         };
         /**
          * EligibilityCriteria
@@ -11676,6 +12990,12 @@ export interface components {
             loan_type_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Record Ref
+             * @description Read-only reference of the loan application (LN-) or property deal (RE-).
+             * @example LN-00000123
+             */
+            record_ref: string;
             /** Suggested Amount Paise */
             suggested_amount_paise?: number | null;
             /** Suggestion Basis */
@@ -11717,6 +13037,8 @@ export interface components {
          *     row yet.
          */
         EligibleFeeApplication: {
+            /** Application Ref */
+            application_ref?: string | null;
             /** Business Line */
             business_line: string;
             /** Client Name */
@@ -11993,6 +13315,8 @@ export interface components {
         FeeCashbackRead: {
             /** Amount Paise */
             amount_paise: number;
+            /** Application Ref */
+            application_ref?: string | null;
             /** Business Line */
             business_line: string;
             /** Cancelled Reason */
@@ -12045,6 +13369,16 @@ export interface components {
          * @enum {string}
          */
         FeeOutcome: "waived" | "cashback" | "none";
+        /** FinancePerson */
+        FinancePerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** FinancialServiceEnquiryCreate */
         FinancialServiceEnquiryCreate: {
             /** Answers */
@@ -12068,6 +13402,12 @@ export interface components {
         };
         /** FinancialServiceEnquiryRead */
         FinancialServiceEnquiryRead: {
+            /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
             /** Form Answers */
             form_answers: {
                 [key: string]: string | string[];
@@ -12178,6 +13518,38 @@ export interface components {
          * @enum {string}
          */
         Furnishing: "unfurnished" | "semi" | "furnished";
+        /** GstRateInput */
+        GstRateInput: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+        };
+        /**
+         * GstRateRead
+         * @description A person's GST rate in one department (round 4 slice 10); absent means 0 %.
+         */
+        GstRateRead: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -12416,6 +13788,18 @@ export interface components {
             status: "new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold";
         };
         /**
+         * LeadOfficerRead
+         * @description The Officer working a lead (round 4 lead list filters): the assignee of
+         *     the lead's latest non-cancelled task, as display name and staff code only,
+         *     like the Agent list's Officer. Never a phone number, email or profile id.
+         */
+        LeadOfficerRead: {
+            /** Name */
+            name?: string | null;
+            /** Staff Code */
+            staff_code: string;
+        };
+        /**
          * LeadReferrerRead
          * @description Who brought a lead in, as an identifier only (no names or contacts).
          *
@@ -12611,6 +13995,12 @@ export interface components {
             amount_requested: string | null;
             /** Amount Sanctioned */
             amount_sanctioned: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Closed At */
             closed_at: string | null;
             fee_outcome: components["schemas"]["FeeOutcome"] | null;
@@ -13226,6 +14616,8 @@ export interface components {
             balance_year: number;
             /** Balances */
             balances: components["schemas"]["AttendanceBalance"][];
+            /** Comp Off Days */
+            comp_off_days?: string[];
             /** Days */
             days: components["schemas"]["AttendanceDayRead"][];
             /** Employment End */
@@ -13234,6 +14626,8 @@ export interface components {
             employment_start?: string | null;
             /** Holidays */
             holidays: components["schemas"]["AttendanceHolidayRead"][];
+            /** Leave Types */
+            leave_types?: components["schemas"]["AttendanceLeaveTypeRead"][];
             policy: components["schemas"]["AttendancePolicyRead"] | null;
             /** Requests */
             requests: components["schemas"]["AttendanceRequestRead"][];
@@ -13411,6 +14805,22 @@ export interface components {
             stats: components["schemas"]["ReferralStats"];
         };
         /**
+         * MyRelationshipManager
+         * @description The Client's own Relationship Manager on one department: display name
+         *     and staff code only (no phone number or email).
+         */
+        MyRelationshipManager: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Name */
+            name: string | null;
+            /** Staff Code */
+            staff_code: string;
+        };
+        /**
          * MyStanding
          * @description The caller's own standing (or their team's, for a manager).
          */
@@ -13473,7 +14883,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "commission_rate_submitted" | "commission_rate_reviewed";
+        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed";
         /** OfferCreate */
         OfferCreate: {
             audience_rules?: components["schemas"]["AudienceRules"];
@@ -13654,6 +15064,183 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** PayDocument */
+        PayDocument: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Bank
+             * @default
+             */
+            bank: string;
+            /**
+             * Bank Account
+             * @default
+             */
+            bank_account: string;
+            /**
+             * Calendar Days
+             * @default 0
+             */
+            calendar_days: number;
+            /** Category */
+            category: string;
+            /** Date Joined */
+            date_joined?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Deduction Lines */
+            deduction_lines?: components["schemas"]["PayLine"][];
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            };
+            /** Deductions Paise */
+            deductions_paise?: number | null;
+            /** Department */
+            department: string;
+            /**
+             * Designation
+             * @default
+             */
+            designation: string;
+            /**
+             * Destination
+             * @default
+             */
+            destination: string;
+            /** Earning Lines */
+            earning_lines?: components["schemas"]["PayLine"][];
+            /** Earnings */
+            earnings?: {
+                [key: string]: number;
+            };
+            /**
+             * Employee Code
+             * @default
+             */
+            employee_code: string;
+            /**
+             * Employment Days
+             * @default 0
+             */
+            employment_days: number;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /** Gross Paise */
+            gross_paise?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ifsc
+             * @default
+             */
+            ifsc: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Lop Days
+             * @default 0
+             */
+            lop_days: number;
+            /**
+             * Loss Units
+             * @default 0
+             */
+            loss_units: number;
+            /**
+             * Method
+             * @default
+             */
+            method: string;
+            /** Month */
+            month?: string | null;
+            /**
+             * Paid Days
+             * @default 0
+             */
+            paid_days: number;
+            /**
+             * Pan Masked
+             * @default
+             */
+            pan_masked: string;
+            /**
+             * Payable Days
+             * @default 0
+             */
+            payable_days: number;
+            /**
+             * Payment Mode
+             * @default
+             */
+            payment_mode: string;
+            /**
+             * Pf Number
+             * @default
+             */
+            pf_number: string;
+            /** Recipient */
+            recipient: string;
+            /** Reference */
+            reference: string;
+            /** Related Payslip */
+            related_payslip?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
+            /** Title */
+            title: string;
+            /**
+             * Uan
+             * @default
+             */
+            uan: string;
+            /**
+             * Work Location
+             * @default
+             */
+            work_location: string;
+            /**
+             * Working Days
+             * @default 0
+             */
+            working_days: number;
+            /** Ytd Deductions */
+            ytd_deductions?: number | null;
+            /** Ytd Earnings */
+            ytd_earnings?: number | null;
+            /** Ytd From */
+            ytd_from?: string | null;
+        };
+        /** PayLine */
+        PayLine: {
+            /** Actual */
+            actual?: number | null;
+            /** Group */
+            group?: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Paid */
+            paid: number;
+        };
         /** PayoutCreate */
         PayoutCreate: {
             /** Amount Paise */
@@ -13692,17 +15279,6 @@ export interface components {
             name?: string | null;
             /** Vpa */
             vpa?: string | null;
-        };
-        /**
-         * PayoutGatewaySimulation
-         * @description Tester-chosen gateway outcome (development simulator only).
-         */
-        PayoutGatewaySimulation: {
-            /**
-             * Event
-             * @enum {string}
-             */
-            event: "payout.processed" | "payout.failed" | "payout.rejected" | "payout.reversed";
         };
         /** PayoutLinkDivergenceRead */
         PayoutLinkDivergenceRead: {
@@ -13791,6 +15367,8 @@ export interface components {
             recipient_name?: string | null;
             /** Recipient User Uuid */
             recipient_user_uuid: string | null;
+            /** Record Refs */
+            record_refs?: string[];
             /** Reject Reason */
             reject_reason: string | null;
             /** Rejected By Name */
@@ -13799,8 +15377,6 @@ export interface components {
             rejected_by_user_uuid: string | null;
             /** Reversal Transaction Id */
             reversal_transaction_id: string | null;
-            /** Simulate Events */
-            simulate_events?: ("payout.processed" | "payout.failed" | "payout.rejected" | "payout.reversed")[];
             status: components["schemas"]["PayoutStatus"];
             type: components["schemas"]["PayoutType"];
             /**
@@ -13862,7 +15438,139 @@ export interface components {
          * PayoutType
          * @enum {string}
          */
-        PayoutType: "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        PayoutType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        /** PayrollEmployee */
+        PayrollEmployee: {
+            /** Designation */
+            designation?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Staff Code */
+            staff_code: string;
+        };
+        /** PayrollRequestDecision */
+        PayrollRequestDecision: {
+            /** Amount Paise */
+            amount_paise?: number | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "reject";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** PayrollRequestInput */
+        PayrollRequestInput: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "performance_bonus" | "allowance" | "petrol_allowance";
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Note */
+            note: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+        };
+        /** PayrollRequestRead */
+        PayrollRequestRead: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Approved Paise */
+            approved_paise?: number | null;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /**
+             * Decided By Name
+             * @default
+             */
+            decided_by_name: string;
+            /**
+             * Decision Note
+             * @default
+             */
+            decision_note: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "performance_bonus" | "allowance" | "petrol_allowance";
+            /** Member Name */
+            member_name: string;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Note */
+            note: string;
+            /** Requested By Name */
+            requested_by_name: string;
+            /** Role */
+            role: string;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "rejected" | "cancelled";
+            /**
+             * Team Name
+             * @default
+             */
+            team_name: string;
+        };
         /**
          * PendingApprovalItem
          * @description An own-authored banner or property listing still awaiting Admin review.
@@ -14494,6 +16202,12 @@ export interface components {
             booking_amount: string | null;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -15576,6 +17290,99 @@ export interface components {
             submitted_leads: number;
         };
         /**
+         * RelationshipClient
+         * @description A client assigned to the calling Relationship Manager.
+         */
+        RelationshipClient: {
+            /** Application Count */
+            application_count: number;
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Customer Code */
+            customer_code: string;
+            /** Deal Count */
+            deal_count: number;
+            /** Enquiry Count */
+            enquiry_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latest At */
+            latest_at: string | null;
+            /** Latest Kind */
+            latest_kind: ("lead" | "loan_application" | "property_deal" | "service_enquiry" | "property_enquiry") | null;
+            /** Latest Status */
+            latest_status: string | null;
+            /** Lead Count */
+            lead_count: number;
+            /** Mobile */
+            mobile: string;
+            /** Name */
+            name: string | null;
+        };
+        /** RelationshipClientList */
+        RelationshipClientList: {
+            /** Clients */
+            clients: components["schemas"]["RelationshipClient"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * RelationshipClientRecord
+         * @description One read-only record of an assigned client: a lead (``LD-``), loan
+         *     application (``LN-``), property deal (``RE-``), credit-card or insurance
+         *     enquiry (``CC-``/``IN-``), property enquiry or referral (no reference).
+         */
+        RelationshipClientRecord: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lead" | "loan_application" | "property_deal" | "service_enquiry" | "property_enquiry" | "referral";
+            /** Product Label */
+            product_label: string | null;
+            /**
+             * Ref
+             * @example LN-00000123
+             */
+            ref: string | null;
+            /** Status */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** RelationshipClientRecords */
+        RelationshipClientRecords: {
+            client: components["schemas"]["RelationshipClient"];
+            /** Records */
+            records: components["schemas"]["RelationshipClientRecord"][];
+        };
+        /**
          * RelationshipLead
          * @description A lead of an assigned Agent, read-only for their Relationship Manager.
          *     Never the lead's name, mobile, email, requirement or notes.
@@ -15784,6 +17591,301 @@ export interface components {
             /** Teams */
             teams?: components["schemas"]["ProfileTeamRead"][];
         };
+        /** RunAction */
+        RunAction: {
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** RunDetail */
+        RunDetail: {
+            /**
+             * Approval Blocked Reason
+             * @default
+             */
+            approval_blocked_reason: string;
+            /** History */
+            history: components["schemas"]["RunEvent"][];
+            /** Items */
+            items: components["schemas"]["Candidate"][];
+            run: components["schemas"]["RunSummary"];
+        };
+        /** RunEvent */
+        RunEvent: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string | null;
+            /**
+             * Actor Name
+             * @default
+             */
+            actor_name: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** RunPeriod */
+        RunPeriod: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "salary" | "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Supplemental
+             * @default false
+             */
+            supplemental: boolean;
+        };
+        /** RunSelection */
+        RunSelection: {
+            /** Rows */
+            rows: components["schemas"]["Selection"][];
+            /** Version */
+            version: number;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "salary" | "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /** Count */
+            count: number;
+            /**
+             * Generated
+             * @default false
+             */
+            generated: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mine */
+            mine: boolean;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Name */
+            owner_name: string;
+            /** State */
+            state: string;
+            /**
+             * Supplemental
+             * @default false
+             */
+            supplemental: boolean;
+            /** Total Paise */
+            total_paise: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** SalaryAdvanceCancel */
+        SalaryAdvanceCancel: {
+            /** Note */
+            note: string;
+        };
+        /**
+         * SalaryAdvanceInput
+         * @description An advance paid in ``paid_month``'s payroll and recovered by a fixed monthly
+         *     installment from ``recovery_start_month`` until nothing is outstanding.
+         */
+        SalaryAdvanceInput: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Installment Paise */
+            installment_paise: number;
+            /** Note */
+            note: string;
+            /**
+             * Paid Month
+             * Format: date
+             */
+            paid_month: string;
+            /**
+             * Recovery Start Month
+             * Format: date
+             */
+            recovery_start_month: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+        };
+        /** SalaryAdvanceRead */
+        SalaryAdvanceRead: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Cancel Note */
+            cancel_note?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installment Paise */
+            installment_paise: number;
+            /** Installments */
+            installments: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Outstanding Paise */
+            outstanding_paise: number;
+            /**
+             * Paid Month
+             * Format: date
+             */
+            paid_month: string;
+            /** Recovered Paise */
+            recovered_paise: number;
+            /** Recoveries */
+            recoveries?: components["schemas"]["SalaryAdvanceRecoveryRead"][];
+            /**
+             * Recovery Start Month
+             * Format: date
+             */
+            recovery_start_month: string;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "recovering" | "recovered" | "cancelled";
+        };
+        /** SalaryAdvanceRecoveryRead */
+        SalaryAdvanceRecoveryRead: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+        };
+        /** SalaryInput */
+        SalaryInput: {
+            /** Components */
+            components: {
+                [key: string]: number;
+            };
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /**
+             * Esi Bps
+             * @default 0
+             */
+            esi_bps: number;
+            /**
+             * Esi Paise
+             * @default 0
+             */
+            esi_paise: number;
+            /**
+             * Gratuity Paise
+             * @default 0
+             */
+            gratuity_paise: number;
+            /**
+             * Gst Bps
+             * @default 0
+             */
+            gst_bps: number;
+            /** Opening Deductions */
+            opening_deductions?: number | null;
+            /** Opening Earnings */
+            opening_earnings?: number | null;
+            /**
+             * Professional Tax Paise
+             * @default 0
+             */
+            professional_tax_paise: number;
+            /**
+             * Provident Fund Paise
+             * @default 0
+             */
+            provident_fund_paise: number;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
+        };
         /**
          * SaleType
          * @description New-vs-resale, meaningful only for a sale listing.
@@ -15832,6 +17934,30 @@ export interface components {
             id: string;
             /** Status */
             status: string;
+        };
+        /** Selection */
+        Selection: {
+            /** Deductions */
+            deductions?: {
+                [key: string]: number;
+            } | null;
+            /** Esi Bps */
+            esi_bps?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Incentives */
+            incentives?: {
+                [key: string]: number;
+            } | null;
+            /** Key */
+            key: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Tds Bps */
+            tds_bps?: number | null;
         };
         /** SetPasswordRequest */
         SetPasswordRequest: {
@@ -16251,6 +18377,146 @@ export interface components {
             /** Won */
             won: boolean;
         };
+        /** StatementDeduction */
+        StatementDeduction: {
+            /** Bps */
+            bps?: number | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "tds" | "gst";
+            /** Label */
+            label: string;
+            /** Paise */
+            paise: number;
+        };
+        /** StatementGroup */
+        StatementGroup: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "referral_bonus" | "contest_reward" | "cashback";
+            /** Label */
+            label: string;
+            /** Rows */
+            rows: components["schemas"]["StatementRow"][];
+            /** Subtotal Paise */
+            subtotal_paise: number;
+        };
+        /** StatementPerson */
+        StatementPerson: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "agent" | "client";
+        };
+        /**
+         * StatementRow
+         * @description One paid payout. Amounts are the figures recorded when it was authorized.
+         */
+        StatementRow: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "referral_bonus" | "contest_reward" | "cashback";
+            /** Description */
+            description: string;
+            /** Gross Paise */
+            gross_paise: number;
+            /** Gst Bps */
+            gst_bps: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Net Paise */
+            net_paise: number;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /**
+             * Payout Id
+             * Format: uuid
+             */
+            payout_id: string;
+            /** Receipt Reference */
+            receipt_reference: string;
+            /** References */
+            references?: string[];
+            /** Tds Bps */
+            tds_bps: number;
+            /** Tds Paise */
+            tds_paise: number;
+        };
+        /**
+         * StatutoryProfileInput
+         * @description Partial update: omit a field to keep it, send null to clear it.
+         *
+         *     ``pan`` is write-only: responses carry only its masked form.
+         */
+        StatutoryProfileInput: {
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: ("female" | "male" | "non_binary" | "prefer_not_to_say") | null;
+            /** Pan */
+            pan?: string | null;
+            /** Pf Number */
+            pf_number?: string | null;
+            /** Uan */
+            uan?: string | null;
+            /** Work Location */
+            work_location?: string | null;
+        };
+        /** StatutoryProfileRead */
+        StatutoryProfileRead: {
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /**
+             * Gender Label
+             * @default
+             */
+            gender_label: string;
+            /** Name */
+            name: string;
+            /**
+             * Pan Encryption Available
+             * @default true
+             */
+            pan_encryption_available: boolean;
+            /** Pan Masked */
+            pan_masked?: string | null;
+            /** Pf Number */
+            pf_number?: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /** Uan */
+            uan?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Work Location */
+            work_location?: string | null;
+        };
         /** SubAdminAccess */
         SubAdminAccess: {
             /** Grants */
@@ -16290,7 +18556,7 @@ export interface components {
         /** SubAdminGrant */
         SubAdminGrant: {
             /** Actions */
-            actions: ("view" | "edit" | "review" | "prepare" | "follow_up")[];
+            actions: ("view" | "edit" | "review" | "prepare" | "follow_up" | "payroll")[];
             /** Agent Profile Ids */
             agent_profile_ids?: string[];
             /**
@@ -16888,6 +19154,63 @@ export interface components {
          * @enum {string}
          */
         TaskType: "document_collection" | "property_visit" | "background_check";
+        /** TdsCategoryRate */
+        TdsCategoryRate: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /** TdsOverrideInput */
+        TdsOverrideInput: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number | null;
+        };
+        /** TdsOverrideRead */
+        TdsOverrideRead: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** TdsRateInput */
+        TdsRateInput: {
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /**
+         * TdsSettings
+         * @description User-entered TDS for Agent and Client payouts in one department (CS-034),
+         *     plus each person's GST rate (round 4 slice 10).
+         */
+        TdsSettings: {
+            /** Gst Rates */
+            gst_rates?: components["schemas"]["GstRateRead"][];
+            /** Overrides */
+            overrides: components["schemas"]["TdsOverrideRead"][];
+            /** Rates */
+            rates: components["schemas"]["TdsCategoryRate"][];
+        };
         /** TeamAssignee */
         TeamAssignee: {
             /** First Name */
@@ -16936,6 +19259,8 @@ export interface components {
         };
         /** TeamLeadRow */
         TeamLeadRow: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             assigned_to?: components["schemas"]["TeamAssignee"] | null;
             /**
              * Business Line
@@ -16955,6 +19280,10 @@ export interface components {
              */
             id: string;
             last_call: components["schemas"]["TeamLastCall"] | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
+            /** Last Resubmitted At */
+            last_resubmitted_at?: string | null;
             /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
@@ -16965,12 +19294,23 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             /** Requests */
             requests: components["schemas"]["LeadRequestSummary"][];
+            /**
+             * Resubmit Count
+             * @default 0
+             */
+            resubmit_count: number;
             signals?: components["schemas"]["TeamLeadSignals"];
             /** Status */
             status: string;
@@ -17100,6 +19440,70 @@ export interface components {
             team: components["schemas"]["StaffTeamRead"];
             /** Totals */
             totals: components["schemas"]["AnalyticsKpi"][];
+        };
+        /** TeamPayrollMember */
+        TeamPayrollMember: {
+            /** Gross Paise */
+            gross_paise?: number | null;
+            /**
+             * Included
+             * @default false
+             */
+            included: boolean;
+            /** Name */
+            name: string;
+            /** Net Paise */
+            net_paise?: number | null;
+            /** Requests */
+            requests?: components["schemas"]["PayrollRequestRead"][];
+            /** Role */
+            role: string;
+            /**
+             * Run State
+             * @default not_started
+             * @enum {string}
+             */
+            run_state: "not_started" | "draft" | "submitted" | "approved";
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Id
+             * Format: uuid
+             */
+            staff_profile_id: string;
+            /** Transfer Status */
+            transfer_status?: string | null;
+        };
+        /** TeamPayrollStatus */
+        TeamPayrollStatus: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Teams */
+            teams: components["schemas"]["TeamPayrollTeam"][];
+        };
+        /** TeamPayrollTeam */
+        TeamPayrollTeam: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Can Request */
+            can_request: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Member Role */
+            member_role: string;
+            /** Members */
+            members: components["schemas"]["TeamPayrollMember"][];
+            /** Name */
+            name: string;
         };
         /**
          * TeamPerformanceSummary
@@ -17305,6 +19709,12 @@ export interface components {
          */
         TelecallerFinancialEnquiryRead: {
             /**
+             * Enquiry Ref
+             * @description Read-only, human-readable credit-card (CC-) or insurance (IN-) enquiry reference.
+             * @example CC-00000123
+             */
+            enquiry_ref: string;
+            /**
              * Id
              * Format: uuid
              */
@@ -17355,6 +19765,8 @@ export interface components {
         TelecallerLeadDetailRead: {
             /** Activities */
             activities: components["schemas"]["LeadActivityRead"][];
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -17382,6 +19794,8 @@ export interface components {
             last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
@@ -17409,6 +19823,7 @@ export interface components {
             name?: string | null;
             /** Next Follow Up At */
             next_follow_up_at?: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
@@ -17423,6 +19838,11 @@ export interface components {
              * @default []
              */
             property_enquiries: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             referrer?: components["schemas"]["LeadReferrerRead"] | null;
             /** Requirement */
             requirement?: {
@@ -17457,6 +19877,8 @@ export interface components {
         };
         /** TelecallerLeadRead */
         TelecallerLeadRead: {
+            /** Agent Expired At */
+            agent_expired_at?: string | null;
             /**
              * Business Line
              * @enum {string}
@@ -17477,6 +19899,8 @@ export interface components {
             last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
+            /** Last Reassigned At */
+            last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
@@ -17494,10 +19918,16 @@ export interface components {
             name?: string | null;
             /** Next Follow Up At */
             next_follow_up_at?: string | null;
+            officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
             /** Product Label */
             product_label?: string | null;
+            /**
+             * Reassign Count
+             * @default 0
+             */
+            reassign_count: number;
             referrer?: components["schemas"]["LeadReferrerRead"] | null;
             /** Requirement */
             requirement?: {
@@ -17531,6 +19961,12 @@ export interface components {
             amount_requested?: string | null;
             /** Amount Sanctioned */
             amount_sanctioned?: string | null;
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
             /** Bank Id */
             bank_id?: string | null;
             /** Bank Name */
@@ -17583,6 +20019,12 @@ export interface components {
             booking_amount?: string | null;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
             /**
              * Id
              * Format: uuid
@@ -17679,6 +20121,12 @@ export interface components {
             description: string;
             /** Display Id */
             display_id: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /**
              * Id
              * Format: uuid
@@ -17686,6 +20134,10 @@ export interface components {
             id: string;
             payment: components["schemas"]["TransactionPaymentTrail"] | null;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /** TransactionListResponse */
@@ -17728,12 +20180,22 @@ export interface components {
             currency: string;
             /** Description */
             description: string;
+            /** Gross Amount Paise */
+            gross_amount_paise?: number | null;
+            /** Gst Bps */
+            gst_bps?: number | null;
+            /** Gst Paise */
+            gst_paise?: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             status: components["schemas"]["TransactionStatus"];
+            /** Tds Bps */
+            tds_bps?: number | null;
+            /** Tds Paise */
+            tds_paise?: number | null;
             type: components["schemas"]["TransactionType"];
         };
         /** TransactionSearchResponse */
@@ -17758,7 +20220,7 @@ export interface components {
          * TransactionType
          * @enum {string}
          */
-        TransactionType: "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        TransactionType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
         /** TrendPoint */
         TrendPoint: {
             /**
@@ -18659,6 +21121,72 @@ export interface operations {
             };
         };
     };
+    get_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRelationshipManagerOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_client_relationship_manager_api_v1_admin_clients__client_profile_id__relationship_manager_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientRelationshipManagerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRelationshipManagerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_commissions_api_v1_admin_commissions_get: {
         parameters: {
             query?: {
@@ -19392,6 +21920,18 @@ export interface operations {
                 offset?: number;
                 /** @description Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it. */
                 lead_ref?: string | null;
+                /** @description Only leads the Agent resubmitted (true) or never did (false). */
+                resubmitted?: boolean | null;
+                /** @description Only leads whose Agent window ended (true) or did not (false). */
+                expired?: boolean | null;
+                /** @description Only leads moved to a Telecaller after a hand-over (true) or never (false). */
+                reassigned?: boolean | null;
+                /** @description The lead's product, or a loan application of it; any of these. */
+                product_id?: string[] | null;
+                /** @description Staff codes of the assigned Telecaller; any of these. */
+                telecaller_code?: string[] | null;
+                /** @description Staff codes of the Officer on the latest open task; any of these. */
+                officer_code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -19426,6 +21966,18 @@ export interface operations {
                 offset?: number;
                 /** @description Exact lead reference, e.g. LD-00000123, ld-123 or 123. It narrows the caller's existing scope and never widens it. */
                 lead_ref?: string | null;
+                /** @description Only leads the Agent resubmitted (true) or never did (false). */
+                resubmitted?: boolean | null;
+                /** @description Only leads whose Agent window ended (true) or did not (false). */
+                expired?: boolean | null;
+                /** @description Only leads moved to a Telecaller after a hand-over (true) or never (false). */
+                reassigned?: boolean | null;
+                /** @description The lead's product, or a loan application of it; any of these. */
+                product_id?: string[] | null;
+                /** @description Staff codes of the assigned Telecaller; any of these. */
+                telecaller_code?: string[] | null;
+                /** @description Staff codes of the Officer on the latest open task; any of these. */
+                officer_code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -19675,6 +22227,8 @@ export interface operations {
         parameters: {
             query?: {
                 status_filter?: string | null;
+                /** @description Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it. */
+                application_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -19928,6 +22482,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                /** @description Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it. */
+                enquiry_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -20195,6 +22751,8 @@ export interface operations {
         parameters: {
             query?: {
                 status_filter?: string | null;
+                /** @description Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it. */
+                deal_ref?: string | null;
             };
             header?: never;
             path?: never;
@@ -20516,16 +23074,17 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20565,16 +23124,17 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20614,16 +23174,17 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
                 property_city?: string | null;
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20667,25 +23228,27 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20725,25 +23288,27 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20783,25 +23348,27 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a loan application for this product. */
-                loan_type_id?: string | null;
-                /** @description Leads with a loan application at this bank. */
-                bank_id?: string | null;
-                /** @description Leads with a property deal in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Leads with a deal on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Leads with a deal on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a loan application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Leads with a loan application at these banks. */
+                bank_id?: string[] | null;
+                /** @description Leads with a property deal in any of these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Leads with a deal on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Leads with a deal on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20845,15 +23412,16 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20893,15 +23461,16 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -20941,15 +23510,16 @@ export interface operations {
                 bucket?: "week" | "month";
                 business_line?: ("loans" | "real_estate") | null;
                 agent_profile_uuid?: string[] | null;
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                loan_type_id?: string | null;
-                bank_id?: string | null;
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                loan_type_id?: string[] | null;
+                bank_id?: string[] | null;
                 telecaller_profile_uuid?: string[] | null;
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Latest call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Latest call interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
+                /** @description Lead referral sources (repeatable). */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Latest call outcomes (repeatable). */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Latest call interest levels (repeatable). */
+                interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -22610,6 +25180,26 @@ export interface operations {
             };
         };
     };
+    get_codes_api_v1_attendance_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceCodesRead"];
+                };
+            };
+        };
+    };
     request_correction_api_v1_attendance_corrections_post: {
         parameters: {
             query?: never;
@@ -22747,12 +25337,18 @@ export interface operations {
                 end: string;
                 team_id?: string | null;
                 staff_id?: string | null;
+                /**
+                 * @deprecated
+                 * @description Deprecated: use code. A day with this stored status.
+                 */
                 status?: ("checked_in" | "present" | "half_day" | "short_day" | "absent" | "missing_checkout" | "on_leave" | "holiday" | "week_off") | null;
                 department?: ("loans" | "real_estate") | null;
                 product_id?: string | null;
                 role?: ("telecaller" | "employee" | "sub_admin") | null;
                 sub_admin_group?: ("team_manager" | "account_manager" | "relationship_manager") | null;
                 leave_type?: string | null;
+                /** @description Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one. */
+                code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -23355,6 +25951,37 @@ export interface operations {
             };
         };
     };
+    review_request_api_v1_attendance_requests__request_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReviewRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_roster_api_v1_attendance_roster_get: {
         parameters: {
             query: {
@@ -23362,6 +25989,10 @@ export interface operations {
                 end: string;
                 team_id?: string | null;
                 staff_id?: string | null;
+                /**
+                 * @deprecated
+                 * @description Deprecated: use code. A day with this stored status.
+                 */
                 status?: ("checked_in" | "present" | "half_day" | "short_day" | "absent" | "missing_checkout" | "on_leave" | "holiday" | "week_off") | null;
                 limit?: number;
                 offset?: number;
@@ -23370,6 +26001,8 @@ export interface operations {
                 role?: ("telecaller" | "employee" | "sub_admin") | null;
                 sub_admin_group?: ("team_manager" | "account_manager" | "relationship_manager") | null;
                 leave_type?: string | null;
+                /** @description Day codes (repeatable, any of these): the fixed codes and leave badges listed by /attendance/codes. Members with a day in the range showing one. */
+                code?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -25222,6 +27855,26 @@ export interface operations {
             };
         };
     };
+    list_my_relationship_managers_api_v1_client_relationship_managers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRelationshipManager"][];
+                };
+            };
+        };
+    };
     list_rates_api_v1_commission_rates_get: {
         parameters: {
             query?: never;
@@ -26657,6 +29310,1135 @@ export interface operations {
             };
         };
     };
+    list_salary_advances_api_v1_finance_advances_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                staff_id?: string | null;
+                status?: ("scheduled" | "recovering" | "recovered" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_salary_advance_api_v1_finance_advances_post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryAdvanceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_salary_advance_api_v1_finance_advances__advance_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryAdvanceCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                month: string;
+                user_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceBreakdown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    beneficiaries_api_v1_finance_beneficiaries_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeneficiaryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_v1_finance_beneficiaries__user_id__verify__version__post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeneficiaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    employees_api_v1_finance_employees_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollEmployee"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    designation_api_v1_finance_employees__staff_id__designation_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_statutory_profile_api_v1_finance_employees__staff_id__statutory_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_statutory_profile_api_v1_finance_employees__staff_id__statutory_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatutoryProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gst_rate_api_v1_finance_gst__user_id__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstRateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    managers_api_v1_finance_managers_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                payroll?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePerson"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_salary_advances_api_v1_finance_me_advances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAdvanceRead"][];
+                };
+            };
+        };
+    };
+    my_destination_api_v1_finance_me_destination_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeneficiaryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_destination_api_v1_finance_me_destination_put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeneficiaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    documents_api_v1_finance_me_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    my_statement_api_v1_finance_me_statement_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line?: ("loans" | "real_estate") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_statement_csv_api_v1_finance_me_statement_export_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line?: ("loans" | "real_estate") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_statutory_profile_api_v1_finance_me_statutory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatutoryProfileRead"];
+                };
+            };
+        };
+    };
+    payroll_requests_inbox_api_v1_finance_requests_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                month: string;
+                status?: ("pending" | "accepted" | "rejected" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRequestRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_payroll_request_api_v1_finance_requests__request_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollRequestDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_v1_finance_runs_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                payroll?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_run_api_v1_finance_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPeriod"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_run_api_v1_finance_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_api_v1_finance_runs__run_id__actions__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                action: "submit" | "return" | "approve" | "handoff";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eligibility_api_v1_finance_runs__run_id__eligible_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_run_api_v1_finance_runs__run_id__items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_finance_runs__run_id__retry__payout_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                payout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    salary_api_v1_finance_salaries_post: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_people_api_v1_finance_statements_people_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPerson"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_statement_api_v1_finance_statements__user_id__get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_statement_csv_api_v1_finance_statements__user_id__export_get: {
+        parameters: {
+            query: {
+                period: "week" | "month" | "year";
+                start: string;
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_settings_api_v1_finance_tds_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TdsSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_override_api_v1_finance_tds_overrides__user_id__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsOverrideInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tds_rate_api_v1_finance_tds_rates__category__put: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+            };
+            header?: never;
+            path: {
+                category: "commission" | "cashback" | "referral_bonus" | "contest_reward";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TdsRateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_lead_api_v1_leads_post: {
         parameters: {
             query?: never;
@@ -26776,7 +30558,10 @@ export interface operations {
     };
     list_loan_applications_api_v1_loans_applications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact loan application reference, e.g. LN-00000123, ln-123 or 123. It narrows the caller's existing scope and never widens it. */
+                application_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26790,6 +30575,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanApplicationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -27042,7 +30836,10 @@ export interface operations {
     };
     list_service_enquiries_api_v1_loans_enquiries_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact credit-card or insurance enquiry reference, e.g. CC-00000123, IN-00000123 or 123. It narrows the caller's existing scope and never widens it. */
+                enquiry_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -27056,6 +30853,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialServiceEnquiryListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -27129,6 +30935,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanOfficerContactRead"] | null;
+                };
+            };
+        };
+    };
+    team_status_api_v1_manager_payroll_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamPayrollStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_request_api_v1_manager_payroll_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_request_api_v1_manager_payroll_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -27322,26 +31223,26 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller teams: call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller teams: interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller teams: leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller teams: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Employee teams: task type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Loans teams: leads with an application for this product. */
-                loan_type_id?: string | null;
-                /** @description Loans teams: applications with this bank. */
-                bank_id?: string | null;
-                /** @description Real estate teams: deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Real estate teams: deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Real estate teams: deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Telecaller teams: call outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller teams: interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller teams: leads with a loan application in these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller teams: leads from these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Employee teams: task types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Loans teams: leads with an application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Loans teams: applications at these banks. */
+                bank_id?: string[] | null;
+                /** @description Real estate teams: deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Real estate teams: deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Real estate teams: deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 /** @description Telecaller teams, rupees: requested loan amount or quoted property price, while the Admin shows it to Telecallers. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -27423,26 +31324,26 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller teams: call outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller teams: interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller teams: leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller teams: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Employee teams: task type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Loans teams: leads with an application for this product. */
-                loan_type_id?: string | null;
-                /** @description Loans teams: applications with this bank. */
-                bank_id?: string | null;
-                /** @description Real estate teams: deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Real estate teams: deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Real estate teams: deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+                /** @description Telecaller teams: call outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller teams: interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller teams: leads with a loan application in these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller teams: leads from these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Employee teams: task types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Loans teams: leads with an application for any of these products. */
+                loan_type_id?: string[] | null;
+                /** @description Loans teams: applications at these banks. */
+                bank_id?: string[] | null;
+                /** @description Real estate teams: deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Real estate teams: deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Real estate teams: deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
                 /** @description Telecaller teams, rupees: requested loan amount or quoted property price, while the Admin shows it to Telecallers. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -27662,30 +31563,30 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
-                /** @description Telecaller: calls with outcome. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
-                /** @description Telecaller: calls with this interest level. */
-                interest?: ("hot" | "warm" | "cold") | null;
-                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application in this status. */
-                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller: leads from this referral source. */
-                lead_source?: ("direct" | "agent" | "client") | null;
-                /** @description Agent: leads in this status. */
-                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released") | null;
-                /** @description Employee: tasks of this type. */
-                task_type?: ("document_collection" | "property_visit" | "background_check") | null;
-                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application for this financial product. With bank_id, loan_status and (Telecaller) the amount, one application must match them all. */
-                loan_type_id?: string | null;
-                /** @description Telecaller, Employee, Agent (loans line): applications with this bank. */
-                bank_id?: string | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals in this status. */
-                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of this category. */
-                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial") | null;
-                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of this subtype. */
-                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
-                /** @description Agent: commissions in this status (and the leads behind them). */
-                commission_status?: ("pending" | "paid" | "cancelled") | null;
+                /** @description Telecaller: calls with any of these outcomes. */
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                /** @description Telecaller: calls with any of these interest levels. */
+                interest?: ("hot" | "warm" | "cold")[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application in any of these statuses. */
+                loan_status?: ("new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller: leads from any of these referral sources. */
+                lead_source?: ("direct" | "agent" | "client")[] | null;
+                /** @description Agent: leads in any of these statuses. */
+                lead_status?: ("new" | "assigned" | "working" | "converted" | "closed" | "released")[] | null;
+                /** @description Employee: tasks of any of these types. */
+                task_type?: ("document_collection" | "property_visit" | "background_check")[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): leads with a loan application for any of these financial products. With bank_id, loan_status and (Telecaller) the amount, one application must match them all. */
+                loan_type_id?: string[] | null;
+                /** @description Telecaller, Employee, Agent (loans line): applications with these banks. */
+                bank_id?: string[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals in these statuses. */
+                deal_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold")[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of any of these categories. */
+                property_category?: ("houses" | "apartments" | "villas" | "plots" | "commercial")[] | null;
+                /** @description Telecaller, Employee, Agent (real estate line): deals on a property of any of these subtypes. */
+                property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland")[] | null;
+                /** @description Agent: commissions in these statuses (and the leads behind them). */
+                commission_status?: ("pending" | "paid" | "cancelled")[] | null;
                 /** @description Rupees. Telecaller: requested loan amount or quoted property price, while the Admin shows it to Telecallers. Agent: agreed commission. */
                 amount_min?: number | string | null;
                 /** @description Rupees; see amount_min. */
@@ -28978,41 +32879,6 @@ export interface operations {
             };
         };
     };
-    simulate_gateway_api_v1_payouts__payout_id__simulate_gateway_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                payout_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PayoutGatewaySimulation"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PayoutRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     put_location_api_v1_personalization_location_put: {
         parameters: {
             query?: never;
@@ -29380,7 +33246,10 @@ export interface operations {
     };
     list_property_deals_api_v1_property_deals_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact property deal reference, e.g. RE-00000123, re-123 or 123. It narrows the caller's existing scope and never widens it. */
+                deal_ref?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -29394,6 +33263,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PropertyDealListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -30586,6 +34464,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelationshipAgent"][];
+                };
+            };
+        };
+    };
+    list_relationship_clients_api_v1_relationships_clients_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                line?: ("loans" | "real_estate") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipClientList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_relationship_client_activity_api_v1_relationships_clients__client_id__activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipActivity"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_relationship_client_note_api_v1_relationships_clients__client_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipActivity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_relationship_client_records_api_v1_relationships_clients__client_id__records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipClientRecords"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

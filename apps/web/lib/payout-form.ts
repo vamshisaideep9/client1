@@ -120,7 +120,7 @@ export function validatePayoutForm(form: PayoutFormState): Record<string, string
 
   if (form.recipient === null) errs.recipient = "Choose a recipient.";
   if (form.type === "") errs.type = "Choose a payout type.";
-  if (form.businessLine === "") errs.businessLine = "Choose a business line.";
+  if (form.businessLine === "") errs.businessLine = "Choose a department.";
 
   if (rupeesToPaise(form.amountRupees) === null) {
     errs.amountRupees = "Enter an amount greater than 0 (up to two decimals).";

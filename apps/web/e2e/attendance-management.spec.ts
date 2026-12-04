@@ -18,6 +18,7 @@ test("an Admin configures attendance and reviews a staff leave request", async (
     leave_type: "annual", half_day: true, requested_check_in: null, requested_check_out: null,
     approved_units: {}, decisions: [], created_at: NOW,
   };
+  let awaitingAdmin = true;
   let configured = false;
   let decision: Record<string, unknown> | null = null;
   let policy: Record<string, unknown> | null = null;
@@ -45,6 +46,9 @@ test("an Admin configures attendance and reviews a staff leave request", async (
       if (route.request().method() === "PUT") assignment = route.request().postDataJSON();
       return route.fulfill({ json: assignment ? { ...assignment, staff_profile_id: STAFF, version: 1 } : null });
     }
+    if (pathname.endsWith("/review")) return route.fulfill({ json: {
+      request: leave, action: awaitingAdmin ? "awaiting_admin" : "decision",
+    } });
     if (pathname.endsWith("/decision")) {
       decision = route.request().postDataJSON();
       return route.fulfill({ json: { ...leave, status: "approved" } });
@@ -105,11 +109,16 @@ test("an Admin configures attendance and reviews a staff leave request", async (
   await page.getByRole("tab", { name: "Requests" }).click();
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave request" });
+  await expect(dialog.getByText("Recommendation recorded. Awaiting a separate Admin decision.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save recommendation" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  awaitingAdmin = false;
+  await page.getByRole("button", { name: "Review", exact: true }).click();
   await dialog.getByLabel("Decision", { exact: true }).selectOption("approved");
-  await dialog.getByLabel("Review note").fill("Shift coverage confirmed");
+  await expect(dialog.getByLabel("Review note (optional)")).toBeEmpty();
   await dialog.getByRole("button", { name: "Save decision" }).click();
   await expect(page.getByText("Attendance decision saved.")).toBeVisible();
-  expect(decision).toEqual({ status: "approved", note: "Shift coverage confirmed", expected_decisions: 0, stage: "decision" });
+  expect(decision).toEqual({ status: "approved", note: "", expected_decisions: 0, stage: "decision" });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     await page.getByRole("tab", { name: "Monthly grid" }).click();

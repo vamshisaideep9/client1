@@ -83,6 +83,7 @@ export function ClientHistoryButton({ leadId, name }: { leadId: string; name: st
                     key: requestKey(request),
                     finished: false,
                     detail: null,
+                    reference: null,
                   }));
                   return (
                     <li

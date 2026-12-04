@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
 
 import { DashboardPageSkeleton } from "@/features/dashboard/dashboard-page-skeleton";
 import { FetchError } from "@/features/dashboard/fetch-error";
@@ -20,6 +19,7 @@ import { AttendanceTodayCard } from "@/features/attendance/staff-attendance-view
 import { useLine } from "@/features/dashboard/line-provider";
 import { useMe } from "@/features/dashboard/me-provider";
 import { ProductWorkPanels, SpecialtyChip } from "@/features/dashboard/product-work-panels";
+import { NotificationPreviewList } from "@/features/dashboard/notification-preview-list";
 import { getNotifications, type AppNotification } from "@/lib/notifications";
 import { getTelecallerHome, type TelecallerHome as TelecallerHomeData } from "@/lib/telecaller-api";
 
@@ -231,17 +231,7 @@ export function TelecallerHome() {
         {notifications.length === 0 ? (
           <p className="text-sm text-text-secondary">No notifications yet.</p>
         ) : (
-          <ul className="space-y-3">
-            {notifications.map((n) => (
-              <li key={n.id} className="flex items-start gap-2 text-sm">
-                <Bell className="mt-0.5 h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-                <div>
-                  <p className="font-medium text-text-primary">{n.title}</p>
-                  <p className="text-text-secondary">{n.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <NotificationPreviewList notifications={notifications} />
         )}
       </DashboardPanel>
     </DashboardPage>

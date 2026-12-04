@@ -100,7 +100,7 @@ export function AttendanceEmploymentDialog({ member, trigger, close, saved }: {
                 <select id="employment-line" className={selectClass} value={line} disabled={busy} required onChange={(event) => {
                   setReviewers(null); setReviewer(""); setReviewerError(""); setLine(event.target.value as AttendanceLine | "");
                 }}>
-                  <option value="" disabled>Choose a calendar</option><option value="loans">Loans</option><option value="real_estate">Real estate</option>
+                  <option value="" disabled>Choose a calendar</option><option value="loans">Loans</option><option value="real_estate">Real Estate</option>
                 </select></div>
               <div><Label htmlFor="employment-reviewer">Direct attendance reviewer (optional)</Label>
                 <select id="employment-reviewer" className={selectClass} value={reviewer} disabled={busy || !reviewers} onChange={(event) => setReviewer(event.target.value)} aria-describedby="employment-reviewer-help">
@@ -108,7 +108,7 @@ export function AttendanceEmploymentDialog({ member, trigger, close, saved }: {
                   {reviewer && !reviewers?.some((choice) => choice.staff_profile_id === reviewer) ? <option value={reviewer}>Current reviewer unavailable</option> : null}
                   {reviewers?.map((choice) => <option key={choice.staff_profile_id} value={choice.staff_profile_id}>{choice.name} ({choice.staff_code})</option>)}
                 </select>
-                <p id="employment-reviewer-help" className="text-sm text-text-secondary">The reviewer can access attendance in this line.</p>
+                <p id="employment-reviewer-help" className="text-sm text-text-secondary">The reviewer can access attendance in this department.</p>
                 {reviewerError ? <p role="status" className="text-sm text-destructive">{reviewerError} <Button type="button" variant="link" onClick={() => { setReviewerError(""); retryReviewers((value) => value + 1); }}>Retry</Button></p>
                   : line && !reviewers ? <p role="status" className="text-sm text-text-secondary">Loading reviewers…</p> : null}
               </div>

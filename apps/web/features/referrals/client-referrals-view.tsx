@@ -13,6 +13,7 @@ import { ROW_ELIGIBILITY_OPTIONS, matchesEligibility } from "@/features/dashboar
 import { EligibilitySummaryCards, NotAcceptedList, notAcceptedTabLabel } from "@/features/dashboard/eligibility-ui";
 import { FilterSelect } from "@/features/dashboard/filter-select";
 import { useEligibility } from "@/features/dashboard/use-eligibility";
+import { Statement } from "@/features/payments/statement";
 import { ReferralCodeCard } from "./referral-code-card";
 import { ReferralList } from "./referral-list";
 import { useReferrals } from "./use-referrals";
@@ -115,6 +116,14 @@ export function ClientReferralsView() {
               </TabsContent>
             </Tabs>
           ) : null}
+
+          <DashboardPanel
+            id="earnings-statement"
+            title="Earnings statement"
+            description="Referral rewards and contest prizes paid to you, with the TDS and GST withheld, by week, month or financial year."
+          >
+            <Statement source={{ kind: "me" }} />
+          </DashboardPanel>
         </>
       )}
     </DashboardPage>

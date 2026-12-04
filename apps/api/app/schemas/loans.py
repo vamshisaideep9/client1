@@ -15,6 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.record_reference import ApplicationRef, EnquiryRef
 from app.models.loan import FeeOutcome, LoanStatus
 from app.schemas.financial_products import FormAnswers, ProductCategory, ProductFormDefinition
 
@@ -42,6 +43,7 @@ class PreferredProviderOfferSnapshot(BaseModel):
 
 class LoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     loan_type: LoanTypeSummary
     status: LoanStatus
     status_reason: str | None
@@ -93,6 +95,7 @@ class FinancialServiceEnquiryCreate(BaseModel):
 
 class FinancialServiceEnquiryRead(BaseModel):
     id: UUID
+    enquiry_ref: EnquiryRef
     product: LoanTypeSummary
     status: str
     form_version: int

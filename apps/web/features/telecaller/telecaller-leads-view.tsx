@@ -6,21 +6,24 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, PhoneCall, X } from "luc
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
 import { Button } from "@/components/ui/button";
-import { FilterSelect } from "@/features/dashboard/filter-select";
 import { ResubmissionBadge } from "@/features/dashboard/resubmission-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
-import { ListPagination, useListPagination } from "@/features/dashboard/list-pagination";
+import { compactChips, selectFilterChip } from "@/features/dashboard/filter-options";
+import { staffOptions } from "@/features/dashboard/lead-list-url";
+import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { useLine } from "@/features/dashboard/line-provider";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
-import { withDefaultProduct, withMyProductChip } from "@/features/dashboard/product-specialty";
-import { useDefaultProductFilter } from "@/features/dashboard/use-specialty-filter";
+import { withMyProductChip } from "@/features/dashboard/product-specialty";
+import { detailHref } from "@/features/dashboard/url-filters";
+import { useDefaultProductIds } from "@/features/dashboard/use-specialty-filter";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { formatMobile } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
-import { leadSignalFilterGroups } from "./lead-signal-filter-fields";
+import { LeadHistoryFilterFields, leadPeopleFilterGroup, leadSignalFilterGroups } from "./lead-signal-filter-fields";
 import {
   DEFAULT_LEAD_SIGNAL_FILTERS,
   formatReferrer,
@@ -30,13 +33,13 @@ import {
   lineScope,
   rowsHiddenTransactionParts,
   scopedLeadSignalFilters,
-  RESUBMISSION_OPTIONS,
-  type ResubmissionFilter,
 } from "./lead-signal-filters";
 import {
   DEFAULT_TELECALLER_LEAD_FILTERS,
-  DEFAULT_TELECALLER_LEAD_SORT,
+  DEFAULT_TELECALLER_LEAD_URL_STATE,
   FOLLOW_UP_DUE_PARAM,
+  TELECALLER_LEAD_STATUSES,
+  TELECALLER_LEAD_URL_SCHEMA,
   filterTelecallerLeads,
   sortTelecallerLeads,
   telecallerLeadFiltersActive,
@@ -49,9 +52,7 @@ import { DISPOSITION_LABEL, STATUS_LABEL, STATUS_STYLE, formatDateTime } from ".
 import { REQUEST_KIND_LABEL, formatAppliedAt } from "./telecaller-requests";
 import { useTelecallerLeads } from "./use-telecaller-leads";
 
-const STATUS_FILTER_OPTIONS = (["new", "assigned", "working", "converted", "closed", "released"] as const).map(
-  (value) => ({ value, label: STATUS_LABEL[value] }),
-);
+const STATUS_FILTER_OPTIONS = TELECALLER_LEAD_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }));
 
 const COLUMNS: { key: TelecallerLeadSortKey; label: string }[] = [
   { key: "name", label: "Lead" },
@@ -98,28 +99,27 @@ function SortableHeader({
 }
 
 // The telecaller's assigned-lead list. Row click opens the lead detail page,
-// where a call gets logged and status/requirement updated.
+// where a call gets logged and status/requirement updated. Filters, sort and
+// page live in the URL (round 4), so the detail page's "Back to leads"
+// returns to exactly this view.
 export function TelecallerLeadsView() {
   const router = useRouter();
   const { activeLine } = useLine();
   const { items, loading, error, reload } = useTelecallerLeads();
   const searchParams = useSearchParams();
-  // "View all follow-ups" on the home page links here with ?followUp=due.
-  const [filters, setFilters] = React.useState<TelecallerLeadFilters>(() => ({
-    ...DEFAULT_TELECALLER_LEAD_FILTERS,
-    followUpDue: searchParams.get("followUp") === FOLLOW_UP_DUE_PARAM,
-  }));
-  const [sort, setSort] = React.useState<TelecallerLeadSort>(DEFAULT_TELECALLER_LEAD_SORT);
-  // Specialists start on their own product ("My product"); a home link's
-  // ?product= wins. Applied once per visit, so clearing the chip sticks.
-  const presetProduct = React.useCallback(
-    (productId: string) => setFilters((f) => withDefaultProduct(f, productId)),
-    [],
-  );
-  const specialtyId = useDefaultProductFilter(
+  // Specialists start on their own product ("My product"), except from the
+  // home page's "View all follow-ups" link (?followUp=due), which covers
+  // every product. A link's ?product= or a cleared chip (product=all) wins.
+  const { specialtyId, productIds } = useDefaultProductIds(
     activeLine === "loans" && searchParams.get("followUp") !== FOLLOW_UP_DUE_PARAM,
-    presetProduct,
   );
+  const defaults = React.useMemo(
+    () => ({ ...DEFAULT_TELECALLER_LEAD_URL_STATE, loanTypeIds: productIds }),
+    [productIds],
+  );
+  const [view, updateView, listSearch] = useUrlFilters(TELECALLER_LEAD_URL_SCHEMA, defaults, "page");
+  const filters: TelecallerLeadFilters = view;
+  const sort: TelecallerLeadSort = { key: view.sortKey, dir: view.sortDir };
 
   // Loan filters on Loans, property filters on Real Estate, transaction
   // filters on Loans minus the parts the Admin hides; options are the active
@@ -137,39 +137,54 @@ export function TelecallerLeadsView() {
     [filters, scope],
   );
 
-  const filtered = React.useMemo(() => filterTelecallerLeads(items, effective), [items, effective]);
-  const sorted = React.useMemo(() => sortTelecallerLeads(filtered, sort), [filtered, sort]);
-  const { page, pageItems, setPage } = useListPagination(sorted);
+  const officerOptions = React.useMemo(() => staffOptions(items.map((lead) => lead.officer)), [items]);
 
-  React.useEffect(() => {
-    setPage(0);
-  }, [effective, sort, setPage]);
+  const filtered = React.useMemo(() => filterTelecallerLeads(items, effective), [items, effective]);
+  const sortKey = view.sortKey;
+  const sortDir = view.sortDir;
+  const sorted = React.useMemo(
+    () => sortTelecallerLeads(filtered, { key: sortKey, dir: sortDir }),
+    [filtered, sortKey, sortDir],
+  );
+  // The URL page is only clamped for display, never written back, so a list
+  // that is still loading cannot reset it.
+  const page = clampPaginationPage(view.page, sorted.length);
+  const pageItems = React.useMemo(() => paginateItems(sorted, page), [sorted, page]);
 
   const filtersActive = telecallerLeadFiltersActive(effective);
 
   function onSort(key: TelecallerLeadSortKey) {
-    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
+    updateView((current) =>
+      current.sortKey === key
+        ? { sortKey: key, sortDir: current.sortDir === "asc" ? "desc" : "asc" }
+        : { sortKey: key, sortDir: "asc" },
+    );
   }
 
-  // Keep the URL honest once the due-only filter is dropped.
-  React.useEffect(() => {
-    if (!filters.followUpDue && searchParams.get("followUp")) router.replace("/dashboard/leads", { scroll: false });
-  }, [filters.followUpDue, searchParams, router]);
-
   function clearFilters() {
-    setFilters(DEFAULT_TELECALLER_LEAD_FILTERS);
+    updateView(DEFAULT_TELECALLER_LEAD_FILTERS);
+  }
+
+  function patchFilters(patch: Partial<TelecallerLeadFilters>) {
+    updateView(patch);
+  }
+
+  // The detail page's Back link returns to this exact view (validated there).
+  function openLead(id: string) {
+    router.push(detailHref(`/dashboard/leads/${id}`, "/dashboard/leads", listSearch));
   }
 
   const chips = [
     ...(filters.followUpDue
       ? [{ id: "followUpDue", label: "Follow-up: due now", onRemove: () => patchFilters({ followUpDue: false }) }]
       : []),
-    ...withMyProductChip(leadSignalChips(filters, patchFilters, scope, options), effective.loanTypeId, specialtyId),
+    ...withMyProductChip(leadSignalChips(filters, patchFilters, scope, options), effective.loanTypeIds, specialtyId),
+    ...compactChips([
+      selectFilterChip("officerCodes", "Officer", filters.officerCodes, officerOptions, () =>
+        patchFilters({ officerCodes: [] }),
+      ),
+    ]),
   ];
-
-  function patchFilters(patch: Partial<TelecallerLeadFilters>) {
-    setFilters((f) => ({ ...f, ...patch }));
-  }
 
   return (
     <DashboardPage>
@@ -203,25 +218,30 @@ export function TelecallerLeadsView() {
               to: filters.followUpTo,
             }}
             onChange={(next) =>
-              setFilters((f) => ({
-                ...f,
+              patchFilters({
                 search: next.search,
                 status: next.status,
                 followUpFrom: next.from,
                 followUpTo: next.to,
-              }))
+              })
             }
             searchLabel="Search leads"
             searchPlaceholder="Name, mobile or lead ref"
             statusOptions={STATUS_FILTER_OPTIONS}
             showLine={false}
-            extra={<FilterSelect label="Resubmission" value={filters.resubmission} options={RESUBMISSION_OPTIONS}
-              onValueChange={(value) => patchFilters({ resubmission: value as ResubmissionFilter })} />}
+            extra={<LeadHistoryFilterFields filters={filters} onChange={patchFilters} />}
             dateFromLabel="Follow-up from date"
             dateToLabel="Follow-up to date"
-            more={leadSignalFilterGroups({ filters, scope, options, onChange: patchFilters })}
-            moreActiveCount={leadSignalActiveCount(filters, scope)}
-            onClearMore={() => patchFilters(DEFAULT_LEAD_SIGNAL_FILTERS)}
+            more={[
+              ...leadSignalFilterGroups({ filters, scope, options, onChange: patchFilters }),
+              leadPeopleFilterGroup({
+                filters: { telecallerCodes: [], officerCodes: filters.officerCodes },
+                onChange: patchFilters,
+                officers: officerOptions,
+              }),
+            ]}
+            moreActiveCount={leadSignalActiveCount(filters, scope) + (filters.officerCodes.length > 0 ? 1 : 0)}
+            onClearMore={() => patchFilters({ ...DEFAULT_LEAD_SIGNAL_FILTERS, officerCodes: [] })}
             chips={chips}
             onClear={clearFilters}
             hasExternalFilters={filtersActive}
@@ -270,9 +290,9 @@ export function TelecallerLeadsView() {
                         key={lead.id}
                         role="link"
                         tabIndex={0}
-                        onClick={() => router.push(`/dashboard/leads/${lead.id}`)}
+                        onClick={() => openLead(lead.id)}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") router.push(`/dashboard/leads/${lead.id}`);
+                          if (e.key === "Enter") openLead(lead.id);
                         }}
                         className="group cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
@@ -333,7 +353,7 @@ export function TelecallerLeadsView() {
               <ListPagination
                 page={page}
                 total={sorted.length}
-                onPageChange={setPage}
+                onPageChange={(next) => updateView({ page: next })}
                 label="Assigned leads pages"
               />
             </DashboardPanel>

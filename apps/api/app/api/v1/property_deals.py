@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.deps import CurrentUser, get_active_user
+from app.core.record_reference import deal_number_filter
 from app.db.session import get_db
 from app.models.property_deal import PropertyDeal
 from app.schemas.property_deals import (
@@ -51,12 +52,18 @@ async def get_my_agent_contact(
 async def list_property_deals(
     current_user: CurrentUser = Depends(get_active_user),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    deal_number: int | None = Depends(deal_number_filter),
 ) -> PropertyDealListResponse:
-    result = await db.execute(
+    stmt = (
         select(PropertyDeal)
         .options(joinedload(PropertyDeal.property))
         .order_by(PropertyDeal.opened_at.desc())
     )
+    # Narrows the caller's RLS-scoped rows; another client's reference
+    # matches nothing.
+    if deal_number is not None:
+        stmt = stmt.where(PropertyDeal.deal_number == deal_number)
+    result = await db.execute(stmt)
     deals = result.scalars().all()
     return PropertyDealListResponse(
         deals=[PropertyDealRead.model_validate(d, from_attributes=True) for d in deals]
