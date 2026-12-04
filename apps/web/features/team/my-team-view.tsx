@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,8 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { UUID_PATTERN, choiceCodec, detailHref, patternCodec, type UrlSchema } from "@/features/dashboard/url-filters";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { productDashboardHref } from "@/features/products/product-coverage";
 import { formatRangeLabel, resolveRangePreset, type DateRangeValue } from "@/lib/analytics-range";
 import {
@@ -41,6 +44,7 @@ import {
 } from "./team-analytics-filter-bar";
 import { filterMembersBySpecialty, memberSpecialtyOptions } from "./member-specialty";
 import { TeamPayrollPanel } from "./team-payroll";
+import { DEFAULT_TEAM_WORK_URL_STATE, TEAM_WORK_URL_SCHEMA, type TeamWorkUrlState } from "./team-work-filters";
 import { TeamWorkList } from "./team-work-list";
 import { useLoad } from "./use-load";
 
@@ -60,7 +64,10 @@ function SpecialtyChip({ member }: { member: StaffTeam["members"][number] }) {
 
 function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverview }) {
   const columns = overview.members[0]?.kpis ?? overview.totals;
-  const href = (memberId: string) => `/dashboard/team/${team.id}/members/${memberId}`;
+  // The member page's "My team" link returns to this view (validated there).
+  const searchParams = useSearchParams();
+  const href = (memberId: string) =>
+    detailHref(`/dashboard/team/${team.id}/members/${memberId}`, "/dashboard/team", searchParams.toString());
   const loans = team.business_line === "loans";
   const [specialty, setSpecialty] = React.useState("all");
   const specialtyOptions = React.useMemo(
@@ -248,12 +255,29 @@ function TeamOverviewPanel({ team }: { team: StaffTeam }) {
   );
 }
 
+const TEAM_SECTIONS = ["overview", "work", "payroll"] as const;
+type TeamSection = (typeof TEAM_SECTIONS)[number];
+type MyTeamUrlState = TeamWorkUrlState & { team: string; section: TeamSection };
+
+const DEFAULT_MY_TEAM_URL_STATE: MyTeamUrlState = { ...DEFAULT_TEAM_WORK_URL_STATE, team: "", section: "overview" };
+
+/** `/dashboard/team?team=<id>&section=work&…`, the work list's own filters included so a team switch clears them. */
+const MY_TEAM_URL_SCHEMA: UrlSchema<MyTeamUrlState> = {
+  ...TEAM_WORK_URL_SCHEMA,
+  team: { key: "team", codec: patternCodec(UUID_PATTERN) },
+  section: { key: "section", codec: choiceCodec(TEAM_SECTIONS) },
+};
+
 export function MyTeamView() {
   const { state, retry } = useLoad(getMyTeams, []);
   const teams = state.status === "ready" ? state.data.teams : null;
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const [section, setSection] = React.useState<"overview" | "work" | "payroll">("overview");
-  const team = teams?.find((candidate) => candidate.id === selected) ?? teams?.[0] ?? null;
+  // The chosen team and section live in the URL (round 4) with the work
+  // list's filters; another team starts from its own unfiltered work.
+  const [view, updateView] = useUrlFilters(MY_TEAM_URL_SCHEMA, DEFAULT_MY_TEAM_URL_STATE);
+  const section = view.section;
+  const setSelected = (id: string) => updateView({ ...DEFAULT_TEAM_WORK_URL_STATE, team: id, section });
+  const setSection = (next: TeamSection) => updateView({ section: next });
+  const team = teams?.find((candidate) => candidate.id === view.team) ?? teams?.[0] ?? null;
 
   return (
     <DashboardPage>
@@ -298,7 +322,7 @@ export function MyTeamView() {
           <TeamContestsPanel teamName={team.name} />
           <Tabs
             value={section}
-            onValueChange={(value) => setSection(value as "overview" | "work" | "payroll")}
+            onValueChange={(value) => setSection(value as TeamSection)}
           >
             <TabsList aria-label="Team sections">
               <TabsTrigger value="overview">Overview</TabsTrigger>

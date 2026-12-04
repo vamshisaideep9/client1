@@ -1,11 +1,70 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 2 of 10: multi-select
+**In progress — Client feedback round 4, slice 3 of 10: lead list filters**
+(2026-12-03; user-approved ten-slice plan; branch `feat/lead-list-filters`
+stacked on slice 2 at f91524db; migration, API, contract and web;
+security-sensitive; recommended `tier-deep`, Opus extra-high). Client
+requests: Resubmission, Expiry and Reassign lead filters, filters that
+survive opening a lead and going back, a multi-select financial product
+filter, and a filter by Officer / assigned leads. Shipped as
+[upstream #432](https://github.com/brollysolutions/client1/pull/432) and
+[mirror #133](https://github.com/vamshisaideep9/client1/pull/133). Hosted CI
+(mirror run 47157395669, 2026-12-03) ran the full PostgreSQL suite: 3,120
+passed and 2 new tests failed because they passed a random `actor_uuid`
+(audit_log references auth_users); the follow-up commit seeds a real Admin
+actor. The product code was unaffected.
+
+- Definitions: Expired = `agent_expired_at` set; Reassigned =
+  `reassign_count > 0`; Resubmitted = `resubmit_count > 0`.
+- Migration `b3d5f7a9c1e4` (down `f218c8e2a6b3`, additive): `leads` gains
+  `reassign_count` (not null, default 0, non-negative check) and
+  `last_reassigned_at`, backfilled from the `lead_manual_reassignment`,
+  `lead_sticky_resubmit` and team-manager move audit rows. The three move
+  paths count once each: Admin release-and-reassign (a plain release does
+  not), the sticky resubmit back to the last Telecaller (round-robin does
+  not), and `team_manager_reassign_lead` (recreated with the increment). A
+  new confined `lead_list_officers(uuid[])` (SECURITY DEFINER, fixed
+  `search_path`, EXECUTE to `api_user` only, at most 1000 ids) returns each
+  lead's Officer (latest non-cancelled task on the lead's line whose assignee
+  is an active Employee) only for leads the caller already reaches: platform
+  admin, the lead's assigned Telecaller on the request's line, or its Team
+  Manager (`team_manager_reaches`). No table grant, RLS policy or audit
+  change.
+- API: `TelecallerLeadRead`, `AdminLeadRead`, `AdminAssignedLeadRead` and
+  `TeamLeadRow` carry `agent_expired_at`, `resubmit_count`,
+  `reassign_count`, `last_reassigned_at` and `officer` (name + staff code);
+  Admin rows add `product_id` / `product_label`; `AgentLeadRead` adds the
+  reassignment fields. The Admin unassigned and assigned lists (paged on the
+  server) accept `resubmitted`, `expired`, `reassigned`, repeatable
+  `product_id`, `telecaller_code` and `officer_code` (at most 50 each,
+  staff codes validated, 422 otherwise) and stay platform-admin only.
+- Web: a shared `useUrlFilters` hook (nuqs, history replace, only
+  non-default values, validated parse with fallback to the default) keeps
+  every lead list's filters, sort, tab and page in the URL: Telecaller
+  leads, Agent leads, Admin lead assignments, Officer tasks, My team (team,
+  section and the work filters) and a team member's page. Detail pages read
+  a `back` parameter that `safeBackHref` accepts only as a same-origin path
+  equal to the list's own path (no scheme, `//`, backslash, control
+  characters or other paths), else the plain list. New filters:
+  Resubmission, Expiry and Reassignment; a multi-select Product filter
+  (the specialist "My product" default is a URL default, `product=all`
+  clears it); Telecaller and Officer multi-selects (Admin, Team, Agent;
+  Officer on Telecaller); several team members at once.
+  `ResubmissionBadge`, "Agent window ended", "Reassigned …" and the Officer
+  appear on Admin and Team rows.
+- Verification: see `feature-status.md`. PostgreSQL-backed pytest cases
+  (`test_lead_list_filters.py`) need Docker, which was unresponsive on the
+  Windows host; they run in the mirror PR's hosted CI.
+- Next: slice 4 (notification deep links, `feat/notification-deep-links`).
+
+**Shipped for review — Client feedback round 4, slice 2 of 10: multi-select
 analytics filters** (2026-12-03; user-approved ten-slice plan; branch
 `feat/analytics-multi-filters` stacked on slice 1 at 9bb5ba78; API, contract
 and web; recommended `tier-build`, Opus high). Client request: "Multiple
-filters select option everywhere, e.g. personal loan, Disbursed". PR links are
-added when the slice ships.
+filters select option everywhere, e.g. personal loan, Disbursed". Shipped as
+[upstream #431](https://github.com/brollysolutions/client1/pull/431) and
+[mirror #132](https://github.com/vamshisaideep9/client1/pull/132), awaiting
+merge.
 
 - API: every categorical analytics filter is a repeatable query parameter
   (`?loan_status=sanctioned&loan_status=disbursed`) with the same names, so

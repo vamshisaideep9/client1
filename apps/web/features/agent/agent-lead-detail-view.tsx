@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardBackLink, DashboardPage, DashboardHeader, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import { formatMobile } from "@/lib/phone";
 import { agentLeadUpdate } from "@/lib/agent-lead-update";
 import { cn } from "@/lib/utils";
@@ -35,9 +35,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function AgentLeadDetailView({ leadId }: { leadId: string }) {
-  const searchParams = useSearchParams();
-  const fromPage = Number(searchParams.get("page") ?? 1);
-  const backHref = Number.isSafeInteger(fromPage) && fromPage > 1 ? `/dashboard/leads?page=${fromPage}` : "/dashboard/leads";
+  // The list view it was opened from (filters, tab, page), validated.
+  const backHref = useBackHref("/dashboard/leads");
   const { lead, status, error, errorStatus, retry, update, resubmit } = useAgentLeadDetail(leadId);
   const [notes, setNotes] = React.useState("");
   const [email, setEmail] = React.useState("");
