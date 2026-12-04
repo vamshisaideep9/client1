@@ -1,5 +1,32 @@
 # Living implementation plan
 
+**In progress — Role walkthrough data for payments, payroll and round 4**
+(2026-12-04; user request for named logins per role with scenario-complete
+data; branch `chore/role-walkthrough-data` stacked on
+`chore/remove-payout-simulator` at ae60fed6; a development-only script, its
+test and docs, no product code, no migration, head stays `c4e8a2d6f0b3`).
+
+- `app/scripts/seed_role_walkthrough.py` with `role_walkthrough_roster.py`:
+  refuses outside development, with Razorpay keys or with live release;
+  switches off email and push for its process. 26 accounts in
+  `+91 93000 001xx` (`WT-` codes): an ordinary Admin, an all-assignment Sub
+  Admin and, per department, Account, Team and Relationship Managers, two
+  Telecallers, two Officers, two Agents and three Clients. Random passwords
+  printed once; reruns print "(unchanged)".
+- Writes through the services as the right actor: access update (Main Admin),
+  teams, attendance enrolment, requests with Team Manager recommendation and
+  Admin decision, month close, payment setup, statutory details, TDS and GST,
+  advances, Team Manager requests, payment runs, webhook settlement on
+  `pout_training_` ids, retry, Agent capture, expiry, resubmission, lead
+  reassignment, client Relationship Managers and notes. Past-dated clock days,
+  leave, two historical advances, earnings, leads and client records are
+  fixtures; settled Agent and Client ledger entries are dated on their planned
+  payment days for the statements.
+- Side effects on shared dev data are documented in `docs/demo-data.md`
+  (closing September to November, round-robin cursor, expiry job, RM sweep).
+- Verification: see `feature-status.md`.
+- Next: parent session review, then ship stacked on the simulator removal.
+
 **In progress — Remove the development Razorpay payout test mode and demo
 payment surfaces** (2026-12-04; user request "Remove razorpay demo thing
 completely"; branch `chore/remove-payout-simulator` stacked on slice 11 at
