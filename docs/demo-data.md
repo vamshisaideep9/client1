@@ -206,3 +206,99 @@ On loopback installations the training accounts use the standard demo password. 
 Use a separate development instance and a RazorpayX account authorized for Test Mode. Select Test Mode in RazorpayX and provision only its test credentials, test source account, webhook signing secret and synthetic beneficiaries through the existing server-side configuration. Configure the provider to deliver signed payout events to the existing Razorpay webhook. Set test payout and daily caps. Verify a provider reference, amount, status, settlement and any reversal in both systems. Availability of individual banking rails depends on the test account. [RazorpayX payouts](https://razorpay.com/x/payouts/) · [RazorpayX test experience](https://razorpay.com/blog/business-banking/razorpayx-payouts-experience/)
 
 Finance reconciles a closed shadow month with its approved payroll before authorizing live batch release. Real transfers require explicit server configuration and operational sign-off.
+
+## Role walkthrough
+
+A named login for every role, each with enough data to click through payments,
+payroll and the round 4 screens. Run it on a development database that already
+has a Main Admin (for example after `seed_demo`):
+
+```bash
+docker compose exec -T api uv run python -m app.scripts.seed_role_walkthrough
+docker compose exec -T api uv run python -m app.scripts.seed_role_walkthrough --credentials
+docker compose exec -T api uv run python -m app.scripts.seed_role_walkthrough --reset-passwords
+```
+
+The seed refuses to run unless `ENV=development`, both Razorpay keys are empty
+and live batch release is off. It switches off email and push copies of
+notifications for its own process, so it calls no SMS, email, push or payment
+provider. New accounts get random passwords that pass the password policy; they
+are printed once, in the credentials table, and never stored. A rerun prints
+"(unchanged)" and keeps them; `--reset-passwords` replaces the passwords of this
+roster only. `--credentials` prints the roster without writing anything. Hosted
+accounts stay active: unlike the payment training seed, this roster is never
+suspended on a non-loopback origin.
+
+Accounts use mobiles `+91 93000 00101` to `+91 93000 00142` and codes starting
+with `WT-`; unregistered prospects and referred numbers use `+91 93000 00201` to
+`00399`. No other seeder uses that range. The seed stops if any of these mobiles,
+emails or codes belongs to another account.
+
+| Who | Count | Grants and what to check |
+| --- | --- | --- |
+| Admin (`WT-ADM-01`) | 1 | Ordinary platform Admin, never the Main Admin. Approves payment runs, retries transfers, closes attendance, gives final attendance decisions |
+| Sub Admin, all assignments (`WT-SA-ALL`) | 1 | Team Manager, Account Manager and Relationship Manager on both departments |
+| Account Manager (`WT-AM-LN`, `WT-AM-RE`) | 1 per department | View, Prepare and employee payroll. Salary and other payment runs, payment settings, advances, statutory details, Team Manager requests |
+| Team Manager (`WT-TM-…`) | 1 per department | Manages a Telecaller team and an Officer team. Lead filters, tasks, attendance recommendations, team payroll requests |
+| Relationship Manager (`WT-RM-…`) | 1 per department | Holds the department's two walkthrough Agents and their Clients. Notes on a Client and an Agent |
+| Telecaller, Officer (`WT-TC-…`, `WT-OF-…`) | 2 each per department | Attendance, payslips, receipts, assigned leads and tasks |
+| Agent (`WT-AG-…`) | 2 per department | Leads (expired, resubmitted), earnings statements |
+| Client (`WT-CL-…`) | 3 per department | Referral statements, Relationship Manager card |
+
+What it loads, and through what:
+
+- **Access and teams.** Every grant goes through the Sub Admin access update as
+  the Main Admin; teams and members through the team service as the Admin;
+  attendance enrolment from 1 September 2026 (one Telecaller from August, one
+  Officer from 14 September) with the department's Team Manager as reviewer.
+- **Attendance.** Clock days from September to 3 December are computed by the
+  attendance clock functions: P, LT (with the late-login penalty), EE, HD, A, AL,
+  SUN, H where a holiday is configured, and approved CL, SL and LOP leave. On
+  duty, correction, late waiver, early-exit waiver, work on a weekly off (WOH)
+  and comp-off requests are submitted by the employee, recommended by the Team
+  Manager and decided by the Admin: approved, rejected and pending, including a
+  pending comp-off after an approved WOH. December has pending and approved
+  requests. September to November are then closed through the month-close
+  service.
+- **Payroll.** Salary structures with every earning and deduction, an increment
+  from November, ESI as a rate and as an amount, TDS, and GST on one consultant;
+  statutory details with an encrypted PAN (one Telecaller left incomplete);
+  UPI, bank and cheque destinations, one changed and unverified before
+  November. Three salary advances (paid in September and recovered, paid in
+  October and partly recovered, paid in November with recovery from January
+  2027). Team Manager requests accepted, rejected and pending. A staff contest
+  prize. For each department and month the Account Manager claims, saves and
+  submits the run and the Admin approves it. Transfers wait on synthetic
+  `pout_training_` ids and are settled by RazorpayX webhook events: paid,
+  failed, reversed, retried then paid, queued, zero net, cheque and blocked.
+  Supplemental runs are left awaiting approval, returned and in draft.
+- **Agent and Client money.** Commissions, referral rewards, fee cashbacks and
+  Agent contest prizes, with an 18% GST and 5% TDS Agent and a 5% GST Client.
+  One approved run per category and department settles them, with one reversed
+  and one failed commission. Each settled ledger entry is dated on its planned
+  payment day (weeks of November, earlier months and FY 2025-26), so week, month
+  and year statements have content.
+- **Leads and records.** Leads in every status, with products and LD-, LN-, RE-,
+  CC- and IN- references; loan applications and property deals in every status;
+  Officer tasks. An Agent introduction is captured (round-robin) and reassigned
+  by the Admin, the Team Manager moves a lead, overdue Agent leads are expired by
+  the expiry job and one is resubmitted.
+- **Relationship Managers.** Assigned from the introducing Agent, assigned to
+  the least-loaded Relationship Manager, set by the Main Admin, and explicitly
+  cleared; notes on a Client and an Agent.
+- **Notifications** come from the real emit paths; the oldest of each account is
+  marked read.
+
+Past dates that no service accepts (clock punches, leave already taken,
+advances paid in September and October, earnings, leads and client records) are
+fixture rows with fixed ids, as in the other seeders. Each scenario runs on its
+own; one the database refuses is listed as skipped with its reason and the rest
+continue. December payroll is always skipped: payroll needs a closed month.
+
+Side effects on a shared development database: closing September to November
+freezes those months for everyone, and the walkthrough's regular payroll for a
+month includes only its own staff (others need a supplemental run). The
+6-hourly Relationship Manager sweep may assign other Clients to the walkthrough
+Relationship Managers, lead capture moves the round-robin cursor, the expiry job
+expires any overdue Agent lead, and Admins and finance users receive in-app
+notifications.
