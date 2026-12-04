@@ -10,7 +10,7 @@ test("platform Admin closes and reopens a month, then sees revisions in Analytic
   await mockMobileApi(page, "admin");
   const month = "2026-10-01";
   const report: AttendanceMonth = { month, can_close: true, revisions: [], totals: [
-    { business_line: "loans", worked_minutes: 480, recorded_days: 2, leave_units: 1, sandwich_units: 0, lop_units: 0, late_days: 0, absences: 0 },
+    { business_line: "loans", worked_minutes: 480, recorded_days: 2, leave_units: 1, sandwich_units: 0, lop_units: 0, late_days: 0, absences: 0, auto_logouts: 0 },
   ] };
   await page.route("**/api/v1/attendance/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

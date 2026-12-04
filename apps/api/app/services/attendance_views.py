@@ -16,46 +16,25 @@ from app.models.attendance import (
     AttendanceRequest,
 )
 from app.schemas.attendance import (
+    LOP_LEAVE_TYPE,
     AttendanceDayRead,
     AttendanceHolidayRead,
     AttendanceInboxRead,
-    AttendanceLeaveBadge,
-    AttendanceLeaveCode,
     AttendanceRosterRead,
     MyAttendanceRead,
 )
 from app.services import attendance as clock
+from app.services.attendance_adjustments import comp_off_problem
+from app.services.attendance_codes import (
+    LEAVE_CODES,
+    leave_badge,
+    leave_type_read,
+    requested_codes,
+    with_codes,
+)
 from app.services.attendance_requests import balances
 
-_LEAVE_CODES: dict[str, AttendanceLeaveCode] = {
-    "casual": "CL",
-    "casual_leave": "CL",
-    "cl": "CL",
-    "sick": "SL",
-    "sick_leave": "SL",
-    "sl": "SL",
-}
-
-
-_KNOWN_BADGES: dict[AttendanceLeaveCode, str] = {"CL": "Casual leave", "SL": "Sick leave"}
-
-
-def leave_badge(leave_type: str) -> AttendanceLeaveBadge:
-    """CL and SL as before; any other leave type gets a code of at most three
-    letters (one word: its initial and "L", as in EL; several words: their
-    initials, as in WFH) and its full label."""
-    known = _LEAVE_CODES.get(leave_type)
-    if known is not None:
-        return AttendanceLeaveBadge(code=known, label=_KNOWN_BADGES[known])
-    words = [word for word in leave_type.split("_") if word]
-    meaningful = [word for word in words if word != "leave"] or words or ["leave"]
-    if len(meaningful) == 1:
-        code = f"{meaningful[0][0]}L"
-        label = f"{meaningful[0].capitalize()} leave"
-    else:
-        code = "".join(word[0] for word in meaningful[:3])
-        label = " ".join(meaningful).capitalize()
-    return AttendanceLeaveBadge(code=code.upper()[:3], label=label)
+__all__ = ["leave_badge", "requested_codes"]
 
 
 async def _day_reads(
@@ -95,10 +74,12 @@ async def _day_reads(
                 kinds[staff_id, request_id] for request_id in ids if (staff_id, request_id) in kinds
             }
             reads[key].leave_codes = sorted(
-                {_LEAVE_CODES[kind] for kind in types if kind in _LEAVE_CODES}
+                {LEAVE_CODES[kind] for kind in types if kind in LEAVE_CODES}
             )
             badges = {badge.code: badge for badge in map(leave_badge, sorted(types))}
             reads[key].leave_badges = [badges[code] for code in sorted(badges)]
+    for read in reads.values():
+        with_codes(read)
     return reads
 
 
@@ -223,8 +204,16 @@ async def personal(
         )
     )
     reads = await _day_reads(db, [*days, active] if active is not None else days)
+    personal_attendance = clock.allows_personal_attendance(role, policy)
+    leave_types = []
+    if personal_attendance:
+        leave_types = [leave_type_read(kind) for kind in sorted(policy.leave_quotas)]
+        if policy.session_clock:
+            leave_types.append(leave_type_read(LOP_LEAVE_TYPE))
     return MyAttendanceRead(
-        policy=policy if clock.allows_personal_attendance(role, policy) else None,
+        leave_types=leave_types,
+        comp_off_days=await _comp_off_days(db, staff_id, days),
+        policy=policy if personal_attendance else None,
         server_time=now,
         work_day=active.day if active else today,
         today=reads[staff_id, active.day] if active is not None else None,
@@ -246,9 +235,37 @@ async def personal(
         ),
         balance_year=year,
         balances=await balances(db, staff_id, min(end, today) if year == today.year else end)
-        if clock.allows_personal_attendance(role, policy)
+        if personal_attendance
         else [],
     )
+
+
+async def _comp_off_days(db: AsyncSession, staff_id: UUID, days: list[AttendanceDay]) -> list[date]:
+    """Worked days whose approved work on a holiday can become a comp-off now:
+    the same checks as submitting one, without a pending comp-off for it."""
+    candidates = [
+        row
+        for row in days
+        if "holiday_work" in row.adjustments and "comp_off" not in row.adjustments
+    ]
+    if not candidates:
+        return []
+    pending = set(
+        await db.scalars(
+            select(AttendanceRequest.start_day).where(
+                AttendanceRequest.staff_profile_id == staff_id,
+                AttendanceRequest.kind == "adjustment",
+                AttendanceRequest.adjustment_type == "comp_off",
+                AttendanceRequest.status == "pending",
+                AttendanceRequest.start_day.in_([row.day for row in candidates]),
+            )
+        )
+    )
+    return [
+        row.day
+        for row in candidates
+        if row.day not in pending and await comp_off_problem(db, row) is None
+    ]
 
 
 # The caller's reachable members (attendance_reporting_roster) with their
@@ -307,6 +324,33 @@ def _roster_filters(
     return filters
 
 
+async def _members_showing(
+    db: AsyncSession,
+    start: date,
+    end: date,
+    filters: list,
+    parameters: dict,
+    codes: set[str],
+) -> list[UUID]:
+    """Reachable members (after the other filters) with a day in the range
+    showing any of ``codes``, computed exactly as the days are displayed."""
+    rows = list(
+        await db.scalars(
+            select(AttendanceDay).where(
+                AttendanceDay.day.between(start, end),
+                AttendanceDay.staff_profile_id.in_(
+                    select(_ROSTER.c.staff_profile_id).where(*filters)
+                ),
+            ),
+            parameters,
+        )
+    )
+    reads = await _day_reads(db, rows)
+    return sorted(
+        {read.staff_profile_id for read in reads.values() if codes.intersection(read.codes)}
+    )
+
+
 async def roster(
     db: AsyncSession,
     *,
@@ -322,7 +366,10 @@ async def roster(
     role: str | None = None,
     sub_admin_group: str | None = None,
     leave_type: str | None = None,
+    codes: set[str] | None = None,
 ) -> AttendanceRosterRead:
+    """``status`` (deprecated) and ``codes`` keep members with a day in the
+    range that has that status, or that shows any of those codes."""
     validate_period(start, end)
     filters = [] if staff_id is None else [_ROSTER.c.staff_profile_id == staff_id]
     filters += _roster_filters(
@@ -334,6 +381,13 @@ async def roster(
         sub_admin_group=sub_admin_group,
         leave_type=leave_type,
     )
+    parameters = {"team_id": team_id}
+    if codes:
+        filters.append(
+            _ROSTER.c.staff_profile_id.in_(
+                await _members_showing(db, start, end, filters, parameters, codes)
+            )
+        )
     if status is not None:
         filters.append(
             _ROSTER.c.staff_profile_id.in_(
@@ -342,7 +396,6 @@ async def roster(
                 )
             )
         )
-    parameters = {"team_id": team_id}
     count = await db.scalar(select(func.count()).select_from(_ROSTER).where(*filters), parameters)
     members = (
         (

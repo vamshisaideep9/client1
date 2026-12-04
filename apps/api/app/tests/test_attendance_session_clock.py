@@ -156,10 +156,13 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     )
     assert response.status_code == 204, response.text
     tuesday = monday + timedelta(days=1)
+    # Round 4: a comp-off needs approved work on that holiday first.
+    await approve("holiday_work", sunday, end=sunday)
     await approve("comp_off", sunday, end=tuesday)
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)
     dates = {row["day"]: row for row in report.json()["days"]}
-    assert dates[str(sunday)]["adjustments"] == ["holiday_work"]
+    assert dates[str(sunday)]["adjustments"] == ["comp_off", "holiday_work"]
+    assert dates[str(sunday)]["code"] == "CO"
     assert dates[str(tuesday)]["adjustments"] == ["comp_off"]
     assert dates[str(tuesday)]["lop_units"] == 0
 
