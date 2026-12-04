@@ -1,13 +1,67 @@
 # Living implementation plan
 
-**In progress — Client feedback round 4, slice 6 of 10: attendance codes,
-comp-off and loss-of-pay API** (2026-12-04; user-approved ten-slice plan;
-branch `feat/attendance-codes-api` stacked on slice 5 at 7ed5b6b7; API and
-generated contracts, no migration; the web screens are slice 7, this slice
-only keeps the web compiling and hides the new unpaid balance row; security
-review triggered by attendance authorization, approval paths and loss of pay
-feeding payroll; recommended `tier-deep`, Opus extra-high). PR links are
-added when the slice ships.
+**In progress — Client feedback round 4, slice 7 of 10: attendance codes,
+filters, clickable days, comp-off and LOP forms (web)** (2026-12-04;
+user-approved ten-slice plan; branch `feat/attendance-codes-web` stacked on
+slice 6 at 325ff88d; web only, consumes the slice 6 API and contracts
+unchanged; no migration, no new dependency; recommended `tier-build`, Opus
+high). Client requests: "CO → Comp-off", "EE → Early Exit", "Make sure
+colors are unique", "Filters based on codes in Attendance", "When clicked on
+a day or date they can submit regularization", "only if work on holiday is
+approved can comp-off be submitted", "Request leave: leave type → Paid
+leaves and LOP", "Automatic logout → absent → unique symbol", "Attendance
+login laptop and phone should be in sync". PR links are added when the slice
+ships.
+
+- Codes: `features/attendance/attendance-display.ts` shows the API's `codes`
+  (a local port of the server priority remains only for a response without
+  them). Labels follow `services/attendance_codes.py`: CO Comp-off, EE Early
+  exit (SD Short day is gone; stored `short_day` reads "Early exit"), AL Auto
+  logout. Each fixed code is a filled chip in its own hue family (P green, HD
+  orange, LT yellow, EE violet, A red, AL fuchsia, H blue, SUN slate, OD
+  teal, WOH indigo, CO lime); leave badges are outlined chips rotating
+  through hues no fixed code uses (CL sky, SL emerald, LOP rose, others by
+  their letters over amber, purple, cyan, pink, stone). Light and dark text
+  pairs meet WCAG AA; unit tests prove family uniqueness and contrast.
+- Filters: the management roster, grid and CSV export send a repeatable
+  `code` from a multi-select (options from `GET /attendance/codes`, falling
+  back to the local fixed codes), kept in the URL as `?code=AL,EE` with nuqs.
+  The deprecated `status` filter moved under More filters as "Recorded
+  status". The daily roster's Status column now shows the code chips and the
+  legend shows on both views with the API's leave types. My attendance has a
+  client-side code filter over the month.
+- Clickable days: each calendar date is a button (date and codes in its
+  accessible name, `aria-current="date"` for today) opening
+  `AttendanceRequestDialog` for that date with only the requests that fit it
+  (`attendance-requests.ts`): comp-off only for a date in `comp_off_days`
+  with an optional day off within 30 days; work on holiday for past or
+  current holidays and weekly offs; corrections, late waiver and early exit
+  for past or current days (the waivers only where the day is late or left
+  early); leave for current or future working days; on duty for any working
+  day. Focus returns to the date. API 409/422 messages show in the dialog.
+- Leave: types group as "Paid leave" (with the balance) and "LOP (unpaid)"
+  from `/me` `leave_types`, with a note that LOP uses no balance and is
+  deducted from salary.
+- AL: calendar, roster, grid, legend, the staff month summary and a new
+  "Auto logouts (AL)" column in the monthly close totals.
+- Sync: `use-attendance-state.ts` is the one hook behind the Home today card
+  and the Attendance page. It re-reads `/me` on focus, on becoming visible
+  and every 30 s while visible (`attendance-sync.ts` over the existing
+  `startQueueRefresh`, with a monotonic clock); a failed background read
+  keeps what is shown.
+- Verification: see `feature-status.md`.
+- Next: slice 8 of the approved round 4 plan.
+
+**Shipped for review — Client feedback round 4, slice 6 of 10: attendance
+codes, comp-off and loss-of-pay API** (2026-12-04; user-approved ten-slice
+plan; branch `feat/attendance-codes-api` stacked on slice 5 at 7ed5b6b7; API
+and generated contracts, no migration; the web screens are slice 7, this
+slice only keeps the web compiling and hides the new unpaid balance row;
+security review triggered by attendance authorization, approval paths and
+loss of pay feeding payroll; recommended `tier-deep`, Opus extra-high).
+Shipped as [upstream #435](https://github.com/brollysolutions/client1/pull/435)
+and [mirror #136](https://github.com/vamshisaideep9/client1/pull/136),
+awaiting merge.
 
 - Codes: `services/attendance_codes.py` is the single source. Every day the
   API returns (`/me`, check-in/out, roster, grid, CSV export) carries `code`

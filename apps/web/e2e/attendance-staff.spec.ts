@@ -66,7 +66,8 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await expect(page.getByTitle("Sick leave")).toHaveText("SLSick leave");
   await expect(page.getByTitle("Absent")).toHaveText("AAbsent");
   const legend = page.getByRole("region", { name: "Legend" });
-  await expect(legend.getByText("Short day", { exact: true })).toBeVisible();
+  await expect(legend.getByText("Early exit", { exact: true })).toBeVisible();
+  await expect(legend.getByText("Short day", { exact: true })).toHaveCount(0);
   expect(await legend.evaluate((node) => Boolean(node.compareDocumentPosition(document.querySelector('[aria-label="Attendance calendar"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   const details = page.getByText("Daily attendance details", { exact: true });
   const history = page.getByRole("list", { name: "Daily attendance history", includeHidden: true });
@@ -133,4 +134,165 @@ test("a staff member attaches and downloads private leave evidence", async ({ pa
   await page.getByRole("button", { name: "Download certificate" }).click();
   expect((await downloadEvent).suggestedFilename()).toBe("medical-certificate.pdf");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+const STAFF = "50000000-0000-4000-8000-000000000002";
+const NOW = "2026-11-21T04:30:00Z";
+
+function staffDay(day: string, extra: Record<string, unknown>) {
+  return {
+    staff_profile_id: STAFF, day, policy_version: 1, status: "present", source: "clock",
+    check_in: `${day}T04:00:00Z`, check_out: `${day}T12:30:00Z`, original_check_in: null, original_check_out: null,
+    system_check_out: null, worked_minutes: 480, late: false, leave_units: 0, early_exit: false, calendar_status: "absent",
+    morning_covered: true, afternoon_covered: true, adjustments: [], leave_badges: [], lop_units: 0, ...extra,
+  };
+}
+
+function myAttendance(today: Record<string, unknown> | null = null) {
+  return {
+    policy: { version: 1, effective_from: "2026-01-01", session_clock: true, weekly_off: [6], shift_start_minute: 570,
+      shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24, sick: 24 } },
+    server_time: NOW, work_day: "2026-11-21", today,
+    days: [
+      staffDay("2026-11-15", { calendar_status: "week_off", adjustments: ["holiday_work"], code: "WOH", codes: ["WOH"] }),
+      staffDay("2026-11-19", { status: "absent", check_out: null, worked_minutes: 0, system_check_out: "2026-11-19T18:30:00Z", lop_units: 4, code: "AL", codes: ["AL"] }),
+      staffDay("2026-11-20", { late: true, code: "LT", codes: ["LT"] }),
+    ],
+    holidays: [], requests: [], balance_year: 2026,
+    balances: [
+      { leave_type: "casual", allocated_units: 24, used_units: 4, paid: true },
+      { leave_type: "sick", allocated_units: 24, used_units: 0, paid: true },
+      { leave_type: "lop", allocated_units: 0, used_units: 0, paid: false },
+    ],
+    leave_types: [
+      { leave_type: "casual", code: "CL", label: "Casual leave", paid: true },
+      { leave_type: "sick", code: "SL", label: "Sick leave", paid: true },
+      { leave_type: "lop", code: "LOP", label: "Loss of pay", paid: false },
+    ],
+    comp_off_days: ["2026-11-15"],
+  };
+}
+
+test("a calendar day opens the requests that fit it, with comp-off only after approved holiday work", async ({ page, baseURL }, info) => {
+  test.setTimeout(150_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const regularizations: Record<string, unknown>[] = [];
+  let leave: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/regularizations")) {
+      const body = route.request().postDataJSON();
+      regularizations.push(body);
+      if (regularizations.length === 1) return route.fulfill({ status: 422, json: { detail: "Choose a scheduled working day for the comp-off." } });
+      return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: body.day, end_day: body.end_day } });
+    }
+    if (path.endsWith("/leave")) {
+      leave = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: "2026-11-24" } });
+    }
+    return route.fulfill({ json: myAttendance() });
+  });
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Month", { exact: true }).fill("2026-11");
+  const calendar = page.getByRole("group", { name: "Attendance calendar" });
+  await expect(calendar.getByRole("button", { name: /^19 Nov 2026: Auto logout/ })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText(/1 auto logout/)).toBeVisible();
+  await calendar.screenshot({ path: info.outputPath("attendance-calendar-390.png") });
+
+  // Comp-off for the Sunday whose work on holiday was approved.
+  const sunday = calendar.getByRole("button", { name: /^15 Nov 2026/ });
+  await sunday.click();
+  const compOff = page.getByRole("dialog", { name: "Requests for 15 Nov 2026" });
+  await expect(compOff.getByLabel("Request type")).toHaveValue("comp_off");
+  await expect(compOff.getByLabel("Work date")).toHaveValue("2026-11-15");
+  const dayOff = compOff.getByLabel("Day off (optional)");
+  await expect(dayOff).toHaveAttribute("min", "2026-11-16");
+  await expect(dayOff).toHaveAttribute("max", "2026-12-15");
+  await dayOff.fill("2026-11-22");
+  await compOff.getByLabel("Reason").fill("Worked the Sunday launch");
+  await compOff.getByRole("button", { name: "Submit request" }).click();
+  await expect(compOff.getByRole("alert")).toHaveText("This request could not be sent: Choose a scheduled working day for the comp-off.");
+  await dayOff.fill("2026-11-23");
+  await compOff.getByRole("button", { name: "Submit request" }).click();
+  await expect(compOff).toBeHidden();
+  expect(regularizations.at(-1)).toEqual({ day: "2026-11-15", adjustment_type: "comp_off", reason: "Worked the Sunday launch", end_day: "2026-11-23" });
+  await expect(sunday).toBeFocused();
+  await expect(page.getByText("Request submitted.")).toBeVisible();
+
+  // Another Sunday: work on holiday first, never comp-off.
+  await calendar.getByRole("button", { name: /^8 Nov 2026/ }).click();
+  const weekOff = page.getByRole("dialog", { name: "Requests for 8 Nov 2026" });
+  await expect(weekOff.getByLabel("Request type")).toHaveValue("holiday_work");
+  await expect(weekOff.getByRole("option", { name: "Comp-off" })).toHaveCount(0);
+  await weekOff.getByRole("button", { name: "Cancel" }).click();
+
+  // Keyboard: a late day offers a late waiver.
+  await calendar.getByRole("button", { name: /^20 Nov 2026: Late login/ }).focus();
+  await page.keyboard.press("Enter");
+  const lateDay = page.getByRole("dialog", { name: "Requests for 20 Nov 2026" });
+  await expect(lateDay.getByRole("option", { name: "Late waiver" })).toHaveCount(1);
+  await expect(lateDay.getByRole("option", { name: "Leave" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(lateDay).toBeHidden();
+
+  // A future working day: paid leave or loss of pay.
+  await calendar.getByRole("button", { name: /^24 Nov 2026/ }).click();
+  const future = page.getByRole("dialog", { name: "Requests for 24 Nov 2026" });
+  await expect(future.getByLabel("Request type")).toHaveValue("leave");
+  await expect(future.getByLabel("First day")).toHaveValue("2026-11-24");
+  const leaveType = future.getByLabel("Leave type");
+  await expect(leaveType.locator("optgroup[label='Paid leave'] option")).toHaveText(["Casual leave", "Sick leave"]);
+  await expect(leaveType.locator("optgroup[label='LOP (unpaid)'] option")).toHaveText(["Loss of pay (LOP)"]);
+  await expect(future.getByText("Paid leave. 10 days left of 12.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("attendance-leave-dialog-390.png") });
+  await leaveType.selectOption("lop");
+  await expect(future.getByText(/Loss of pay is unpaid leave/)).toBeVisible();
+  await expect(future.getByText(/days left/)).toHaveCount(0);
+  await future.getByLabel("Reason").fill("Family function");
+  await future.getByRole("button", { name: "Submit request" }).click();
+  await expect(future).toBeHidden();
+  expect(leave).toMatchObject({ start_day: "2026-11-24", end_day: "2026-11-24", leave_type: "lop", half_day: false });
+
+  // The "Request leave" button groups the same way; balances list paid leave only.
+  await page.getByRole("button", { name: "Request leave" }).click();
+  const leaveDialog = page.getByRole("dialog", { name: "Request leave" });
+  await expect(leaveDialog.locator("optgroup")).toHaveCount(2);
+  await leaveDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("list", { name: "Leave balance for 2026" }).getByRole("listitem")).toHaveCount(2);
+
+  // The calendar's own code filter.
+  await page.getByRole("button", { name: "Codes", exact: true }).click();
+  await page.getByRole("group", { name: "All codes", exact: true }).getByRole("checkbox", { name: "AL · Auto logout" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("1 day shows AL.")).toBeVisible();
+  await expect(calendar.locator("[data-match=false]")).toHaveCount(29);
+  await calendar.screenshot({ path: info.outputPath("attendance-calendar-filtered-390.png") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("a login on another device shows here when the window regains focus", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  let reads = 0;
+  let otherDevice = false;
+  const login = staffDay("2026-11-21", { status: "checked_in", check_out: null, worked_minutes: 0, code: null, codes: [] });
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith("/me")) reads += 1;
+    return route.fulfill({ json: myAttendance(otherDevice ? login : null) });
+  });
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "Login", exact: true })).toBeVisible({ timeout: 25_000 });
+  const before = reads;
+  otherDevice = true;
+  await expect.poll(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    return reads;
+  }, { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect(page.getByRole("button", { name: "Logout", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Login", exact: true })).toHaveCount(0);
 });

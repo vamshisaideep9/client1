@@ -12,15 +12,17 @@ import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashb
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListLoadingState } from "@/features/dashboard/list-states";
 import { ChevronDown } from "lucide-react";
+import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { MultiSelect } from "@/components/ui/multi-select";
 import {
-  decideAttendanceRequest, exportAttendance, getAttendanceInbox, getAttendanceReview, getAttendancePolicy, getAttendanceRoster,
-  type AttendanceReview, type AttendanceDecision, type AttendanceInbox, type AttendanceRequest, type AttendanceRoster,
+  decideAttendanceRequest, exportAttendance, getAttendanceCodes, getAttendanceInbox, getAttendanceReview, getAttendancePolicy, getAttendanceRoster,
+  type AttendanceCodes, type AttendanceReview, type AttendanceDecision, type AttendanceInbox, type AttendanceRequest, type AttendanceRoster,
 } from "@/lib/attendance-api";
 import { getMyTeams, listTeams } from "@/lib/staff-teams-api";
 import { roleLabel } from "@/lib/role-label";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import {
-  ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceTime, datesBetween,
+  ATTENDANCE_CODES, ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceTime, cleanCodes, codeBadge, datesBetween,
   duration, istDay, leaveLabel, monthStart, rangeError, requestLabel,
 } from "./attendance-display";
 import { AttendanceLegend } from "./attendance-legend";
@@ -50,6 +52,20 @@ const GROUP_OPTIONS = [
   { value: "group:relationship_manager", label: "Relationship Managers" },
 ] as const;
 const DEFAULT_LEAVE_TYPES = ["casual", "sick"];
+/** Day codes stay in the URL (`?code=AL,EE`), so a reload or a shared link keeps them. */
+const CODE_QUERY = parseAsArrayOf(parseAsString).withDefault([]).withOptions({ history: "replace", scroll: false });
+
+/** Code-filter choices: the API's legend and leave badges, else the local fixed codes. */
+function codeOptions(legend: AttendanceCodes | null, chosen: readonly string[]) {
+  const options = new Map<string, string>();
+  const fixed = Array.isArray(legend?.codes) && legend.codes.length ? legend.codes : Object.values(ATTENDANCE_CODES);
+  for (const { code, label } of fixed) options.set(code, label);
+  for (const { code, label } of Array.isArray(legend?.leave_types) ? legend.leave_types : []) {
+    if (!options.has(code)) options.set(code, label);
+  }
+  for (const code of chosen) if (!options.has(code)) options.set(code, codeBadge(code).label);
+  return [...options].map(([value, label]) => ({ value, label: `${value} · ${label}` }));
+}
 
 export function AttendanceManagementView() {
   const { session } = useAuth();
@@ -63,6 +79,11 @@ export function AttendanceManagementView() {
   const [team, setTeam] = useState("");
   const [staff, setStaff] = useState("");
   const [status, setStatus] = useState("");
+  const [codeParam, setCodeParam] = useQueryState("code", CODE_QUERY);
+  // Keyed by text, so a new array with the same codes never refetches.
+  const codeKey = cleanCodes(codeParam).join(",");
+  const codes = useMemo(() => (codeKey ? codeKey.split(",") : []), [codeKey]);
+  const [codeLegend, setCodeLegend] = useState<AttendanceCodes | null>(null);
   const [department, setDepartment] = useState("");
   const [product, setProduct] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -94,13 +115,22 @@ export function AttendanceManagementView() {
     if (team.startsWith("group:")) query.set("sub_admin_group", team.slice(6));
     if (staff) query.set("staff_id", staff);
     if (mode === "requests") return query;
+    for (const code of codes) query.append("code", code);
     if (status) query.set("status", status);
     if (department) query.set("department", department);
     if (product) query.set("product_id", product);
     if (roleFilter) query.set("role", roleFilter.split(":")[0]);
     if (leaveType) query.set("leave_type", leaveType);
     return query;
-  }, [dates, department, leaveType, mode, product, roleFilter, staff, status, team]);
+  }, [codes, dates, department, leaveType, mode, product, roleFilter, staff, status, team]);
+
+  useEffect(() => {
+    if (!role) return;
+    let current = true;
+    // Optional: without it the filter and legend use the local fixed codes.
+    void getAttendanceCodes().then((res) => { if (current && res.ok) setCodeLegend(res.data); });
+    return () => { current = false; };
+  }, [role]);
 
   useEffect(() => {
     if (!admin) return;
@@ -157,7 +187,7 @@ export function AttendanceManagementView() {
     setError(null);
     setInbox(null);
   };
-  const extraCount = [product, roleFilter, leaveType].filter(Boolean).length;
+  const extraCount = [status, product, roleFilter, leaveType].filter(Boolean).length;
   const members = new Map(roster?.members.map((member) => [member.staff_profile_id, member]));
   const total = mode === "requests" ? inbox?.total ?? 0 : roster?.total ?? 0;
   async function download() {
@@ -226,27 +256,32 @@ export function AttendanceManagementView() {
                   {roster?.members.map((member) => <option key={member.staff_profile_id} value={member.staff_profile_id}>{member.name} ({member.staff_code})</option>)}
                 </select>
               </div>
-              <div><Label htmlFor="roster-status">{mode === "requests" ? "Request status" : "Attendance status"}</Label>
-                {mode === "requests" ? (
-                  <select id="roster-status" className={selectClass} value={requestStatus} onChange={(event) => {
-                    setRequestStatus(event.target.value); setOffset(0);
-                  }}>
-                    {["pending", "approved", "rejected", "cancelled"].map((value) => <option key={value} value={value}>{leaveLabel(value)}</option>)}
-                  </select>
-                ) : <select id="roster-status" className={selectClass} value={status} onChange={(event) => {
-                  setStatus(event.target.value); setOffset(0);
+              {mode === "requests" ? <div><Label htmlFor="roster-status">Request status</Label>
+                <select id="roster-status" className={selectClass} value={requestStatus} onChange={(event) => {
+                  setRequestStatus(event.target.value); setOffset(0);
                 }}>
-                  <option value="">All statuses</option>
-                  {Object.entries(ATTENDANCE_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                </select>}
-              </div>
+                  {["pending", "approved", "rejected", "cancelled"].map((value) => <option key={value} value={value}>{leaveLabel(value)}</option>)}
+                </select>
+              </div> : <div className="flex flex-col gap-1.5">
+                <span aria-hidden="true" className="text-sm font-medium leading-none">Codes</span>
+                <MultiSelect label="All codes" ariaLabel="Attendance codes" options={codeOptions(codeLegend, codes)} value={codes}
+                  searchLabel="Search codes" clearLabel="Show all codes" summary={(selected) => selected.join(", ")}
+                  onChange={(next) => { void setCodeParam(next.length ? cleanCodes(next) : null); setOffset(0); }} />
+              </div>}
             </div>
             {mode !== "requests" ? <details className="group mt-2">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                 More filters{extraCount ? ` (${extraCount})` : ""}
                 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
               </summary>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div><Label htmlFor="roster-status">Recorded status</Label>
+                  <select id="roster-status" className={selectClass} value={status} onChange={(event) => {
+                    setStatus(event.target.value); setOffset(0);
+                  }}>
+                    <option value="">All statuses</option>
+                    {Object.entries(ATTENDANCE_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select></div>
                 <div><Label htmlFor="roster-product">Product</Label>
                   <select id="roster-product" className={selectClass} value={product} disabled={department === "real_estate"} onChange={(event) => {
                     setProduct(event.target.value); setOffset(0);
@@ -297,7 +332,7 @@ export function AttendanceManagementView() {
                 </ul> : <p className="text-sm text-text-secondary">No requests match these filters.</p>
               ) : <>
                 {!roster.configured ? <p className="mb-3 text-sm text-text-secondary">Admin setup is pending. Attendance will appear after the policy is configured.</p> : null}
-                {mode === "month" && roster.members.length ? <AttendanceLegend days={roster.days} /> : null}
+                {mode !== "requests" && roster.members.length ? <AttendanceLegend days={roster.days} leaveTypes={Array.isArray(codeLegend?.leave_types) ? codeLegend.leave_types : undefined} /> : null}
                 <RosterTable roster={roster} dates={dates} daily={mode === "daily"} edit={admin && mode === "daily" ? (member, trigger) => setAssignment({ member, trigger }) : undefined} />
               </>}
             {total > PAGE_SIZE ? (
@@ -341,7 +376,7 @@ function RosterTable({ roster, dates, daily, edit }: {
   const byDay = new Map(roster.days.map((row) => [`${row.staff_profile_id}/${row.day}`, row]));
   const multiDay = dates.length > 1;
   return (
-    <div className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label={daily ? "Daily roster table" : "Monthly attendance grid"}>
+    <div className="relative overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label={daily ? "Daily roster table" : "Monthly attendance grid"}>
       <table className="w-full min-w-max text-left text-sm">
         <thead className="bg-muted text-text-secondary">
           <tr><th scope="col" className="p-2">Staff member</th>
@@ -358,7 +393,12 @@ function RosterTable({ roster, dates, daily, edit }: {
                 return <tr key={`${member.staff_profile_id}/${day}`}>
                   {index === 0 ? <th scope="row" rowSpan={dates.length} className="p-2 align-top font-medium">{memberHeader(member, edit)}</th> : null}
                   {multiDay ? <td className="whitespace-nowrap p-2">{attendanceDate(day)}</td> : null}
-                  <td className="p-2">{row ? ATTENDANCE_STATUS[row.status] : "Unrecorded"}{row?.late ? " · Late" : ""}</td>
+                  <td className="p-2"><span className="flex flex-wrap items-center gap-1">
+                    {row ? attendanceBadges(row).map(({ code, label, tone }) => <span key={code} className={`rounded px-1 text-xs font-medium ${tone}`} title={label}>
+                      <span aria-hidden="true">{code}</span><span className="sr-only">{label}</span>
+                    </span>) : null}
+                    <span>{row ? ATTENDANCE_STATUS[row.status] : "Unrecorded"}{row?.late ? " · Late" : ""}</span>
+                  </span></td>
                   <td className="p-2">{attendanceTime(row?.check_in ?? null)}</td>
                   <td className="p-2">{logoutTime(row)}</td>
                   <td className="p-2">{row ? duration(row.worked_minutes) : "—"}</td>

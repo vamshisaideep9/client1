@@ -88,7 +88,7 @@ export function AttendanceMonthPanel({
     }
   }
 
-  return <DashboardPanel title="Monthly attendance report" description="Sandwich days are holidays or weekly days off charged between working days in the same approved leave request when its policy allows.">
+  return <DashboardPanel title="Monthly attendance report" description="Sandwich days are holidays or weekly days off charged between working days in the same approved leave request when its policy allows. Absences include auto logouts (AL): logins the system closed at midnight without a logout.">
     <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
       <div><Label htmlFor="month-report-period">Attendance month (IST)</Label>
         <Input id="month-report-period" type="month" min="2000-01" max={istDay().slice(0, 7)} value={month} disabled={busy || exporting} onChange={(event) => {
@@ -109,13 +109,13 @@ export function AttendanceMonthPanel({
       {rows.length ? <div className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Monthly totals by department">
         <table className="w-full min-w-max text-left text-sm">
           <thead className="bg-muted text-text-secondary"><tr>
-            {["Department", "Recorded days", "Worked", "Leave days", "Sandwich days", "LOP days", "Late days", "Absences"].map((label) => <th scope="col" className="p-2" key={label}>{label}</th>)}
+            {["Department", "Recorded days", "Worked", "Leave days", "Sandwich days", "LOP days", "Late days", "Absences", "Auto logouts (AL)"].map((label) => <th scope="col" className="p-2" key={label}>{label}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-border">{rows.map((row) => <tr key={row.business_line ?? "unassigned"}>
             <th scope="row" className="p-2 font-medium">{row.business_line === "loans" ? "Loans" : row.business_line === "real_estate" ? "Real Estate" : "Unassigned"}</th>
             <td className="p-2">{row.recorded_days}</td><td className="p-2">{duration(row.worked_minutes)}</td>
             <td className="p-2">{row.leave_units / 2}</td><td className="p-2">{(row.sandwich_units ?? 0) / 2}</td><td className="p-2">{row.lop_units / 4}</td>
-            <td className="p-2">{row.late_days}</td><td className="p-2">{row.absences}</td>
+            <td className="p-2">{row.late_days}</td><td className="p-2">{row.absences}</td><td className="p-2">{row.auto_logouts ?? 0}</td>
           </tr>)}</tbody>
         </table>
       </div> : <p className="text-sm text-text-secondary">No attendance was recorded for this month.</p>}
