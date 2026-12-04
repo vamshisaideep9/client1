@@ -1,12 +1,14 @@
 import * as React from "react";
 
 import { listAuditLog, type AuditAction, type AuditLogEntry } from "@/lib/admin-api";
+import { businessLineFilter } from "@/lib/business-line-filter";
 
 const PAGE_SIZE = 50;
 
 export type AuditLogFilters = {
   action: AuditAction | "all";
-  businessLine: "all" | "loans" | "real_estate";
+  /** The filter bar's department; "all" (or any other value) means every department. */
+  businessLine: string;
   entityType: string;
   dateFrom: string;
   dateTo: string;
@@ -48,7 +50,7 @@ export function useAuditLog(filters: AuditLogFilters) {
     setError(null);
     const res = await listAuditLog({
       action: action === "all" ? undefined : action,
-      businessLine: businessLine === "all" ? undefined : businessLine,
+      businessLine: businessLineFilter(businessLine),
       entityType: entityType.trim() || undefined,
       since: startOfDay(dateFrom),
       until: endOfDay(dateTo),

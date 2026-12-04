@@ -53,7 +53,7 @@ import {
 } from "@/features/dashboard/dashboard-ui";
 import { DataTable, DataTablePrimaryCell, type DataColumn } from "@/features/dashboard/data-table";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import { EMPTY_FILTERS, FilterBar, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { EMPTY_FILTERS, FilterBar, SHARED_LINE_OPTIONS, type FilterBarValue } from "@/features/dashboard/filter-bar";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
@@ -591,6 +591,7 @@ export function BannersView({
         onChange={setFilters}
         searchLabel="Search banners"
         searchPlaceholder="Title or subtitle"
+        lineOptions={SHARED_LINE_OPTIONS}
         statusOptions={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
         statusLabel="Banner status"
         kindLabel="Banner type"

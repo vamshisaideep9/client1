@@ -40,11 +40,11 @@ import {
   REFERRER_SOURCE_LABEL,
 } from "@/features/telecaller/lead-signal-filters";
 import { DISPOSITION_LABEL, STATUS_LABEL } from "@/features/telecaller/telecaller-lead-status";
+import { businessLineFilter } from "@/lib/business-line-filter";
 import { listAdminBanks, listAdminLoanTypes } from "@/lib/loan-config-api";
 import {
   activeDetailCount,
   detailForLine,
-  resolveDatePreset,
   type ReportDetailFilters,
 } from "@/lib/reports";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -54,6 +54,8 @@ import {
   type ReportBusinessLine,
   type ReportKind,
 } from "@/lib/reports-api";
+import { useCachedOptions } from "./report-cache";
+import { defaultReportFilters } from "./report-url-state";
 import { useAgentOptions } from "./use-agent-options";
 
 const BUCKET_OPTIONS: { value: ReportBucket; label: string }[] = [
@@ -70,18 +72,6 @@ export type ReportFilterValue = {
   detail: ReportDetailFilters;
 };
 
-function baselineFilters(): ReportFilterValue {
-  const { dateFrom, dateTo } = resolveDatePreset("this_month", new Date());
-  return {
-    dateFrom,
-    dateTo,
-    bucket: "week",
-    businessLine: undefined,
-    agentProfileUuids: [],
-    detail: {},
-  };
-}
-
 type Option = { value: string; label: string };
 
 type DetailSpec = {
@@ -92,19 +82,11 @@ type DetailSpec = {
   group: string | null;
 };
 
-function useOptions(load: () => Promise<Option[] | null>, deps: React.DependencyList): Option[] {
-  const [options, setOptions] = React.useState<Option[]>([]);
-  React.useEffect(() => {
-    let active = true;
-    void load().then((next) => {
-      if (active && next) setOptions(next);
-    });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return options;
+const NO_OPTIONS: Option[] = [];
+
+/** An option list read once per key while the Analytics page is open; a null key reads nothing. */
+function useOptions(key: string | null, load: () => Promise<Option[] | null>): Option[] {
+  return useCachedOptions(key, load).value ?? NO_OPTIONS;
 }
 
 function toOptions(options: Option[] | Record<string, string>): Option[] {
@@ -191,8 +173,9 @@ function CityInput({ value, onChange }: { value: string | undefined; onChange: (
 // Date range (calendar picker), business line, grouping and agents for every
 // report, plus the report's own filters: lead source, telecaller, latest call
 // outcome and interest for leads/loans/deals; lead status for leads; loan
-// status, type and bank for loans; deal status and property city/category for
-// deals. Every value is applied server-side and carried into CSV/Excel exports.
+// status, type and bank for loans; real estate (deal) status and property
+// city/category for deals. Every value is applied server-side and carried
+// into CSV/Excel exports.
 export function ReportFilterBar({
   kind,
   value,
@@ -206,42 +189,30 @@ export function ReportFilterBar({
   const [agentPopoverOpen, setAgentPopoverOpen] = React.useState(false);
   const { options: agentOptions, loading: agentsLoading } = useAgentOptions(value.businessLine);
   const journey = kind !== "agents";
-  const telecallers = useOptions(
-    async () => {
-      if (!journey) return [];
-      const res = await getReportTelecallers(value.businessLine);
-      return res.ok
-        ? res.data.map((t) => ({ value: t.staff_profile_uuid, label: `${t.name} (${t.staff_code})` }))
-        : null;
-    },
-    [journey, value.businessLine],
-  );
+  const telecallers = useOptions(journey ? `telecallers:${value.businessLine ?? "all"}` : null, async () => {
+    const res = await getReportTelecallers(value.businessLine);
+    return res.ok
+      ? res.data.map((t) => ({ value: t.staff_profile_uuid, label: `${t.name} (${t.staff_code})` }))
+      : null;
+  });
   // Loan filters: the loans report, and the leads report unless it shows Real
   // Estate only. Property filters: the deals report, and the leads report
   // unless it shows Loans only (CS-023).
   const loanFilters = kind === "loans" || (kind === "leads" && value.businessLine !== "real_estate");
   const propertyFilters = kind === "deals" || (kind === "leads" && value.businessLine !== "loans");
-  const loanTypes = useOptions(
-    async () => {
-      if (!loanFilters) return [];
-      const res = await listAdminLoanTypes();
-      // Loan applications exist only for lending products.
-      return res.ok
-        ? res.data.filter((t) => t.category === "loan").map((t) => ({ value: t.id, label: t.label }))
-        : null;
-    },
-    [loanFilters],
-  );
-  const banks = useOptions(
-    async () => {
-      if (!loanFilters) return [];
-      const res = await listAdminBanks();
-      return res.ok ? res.data.map((b) => ({ value: b.id, label: b.name })) : null;
-    },
-    [loanFilters],
-  );
+  const loanTypes = useOptions(loanFilters ? "loan-types" : null, async () => {
+    const res = await listAdminLoanTypes();
+    // Loan applications exist only for lending products.
+    return res.ok
+      ? res.data.filter((t) => t.category === "loan").map((t) => ({ value: t.id, label: t.label }))
+      : null;
+  });
+  const banks = useOptions(loanFilters ? "banks" : null, async () => {
+    const res = await listAdminBanks();
+    return res.ok ? res.data.map((b) => ({ value: b.id, label: b.name })) : null;
+  });
 
-  const baseline = baselineFilters();
+  const baseline = defaultReportFilters();
   const filters: FilterBarValue = { ...EMPTY_FILTERS, line: value.businessLine ?? "all" };
   const detailCount = activeDetailCount(value.detail);
   const filtersCustomized =
@@ -253,7 +224,8 @@ export function ReportFilterBar({
     detailCount > 0;
 
   function updateSharedFilters(next: FilterBarValue) {
-    const businessLine = next.line === "all" ? undefined : (next.line as ReportBusinessLine);
+    // "All" (and any legacy "both") is every department: no business_line sent.
+    const businessLine = businessLineFilter(next.line);
     // A telecaller picked on one line is meaningless after switching lines,
     // and so is a loan filter on Real Estate or a property filter on Loans.
     const detail =
@@ -290,7 +262,7 @@ export function ReportFilterBar({
       ? [{ key: "loanStatus" as const, label: "Loan status", options: LOAN_STATUS_LABEL, group: null }]
       : []),
     ...(kind === "deals"
-      ? [{ key: "dealStatus" as const, label: "Deal status", options: DEAL_STATUS_LABEL, group: null }]
+      ? [{ key: "dealStatus" as const, label: "Real estate status", options: DEAL_STATUS_LABEL, group: null }]
       : []),
     ...(journey
       ? [
@@ -316,7 +288,7 @@ export function ReportFilterBar({
         ]
       : []),
     ...(kind === "leads" && propertyFilters
-      ? [{ key: "dealStatus" as const, label: "Deal status", options: DEAL_STATUS_LABEL, group: "Property" }]
+      ? [{ key: "dealStatus" as const, label: "Real estate status", options: DEAL_STATUS_LABEL, group: "Property" }]
       : []),
   ];
   // Amount: requested loan amount (loans), quoted price (deals), either (leads).

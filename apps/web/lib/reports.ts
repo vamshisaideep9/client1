@@ -3,6 +3,7 @@
 // (reports.test.ts) -- this app has no component tests, only pure-function
 // ones, matching every other lib/*.test.ts file in this repo.
 
+import { businessLineFilter } from "@/lib/business-line-filter";
 import type { ReportBucket, SortDir } from "@/lib/reports-api";
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -153,7 +154,9 @@ export function buildReportParams(filters: ReportParamsInput): URLSearchParams {
   params.set("date_from", filters.dateFrom);
   params.set("date_to", filters.dateTo);
   if (filters.bucket) params.set("bucket", filters.bucket);
-  if (filters.businessLine) params.set("business_line", filters.businessLine);
+  // "all" and the old "both" mean every department: never sent (the API 422s).
+  const businessLine = businessLineFilter(filters.businessLine);
+  if (businessLine) params.set("business_line", businessLine);
   for (const id of filters.agentProfileUuids ?? []) params.append("agent_profile_uuid", id);
   for (const [key, value] of Object.entries(filters.detail ?? {}) as [keyof ReportDetailFilters, string | undefined][]) {
     if (key === "amountMin" || key === "amountMax") continue;
