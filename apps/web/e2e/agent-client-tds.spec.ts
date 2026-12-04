@@ -12,7 +12,6 @@ test("an Agent receipt shows Gross Income, TDS and Net Income in words", async (
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   const receipt = {
     id: "00000000-0000-4000-8000-000000000034",
-    demo: true,
     kind: "receipt",
     title: "Payment receipt",
     recipient: "Demo Agent",
@@ -21,7 +20,7 @@ test("an Agent receipt shows Gross Income, TDS and Net Income in words", async (
     amount_paise: 9_000_000,
     status: "paid",
     issued_at: "2026-11-20T09:00:00Z",
-    reference: "pout_sim_demo",
+    reference: "pout_test_demo",
     method: "vpa",
     destination: "de****@upi",
     payment_mode: "UPI",
@@ -92,7 +91,6 @@ test("Finance sets a department TDS rate and sees Net Income in a bulk run", asy
       return route.fulfill({
         json: {
           run,
-          demo: true,
           items: [
             {
               key: "commission:demo",

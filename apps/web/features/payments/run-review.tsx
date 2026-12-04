@@ -1,6 +1,5 @@
 "use client";
 import * as React from "react";
-import { simulatePayoutGateway, type SimulatedGatewayEvent } from "@/lib/payouts-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
@@ -103,12 +102,7 @@ export function RunReview({
     setError("");
     try {
       let data: Detail;
-      if (verb.startsWith("simulate/")) {
-        const [, id, ev] = verb.split("/");
-        const outcome = await simulatePayoutGateway(id, ev as SimulatedGatewayEvent);
-        if (!outcome.ok) throw new Error(outcome.error);
-        data = await finance<Detail>("/runs/" + run.id);
-      } else if (verb.startsWith("retry/")) {
+      if (verb.startsWith("retry/")) {
         data = await finance<Detail>("/runs/" + run.id + "/" + verb, {
           method: "POST",
           body: { version: run.version },
@@ -172,11 +166,6 @@ export function RunReview({
           Refresh run
         </Button>
       </div>
-      {detail.demo && (
-        <p role="status" className="rounded-md border p-3 font-semibold">
-          Demo · No real money
-        </p>
-      )}
       <DashboardPanel
         title={categories[run.category] + " · " + run.month.slice(0, 7)}
         description={ACCESS_LINES[run.business_line] + " · Owner: " + run.owner_name}
@@ -322,33 +311,6 @@ export function RunReview({
                 >
                   Retry {formatPaise(item.amount_paise)} to {item.name}
                 </Button>
-              )}
-              {admin && detail.demo && !!item.simulate_events?.length && (
-                <details>
-                  <summary>RazorpayX demo outcome</summary>
-                  <div className="flex flex-wrap gap-2">
-                    {item.simulate_events.map((ev) => (
-                      <Button
-                        disabled={busy}
-                        key={ev}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void action("simulate/" + item.payout_id + "/" + ev)}
-                      >
-                        {
-                          (
-                            {
-                              "payout.processed": "Settle transfer",
-                              "payout.failed": "Fail transfer",
-                              "payout.rejected": "Bank rejects transfer",
-                              "payout.reversed": "Reverse settlement",
-                            } as Record<string, string>
-                          )[ev]
-                        }
-                      </Button>
-                    ))}
-                  </div>
-                </details>
               )}
               {run.category === "salary" && (
                 <details>

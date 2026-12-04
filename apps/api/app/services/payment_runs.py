@@ -49,7 +49,7 @@ GENERATED = "Generated"
 
 def provider_mode():
     if not payments._is_live():
-        return "simulator" if payments.gateway_simulator_active() else "mock"
+        return "mock"
     return "test" if settings.RAZORPAY_KEY_ID.startswith("rzp_test_") else "live"
 
 
@@ -175,7 +175,6 @@ async def detail(db, run, actor):
         decision_reason = "Release is disabled in this payment environment."
     return RunDetail(
         approval_blocked_reason=decision_reason,
-        demo=provider_mode() != "live",
         run=await summary(db, run, actor),
         history=history,
         items=[
@@ -185,9 +184,6 @@ async def detail(db, run, actor):
                     "payout_id": item.payout_id,
                     "transfer_status": payout.status if payout else None,
                     "retryable": bool(payout and confirmed_failure(payout)),
-                    "simulate_events": payments.simulator_events_for(payout)
-                    if payout and actor.role == "admin"
-                    else [],
                 }
             )
             for item, payout in rows
@@ -524,6 +520,8 @@ PREFIX = {"commission": "com", "cashback": "fcb", "referral_bonus": "ref", "cont
 
 async def authorize_item(db, run, item, actor, *, retry_key=None):
     category = run.category
+    # The payment environment at authorization, kept with the item as an audit
+    # record. The dispatcher and a retry only act in the same provider_mode.
     item.snapshot = {
         **item.snapshot,
         "demo": provider_mode() != "live",

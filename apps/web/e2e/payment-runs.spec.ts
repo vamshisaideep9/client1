@@ -28,7 +28,6 @@ test("a handed-off run shows the owner and prevents its original preparer from r
       json: new URL(route.request().url()).pathname.endsWith("/run-demo")
         ? {
             run,
-            demo: true,
             approval_blocked_reason: reason,
             items: [
               {
@@ -63,7 +62,10 @@ test("a handed-off run shows the owner and prevents its original preparer from r
   await expect(page.getByText("Run history")).toBeVisible();
 });
 
-test("mobile transfer demo supports mixed outcomes and a retry", async ({ page, baseURL }) => {
+test("mobile payments home opens both preparation forms and offers no practice transfers", async ({
+  page,
+  baseURL,
+}) => {
   await mockMobileApi(page, "admin");
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   await page.route("**/api/v1/finance/runs**", (route) => route.fulfill({ json: [] }));
@@ -75,18 +77,8 @@ test("mobile transfer demo supports mixed outcomes and a retry", async ({ page, 
   await page.getByRole("button", { name: "Prepare other payments" }).click();
   await expect(page.getByLabel("What are you paying?")).toBeVisible();
   await page.getByRole("button", { name: "Back to payments" }).click();
-  await page.getByText("Help", { exact: true }).last().click();
-  await page.getByRole("button", { name: "Practice a transfer" }).click();
-  await page.getByRole("button", { name: "Submit demo batch" }).click();
-  await expect(page.getByText("Independent Admin", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Approve demo release" }).click();
-  const first = page.getByRole("listitem").filter({ hasText: "Demo Officer" });
-  const second = page.getByRole("listitem").filter({ hasText: "Demo Telecaller" });
-  await first.getByRole("button", { name: "Simulate settlement" }).click();
-  await second.getByRole("button", { name: "Simulate failure" }).click();
-  await expect(first.getByText(/Demo receipt DEMO-01/)).toBeVisible();
-  await second.getByRole("button", { name: "Retry demo transfer" }).click();
-  await expect(second.getByText("Processing", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Earnings statements" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /practice a transfer/i })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

@@ -24,7 +24,6 @@ import { RunReview } from "./run-review";
 import { StatementWorkspace } from "./statement";
 import { TeamRequestsPanel } from "./team-requests";
 import { FinanceSetup } from "./setup";
-import { TransferDemo } from "./transfer-demo";
 
 function lastMonth() {
   const today = new Date();
@@ -69,7 +68,7 @@ export function RunWorkspace() {
   );
 }
 
-type Area = "home" | "salary" | "bulk" | "setup" | "demo" | "statements";
+type Area = "home" | "salary" | "bulk" | "setup" | "statements";
 
 function PaymentWorkspace({
   line,
@@ -292,12 +291,6 @@ function PaymentWorkspace({
             <Link className="underline" href="/dashboard/my-pay">
               My pay and payments
             </Link>
-            <details>
-              <summary className="cursor-pointer">Help</summary>
-              <button className="mt-3 underline" disabled={busy} onClick={() => setArea("demo")}>
-                Practice a transfer
-              </button>
-            </details>
           </div>
         </>
       ) : (
@@ -309,8 +302,6 @@ function PaymentWorkspace({
           </div>
           {area === "setup" ? (
             <FinanceSetup line={line} salary={salary} />
-          ) : area === "demo" ? (
-            <TransferDemo />
           ) : area === "statements" ? (
             <DashboardPanel
               title="Agent and Client earnings statements"

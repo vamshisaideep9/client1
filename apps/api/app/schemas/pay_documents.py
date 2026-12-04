@@ -16,7 +16,6 @@ class PayLine(BaseModel):
 
 class PayDocument(BaseModel):
     id: UUID
-    demo: bool = False
     kind: str
     title: str
     recipient: str

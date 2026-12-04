@@ -96,7 +96,6 @@ export default function MyPayPage() {
         ) : (
           <article className="pay-document space-y-4 rounded-lg border bg-background p-6">
             <header>
-              {selected.demo && <strong>Demo · No real money</strong>}
               <p>Dhanadhara</p>
               <h1 className="text-2xl font-semibold">{selected.title}</h1>
               <p>

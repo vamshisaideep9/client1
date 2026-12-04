@@ -5,7 +5,6 @@ import { mockMobileApi } from "./helpers/mobile-fixtures";
 // accounts, PAN, UAN or codes.
 const slip = {
   id: "00000000-0000-4000-8000-000000000019",
-  demo: true,
   kind: "payslip",
   title: "Monthly payslip",
   recipient: "Demo Officer",

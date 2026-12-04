@@ -4,7 +4,6 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
-from app.core.config import settings
 from app.core.deps import CurrentUser
 from app.db import session as database
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
@@ -18,17 +17,18 @@ from app.models.payment_run import SalaryStructure
 from app.models.profile import StaffRole
 from app.schemas.payment_runs import BeneficiaryInput, RunAction, RunPeriod, RunSelection
 from app.services import payment_runs as runs
-from app.services import payment_setup, payments
+from app.services import payment_setup
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
 from app.services.payroll_calculation import working_days
 from app.tests.contest_support import seed_staff
+from app.tests.payout_gateway_support import deliver, hold_at_gateway
 from app.tests.test_payment_runs import actor
 
 
 @pytest.mark.asyncio
 async def test_salary_approval_failure_retry_settlement_and_document_privacy(monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
+    hold_at_gateway(monkeypatch)
     manager, checker = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     employee, staff = await seed_staff(StaffRole.TELECALLER, business_line="loans")
     person = CurrentUser(
@@ -153,24 +153,20 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
         assert slip.working_days == working_days(month) and slip.payable_days == 1
         assert slip.payment_mode == "UPI" and slip.bank_account
         original_id = slip.id
-    await payments.simulate_gateway_event(
-        payout_id=payout_id, event="payout.failed", actor_user_uuid=checker.id
-    )
+    await deliver(payout_id, "payout.failed")
     async with database.AsyncSessionLocal() as db, db.begin():
         run = await runs.locked(db, start.run.id, checker, admin_only=True)
         retried = await runs.retry(db, run, checker, payout_id, run.version)
         new_id = retried.items[0].payout_id
         assert new_id != payout_id
     await dispatch_payment_runs()
-    await payments.simulate_gateway_event(
-        payout_id=new_id, event="payout.processed", actor_user_uuid=checker.id
-    )
+    await deliver(new_id, "payout.processed")
     async with database.AsyncSessionLocal() as db:
         docs = await personal_documents(db, person)
         assert {x.kind for x in docs} == {"payslip", "receipt"}
         assert all(x.amount_paise == base + 4000 and x.status == "paid" for x in docs)
         receipt = next(x for x in docs if x.kind == "receipt")
-        assert receipt.related_payslip == original_id and receipt.demo
+        assert receipt.related_payslip == original_id
     async with database.AsyncSessionLocal() as db, db.begin():
         adjustment = await runs.claim(
             db,

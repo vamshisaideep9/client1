@@ -294,11 +294,6 @@ export function Payslip({ doc }: { doc: Doc }) {
       aria-label={`Payslip for ${period}`}
       className="pay-document payslip mx-auto w-full max-w-[52rem] space-y-5 rounded-lg border bg-background p-4 text-foreground sm:p-8 print:space-y-3 print:text-[12px]"
     >
-      {doc.demo && (
-        <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold">
-          Demo · No real money
-        </p>
-      )}
       <header className="space-y-3 border-b border-border pb-4 print:pb-3">
         <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- print-safe static brand asset */}
@@ -446,11 +441,6 @@ export function IncomeReceipt({ doc }: { doc: Doc }) {
       aria-label={`Payment receipt ${dateLabel(issued)}`}
       className="pay-document mx-auto w-full max-w-[52rem] space-y-6 rounded-lg border bg-background p-4 text-foreground sm:p-8"
     >
-      {doc.demo && (
-        <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold">
-          Demo · No real money
-        </p>
-      )}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
           <h1 className="text-xl tracking-wide sm:text-2xl">

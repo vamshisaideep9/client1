@@ -43,7 +43,7 @@ function statement(params: URLSearchParams, role: "agent" | "client") {
             category: primary,
             description: agent ? "Commission" : "Referral reward",
             references: [agent ? "LD-00000012 · LN-00000034" : "Referral ***1234"],
-            receipt_reference: "pout_sim_demo",
+            receipt_reference: "pout_test_demo",
             gross_paise: gross,
             tds_bps: 1_000,
             tds_paise: tds,

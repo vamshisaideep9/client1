@@ -14,7 +14,6 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.core import field_crypto
-from app.core.config import settings
 from app.core.security import create_access_token
 from app.db import session as database
 from app.models.attendance import AttendanceDay, AttendanceEmployment, AttendanceRolloverState
@@ -239,7 +238,6 @@ async def test_statutory_details_are_encrypted_masked_and_audited_without_values
 
 @pytest.mark.asyncio
 async def test_advance_is_paid_recovered_once_and_explained(client, monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
     # May and June share a financial year, so June's YTD includes May's advance.
     paid = unique_month(base=1200, month=5)
     due = paid.replace(month=6)

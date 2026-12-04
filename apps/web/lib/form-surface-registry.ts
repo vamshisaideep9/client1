@@ -19,7 +19,6 @@ export const FORM_SURFACE_REGISTRY = {
   "features/payments/statutory-details.tsx": "mutation",
   "features/payments/team-requests.tsx": "mutation",
   "features/payments/tds-settings.tsx": "mutation",
-  "features/payments/transfer-demo.tsx": "composite",
   "components/public-property-search.tsx": "filter",
   "features/admin/website-content-editor.tsx": "mutation",
   "features/admin/property-type-editor.tsx": "mutation",

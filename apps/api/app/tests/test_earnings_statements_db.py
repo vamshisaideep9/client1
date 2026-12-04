@@ -15,7 +15,6 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 
-from app.core.config import settings
 from app.db import session as database
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
 from app.models.audit_log import AuditAction, AuditLog
@@ -31,6 +30,7 @@ from app.services import payment_setup, payments, tds
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
 from app.tests.contest_support import headers, seed_agent, seed_staff, seed_user, token_for
+from app.tests.payout_gateway_support import deliver, hold_at_gateway
 from app.tests.test_agent_client_tds import agent
 from app.tests.test_payment_runs import actor
 from conftest import unique_mobile
@@ -56,7 +56,7 @@ async def _set_gst(manager, user_id, bps, note="GST registered"):
 
 @pytest.mark.asyncio
 async def test_gst_is_recorded_at_authorization_and_never_recomputed(monkeypatch):
-    monkeypatch.setattr(settings, "PAYOUT_GATEWAY_SIMULATOR", True)
+    hold_at_gateway(monkeypatch)
     manager, checker = await actor(StaffRole.SUB_ADMIN), await actor(StaffRole.ADMIN)
     who, source = await agent(manager)  # a 1,000.00 commission
     try:
@@ -114,9 +114,7 @@ async def test_gst_is_recorded_at_authorization_and_never_recomputed(monkeypatch
             paid = await runs.change(db, run, checker, "approve", RunAction(version=run.version))
         payout_id = paid.items[0].payout_id
         await dispatch_payment_runs()
-        await payments.simulate_gateway_event(
-            payout_id=payout_id, event="payout.processed", actor_user_uuid=checker.id
-        )
+        await deliver(payout_id, "payout.processed")
 
         # Raising the rate after authorization changes nothing already recorded.
         await _set_gst(manager, who.id, 500)

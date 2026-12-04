@@ -50,7 +50,6 @@ import { useMe } from "@/features/dashboard/me-provider";
 import { assignedLines } from "@/lib/sub-admin-access";
 
 import { PayoutCreateDialog } from "./payout-create-dialog";
-import { PayoutGatewaySimulatorDialog } from "./payout-gateway-simulator-dialog";
 import { useAdminPayouts } from "./use-admin-payouts";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -121,10 +120,8 @@ export function PayoutsView() {
     clearCheque,
     failCheque,
     reverseCheque,
-    simulateGateway,
     truncated,
   } = useAdminPayouts();
-  const [simulating, setSimulating] = React.useState<Payout | null>(null);
 
   const [active, setActive] = React.useState<Payout | null>(null);
   const [covered, setCovered] = React.useState<Awaited<ReturnType<typeof listCoveredCommissions>> | null>(null);
@@ -215,13 +212,7 @@ export function PayoutsView() {
     setBusy(false);
     if (res.ok) {
       setActive(null);
-      if ((res.data.simulate_events ?? []).length > 0) {
-        // Development test mode: the payout waits at the simulated gateway.
-        toast.success("Payout approved and sent to the test gateway");
-        setSimulating(res.data);
-      } else {
-        toast.success("Payout approved");
-      }
+      toast.success("Payout approved");
     } else {
       toast.error("Could not approve payout", { description: res.error });
     }
@@ -398,16 +389,6 @@ export function PayoutsView() {
                 {coveredAction}
                 <Button size="sm" variant="outline" onClick={() => openManualAction(payout)}>
                   Update cheque
-                </Button>
-              </div>
-            );
-          }
-          if (canReview && (payout.simulate_events ?? []).length > 0) {
-            return (
-              <div className="flex flex-wrap justify-end gap-2">
-                {coveredAction}
-                <Button size="sm" variant="outline" onClick={() => setSimulating(payout)}>
-                  Test outcome
                 </Button>
               </div>
             );
@@ -748,12 +729,6 @@ export function PayoutsView() {
           ) : null}
         </DialogContent>
       </Dialog>
-
-      <PayoutGatewaySimulatorDialog
-        payout={simulating}
-        onOpenChange={(open) => !open && setSimulating(null)}
-        onSimulate={simulateGateway}
-      />
 
       <PayoutCreateDialog
         open={createOpen}
