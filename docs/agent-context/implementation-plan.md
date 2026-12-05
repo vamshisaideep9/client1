@@ -1,5 +1,7 @@
 # Living implementation plan
 
+**Cashback selection in payment drafts — ready for review.** The shared review form accepts eligible payments across months and lets the owner remove a saved payment that became blocked. The development walkthrough leaves one client refund open for manual preparation. Chromium covered September and October with a synthetic admin session. Verify the database-backed reservation check in CI.
+
 **In progress — Role walkthrough data for payments, payroll and round 4**
 (2026-12-04; user request for named logins per role with scenario-complete
 data; branch `chore/role-walkthrough-data` stacked on

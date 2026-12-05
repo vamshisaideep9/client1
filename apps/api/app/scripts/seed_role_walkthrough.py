@@ -149,6 +149,7 @@ from app.services import (
 from app.services import leads as leads_service
 from app.services import payment_runs as runs
 from app.services.audit_log import record
+from app.services.fee_cashbacks import create_fee_cashback
 from app.services.finance_access import finance_access
 from app.services.payment_candidates import candidates
 from app.services.payroll_calculation import totals
@@ -2084,6 +2085,9 @@ async def _lead(db, ctx: Ctx, line: str, plan: LeadPlan, loan_products, products
     )
 
 
+OPEN_CASHBACK_LOAN = 18
+
+
 async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
     if not loan_products:
         ctx.report.skip("Loan applications", "No active loan product is configured.")
@@ -2108,9 +2112,10 @@ async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
         ("cl-loans-2", LoanStatus.DOCS_COLLECTED, 2, 11),
         ("cl-loans-3", LoanStatus.AGREEMENT_COLLECTED, 0, 13),
         ("cl-loans-2", LoanStatus.AGREEMENT_SUBMITTED_TO_BANK, 1, 17),
+        ("cl-loans-3", LoanStatus.DISBURSED, 0, 75),
     ]
     sanctioned = (LoanStatus.SANCTIONED, LoanStatus.DISBURSED, LoanStatus.CLOSED)
-    cashback = {e.record for e in EARNINGS if e.category == "cashback"}
+    cashback = {e.record for e in EARNINGS if e.category == "cashback"} | {OPEN_CASHBACK_LOAN}
     for n, (key, status, product_index, days) in enumerate(statuses):
         app_id = wt_uuid(f"loan:{n}")
         if await db.get(LoanApplication, app_id):
@@ -2139,9 +2144,21 @@ async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
                 form_schema_snapshot=product.custom_fields or {},
                 form_answers=None,
                 opened_at=opened,
+                disbursed_at=opened + timedelta(days=21) if n == OPEN_CASHBACK_LOAN else None,
                 closed_at=opened + timedelta(days=21) if done else None,
             )
         )
+        if n == OPEN_CASHBACK_LOAN:
+            # Leave one verified client's refund outside the historical payment runs.
+            await db.flush()
+            await create_fee_cashback(
+                db,
+                loan_application_uuid=app_id,
+                amount_paise=1_500 * RUPEE,
+                notes=NOTE,
+                entered_by_uuid=ctx["admin"].user_id,
+                entered_by_role="admin",
+            )
     enquiries = (
         ("credit_card", "cl-loans-2", 22),
         ("insurance", "cl-loans-2", 16),

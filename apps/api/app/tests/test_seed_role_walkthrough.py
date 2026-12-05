@@ -10,13 +10,14 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.db import session as database
 from app.models.attendance import AttendanceDay, AttendanceRequest
+from app.models.fee_cashback import FeeCashback
 from app.models.lead import Lead
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem, SalaryStructure
 from app.models.payout import Payout
 from app.models.profile import StaffProfile, SubAdminAccessProfile
 from app.models.staff_team import StaffTeamMember
 from app.models.user import User
-from app.schemas.payment_runs import SalaryInput
+from app.schemas.payment_runs import RunPeriod, RunSelection, SalaryInput
 from app.schemas.payroll_components import StatutoryProfileInput
 from app.schemas.sub_admin_access import SubAdminAccessUpdate
 from app.scripts import seed_role_walkthrough as walk
@@ -255,3 +256,31 @@ async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypat
     assert all(password is None for password in second.passwords.values())
     assert walk.credentials_table(second).count("(unchanged)") == len(ROSTER)
     assert await _snapshot() == after_first
+
+    # An unpaid walkthrough source can go into either month's draft. Saving it
+    # in the first must reserve it against a second payment in the other.
+    actor = second["admin"].actor
+    async with database.AsyncSessionLocal() as db:
+        cashback = (
+            await db.scalars(
+                select(FeeCashback).where(
+                    FeeCashback.loan_application_uuid == wt_uuid(f"loan:{walk.OPEN_CASHBACK_LOAN}")
+                )
+            )
+        ).one()
+        key = f"cashback:{cashback.id}"
+        drafts = []
+        for month in (date(2026, 9, 1), date(2026, 10, 1)):
+            detail = await walk.runs.claim(
+                db, actor, RunPeriod(category="cashback", business_line="loans", month=month)
+            )
+            draft = await db.get(PaymentRun, detail.run.id)
+            item = next(c for c in await walk.candidates(db, draft) if c.key == key)
+            assert not item.issue and item.destination_version and item.amount_paise > 0
+            drafts.append(draft)
+        saved = await walk.runs.save(
+            db, drafts[0], actor, RunSelection(version=drafts[0].version, rows=[{"key": key}])
+        )
+        assert [item.key for item in saved.items] == [key]
+        held = next(c for c in await walk.candidates(db, drafts[1]) if c.key == key)
+        assert held.issue == f"Reserved by payment run {drafts[0].id}."
