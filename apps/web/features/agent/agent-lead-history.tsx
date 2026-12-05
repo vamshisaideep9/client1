@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import { CallLogList } from "@/features/telecaller/telecaller-call-log";
 import { formatAppliedAt } from "@/features/telecaller/telecaller-requests";
@@ -96,6 +97,7 @@ export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
               >
                 <div className="min-w-0">
                   <p className="font-medium break-words text-text-primary">{request.title}</p>
+                  <RecordRefText value={request.reference} className="block" />
                   <p className="text-xs text-text-secondary">
                     {HISTORY_KIND_LABEL[request.kind]} · {formatAppliedAt(request.at)}
                   </p>

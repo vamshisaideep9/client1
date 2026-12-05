@@ -270,6 +270,10 @@ async def _prize_row(
         raise ContestNotFound("Result not found.")
     if contest.status != ContestStatus.FINALIZED.value:
         raise ContestPrizeError("Prizes are paid only after the winners are confirmed.")
+    from app.services.payment_reservations import reserved
+
+    if row.staff_profile_uuid and await reserved(session, f"award:{row.id}"):
+        raise ContestPrizeError("This prize is included in payroll.")
     if not row.won or (row.prize_paise <= 0 and row.item_prize is None):
         raise ContestPrizeError("This result has no prize.")
     if row.payment_status != ContestPaymentStatus.UNPAID.value or row.payout_uuid is not None:

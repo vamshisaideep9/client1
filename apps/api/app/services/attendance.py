@@ -31,7 +31,7 @@ from app.models.profile import (
 )
 from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
-from app.schemas.attendance import AttendancePolicyInput, AttendancePolicyState
+from app.schemas.attendance import LOP_LEAVE_TYPE, AttendancePolicyInput, AttendancePolicyState
 from app.services.attendance_sessions import (
     IST,
     late_login,
@@ -573,22 +573,52 @@ def apply_clock_result(row: AttendanceDay, policy: AttendancePolicy) -> None:
         row.status = "short_day"
 
 
+async def unpaid_leave_units(db: AsyncSession, rows: list[AttendanceDay]) -> dict[date, int]:
+    """Half-day units of approved loss-of-pay leave on each row, from the leave
+    requests that own its sessions (or the whole day)."""
+    owners: dict[date, list[str]] = {}
+    for row in rows:
+        if row.leave_sessions:
+            owners[row.day] = list(row.leave_sessions.values())
+        elif row.leave_units and row.leave_request_id is not None:
+            owners[row.day] = [str(row.leave_request_id)] * row.leave_units
+    ids = {UUID(owner) for values in owners.values() for owner in values}
+    if not ids:
+        return {}
+    unpaid = {
+        str(request_id)
+        for request_id in await db.scalars(
+            select(AttendanceRequest.id).where(
+                AttendanceRequest.id.in_(ids),
+                AttendanceRequest.kind == "leave",
+                AttendanceRequest.leave_type == LOP_LEAVE_TYPE,
+            )
+        )
+    }
+    return {day: sum(owner in unpaid for owner in values) for day, values in owners.items()}
+
+
 async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date) -> None:
-    """Call while holding the same staff lock used for punches and approvals."""
+    """Call while holding the same staff lock used for punches and approvals.
+    Loss of pay is the uncovered and late-penalty quarters outside leave, plus
+    every quarter of approved loss-of-pay leave."""
     start = day.replace(day=1)
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     await db.flush()
-    rows = await db.scalars(
-        select(AttendanceDay)
-        .join(AttendancePolicy, AttendanceDay.policy_version == AttendancePolicy.version)
-        .where(
-            AttendanceDay.staff_profile_id == staff_id,
-            AttendanceDay.day >= start,
-            AttendanceDay.day < end,
-            AttendancePolicy.session_clock.is_(True),
+    rows = list(
+        await db.scalars(
+            select(AttendanceDay)
+            .join(AttendancePolicy, AttendanceDay.policy_version == AttendancePolicy.version)
+            .where(
+                AttendanceDay.staff_profile_id == staff_id,
+                AttendanceDay.day >= start,
+                AttendanceDay.day < end,
+                AttendancePolicy.session_clock.is_(True),
+            )
+            .order_by(AttendanceDay.day)
         )
-        .order_by(AttendanceDay.day)
     )
+    unpaid = await unpaid_leave_units(db, rows)
     ordinal = 0
     for row in rows:
         penalty = 0
@@ -598,7 +628,8 @@ async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date
         if row.uncovered_units is None:
             row.lop_units = None
         else:
-            row.lop_units = min(4 - 2 * row.leave_units, row.uncovered_units + penalty)
+            outside_leave = min(4 - 2 * row.leave_units, row.uncovered_units + penalty)
+            row.lop_units = min(4, 2 * unpaid.get(row.day, 0) + outside_leave)
 
 
 async def close_expired_day(db: AsyncSession, row: AttendanceDay, policy: AttendancePolicy) -> None:

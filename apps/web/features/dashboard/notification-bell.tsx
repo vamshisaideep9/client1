@@ -9,8 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { selectUnreadPreview } from "@/lib/notification-state";
-import { isSafeLocalHref } from "@/lib/safe-local-href";
 
+import { NotificationLink } from "./notification-link";
 import { formatNotificationTime, NOTIFICATION_TYPE_ICON } from "./notification-presenter";
 import { useNotifications } from "./notifications-provider";
 
@@ -164,18 +164,19 @@ export function NotificationBell() {
 
               return (
                 <li key={notification.id}>
-                  {notification.href && isSafeLocalHref(notification.href) ? (
-                    <Link
-                      href={notification.href}
-                      className="flex gap-3 bg-muted/40 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      onClick={() => { void readNotification(notification.id); setOpen(false); }}
-                      onAuxClick={(event) => { if (event.button === 1) void readNotification(notification.id); }}
-                    >
-                      {content}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={() => void readNotification(notification.id)} className="flex w-full gap-3 bg-muted/40 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">{content}</button>
-                  )}
+                  <NotificationLink
+                    href={notification.href}
+                    className="flex gap-3 bg-muted/40 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    onOpen={(how) => {
+                      void readNotification(notification.id);
+                      if (how === "click") setOpen(false);
+                    }}
+                    fallback={
+                      <button type="button" onClick={() => void readNotification(notification.id)} className="flex w-full gap-3 bg-muted/40 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">{content}</button>
+                    }
+                  >
+                    {content}
+                  </NotificationLink>
                 </li>
               );
             })}

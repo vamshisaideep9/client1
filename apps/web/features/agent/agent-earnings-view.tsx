@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
@@ -45,6 +46,7 @@ import {
 } from "./agent-earnings-filters";
 import { formatWhen } from "./agent-history-format";
 import { CommissionDetailSheet } from "./commission-detail-sheet";
+import { Statement } from "@/features/payments/statement";
 import { useAgentEarnings } from "./use-agent-earnings";
 
 const STATUS_TONE = { pending: "warning", paid: "success", cancelled: "neutral" } as const;
@@ -132,13 +134,15 @@ export function AgentEarningsView() {
       render: (row) => (
         <DataTablePrimaryCell
           title={row.client_name ?? (hidden.includes("client_name") ? "Client (hidden)" : "Client")}
-          subtitle={[
-            DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type,
-            row.product_label ?? row.property_title,
-            row.bank_name,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          subtitle={
+            <>
+              {[DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type, row.product_label ?? row.property_title, row.bank_name]
+                .filter(Boolean)
+                .join(" · ")}
+              {row.record_ref ? " · " : null}
+              <RecordRefText value={row.record_ref} />
+            </>
+          }
         />
       ),
     },
@@ -329,6 +333,14 @@ export function AgentEarningsView() {
           </DashboardPanel>
         </>
       )}
+
+      <DashboardPanel
+        id="earnings-statement"
+        title="Earnings statement"
+        description="Commissions and contest prizes paid to you, with the TDS and GST withheld, by week, month or financial year."
+      >
+        <Statement source={{ kind: "me" }} />
+      </DashboardPanel>
 
       <CommissionDetailSheet
         row={selected}
