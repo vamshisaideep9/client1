@@ -149,6 +149,7 @@ from app.services import (
 from app.services import leads as leads_service
 from app.services import payment_runs as runs
 from app.services.audit_log import record
+from app.services.fee_cashbacks import create_fee_cashback
 from app.services.finance_access import finance_access
 from app.services.payment_candidates import candidates
 from app.services.payroll_calculation import totals
@@ -2084,6 +2085,55 @@ async def _lead(db, ctx: Ctx, line: str, plan: LeadPlan, loan_products, products
     )
 
 
+OPEN_CASHBACK_LOAN_ID = wt_uuid("loan:open-cashback")
+
+
+async def seed_open_cashback(ctx: Ctx) -> None:
+    """Leave a refund for manual selection, independent of the historical batch."""
+
+    async def create() -> None:
+        async with owner_session() as db:
+            if await db.get(LoanApplication, OPEN_CASHBACK_LOAN_ID):
+                return
+            plan = next(p for p in lead_plans("loans") if p.client == "cl-loans-3")
+            products = await _products(db)
+            loans = products.get("loan", [])
+            product = _product_for(plan, loans, products)
+            if product is None:
+                raise HTTPException(409, "No active loan product for the walkthrough cashback.")
+            await _lead(db, ctx, "loans", plan, loans, products)
+            await db.flush()
+            db.add(
+                LoanApplication(
+                    id=OPEN_CASHBACK_LOAN_ID,
+                    lead_uuid=wt_uuid("lead:" + plan.key),
+                    client_profile_uuid=ctx[plan.client].profile_id,
+                    business_line="loans",
+                    loan_type_id=product.id,
+                    status=LoanStatus.CLOSED,
+                    opened_at=_ago(40),
+                    disbursed_at=_ago(30),
+                    closed_at=_ago(15),
+                    processing_fee=1_500,
+                    fee_outcome="cashback",
+                    form_version=product.form_version,
+                    form_schema_snapshot=product.custom_fields or {},
+                )
+            )
+            await db.flush()
+            await create_fee_cashback(
+                db,
+                loan_application_uuid=OPEN_CASHBACK_LOAN_ID,
+                amount_paise=1_500 * RUPEE,
+                notes=NOTE,
+                entered_by_uuid=ctx["admin"].user_id,
+                entered_by_role="admin",
+            )
+
+    if await attempt(ctx.report, "Fee cashback for manual selection", create):
+        ctx.report.ok("Fee cashback for manual selection", "Closed walkthrough loan and refund")
+
+
 async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
     if not loan_products:
         ctx.report.skip("Loan applications", "No active loan product is configured.")
@@ -2759,6 +2809,7 @@ async def walkthrough(*, reset: bool = False) -> Ctx:
     await seed_payroll_setup(ctx)
     await seed_agent_client_rates(ctx)
     await seed_recipient_destinations(ctx)
+    await seed_open_cashback(ctx)
     await seed_attendance_days(ctx)
     await seed_attendance_requests(ctx)
     await seed_december_requests(ctx)

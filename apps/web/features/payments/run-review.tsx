@@ -149,6 +149,8 @@ export function RunReview({
         )
   ).filter((item) => teamFilter === "all" || (item.team ?? "") === teamFilter);
   const eligibleRows = options.filter((item) => !item.issue);
+  const blockedRows = rows.filter((item) => item.issue);
+  const blockedSelection = options.some((item) => item.issue && selection[item.key]);
   const salary = run.category === "salary";
   const negative = salary
     ? options.filter(
@@ -189,7 +191,7 @@ export function RunReview({
               : "Follow each transfer below. Electronic payments are dispatched by the scheduler."}
         </p>
       </DashboardPanel>
-      <DashboardPanel title={editable ? "Select eligible payments" : "Reviewed payments"}>
+      <DashboardPanel title={editable ? "Choose payments" : "Reviewed payments"}>
         {editable && eligibleRows.length > 0 && (
           <Button
             variant="outline"
@@ -268,7 +270,8 @@ export function RunReview({
                       type="checkbox"
                       aria-label={"Include " + item.name}
                       checked={Boolean(selection[item.key])}
-                      disabled={busy || Boolean(item.issue)}
+                      aria-describedby={item.issue ? "issue-" + item.key : undefined}
+                      disabled={busy || (Boolean(item.issue) && !selection[item.key])}
                       onChange={(e) => {
                         const next = { ...selection };
                         if (e.target.checked) next[item.key] = { key: item.key, reason: "" };
@@ -299,8 +302,11 @@ export function RunReview({
                   net={item.amount_paise}
                 />
               )}
-              <p>
+              <p id={item.issue ? "issue-" + item.key : undefined}>
                 {item.issue || item.destination || "No transfer required"}
+                {editable &&
+                  item.issue === "Verify a payment destination." &&
+                  " The recipient can submit details in My pay and payments. Finance can verify them in Payment settings. Then refresh this run."}
                 {item.transfer_status ? " · " + item.transfer_status.replaceAll("_", " ") : ""}
               </p>
               {item.retryable && admin && item.payout_id && (
@@ -334,19 +340,21 @@ export function RunReview({
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span>
               {Object.keys(selection).length} selected ·{" "}
-              {rows.filter((r) => !selection[r.key]).length} excluded
+              {rows.filter((r) => !r.issue && !selection[r.key]).length} available to select
+              {blockedRows.length > 0 && ` · ${blockedRows.length} blocked`}
             </span>
+            {blockedSelection && <p role="status">Remove blocked payments before saving or submitting.</p>}
             {negative.length > 0 && (
               <p role="alert" className="w-full text-destructive">
                 Net Salary is below zero for {negative.map((item) => item.name).join(", ")}.
               </p>
             )}
-            <Button disabled={busy || negative.length > 0} onClick={() => void action("save")}>
+            <Button disabled={busy || blockedSelection || negative.length > 0} onClick={() => void action("save")}>
               Save reviewed selection
             </Button>
             <Button
               variant="outline"
-              disabled={busy || dirty || !run.count}
+              disabled={busy || dirty || blockedSelection || !run.count}
               onClick={() => void action("submit")}
             >
               Send for approval
