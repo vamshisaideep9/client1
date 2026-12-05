@@ -2085,7 +2085,53 @@ async def _lead(db, ctx: Ctx, line: str, plan: LeadPlan, loan_products, products
     )
 
 
-OPEN_CASHBACK_LOAN = 18
+OPEN_CASHBACK_LOAN_ID = wt_uuid("loan:open-cashback")
+
+
+async def seed_open_cashback(ctx: Ctx) -> None:
+    """Leave a refund for manual selection, independent of the historical batch."""
+
+    async def create() -> None:
+        async with owner_session() as db:
+            if await db.get(LoanApplication, OPEN_CASHBACK_LOAN_ID):
+                return
+            plan = next(p for p in lead_plans("loans") if p.client == "cl-loans-3")
+            products = await _products(db)
+            loans = products.get("loan", [])
+            product = _product_for(plan, loans, products)
+            if product is None:
+                raise HTTPException(409, "No active loan product for the walkthrough cashback.")
+            await _lead(db, ctx, "loans", plan, loans, products)
+            await db.flush()
+            db.add(
+                LoanApplication(
+                    id=OPEN_CASHBACK_LOAN_ID,
+                    lead_uuid=wt_uuid("lead:" + plan.key),
+                    client_profile_uuid=ctx[plan.client].profile_id,
+                    business_line="loans",
+                    loan_type_id=product.id,
+                    status=LoanStatus.CLOSED,
+                    opened_at=_ago(40),
+                    disbursed_at=_ago(30),
+                    closed_at=_ago(15),
+                    processing_fee=1_500,
+                    fee_outcome="cashback",
+                    form_version=product.form_version,
+                    form_schema_snapshot=product.custom_fields or {},
+                )
+            )
+            await db.flush()
+            await create_fee_cashback(
+                db,
+                loan_application_uuid=OPEN_CASHBACK_LOAN_ID,
+                amount_paise=1_500 * RUPEE,
+                notes=NOTE,
+                entered_by_uuid=ctx["admin"].user_id,
+                entered_by_role="admin",
+            )
+
+    if await attempt(ctx.report, "Fee cashback for manual selection", create):
+        ctx.report.ok("Fee cashback for manual selection", "Closed walkthrough loan and refund")
 
 
 async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
@@ -2112,10 +2158,9 @@ async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
         ("cl-loans-2", LoanStatus.DOCS_COLLECTED, 2, 11),
         ("cl-loans-3", LoanStatus.AGREEMENT_COLLECTED, 0, 13),
         ("cl-loans-2", LoanStatus.AGREEMENT_SUBMITTED_TO_BANK, 1, 17),
-        ("cl-loans-3", LoanStatus.DISBURSED, 0, 75),
     ]
     sanctioned = (LoanStatus.SANCTIONED, LoanStatus.DISBURSED, LoanStatus.CLOSED)
-    cashback = {e.record for e in EARNINGS if e.category == "cashback"} | {OPEN_CASHBACK_LOAN}
+    cashback = {e.record for e in EARNINGS if e.category == "cashback"}
     for n, (key, status, product_index, days) in enumerate(statuses):
         app_id = wt_uuid(f"loan:{n}")
         if await db.get(LoanApplication, app_id):
@@ -2144,21 +2189,9 @@ async def _loan_records(db, ctx: Ctx, loan_products, products) -> None:
                 form_schema_snapshot=product.custom_fields or {},
                 form_answers=None,
                 opened_at=opened,
-                disbursed_at=opened + timedelta(days=21) if n == OPEN_CASHBACK_LOAN else None,
                 closed_at=opened + timedelta(days=21) if done else None,
             )
         )
-        if n == OPEN_CASHBACK_LOAN:
-            # Leave one verified client's refund outside the historical payment runs.
-            await db.flush()
-            await create_fee_cashback(
-                db,
-                loan_application_uuid=app_id,
-                amount_paise=1_500 * RUPEE,
-                notes=NOTE,
-                entered_by_uuid=ctx["admin"].user_id,
-                entered_by_role="admin",
-            )
     enquiries = (
         ("credit_card", "cl-loans-2", 22),
         ("insurance", "cl-loans-2", 16),
@@ -2776,6 +2809,7 @@ async def walkthrough(*, reset: bool = False) -> Ctx:
     await seed_payroll_setup(ctx)
     await seed_agent_client_rates(ctx)
     await seed_recipient_destinations(ctx)
+    await seed_open_cashback(ctx)
     await seed_attendance_days(ctx)
     await seed_attendance_requests(ctx)
     await seed_december_requests(ctx)

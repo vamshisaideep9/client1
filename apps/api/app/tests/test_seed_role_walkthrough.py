@@ -270,15 +270,20 @@ async def test_walkthrough_cashback_can_be_reserved_once_across_months(live_app,
         await walk.ensure_accounts(db, ctx, reset=False)
     await walk.seed_access(ctx)
     await walk.seed_recipient_destinations(ctx)
-    await walk.seed_records(ctx)
-    await walk.seed_records(ctx)
+    await walk.seed_open_cashback(ctx)
+    await walk.seed_open_cashback(ctx)
+    assert not [
+        why
+        for scenario, why in ctx.report.skipped
+        if scenario == "Fee cashback for manual selection"
+    ]
 
     actor = ctx["admin"].actor
     async with database.AsyncSessionLocal() as db:
         cashback = (
             await db.scalars(
                 select(FeeCashback).where(
-                    FeeCashback.loan_application_uuid == wt_uuid(f"loan:{walk.OPEN_CASHBACK_LOAN}")
+                    FeeCashback.loan_application_uuid == walk.OPEN_CASHBACK_LOAN_ID
                 )
             )
         ).one()

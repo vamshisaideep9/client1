@@ -1,6 +1,6 @@
 # Feature implementation status
 
-**Payment draft selection.** A walkthrough Admin can select the pending Loans fee cashback in an editable draft for any month until a run reserves it. The seed creates the refund alongside its disbursed loan on the first run or on a rerun of an older installation. The review screen identifies blocked payments, explains where to verify a destination and lets the owner remove a stale selection. Chromium component checks passed for two months. The database regression covers seed idempotency and reservation across drafts.
+**Payment draft selection.** A walkthrough Admin can select the pending Loans fee cashback in an editable draft for any month until a run reserves it. The seed creates the closed loan and its refund together, independently of historical loan scenarios that can roll back on the one-active-loan constraint. The review screen identifies blocked payments, explains where to verify a destination and lets the owner remove a stale selection. The regression passed on a freshly migrated PostgreSQL 18 database across two months.
 
 Web lint, type checking, all 1,365 web unit tests and all four Chromium payment-run journeys passed on the compiled app with synthetic payment records. Windows blocked standalone symlink creation during final packaging. [Upstream #443](https://github.com/brollysolutions/client1/pull/443) and [mirror #144](https://github.com/vamshisaideep9/client1/pull/144).
 

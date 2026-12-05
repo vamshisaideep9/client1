@@ -1,6 +1,6 @@
 # Living implementation plan
 
-**Cashback selection in payment drafts — ready for review.** The shared review form accepts eligible payments across months and lets the owner remove a saved payment that became blocked. The development walkthrough leaves one client refund open for manual preparation. Chromium covered September and October with a synthetic admin session. Verify the database-backed reservation check in CI.
+**Cashback selection in payment drafts — ready for review.** The shared review form accepts eligible payments across months and lets the owner remove a saved payment that became blocked. A dedicated transaction creates a closed walkthrough loan and its unpaid refund. A fresh PostgreSQL 18 database confirmed that rerunning the scenario preserves one cashback and that saving it in September reserves it against October.
 
 All four payment-run browser journeys passed on the compiled Next.js route. Review in [upstream #443](https://github.com/brollysolutions/client1/pull/443) and [mirror #144](https://github.com/vamshisaideep9/client1/pull/144).
 
