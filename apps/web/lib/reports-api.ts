@@ -7,6 +7,7 @@ import type { components } from "@contracts/generated/schema";
 import { apiDownload, apiRequest, type ApiDownloadResponse, type ApiResponse } from "@/lib/api/client";
 import { buildReportParams, type ReportDetailFilters } from "@/lib/reports";
 import { brandedFilename } from "@/lib/brand";
+import { businessLineFilter } from "@/lib/business-line-filter";
 
 type Schemas = components["schemas"];
 
@@ -48,7 +49,8 @@ export type ReportTelecallerOption = Schemas["ReportTelecallerOption"];
 export async function getReportTelecallers(
   businessLine?: ReportBusinessLine,
 ): Promise<ApiResponse<ReportTelecallerOption[]>> {
-  const query = businessLine ? `?business_line=${businessLine}` : "";
+  const line = businessLineFilter(businessLine);
+  const query = line ? `?business_line=${line}` : "";
   return apiRequest<ReportTelecallerOption[]>(`/api/v1/admin/reports/telecallers${query}`);
 }
 

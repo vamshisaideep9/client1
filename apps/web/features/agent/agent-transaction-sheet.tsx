@@ -12,6 +12,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { TRANSACTION_SOURCE } from "@/features/dashboard/transaction-detail-sheet";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
@@ -20,6 +21,7 @@ import {
   type AgentPayoutActor,
   type AgentTransactionDetail,
 } from "@/lib/agent-api";
+import { IncomeSplit } from "@/features/payments/income-split";
 import { formatPaise } from "@/lib/format";
 
 import { DEAL_TYPE_LABEL, humanizeStatus } from "./agent-earnings-filters";
@@ -103,7 +105,11 @@ export function AgentTransactionSheet({
 
   return (
     <Sheet open={transactionId !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto sm:max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SheetHeader>
           <SheetTitle>Transaction details</SheetTitle>
           <SheetDescription>How this payment reached you and what it paid for.</SheetDescription>
@@ -132,8 +138,19 @@ export function AgentTransactionSheet({
                 <p className="text-sm text-text-secondary">
                   {data.description} · {formatWhen(data.created_at)}
                 </p>
+                <IncomeSplit
+                  className="mt-2"
+                  gross={data.gross_amount_paise}
+                  tds={data.tds_paise}
+                  bps={data.tds_bps}
+                  gst={data.gst_paise}
+                  gstBps={data.gst_bps}
+                  net={data.amount_paise}
+                />
                 <dl className="mt-2 space-y-1 text-sm">
-                  <Row label="Transaction ID"><span className="break-all">TXN-{data.id}</span></Row>
+                  <Row label="Transaction ID">
+                    <span className="break-all">TXN-{data.id}</span>
+                  </Row>
                   <Row label="Source">{TRANSACTION_SOURCE[data.type]}</Row>
                 </dl>
                 {payout?.status === "reversed" || data.amount_paise < 0 ? (
@@ -158,12 +175,18 @@ export function AgentTransactionSheet({
                       {METHOD_LABEL[payout.method] ?? humanizeStatus(payout.method)} ·{" "}
                       <span className="font-mono">{payout.destination_hint}</span>
                     </Row>
-                    {payout.reference ? <Row label="Payment reference">{payout.reference}</Row> : null}
+                    {payout.reference ? (
+                      <Row label="Payment reference">{payout.reference}</Row>
+                    ) : null}
                     <Row label="Requested">{formatWhen(payout.requested_at)}</Row>
                     <Row label="Approved">{formatWhen(payout.approved_at)}</Row>
-                    {payout.issued_at ? <Row label="Cheque issued">{formatWhen(payout.issued_at)}</Row> : null}
+                    {payout.issued_at ? (
+                      <Row label="Cheque issued">{formatWhen(payout.issued_at)}</Row>
+                    ) : null}
                     <Row label="Paid">{formatWhen(payout.paid_at)}</Row>
-                    {payout.reversed_at ? <Row label="Reversed">{formatWhen(payout.reversed_at)}</Row> : null}
+                    {payout.reversed_at ? (
+                      <Row label="Reversed">{formatWhen(payout.reversed_at)}</Row>
+                    ) : null}
                     <Row label="Requested by">{actorLabel(payout.requested_by)}</Row>
                     <Row label="Approved by">
                       {payout.approval_mode === "standalone"
@@ -172,10 +195,14 @@ export function AgentTransactionSheet({
                     </Row>
                   </dl>
                 ) : (
-                  <p className="mt-2 text-sm text-text-secondary">No payout details are linked to this entry.</p>
+                  <p className="mt-2 text-sm text-text-secondary">
+                    No payout details are linked to this entry.
+                  </p>
                 )}
                 {staffHidden ? (
-                  <p className="mt-2 text-xs text-text-secondary">Staff names are hidden by your Admin.</p>
+                  <p className="mt-2 text-xs text-text-secondary">
+                    Staff names are hidden by your Admin.
+                  </p>
                 ) : null}
               </section>
 
@@ -190,7 +217,10 @@ export function AgentTransactionSheet({
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {data.items.map((item) => (
-                      <li key={item.commission_id} className="rounded-lg border border-border p-3 text-sm">
+                      <li
+                        key={item.commission_id}
+                        className="rounded-lg border border-border p-3 text-sm"
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-text-primary">
                             {formatPaise(item.amount_paise)}
@@ -206,6 +236,12 @@ export function AgentTransactionSheet({
                           {item.bank_name ? ` · ${item.bank_name}` : ""}
                         </p>
                         <p className="text-xs text-text-secondary">
+                          {item.record_ref ? (
+                            <>
+                              <RecordRefText value={item.record_ref} />
+                              {" · "}
+                            </>
+                          ) : null}
                           {item.lead_ref ? (
                             <>
                               <LeadRefText value={item.lead_ref} />
