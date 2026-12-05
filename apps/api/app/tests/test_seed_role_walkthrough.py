@@ -211,12 +211,9 @@ async def _snapshot() -> dict[str, int]:
         }
 
 
-@pytest.mark.asyncio
-async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypatch):
-    # live_app skips without the Docker services locally and fails loudly in CI.
+async def _ensure_primary_admin():
     from app.scripts.seed_demo import seed_demo
 
-    _provider_free(monkeypatch)
     async with database.AsyncSessionLocal() as db:
         primary = await db.scalar(
             select(StaffProfile.id).where(StaffProfile.is_primary_admin.is_(True))
@@ -224,6 +221,11 @@ async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypat
     if primary is None:
         await seed_demo(include_media=False)
 
+
+@pytest.mark.asyncio
+async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypatch):
+    _provider_free(monkeypatch)
+    await _ensure_primary_admin()
     first = await walk.walkthrough()
     done = {scenario for scenario, _ in first.report.done}
     assert "Accounts" in done
@@ -257,9 +259,21 @@ async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypat
     assert walk.credentials_table(second).count("(unchanged)") == len(ROSTER)
     assert await _snapshot() == after_first
 
-    # An unpaid walkthrough source can go into either month's draft. Saving it
-    # in the first must reserve it against a second payment in the other.
-    actor = second["admin"].actor
+
+@pytest.mark.asyncio
+async def test_walkthrough_cashback_can_be_reserved_once_across_months(live_app, monkeypatch):
+    _provider_free(monkeypatch)
+    walk.quiet_providers()
+    await _ensure_primary_admin()
+    ctx = walk.Ctx(report=walk.Report())
+    async with walk.owner_session() as db:
+        await walk.ensure_accounts(db, ctx, reset=False)
+    await walk.seed_access(ctx)
+    await walk.seed_recipient_destinations(ctx)
+    await walk.seed_records(ctx)
+    await walk.seed_records(ctx)
+
+    actor = ctx["admin"].actor
     async with database.AsyncSessionLocal() as db:
         cashback = (
             await db.scalars(

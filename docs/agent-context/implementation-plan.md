@@ -2,6 +2,8 @@
 
 **Cashback selection in payment drafts — ready for review.** The shared review form accepts eligible payments across months and lets the owner remove a saved payment that became blocked. The development walkthrough leaves one client refund open for manual preparation. Chromium covered September and October with a synthetic admin session. Verify the database-backed reservation check in CI.
 
+All four payment-run browser journeys passed on the compiled Next.js route. Review in [upstream #443](https://github.com/brollysolutions/client1/pull/443) and [mirror #144](https://github.com/vamshisaideep9/client1/pull/144).
+
 **In progress — Role walkthrough data for payments, payroll and round 4**
 (2026-12-04; user request for named logins per role with scenario-complete
 data; branch `chore/role-walkthrough-data` stacked on
