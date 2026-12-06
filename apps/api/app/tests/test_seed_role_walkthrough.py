@@ -187,6 +187,11 @@ async def _snapshot() -> dict[str, int]:
             "requests": await count(
                 select(AttendanceRequest.id).where(AttendanceRequest.staff_profile_id.in_(staff))
             ),
+            "team_requests": await count(
+                select(walk.PayrollRequest.id).where(
+                    walk.PayrollRequest.staff_profile_uuid.in_(staff)
+                )
+            ),
             "runs": await count(select(PaymentRun.id).where(PaymentRun.owner_id.in_(users))),
             "items": await count(
                 select(PaymentRunItem.id).where(PaymentRunItem.user_id.in_(users))
@@ -231,6 +236,21 @@ async def test_walkthrough_seeds_once_and_repeats_as_a_no_op(live_app, monkeypat
     assert "Accounts" in done
     after_first = await _snapshot()
     assert after_first["users"] == len(ROSTER)
+    from app.services.pay_documents import personal_documents
+
+    async with walk.owner_session() as db:
+        for line in LINES:
+            run = await db.get(PaymentRun, wt_uuid(f"approval-queue:{line}"))
+            assert run and run.state == "submitted" and run.owner_id == first[f"am-{line}"].user_id
+            assert await db.scalar(
+                select(walk.PayrollRequest.id).where(
+                    walk.PayrollRequest.staff_profile_uuid == first[f"of-{line}-2"].profile_id,
+                    walk.PayrollRequest.status == "pending",
+                )
+            )
+        docs = await personal_documents(db, first["of-loans-1"].actor)
+        payslips = {doc.id for doc in docs if doc.kind == "payslip"}
+        assert any(doc.kind == "receipt" and doc.related_payslip in payslips for doc in docs)
 
     async with database.AsyncSessionLocal() as db:
         for key in SUB_ADMIN_KEYS:

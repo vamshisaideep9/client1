@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatRate, percentToBps } from "@/lib/payroll";
 import { finance, message, selectClass, type FinanceSchema, type Line } from "./finance-client";
@@ -141,6 +142,12 @@ export function TdsSettingsPanel({ line }: { line: Line }) {
     <DashboardPanel
       id="tds-settings"
       title="TDS for Agents and Clients"
+      action={
+        <ContextHelp label="TDS and GST settings">
+          Finance sets the default withholding rates and any individual exceptions. The payment
+          review shows the deductions and the amount the recipient will receive.
+        </ContextHelp>
+      }
       description="Agent and Client payments pay the Net Income: Gross Income minus TDS at these rates and any GST set for the person. Rates are entered by Finance; confirm them with your accountant."
     >
       {!settings && !feedback && <p role="status">Loading TDS rates…</p>}

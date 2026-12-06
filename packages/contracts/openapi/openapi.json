@@ -29300,6 +29300,10 @@
             "title": "Owner Name",
             "type": "string"
           },
+          "recipient_count": {
+            "title": "Recipient Count",
+            "type": "integer"
+          },
           "state": {
             "title": "State",
             "type": "string"
@@ -29335,6 +29339,7 @@
           "version",
           "updated_at",
           "count",
+          "recipient_count",
           "total_paise"
         ],
         "title": "RunSummary",

@@ -161,11 +161,19 @@ async def add_salary(db, actor, line, data):
 
 async def save_destination(db, actor, line, data):
     profiles = [
-        (ClientProfile, actor.client_profile_uuid),
         (AgentProfile, actor.agent_profile_uuid),
         (StaffProfile, actor.staff_profile_uuid),
     ]
-    eligible = False
+    # A registered client may own a separate profile for each department.
+    eligible = actor.role == "client" and bool(
+        await db.scalar(
+            select(ClientProfile.id).where(
+                ClientProfile.auth_user_uuid == actor.id,
+                ClientProfile.business_line.in_((line, "both")),
+                ClientProfile.status == "active",
+            )
+        )
+    )
     for model, profile_id in profiles:
         if profile_id and await db.scalar(
             select(model.id).where(

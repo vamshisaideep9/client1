@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { finance, message, selectClass, type FinanceSchema, type Line } from "./finance-client";
 
@@ -102,6 +103,12 @@ export function StatutoryDetailsPanel({ line, people }: { line: Line; people: Pe
   return (
     <DashboardPanel
       title="Statutory details"
+      action={
+        <ContextHelp label="statutory details">
+          Choose the employee whose payslip needs updating. Enter the identifiers and employment
+          details on file. A saved PAN appears masked.
+        </ContextHelp>
+      }
       description="Shown on payslips. The PAN is stored encrypted and only ever shown masked."
     >
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

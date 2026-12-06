@@ -218,7 +218,7 @@ describe("Payslip", () => {
 
   it("makes the base salary open the attendance calculation, printed as plain text", () => {
     const markup = renderToStaticMarkup(<Payslip doc={full} />);
-    const trigger = markup.match(/<button[^>]*>Basic<\/button>/)?.[0] ?? "";
+    const trigger = markup.match(/<button[^>]*>Basic<svg[^>]*[\s\S]*?<\/svg><\/button>/)?.[0] ?? "";
     expect(trigger).toContain("print:hidden");
     expect(trigger).toContain('aria-label="Basic, view attendance calculation"');
     expect(markup).toContain('<span class="hidden print:inline">Basic</span>');

@@ -266,3 +266,33 @@ test("the payslip fits a 390 px phone without horizontal scrolling", async ({ pa
   const deductions = await payslip.getByRole("table", { name: "Deductions" }).boundingBox();
   expect(deductions!.y).toBeGreaterThan(earnings!.y + earnings!.height - 1);
 });
+
+test("staff update their own destination in Settings and see its verification status", async ({
+  page,
+  baseURL,
+}) => {
+  await mockMobileApi(page, "employee");
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  let saved = false;
+  await page.route("**/api/v1/finance/me/documents", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/finance/me/destination?**", (route) => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({
+        method: "vpa",
+        destination: { vpa: "employee@demo" },
+      });
+      saved = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: saved ? [{ hint: "e***@demo", verified: false }] : [] });
+  });
+  await page.goto("/dashboard/my-pay");
+  await expect(page.getByRole("button", { name: "Submit for verification" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Manage payment destination in Settings" }).click();
+  const form = page.getByRole("region", { name: "Payment destination" });
+  await form.getByLabel("Payment method").selectOption("vpa");
+  await form.getByLabel("UPI ID").fill("employee@demo");
+  await form.getByRole("button", { name: "Submit for verification" }).click();
+  await expect(form.getByText(/e\*\*\*@demo.*Awaiting Finance verification/)).toBeVisible();
+  await expect(form.getByLabel("UPI ID")).toHaveValue("");
+});

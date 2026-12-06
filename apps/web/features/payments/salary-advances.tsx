@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
 import { rupeesToPaise } from "@/lib/payroll";
@@ -134,6 +135,12 @@ export function SalaryAdvancesPanel({ line, people }: { line: Line; people: Pers
   return (
     <DashboardPanel
       title="Salary advances"
+      action={
+        <ContextHelp label="salary advances">
+          Select the month to pay the advance, when recovery begins and the monthly instalment.
+          Payroll tracks how much the employee still owes.
+        </ContextHelp>
+      }
       description="Paid as an Advance earning in the chosen month's payroll and recovered monthly from the next payroll on."
     >
       <form onSubmit={create} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

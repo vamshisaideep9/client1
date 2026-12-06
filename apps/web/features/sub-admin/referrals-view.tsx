@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ContextHelp } from "@/components/ui/context-help";
 import {
   Dialog,
   DialogContent,
@@ -96,6 +97,7 @@ export function ReferralsView() {
   );
   const rulesPage = useFilteredPage(filteredRules, filters);
   const activityPage = useFilteredPage(filteredActivity, activityFilters);
+  const liveRules = React.useMemo(() => configs.filter((rule) => rule.active), [configs]);
 
   const toggle = React.useCallback(async (config: ReferralBonusConfig) => {
     setBusyId(config.id);
@@ -103,6 +105,7 @@ export function ReferralsView() {
     setBusyId(null);
     if (!response.ok) {
       toast.error("Could not update rule", { description: response.error });
+      if (response.status === 409) void reload();
       return;
     }
     toast.success(response.data.active ? "Rule is live" : "Rule retired");
@@ -183,13 +186,16 @@ export function ReferralsView() {
         key: "action",
         header: "Action",
         align: "right",
-        render: (config) =>
-          isAdmin ? null : (
+        render: (config) => {
+          if (isAdmin) return null;
+          const live =
+            !config.active && liveRules.find((rule) => rule.business_line === config.business_line);
+          return (
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busyId === config.id}
+                disabled={busyId === config.id || Boolean(live)}
                 onClick={() => void toggle(config)}
               >
                 {busyId === config.id ? (
@@ -213,11 +219,21 @@ export function ReferralsView() {
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Delete
               </Button>
+              {live && (
+                <p className="basis-full text-xs text-text-secondary">
+                  To replace the{" "}
+                  <button className="underline" onClick={() => setViewRule(live)}>
+                    live ₹{live.bonus_amount} {LINE_LABEL[live.business_line]} rule
+                  </button>
+                  , ask its owner or a platform Admin to retire it first.
+                </p>
+              )}
             </div>
-          ),
+          );
+        },
       },
     ],
-    [busyId, isAdmin, toggle],
+    [busyId, isAdmin, liveRules, toggle],
   );
 
   const activityColumns = React.useMemo<readonly DataColumn<ReferralPayoutActivity>[]>(
@@ -317,7 +333,14 @@ export function ReferralsView() {
           />
           <DashboardPanel
             title="Bonus rules"
-            description="Current configuration by department scope."
+            description="Loans and Real Estate can each have one live referral rule."
+            action={
+              <ContextHelp label="live referral rules">
+                The live rule sets the reward for new qualifying referrals in that department.
+                Retiring a rule keeps past rewards and their original amounts in the referral
+                history.
+              </ContextHelp>
+            }
             bodyClassName="p-0"
           >
             {loading ? (
@@ -440,6 +463,8 @@ export function ReferralsView() {
             <div className="min-h-0 overflow-y-auto py-2">
               <div className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-5">
                 <ReferralConfigForm
+                  liveRules={liveRules}
+                  onConflict={reload}
                   onDirtyChange={setCreateDirty}
                   onCreated={() => {
                     setCreateDirty(false);

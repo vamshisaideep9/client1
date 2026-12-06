@@ -71,6 +71,7 @@ async def test_bulk_commission_preserves_source_and_reconciles_each_transfer(mon
             manager,
             RunSelection(version=run.version, rows=[{"key": c.key} for c in selected]),
         )
+        assert saved.run.count == 2 and saved.run.recipient_count == 1
         assert saved.run.total_paise == 100000 and await reserved(db, selected[0].key)
         await runs.change(db, run, manager, "submit", RunAction(version=run.version))
         paid = await runs.change(db, run, checker, "approve", RunAction(version=run.version))

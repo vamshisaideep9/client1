@@ -479,7 +479,9 @@ async def seed_access(ctx: Ctx) -> None:
 
 
 async def seed_teams(ctx: Ctx) -> None:
-    admin = ctx["admin"]
+    admin = ctx.main_admin
+    if admin is None:
+        raise RuntimeError("A Main Admin is required to create walkthrough teams.")
     for line in LINES:
         manager = ctx[f"tm-{line}"]
         for role, members, label in (
@@ -529,7 +531,7 @@ async def seed_teams(ctx: Ctx) -> None:
                             )
                 ctx.report.ok(
                     f"Team: {LINE_LABELS[line]} {label} managed by {manager.person.code}",
-                    "staff_teams.create_team and add_member as the walkthrough Admin",
+                    "staff_teams.create_team and add_member as the Main Admin",
                 )
 
             await attempt(ctx.report, f"Team {line} {label}", build)
@@ -1079,6 +1081,24 @@ async def seed_attendance_days(ctx: Ctx) -> None:
             await db.execute(
                 text("SELECT pg_advisory_xact_lock(:k)"), {"k": ATTENDANCE_POLICY_LOCK}
             )
+            if not await db.scalar(select(AttendancePolicy.version).limit(1)):
+                db.add(
+                    AttendancePolicy(
+                        version=1,
+                        effective_from=AUGUST,
+                        shift_start_minute=570,
+                        shift_minutes=540,
+                        grace_minutes=15,
+                        half_day_minutes=240,
+                        full_day_minutes=480,
+                        weekly_off=[6],
+                        leave_quotas={},
+                        session_clock=True,
+                        monthly_leave_rules={},
+                        updated_by=ctx["admin"].user_id,
+                    )
+                )
+                await db.flush()
             months = [AUGUST, *PAY_MONTHS, DECEMBER]
             frozen = {m for m in months if await closed(db, m)}
             missed: set[date] = set()
@@ -1421,13 +1441,25 @@ async def seed_advances(ctx: Ctx) -> None:
             )
 
 
-async def seed_team_requests(ctx: Ctx) -> None:
+async def seed_team_requests(ctx: Ctx, *, pending_only: bool = False) -> None:
     plans = (
-        ("tc-loans-1", PAY_MONTHS[2], "performance_bonus", 2_500 * RUPEE, "accept"),
-        ("of-loans-1", PAY_MONTHS[2], "petrol_allowance", 1_200 * RUPEE, "reject"),
-        ("tc-real_estate-2", PAY_MONTHS[2], "allowance", 1_000 * RUPEE, "accept"),
-        ("of-real_estate-1", DECEMBER, "performance_bonus", 3_000 * RUPEE, None),
+        []
+        if pending_only
+        else [
+            ("tc-loans-1", PAY_MONTHS[2], "performance_bonus", 2_500 * RUPEE, "accept"),
+            ("of-loans-1", PAY_MONTHS[2], "petrol_allowance", 1_200 * RUPEE, "reject"),
+            ("tc-real_estate-2", PAY_MONTHS[2], "allowance", 1_000 * RUPEE, "accept"),
+        ]
     )
+    if pending_only:
+        previous, current = payroll_requests.open_months()
+        for line in LINES:
+            async with owner_session() as db:
+                regular = await _regular(db, line, previous)
+            month = current if regular and regular.state in ("submitted", "approved") else previous
+            plans.append((f"of-{line}-2", month, "petrol_allowance", 800 * RUPEE, None))
+    else:
+        plans.append(("of-real_estate-1", DECEMBER, "performance_bonus", 3_000 * RUPEE, None))
     for key, month, kind, amount, decision in plans:
         who = ctx[key]
         tm, manager = ctx[f"tm-{who.line}"], ctx[f"am-{who.line}"]
@@ -2752,6 +2784,59 @@ async def backdate(run_id: UUID) -> None:
                 )
 
 
+async def seed_approval_queue(ctx: Ctx) -> None:
+    """Submit a dedicated referral batch per department without touching an existing draft."""
+    for line, number in zip(LINES, (398, 399), strict=True):
+
+        async def submit(line=line, number=number):
+            maker = ctx[f"am-{line}"]
+            recipient = ctx[f"cl-{line}-1"]
+            run_id = wt_uuid(f"approval-queue:{line}")
+            source_id = wt_uuid(f"approval-referral:{line}")
+            async with owner_session() as db:
+                await finance_access(db, maker.actor, line, prepare=True)
+                if await db.get(PaymentRun, run_id):
+                    return
+                db.add(
+                    Referral(
+                        id=source_id,
+                        referrer_auth_user_uuid=recipient.user_id,
+                        referred_mobile=prospect_mobile(number),
+                        business_line=line,
+                        conversion_status="accrued",
+                        bonus_amount_paise=1_500 * RUPEE,
+                        accrual_reason="accrued",
+                        converted_at=datetime.now(UTC),
+                    )
+                )
+                run = PaymentRun(
+                    id=run_id,
+                    category="referral_bonus",
+                    business_line=line,
+                    month=DECEMBER,
+                    owner_id=maker.user_id,
+                    state="draft",
+                )
+                runs.event(
+                    run, maker.user_id, "Claimed", "Development walkthrough referral rewards"
+                )
+                db.add(run)
+                await db.flush()
+                await runs.save(
+                    db,
+                    run,
+                    maker.actor,
+                    RunSelection(
+                        version=run.version, rows=[{"key": f"referral_bonus:{source_id}"}]
+                    ),
+                )
+                await runs.change(db, run, maker.actor, "submit", RunAction(version=run.version))
+
+        label = f"Referral approval example ({line})"
+        if await attempt(ctx.report, label, submit):
+            ctx.report.ok(label, "Account Manager submitted the batch for independent review")
+
+
 async def seed_bulk_runs(ctx: Ctx) -> None:
     for line in LINES:
         for category in ("commission", "referral_bonus", "cashback", "contest_reward"):
@@ -2823,6 +2908,8 @@ async def walkthrough(*, reset: bool = False) -> Ctx:
     await seed_relationships(ctx)
     await seed_earning_sources(ctx)
     await seed_bulk_runs(ctx)
+    await seed_team_requests(ctx, pending_only=True)
+    await seed_approval_queue(ctx)
     await mark_some_read(ctx)
     return ctx
 

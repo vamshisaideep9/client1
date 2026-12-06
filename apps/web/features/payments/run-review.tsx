@@ -1,4 +1,5 @@
 "use client";
+import { ContextHelp } from "@/components/ui/context-help";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,11 +23,13 @@ export function RunReview({
   initial,
   admin,
   prepare,
+  backLabel,
   back,
 }: {
   initial: Detail;
   admin: boolean;
   prepare: boolean;
+  backLabel: string;
   back: () => void;
 }) {
   const [detail, setDetail] = React.useState(initial);
@@ -157,12 +160,15 @@ export function RunReview({
         (item) => selection[item.key] && selectionTotals(item, selection[item.key]).net < 0,
       )
     : [];
-  const recipients = new Set(detail.items.map((i) => i.recipient_id)).size;
+  const returnNote =
+    run.state === "draft" &&
+    [...detail.history].reverse().find((event) => event.action === "Returned")?.note;
+  const recipients = run.recipient_count ?? new Set(detail.items.map((item) => item.recipient_id).filter(Boolean)).size;
   return (
     <>
       <div className="flex gap-3">
         <Button variant="outline" onClick={back}>
-          Back to payments
+          {backLabel}
         </Button>
         <Button disabled={busy} variant="outline" onClick={() => void action("refresh")}>
           Refresh run
@@ -170,7 +176,13 @@ export function RunReview({
       </div>
       <DashboardPanel
         title={categories[run.category] + " · " + run.month.slice(0, 7)}
-        description={ACCESS_LINES[run.business_line] + " · Owner: " + run.owner_name}
+        description={ACCESS_LINES[run.business_line] + " · Assigned preparer: " + run.owner_name}
+        action={
+          <ContextHelp label="the assigned preparer">
+            This person checks the recipients and amounts, saves the selection and sends the batch
+            to an independent Admin for approval.
+          </ContextHelp>
+        }
       >
         <p>
           <strong>
@@ -181,17 +193,30 @@ export function RunReview({
                 : "Approved for release"}
           </strong>{" "}
           · {salary ? "Net Salary total " : ""}
-          {formatPaise(run.total_paise)} · {recipients} recipients
+          {formatPaise(run.total_paise)} · {recipients} {recipients === 1 ? "recipient" : "recipients"}
         </p>
         <p>
           {run.state === "draft"
-            ? "Next: the draft owner reviews recipients and submits."
+            ? "Next: the assigned preparer reviews recipients and submits."
             : run.state === "submitted"
               ? "Next: an independent Admin reviews the saved amounts and destinations."
               : "Follow each transfer below. Electronic payments are dispatched by the scheduler."}
         </p>
+        {returnNote && (
+          <p>
+            <strong>Reason for return</strong> · {returnNote}
+          </p>
+        )}
       </DashboardPanel>
-      <DashboardPanel title={editable ? "Choose payments" : "Reviewed payments"}>
+      <DashboardPanel
+        title={editable ? "Choose payments" : "Reviewed payments"}
+        action={
+          <ContextHelp label="payment amounts">
+            Gross is the amount earned before deductions. Net is the amount due after deductions. A
+            blocked row explains what needs attention before it can be paid.
+          </ContextHelp>
+        }
+      >
         {editable && eligibleRows.length > 0 && (
           <Button
             variant="outline"
@@ -297,13 +322,16 @@ export function RunReview({
                   id={"issue-" + item.key}
                   className="break-words rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
                 >
-                  <strong>Blocked</strong> — {item.issue === "Verify a payment destination." ? (
+                  <strong>Blocked</strong> —{" "}
+                  {item.issue === "Verify a payment destination." ? (
                     <>
                       The recipient has no verified payment destination.
                       {editable &&
-                        " The recipient can submit details in My pay and payments. Finance can verify them in Payment settings. Then refresh this run."}
+                        " The recipient can submit details in Settings under Payment destination. Finance can verify them in Payment settings. Then refresh this run."}
                     </>
-                  ) : item.issue}
+                  ) : (
+                    item.issue
+                  )}
                 </p>
               )}
               {!salary && (
@@ -357,13 +385,18 @@ export function RunReview({
               {rows.filter((r) => !r.issue && !selection[r.key]).length} available to select
               {blockedRows.length > 0 && ` · ${blockedRows.length} blocked`}
             </span>
-            {blockedSelection && <p role="status">Remove blocked payments before saving or submitting.</p>}
+            {blockedSelection && (
+              <p role="status">Remove blocked payments before saving or submitting.</p>
+            )}
             {negative.length > 0 && (
               <p role="alert" className="w-full text-destructive">
                 Net Salary is below zero for {negative.map((item) => item.name).join(", ")}.
               </p>
             )}
-            <Button disabled={busy || blockedSelection || negative.length > 0} onClick={() => void action("save")}>
+            <Button
+              disabled={busy || blockedSelection || negative.length > 0}
+              onClick={() => void action("save")}
+            >
               Save reviewed selection
             </Button>
             <Button
@@ -377,7 +410,15 @@ export function RunReview({
         )}
       </DashboardPanel>
       {admin && run.state === "submitted" && (
-        <DashboardPanel title="Release decision">
+        <DashboardPanel
+          title="Release decision"
+          action={
+            <ContextHelp label="releasing payments">
+              Approval authorizes release to the listed recipients. Check each transfer’s status to
+              see when it settles.
+            </ContextHelp>
+          }
+        >
           {detail.approval_blocked_reason && <p>{detail.approval_blocked_reason}</p>}
           <Button
             disabled={busy || Boolean(detail.approval_blocked_reason)}
@@ -394,15 +435,23 @@ export function RunReview({
             disabled={busy || !reason.trim()}
             onClick={() => void action("return")}
           >
-            Return to owner
+            Return to preparer
           </Button>
         </DashboardPanel>
       )}
       {admin && run.state === "draft" && (
-        <DashboardPanel title="Reassign draft">
+        <DashboardPanel
+          title="Change preparer"
+          action={
+            <ContextHelp label="changing the preparer">
+              Hand this draft to another eligible manager. Record why you are handing it over. The
+              batch still needs independent approval.
+            </ContextHelp>
+          }
+        >
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid">
-              New owner
+              New preparer
               <select
                 className={selectClass}
                 value={owner}
@@ -426,21 +475,11 @@ export function RunReview({
               disabled={busy || !owner || !reason.trim()}
               onClick={() => void action("handoff")}
             >
-              Reassign draft
+              Change preparer
             </Button>
           </div>
         </DashboardPanel>
       )}
-      <DashboardPanel title="Run history">
-        <ol>
-          {detail.history.map((h, i) => (
-            <li key={i}>
-              {new Date(h.at).toLocaleString("en-IN")} · {h.actor_name} · {h.action}
-              {h.note ? " · " + h.note : ""}
-            </li>
-          ))}
-        </ol>
-      </DashboardPanel>
       {error && <p role="alert">{error}</p>}
     </>
   );

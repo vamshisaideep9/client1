@@ -95,11 +95,13 @@ def generated(run):
 
 
 async def summary(db, run, actor):
-    count, total = (
+    count, recipient_count, total = (
         await db.execute(
-            select(func.count(), func.coalesce(func.sum(PaymentRunItem.amount_paise), 0)).where(
-                PaymentRunItem.run_id == run.id
-            )
+            select(
+                func.count(),
+                func.count(PaymentRunItem.user_id.distinct()),
+                func.coalesce(func.sum(PaymentRunItem.amount_paise), 0),
+            ).where(PaymentRunItem.run_id == run.id)
         )
     ).one()
     return RunSummary(
@@ -116,6 +118,7 @@ async def summary(db, run, actor):
         version=run.version,
         updated_at=run.updated_at,
         count=count,
+        recipient_count=recipient_count,
         total_paise=total,
     )
 

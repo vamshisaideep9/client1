@@ -22,6 +22,7 @@ import { useMe } from "@/features/dashboard/me-provider";
 import { OwnRoleBadge } from "@/features/dashboard/role-badge";
 import { PushSubscriptionCard } from "@/features/push-notifications/push-subscription-card";
 import { JourneyDetailsCard } from "@/features/settings/journey-details-card";
+import { PaymentDestination } from "@/features/settings/payment-destination";
 import { PayoutDetailsCard } from "@/features/settings/payout-details-card";
 import { PersonalizationSettingsCard } from "@/features/settings/personalization-settings-card";
 import { settingsForRole } from "@/features/settings/settings-by-role";
@@ -98,6 +99,17 @@ export default function SettingsPage() {
 
       {session?.role === "client" ? <JourneyDetailsCard /> : null}
 
+      {status === "ready" && me && session && session.role !== "admin" && (
+        <PaymentDestination
+          lines={
+            session.role === "client"
+              ? me.profiles.map((profile) => profile.businessLine)
+              : session.businessLine === "loans" || session.businessLine === "real_estate"
+                ? [session.businessLine]
+                : ["loans", "real_estate"]
+          }
+        />
+      )}
       {session?.role === "agent" ? <PayoutDetailsCard /> : null}
 
       <AppearanceSettingsCard />

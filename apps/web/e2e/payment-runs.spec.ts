@@ -66,6 +66,10 @@ for (const month of ["2026-09", "2026-10"]) {
     await expect(page.getByRole("listitem").filter({ has: checkbox }).getByText("Blocked")).toHaveCount(0);
     await page.getByRole("button", { name: "Save reviewed selection" }).click();
     await expect(page.getByRole("button", { name: "Send for approval" })).toBeEnabled();
+    if (month === "2026-09") await page.goBack();
+    else await page.getByRole("button", { name: "Back to prepare other payments" }).click();
+    await expect(page.getByLabel("What are you paying?")).toHaveValue("cashback");
+    await expect(page.getByLabel("Payment month")).toHaveValue(month);
   });
 }
 
@@ -81,6 +85,7 @@ test("a handed-off run shows the owner and prevents its original preparer from r
     category: "commission",
     business_line: "loans",
     supplemental: false,
+    recipient_count: 1,
     owner_name: "Demo Manager Two",
     owner_id: "manager-two",
     mine: false,
@@ -122,12 +127,19 @@ test("a handed-off run shows the owner and prevents its original preparer from r
     }),
   );
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/1 recipient ·/)).toBeVisible();
+  const help = page.getByRole("button", { name: "About payment approvals" });
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "About payment approvals" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeFocused();
   await page.getByRole("button", { name: "Review", exact: true }).click();
-  await expect(page.getByText(/Owner: Demo Manager Two/)).toBeVisible();
+  await expect(page.getByText(/Assigned preparer: Demo Manager Two/)).toBeVisible();
   await expect(page.getByText(reason)).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve and release/ })).toBeDisabled();
   await expect(page.getByText("Demo Agent")).toBeVisible();
-  await expect(page.getByText("Run history")).toBeVisible();
+  await expect(page.getByText("Run history")).toHaveCount(0);
 });
 
 test("mobile payments home opens both preparation forms and offers no practice transfers", async ({
@@ -139,6 +151,8 @@ test("mobile payments home opens both preparation forms and offers no practice t
   await page.route("**/api/v1/finance/runs**", (route) => route.fulfill({ json: [] }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/payment-runs", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Open menu" })).toHaveCount(0);
   await page.getByRole("button", { name: "Prepare salaries" }).click();
   await expect(page.getByLabel("Completed attendance month")).toBeVisible();
   await page.getByRole("button", { name: "Back to payments" }).click();
