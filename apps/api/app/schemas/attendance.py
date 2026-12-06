@@ -31,6 +31,12 @@ RequestStatus = Literal["pending", "approved", "rejected", "cancelled"]
 AttendanceAdjustment = Literal["late_waiver", "early_exit", "on_duty", "holiday_work", "comp_off"]
 LeaveSession = Literal["morning", "afternoon"]
 AttendanceLeaveCode = Literal["CL", "SL"]
+# The fixed day codes, in legend order (client feedback round 4). A day shows
+# at most one of these; approved leave adds its own badge (CL, SL, LOP, ...).
+# AL is a working day closed by the system at midnight: still an absence.
+AttendanceCode = Literal["P", "HD", "LT", "EE", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]
+# Reserved unpaid leave type: never quota-checked, always a loss of pay.
+LOP_LEAVE_TYPE = "lop"
 
 
 class AttendanceLeaveBadge(BaseModel):
@@ -77,6 +83,13 @@ class AttendancePolicyInput(AttendanceInput):
     ] = Field(default_factory=dict)
     certificate_retention_days: Annotated[int, Field(ge=1, le=3660)] | None = None
 
+    @field_validator("leave_quotas", "monthly_leave_rules")
+    @classmethod
+    def reserve_loss_of_pay(cls, value: dict) -> dict:
+        if LOP_LEAVE_TYPE in value:
+            raise ValueError("The lop leave type is reserved for unpaid leave and has no quota.")
+        return value
+
     @model_validator(mode="after")
     def check_thresholds(self):
         if self.monthly_leave_rules and (
@@ -112,6 +125,11 @@ class AttendancePolicyRead(AttendancePolicyInput):
     model_config = ConfigDict(from_attributes=True)
     version: int
     effective_from: date
+
+    @classmethod
+    def reserve_loss_of_pay(cls, value: dict) -> dict:
+        """Replaces the input check: a stored policy is shown as it was saved."""
+        return value
 
 
 class AttendancePolicyState(BaseModel):
@@ -191,6 +209,11 @@ class AttendanceDayRead(BaseModel):
     leave_sessions: list[LeaveSession] = Field(default_factory=list)
     leave_codes: list[AttendanceLeaveCode] = Field(default_factory=list)
     leave_badges: list[AttendanceLeaveBadge] = Field(default_factory=list)
+    # The day's code: its fixed code (an AttendanceCode), else its first leave
+    # badge, else null (an open login). ``codes`` lists every code the day
+    # shows, fixed code first; the code filters match any of them.
+    code: str | None = None
+    codes: list[str] = Field(default_factory=list)
 
     @field_validator("adjustments", "leave_sessions", mode="before")
     @classmethod
@@ -234,11 +257,24 @@ class AttendanceAdjustmentInput(AttendanceInput):
     day: date
     adjustment_type: AttendanceAdjustment
     reason: Reason
+    # Comp-off only: the day off, within 30 days after ``day`` and a scheduled
+    # working day. Defaults to the next scheduled working day.
+    end_day: date | None = None
+
+    @model_validator(mode="after")
+    def comp_off_date(self):
+        if self.end_day is None:
+            return self
+        if self.adjustment_type != "comp_off":
+            raise ValueError("Choose a comp-off date only for a comp-off request.")
+        if not 0 < (self.end_day - self.day).days <= 30:
+            raise ValueError("Choose a comp-off date within 30 days after the day worked.")
+        return self
 
 
 class AttendanceDecisionInput(AttendanceInput):
     status: Literal["approved", "rejected", "cancelled"]
-    note: Reason
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
     expected_decisions: Annotated[int, Field(ge=0)]
     stage: Literal["recommendation", "decision"] = "decision"
 
@@ -274,11 +310,21 @@ class AttendanceRequestRead(BaseModel):
     certificate_required: bool = False
 
 
+class AttendanceReviewRead(BaseModel):
+    request: AttendanceRequestRead
+    action: Literal[
+        "recommendation", "decision", "awaiting_recommendation", "awaiting_admin", "read_only"
+    ]
+
+
 class AttendanceBalance(BaseModel):
     leave_type: LeaveType
     allocated_units: int
     used_units: int
     month: date | None = None
+    # False for loss-of-pay leave: always available, never balance-checked,
+    # and every unit is unpaid (``allocated_units`` is 0).
+    paid: bool = True
 
     @model_serializer(mode="wrap")
     def serialize_period(self, handler: SerializerFunctionWrapHandler):
@@ -286,6 +332,28 @@ class AttendanceBalance(BaseModel):
         if self.month is None:
             result.pop("month", None)
         return result
+
+
+class AttendanceCodeRead(BaseModel):
+    code: AttendanceCode
+    label: str
+
+
+class AttendanceLeaveTypeRead(BaseModel):
+    """A leave type with its badge. ``paid`` is false only for loss-of-pay."""
+
+    leave_type: LeaveType
+    code: Annotated[str, StringConstraints(min_length=1, max_length=3)]
+    label: str
+    paid: bool
+
+
+class AttendanceCodesRead(BaseModel):
+    """Every code the roster ``code`` filter accepts: the fixed codes in
+    legend order and the leave types with their badges."""
+
+    codes: list[AttendanceCodeRead]
+    leave_types: list[AttendanceLeaveTypeRead]
 
 
 class MyAttendanceRead(BaseModel):
@@ -300,6 +368,12 @@ class MyAttendanceRead(BaseModel):
     requests: list[AttendanceRequestRead]
     balance_year: int
     balances: list[AttendanceBalance]
+    # Leave types the staff member can request today: the paid (quota) types,
+    # then loss-of-pay when the session clock is active.
+    leave_types: list[AttendanceLeaveTypeRead] = Field(default_factory=list)
+    # Days in this month whose approved work on a holiday can still become a
+    # comp-off (full shift, no comp-off yet, none pending).
+    comp_off_days: list[date] = Field(default_factory=list)
 
 
 class AttendanceRosterMember(BaseModel):
@@ -341,6 +415,9 @@ class AttendanceMonthTotal(BaseModel):
     lop_units: int
     late_days: int
     absences: int
+    # Days closed by the system at midnight (code AL); a day without leave is
+    # also one of the absences.
+    auto_logouts: int = 0
 
 
 class AttendanceMonthRevisionRead(BaseModel):

@@ -113,8 +113,8 @@ export function PendingReviewDialog({
             onValueChange={(kind) => setFilters((current) => ({ ...current, kind: kind as PendingReviewFilters["kind"] }))}
           />
           <FilterSelect
-            label="Business line"
-            ariaLabel="Filter review items by business line"
+            label="Department"
+            ariaLabel="Filter review items by department"
             value={filters.businessLine ?? "all"}
             options={optionsFromLabels(REVIEW_LINE_LABEL)}
             onValueChange={(businessLine) => setFilters((current) => ({ ...current, businessLine: businessLine as PendingReviewFilters["businessLine"] }))}
