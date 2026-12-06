@@ -193,6 +193,19 @@ password at first login:
 infra/dev-droplet/dc.sh exec api uv run python -m app.scripts.seed_admin +91XXXXXXXXXX admin@example.com
 ```
 
+For the manual ten-client rehearsal on the existing dev database, follow the
+[shared droplet procedure](../../docs/demo-data.md#use-the-existing-database-on-devdhanadharacom).
+Run the read-only readiness check before registering anyone.
+
+```bash
+infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -m app.scripts.manual_walkthrough --hosted-dev --readiness
+```
+
+After you activate the 15 named staff, repeat the command without `--readiness`
+to prepare November attendance, then with `--check` to verify all 450 dates.
+You perform the cases and payments in the app. Coordinate the database-wide
+November close with the owners of existing dev payroll.
+
 Optionally load the synthetic demo dataset (`docs/demo-data.md`). Its accounts
 use published passwords, so only do this while the allowlist is enforced:
 

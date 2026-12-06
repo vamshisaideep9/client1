@@ -1,5 +1,120 @@
 # Local demo data
 
+## Manual November payroll rehearsal
+
+Use this roster with the [ten client cases and expected-pay worksheet](dashboard-manual-test-plan.md#manual-ten-client-walkthrough). You create the accounts and perform every business action. The preparation command supplies the historical attendance before you open the first case.
+
+### Use the existing database on dev.dhanadhara.com
+
+Run the following in your droplet SSH session as `deploy`. Keep the existing database, volumes, users and hostname. Confirm the site's tester IP allowlist and mock OTP delivery before creating the roster. Use fictional records throughout. Keep the agreed rehearsal password confined to these new application logins.
+
+1. Before provisioning, check the existing November state. This command also works on releases that predate the walkthrough module. It prints three booleans.
+
+   ```bash
+   cd /opt/dhanadhara
+   ./infra/dev-droplet/dc.sh exec -T postgres sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   BEGIN READ ONLY;
+   SELECT current_database() = 'app' AS shared_dev_db,
+          EXISTS (SELECT 1 FROM attendance_month_revisions
+                  WHERE month = DATE '2026-11-01' AND reopened_at IS NULL) AS november_closed,
+          EXISTS (SELECT 1 FROM payment_runs
+                  WHERE month = DATE '2026-11-01' AND category = 'salary') AS salary_run_exists;
+   ROLLBACK;
+   SQL
+   ```
+
+   Expect `t | f | f` on the documented shared database. If November is already closed or has salary runs, preserve that history and pause the rehearsal before account setup. Completing payroll in a different open month would require a fixture and worksheet for that period. The hosted readiness check also detects a prior close that was later reopened.
+
+2. Once the reviewed hosted command is in an approved release on the droplet's tracked `main`, follow the [dev droplet update procedure](../infra/dev-droplet/README.md#updating). Check that the working tree is clean, the fetched release is the intended one, and the API exposes both hosted options before creating any accounts.
+
+   ```bash
+   git status --short --branch
+   git fetch origin main
+   git log -1 --oneline FETCH_HEAD
+   git grep -n -e '--hosted-dev' -e '--readiness' FETCH_HEAD -- apps/api/app/scripts/manual_walkthrough.py
+   ```
+
+   After confirming the approved release and both flags, run the update and readiness check. Wait for the API and scheduler to be healthy.
+
+   ```bash
+   git merge --ff-only FETCH_HEAD
+   ./infra/dev-droplet/dc.sh config --quiet
+   ./infra/dev-droplet/dc.sh restart api scheduler
+   ./infra/dev-droplet/dc.sh ps
+   walk() { ./infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -m app.scripts.manual_walkthrough --hosted-dev "$@"; }
+   walk --readiness
+   ```
+
+   The fixture itself has no web or dependency changes. Apply the droplet guide's rebuild steps to any other changes included in the approved release. Readiness checks the configured and connected database, development origin, mock payments and historical policy. A refusal gives the unmet prerequisite. Keep existing payroll runs and shared attendance policy intact.
+
+3. For a fresh run, readiness should report `0/30` identity pairs before registration. A partially completed run can resume after you verify that the reported accounts belong to this exercise. Leave any previous run's accounts and transactions intact. On the hosted site, complete the roster, grants, team setup and lead introductions in steps 1–3 below. Verify both identifiers before activating staff. Use a separate browser profile or sign out when switching roles.
+
+4. After all 15 staff are active, run the following in the same SSH shell. In a new shell, change back to `/opt/dhanadhara` and define `walk` again. Proceed to the first case only after the second command verifies all 450 dates.
+
+   ```bash
+   walk
+   walk --check
+   ```
+
+   Save the 15-row attendance report with your worksheet. Expect 30 dates per login, 240 in Loans and 210 in Real Estate. These are **roster totals**. The Admin dashboard includes other dev staff. Month close applies to the entire database. Coordinate November close with the teams using that month. If other staff or reservations appear in a payment draft, leave the draft untouched and coordinate with its owner. Approve rehearsal payments only after matching every selected recipient, source reference and amount to the worksheet.
+
+### Prepare the local workspace
+
+Use a dedicated development stack with its own PostgreSQL database named `app_manual_walkthrough`, Redis and storage. Point the API, scheduler and attendance command at that same database. Keep the browser on localhost, enable local mock OTP delivery, and use the mock payment configuration with empty Razorpay keys and live batch release off. Use development-only verification codes and synthetic documents. Start with the schema at Alembic head and an existing local Main Admin. In a fresh stack the existing `app.scripts.seed_admin` command bootstraps that separate Main Admin. Run the rehearsal without the comprehensive demo or role-walkthrough seeds because both create case history.
+
+For Compose, choose a new project name and fresh volumes, bind its published ports to loopback and set `POSTGRES_DB=app_manual_walkthrough` before its first startup. In this project's API and scheduler settings use `DATABASE_URL` with the same database name through `pgbouncer:5432`, `ENV=development`, `OTP_EXPOSE_HINT=true` and local mock delivery. Use the same Compose project name for every `exec` command. The standard API startup runs the migrations. Confirm the database target from this stack with `docker compose exec -T postgres psql -U app -d app_manual_walkthrough -c "select current_database()"` when using the default development database user.
+
+1. As Main Admin, create staff accounts from the roster. Use platform scope for Sub Admins and Admin, and department scope for Telecallers and Officers. Complete each first-login password setup with the shared password agreed for this local exercise. Use the same password when registering the Clients and completing Agent onboarding. The roster lists proposed identities. Check the login and displayed role as you activate each one.
+2. Approve the four synthetic Agent applications and finish their account setup. Give each Team Manager view, edit and review in their department, each Account Manager view, prepare and payroll, and each Relationship Manager view and follow-up with their department's two Agents. Give ALL these three assignments plus Media Sub Admin view and edit in both departments. Create a Telecaller team and an Officer team per department, managed by its Team Manager. Confirm there is an active published loan product, an active bank and an approved active property listing.
+3. Reserve the ten client logins. For **L02, L03, R01, R03 and R05**, sign in as their listed Agent and capture the intended mobile as a lead **before registering that client**. Registration binds the mobile to the existing lead. Use the normal client registration and verification flow for all ten. Select the matching department. Record the lead reference where available. You can do each introduction and signup immediately before its case.
+4. After staff activation, run the attendance command below once in the API runtime. It matches the 15 staff profiles using both mobile and email. It creates missing November enrollments, reads the effective session-clock policy and respects department holidays. On an empty policy table it initializes the local November policy with a 09:30–18:30 shift, Sundays off and paid casual leave. Leave the month open for manual review.
+
+```sh
+uv run python -m app.scripts.manual_walkthrough
+uv run python -m app.scripts.manual_walkthrough --check
+```
+
+Run these from `apps/api` or prefix them with `docker compose exec -T api` for a dedicated Compose stack. The check prints CSV with the login suffix, department, recorded dates, attendance codes and loss-of-pay days. Expect 15 people with 30 dates each, 240 staff-days in Loans and 210 in Real Estate. Save the output with your worksheet before month close. A mismatch, an already closed month, or a conflicting saved record stops preparation. Resolve the reported prerequisite before rerunning. The existing cases, payroll decisions and account passwords belong to the operator.
+
+### Login roster
+
+Each row is a distinct fictional account. Use `manual.<last three digits>@example.com` for its email, for example `manual.115@example.com`. On a form with a +91 country selector, enter the last ten digits. Keep the shared local password and one-time setup information off the worksheet.
+
+| ID | Display name | Mobile login | Role and work |
+| --- | --- | --- | --- |
+| L01 | Asha Rao | +919400000101 | Loans client |
+| L02 | Vijay Sen | +919400000102 | Loans client |
+| L03 | Neha Das | +919400000103 | Loans client |
+| L04 | Arun Shah | +919400000104 | Loans client |
+| L05 | Isha Roy | +919400000105 | Loans client |
+| R01 | Tara Jain | +919400000106 | Property client |
+| R02 | Ravi Dev | +919400000107 | Property client |
+| R03 | Maya Pal | +919400000108 | Property client |
+| R04 | Anil Soni | +919400000109 | Property client |
+| R05 | Diya Saha | +919400000110 | Property client |
+| LA1 | Nila Mehta | +919400000111 | Loans Agent · L02 |
+| LA2 | Om Batra | +919400000112 | Loans Agent · L03 |
+| RA1 | Ira Sethi | +919400000113 | Real Estate Agent · R01, R03 |
+| RA2 | Amar Nath | +919400000114 | Real Estate Agent · R05 |
+| LT1 | Rina Lal | +919400000115 | Loans Telecaller · L01–03 |
+| LT2 | Jay Paul | +919400000116 | Loans Telecaller · L04–05 |
+| RT1 | Mira Dey | +919400000117 | Real Estate Telecaller · R01–03 |
+| RT2 | Dev Nair | +919400000118 | Real Estate Telecaller · R04–05, R03 handoff |
+| LO1 | Uma Dhar | +919400000119 | Loans Officer · L01–03 |
+| LO2 | Kiran Raut | +919400000120 | Loans Officer · L04–05 |
+| RO1 | Sara Gill | +919400000121 | Real Estate Officer · R01–03 |
+| RO2 | Amit Jha | +919400000122 | Real Estate Officer · R04–05 |
+| LTM | Vani Kale | +919400000123 | Loans Team Manager |
+| LAM | Raj Vora | +919400000124 | Loans Account Manager |
+| LRM | Leela Ghosh | +919400000125 | Loans Relationship Manager |
+| RTM | Gita Bose | +919400000126 | Real Estate Team Manager |
+| RAM | Ajay Seth | +919400000127 | Real Estate Account Manager |
+| RRM | Nita Bedi | +919400000128 | Real Estate Relationship Manager |
+| ALL | Mohan Dutt | +919400000129 | All assignments, both lines · Loans payroll calendar |
+| ADM | Hema Puri | +919400000130 | Platform Admin · independent release |
+
+## Comprehensive demo
+
 The comprehensive demo dataset populates the implemented Admin, Sub Admin,
 Client, Agent, Telecaller, and Employee workspaces with deterministic synthetic
 records. It is a public development fixture, not a production bootstrap.
