@@ -292,6 +292,20 @@ export function RunReview({
                   )}
                 </strong>
               </div>
+              {item.issue && (
+                <p
+                  id={"issue-" + item.key}
+                  className="break-words rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
+                >
+                  <strong>Blocked</strong> — {item.issue === "Verify a payment destination." ? (
+                    <>
+                      The recipient has no verified payment destination.
+                      {editable &&
+                        " The recipient can submit details in My pay and payments. Finance can verify them in Payment settings. Then refresh this run."}
+                    </>
+                  ) : item.issue}
+                </p>
+              )}
               {!salary && (
                 <IncomeSplit
                   gross={item.gross_paise || item.amount_paise}
@@ -302,13 +316,13 @@ export function RunReview({
                   net={item.amount_paise}
                 />
               )}
-              <p id={item.issue ? "issue-" + item.key : undefined}>
-                {item.issue || item.destination || "No transfer required"}
-                {editable &&
-                  item.issue === "Verify a payment destination." &&
-                  " The recipient can submit details in My pay and payments. Finance can verify them in Payment settings. Then refresh this run."}
-                {item.transfer_status ? " · " + item.transfer_status.replaceAll("_", " ") : ""}
-              </p>
+              {(!item.issue || item.transfer_status) && (
+                <p>
+                  {!item.issue && (item.destination || "No transfer required")}
+                  {!item.issue && item.transfer_status && " · "}
+                  {item.transfer_status?.replaceAll("_", " ")}
+                </p>
+              )}
               {item.retryable && admin && item.payout_id && (
                 <Button
                   disabled={busy || Boolean(detail.approval_blocked_reason)}
