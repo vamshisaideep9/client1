@@ -1,5 +1,7 @@
 # Living implementation plan
 
+**Manual November walkthrough — ready for operator review.** The ten-case checklist, 30-login roster and salary worksheet use a dedicated local database. November preparation covers 15 manually created staff accounts and leaves the month open. PostgreSQL checks covered 450 rows, conflict rollback, repeat verification and month-close readiness. The next step is manual account setup and execution of the ten cases. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fmanual-november-walkthrough) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fmanual-november-walkthrough).
+
 **Payments navigation and referral rules.** Implemented the compact Payments workspace, contextual help, department-scoped referral rules and walkthrough examples. Next step is review of the UI and the migration before deployment. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fpayments-navigation-and-help) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fpayments-navigation-and-help).
 
 **Payment review block reasons · implemented for review.** Payment review now places the server's reason directly below each blocked recipient. The release browser gate covers September on a phone and October on desktop. Next step is review and merge. [Review branch](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fpayment-block-reasons).
