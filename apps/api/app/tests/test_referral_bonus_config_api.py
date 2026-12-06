@@ -8,9 +8,11 @@ to test here, unlike offers/content_blocks.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
@@ -18,6 +20,26 @@ from app.core.security import create_access_token
 from conftest import full_registration, unique_mobile
 
 _URL = "/api/v1/referral-bonus-config"
+
+
+@pytest_asyncio.fixture
+async def available_departments():
+    """Tests share a persistent test DB. Isolate the two activation slots."""
+    import app.db.session as db_session
+
+    async with db_session.AsyncSessionLocal() as db:
+        previous = list(await db.scalars(text("SELECT id FROM referral_bonus_config WHERE active")))
+        await db.execute(text("UPDATE referral_bonus_config SET active = false WHERE active"))
+        await db.commit()
+    yield
+    async with db_session.AsyncSessionLocal() as db:
+        await db.execute(text("UPDATE referral_bonus_config SET active = false WHERE active"))
+        for row_id in previous:
+            await db.execute(
+                text("UPDATE referral_bonus_config SET active = true WHERE id = :id"),
+                {"id": row_id},
+            )
+        await db.commit()
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -174,7 +196,7 @@ async def test_agent_cannot_create(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_platform_admin_can_update(client: AsyncClient) -> None:
+async def test_platform_admin_can_update(client: AsyncClient, available_departments) -> None:
     """Same require_sub_admin guard as create — Admin has no write path here."""
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
@@ -223,7 +245,7 @@ async def test_telecaller_list_is_empty(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_edit_activates(client: AsyncClient) -> None:
+async def test_edit_activates(client: AsyncClient, available_departments) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
@@ -232,6 +254,35 @@ async def test_edit_activates(client: AsyncClient) -> None:
     res = await client.patch(f"{_URL}/{config['id']}", json={"active": True}, headers=headers)
     assert res.status_code == 200, res.text
     assert res.json()["active"] is True
+
+
+@pytest.mark.asyncio
+async def test_activation_conflict_is_per_department_and_retirement_frees_slot(
+    client: AsyncClient, available_departments
+) -> None:
+    _, mobile = await full_registration(client, lines=["loans"])
+    uid = await _auth_user_uuid(mobile)
+    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    first, second = await _create(client, headers), await _create(client, headers)
+    results = await asyncio.gather(
+        *(
+            client.patch(f"{_URL}/{rule['id']}", json={"active": True}, headers=headers)
+            for rule in (first, second)
+        )
+    )
+    assert sorted(result.status_code for result in results) == [200, 409]
+    winner = next(result.json() for result in results if result.status_code == 200)
+    blocked = await client.post(_URL, json=_payload(active=True), headers=headers)
+    assert blocked.status_code == 409
+    assert "Loans" in blocked.json()["detail"]
+    other = await _create(client, headers, active=True, business_line="real_estate")
+    await _seed_referral_history(winner["id"], uid)
+    retired = await client.patch(f"{_URL}/{winner['id']}", json={"active": False}, headers=headers)
+    assert retired.status_code == 200
+    assert retired.json()["is_referenced"] is True
+    replacement = await _create(client, headers, active=True)
+    assert replacement["active"]
+    assert (await client.get(f"{_URL}/{other['id']}", headers=headers)).json()["active"]
 
 
 @pytest.mark.asyncio
@@ -283,7 +334,7 @@ async def test_edit_by_non_owner_is_hidden_by_rls(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_business_line_is_not_editable(client: AsyncClient) -> None:
+async def test_business_line_is_not_editable(client: AsyncClient, available_departments) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
@@ -347,7 +398,9 @@ async def test_owner_can_delete_retired_unused_rule(client: AsyncClient) -> None
 
 
 @pytest.mark.asyncio
-async def test_active_rule_must_be_retired_before_delete(client: AsyncClient) -> None:
+async def test_active_rule_must_be_retired_before_delete(
+    client: AsyncClient, available_departments
+) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}

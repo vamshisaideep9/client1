@@ -39,7 +39,6 @@ from app.schemas.agent_payout_details import CancelledChequeRead, SavedPayoutDes
 from app.schemas.payments import (
     ManualChequeIssue,
     PayoutCreate,
-    PayoutGatewaySimulation,
     PayoutLinkDivergenceRead,
     PayoutLinkDivergencesRead,
     PayoutListResponse,
@@ -51,7 +50,7 @@ from app.schemas.payments import (
 )
 from app.services import agent_payout_cheque, agent_payout_details, storage
 from app.services import payments as payments_service
-from app.services.payout_leads import payout_lead_refs
+from app.services.payout_leads import payout_lead_refs, payout_record_refs
 from app.services.payout_links import list_link_divergences
 from app.services.payout_recipients import resolve_payout_identities, search_payout_recipients
 
@@ -158,6 +157,7 @@ async def _to_read(
 
     # On the caller's RLS session: only leads the caller can already read.
     lead_refs = await payout_lead_refs(db, [p.id for p in payouts])
+    record_refs = await payout_record_refs(db, [p.id for p in payouts])
     reads: list[PayoutRead] = []
     for p in payouts:
         identities = identities_by_line[p.business_line]
@@ -172,6 +172,7 @@ async def _to_read(
         read.checker_name = checker.name if checker else None
         read.rejected_by_name = rejected_by.name if rejected_by else None
         read.lead_refs = lead_refs.get(p.id, [])
+        read.record_refs = record_refs.get(p.id, [])
         read.viewer_is_maker = p.maker_user_uuid == current_user.id
         read.viewer_can_approve = (
             p.status == PayoutStatus.PENDING_APPROVAL
@@ -179,8 +180,6 @@ async def _to_read(
             and p.maker_user_uuid != current_user.id
             and p.recipient_user_uuid != current_user.id
         )
-        if is_platform_admin(current_user) and p.recipient_user_uuid != current_user.id:
-            read.simulate_events = payments_service.simulator_events_for(p)
         reads.append(read)
     return reads
 
@@ -236,34 +235,6 @@ async def approve_payout(
         raise _map_error(exc) from None
 
     payout = await _get_payout_or_404(db, payout_id)
-    return (await _to_read([payout], current_user, db))[0]
-
-
-@router.post("/{payout_id}/simulate-gateway", response_model=PayoutRead)
-async def simulate_gateway(
-    payout_id: UUID,
-    body: PayoutGatewaySimulation,
-    current_user: CurrentUser = Depends(get_active_user),
-    db: AsyncSession = Depends(get_db),
-) -> PayoutRead:
-    """Development-only RazorpayX test mode: an Admin picks the gateway outcome.
-
-    404 unless PAYOUT_GATEWAY_SIMULATOR is on, ENV is development and no live
-    Razorpay credentials exist; the outcome then runs through settle_from_webhook.
-    """
-    _require_admin(current_user, "Simulating a gateway outcome")
-    try:
-        await payments_service.simulate_gateway_event(
-            payout_id=payout_id,
-            event=body.event,
-            actor_user_uuid=current_user.id,
-        )
-    except payments_service.PayoutError as exc:
-        raise _map_error(exc) from None
-
-    payout = await _get_payout_or_404(db, payout_id)
-    # The settle ran on another session; read the committed state, not a cached row.
-    await db.refresh(payout)
     return (await _to_read([payout], current_user, db))[0]
 
 
@@ -624,6 +595,12 @@ async def list_payouts(
     if current_user.sub_admin_access is None:
         _require_payout_requester(current_user)
     stmt = select(Payout).order_by(Payout.created_at.desc()).limit(limit).offset(offset)
+    if not is_platform_admin(current_user):
+        access = current_user.sub_admin_access
+        payroll_lines = access.lines_for("account_manager", "payroll") if access else frozenset()
+        stmt = stmt.where(
+            (Payout.type != PayoutType.SALARY) | Payout.business_line.in_(payroll_lines)
+        )
     if current_user.role == "sub_admin" and current_user.sub_admin_access is None:
         # Defence in depth over payouts_rls: delegated Sub Admins are makers and
         # may only see the requests they raised, never another maker's queue.

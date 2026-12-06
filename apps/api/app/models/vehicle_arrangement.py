@@ -5,10 +5,21 @@ from __future__ import annotations
 import enum
 import uuid
 from datetime import datetime
+from string import whitespace
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
+from sqlalchemy import (
+    CheckConstraint,
+    ColumnElement,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    and_,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ENUM, UUID
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -27,6 +38,7 @@ class VehicleArrangementStatus(enum.StrEnum):
     CANCELLED = "cancelled"
 
 
+_TRANSPORT_FIELDS = ("vehicle_make_model", "vehicle_registration", "driver_name", "driver_mobile")
 _ev = lambda x: [e.value for e in x]  # noqa: E731
 vehicle_arrangement_status_enum = ENUM(
     VehicleArrangementStatus,
@@ -86,3 +98,17 @@ class VehicleArrangement(Base):
     arranged_by_staff: Mapped[StaffProfile | None] = relationship(
         "StaffProfile", foreign_keys=[arranged_by_staff_profile_uuid]
     )
+
+    @hybrid_property
+    def has_transport_details(self) -> bool:
+        return all((getattr(self, field) or "").strip(whitespace) for field in _TRANSPORT_FIELDS)
+
+    @has_transport_details.inplace.expression
+    @classmethod
+    def _has_transport_details_expression(cls) -> ColumnElement[bool]:
+        return and_(
+            *(
+                func.nullif(func.btrim(getattr(cls, field), whitespace), "").is_not(None)
+                for field in _TRANSPORT_FIELDS
+            )
+        )

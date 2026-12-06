@@ -71,6 +71,17 @@ async def _notification_count(auth_user_uuid: str, notification_type: str) -> in
         return row[0]
 
 
+async def _notification_hrefs(auth_user_uuid: str, notification_type: str) -> list[str | None]:
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        rows = await db.execute(
+            text("SELECT href FROM notifications WHERE user_uuid = :uid AND type = :t"),
+            {"uid": auth_user_uuid, "t": notification_type},
+        )
+        return [row[0] for row in rows]
+
+
 def _admin_token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -> str:
     return create_access_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
@@ -231,6 +242,10 @@ async def test_advance_to_resolved_with_note_notifies(client: AsyncClient) -> No
     assert row["status"] == "resolved"
     assert row["resolution_note"] == "Reset the password over WhatsApp."
     assert await _notification_count(requester_uid, "support_ticket_resolved") == 1
+    # Round 4: the notification opens this ticket on the requester's Support page.
+    assert await _notification_hrefs(requester_uid, "support_ticket_resolved") == [
+        f"/dashboard/support?ticket={ticket_id}"
+    ]
 
 
 async def test_illegal_transition_returns_409(client: AsyncClient) -> None:

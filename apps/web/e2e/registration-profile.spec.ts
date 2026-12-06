@@ -174,6 +174,8 @@ test("registration saves Salaried and a manually searched location", async ({ pa
     (response) =>
       response.url().endsWith("/api/v1/auth/me") && response.request().method() === "PATCH",
   );
+  await page.getByText("Add a payment destination (optional)").click();
+  await expect(page.getByRole("button", { name: "Submit for verification" })).toBeVisible();
   await page.getByRole("button", { name: "Save and continue" }).click();
   const saveResponse = await saveResponsePromise;
   expect(saveResponse.ok(), await saveResponse.text()).toBeTruthy();

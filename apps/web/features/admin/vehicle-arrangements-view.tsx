@@ -35,7 +35,11 @@ import {
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
-import type { VehicleArrangement, VehicleArrangementStatus } from "@/lib/admin-api";
+import type {
+  VehicleArrangement,
+  VehicleArrangementAdminUpdate,
+  VehicleArrangementStatus,
+} from "@/lib/admin-api";
 import { isInDateRange } from "@/lib/date-range";
 import {
   focusFirstInvalidField,
@@ -135,6 +139,14 @@ export function AdminVehicleArrangementsView() {
 
   const { page, setPage, pageRows, total } = useFilteredPage(filtered, filters);
   const active = activeId ? items.find((item) => item.id === activeId) ?? null : null;
+  const requested = active?.status === "requested";
+  const canSaveTransport = active && (
+    requested || (
+      !CLOSED_STATUSES.includes(active.status) &&
+      [active.vehicle_make_model, active.vehicle_registration, active.driver_name, active.driver_mobile]
+        .some((value) => !value?.trim())
+    )
+  );
 
   // Seed the transport form from whichever arrangement is open, so reopening a
   // partially-filled record does not present an empty form.
@@ -147,15 +159,16 @@ export function AdminVehicleArrangementsView() {
     setFieldErrors({});
   }, [active]);
 
-  async function arrange() {
-    if (!active) return;
+  async function saveTransport() {
+    if (!active || !canSaveTransport) return;
+    const keepMobile = !requested && driverMobile === active.driver_mobile;
     const errors = {
       vehicle: requiredTextError(vehicle, "Vehicle make and model", 160),
       registration: requiredTextError(registration, "Registration number", 40),
       driver: requiredTextError(driver, "Driver name", 120),
       driverMobile: !driverMobile.trim()
         ? "Driver mobile is required."
-        : isValidMobile(driverMobile)
+        : keepMobile || isValidMobile(driverMobile)
           ? undefined
           : "Enter a valid 10-digit Indian mobile number.",
     };
@@ -170,20 +183,25 @@ export function AdminVehicleArrangementsView() {
       return;
     }
     setBusyId(active.id);
-    const result = await updateArrangement(active.id, {
-      status: "arranged",
-      vehicle_make_model: vehicle.trim(),
-      vehicle_registration: registration.trim(),
-      driver_name: driver.trim(),
-      driver_mobile: toE164(driverMobile),
-    });
+    const changes: VehicleArrangementAdminUpdate = requested ? { status: "arranged" } : {};
+    if (requested || vehicle.trim() !== active.vehicle_make_model) {
+      changes.vehicle_make_model = vehicle.trim();
+    }
+    if (requested || registration.trim() !== active.vehicle_registration) {
+      changes.vehicle_registration = registration.trim();
+    }
+    if (requested || driver.trim() !== active.driver_name) changes.driver_name = driver.trim();
+    if (!keepMobile) changes.driver_mobile = toE164(driverMobile);
+    const result = await updateArrangement(active.id, changes);
     setBusyId(null);
     if (!result.ok) {
-      toast.error("Could not arrange vehicle", { description: result.error });
+      toast.error(requested ? "Could not arrange vehicle" : "Could not save transport details", {
+        description: result.error,
+      });
       return;
     }
     setActiveId(null);
-    toast.success("Vehicle arranged");
+    toast.success(requested ? "Vehicle arranged" : "Transport details saved");
   }
 
   async function cancel(item: VehicleArrangement) {
@@ -339,8 +357,12 @@ export function AdminVehicleArrangementsView() {
                 <DetailRow label="Pickup at" value={formatDateTime(active.pickup_at)} />
                 <DetailRow label="Pickup location" value={active.pickup_location} />
                 <DetailRow label="Assigned to" value={active.assigned_employee_name ?? "Unassigned"} />
-                {active.driver_mobile ? (
-                  <DetailRow label="Driver" value={`${active.driver_name} · ${formatMobile(active.driver_mobile)}`} />
+                {active.driver_name || active.driver_mobile ? (
+                  <DetailRow
+                    label="Driver"
+                    value={[active.driver_name, active.driver_mobile && formatMobile(active.driver_mobile)]
+                      .filter(Boolean).join(" · ")}
+                  />
                 ) : null}
                 {active.completed_at ? (
                   <DetailRow label="Completed" value={formatDateTime(active.completed_at)} />
@@ -353,12 +375,14 @@ export function AdminVehicleArrangementsView() {
                 ) : null}
               </dl>
 
-              {active.status === "requested" ? (
+              {canSaveTransport ? (
                 <section className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
                   <div>
                     <h3 className="text-sm font-semibold text-text-primary">Transport details</h3>
                     <p className="mt-0.5 text-xs leading-5 text-text-secondary">
-                      Entering these marks the pickup arranged and hands it to an eligible Officer.
+                      {requested
+                        ? "Entering these marks the pickup arranged and hands it to an eligible Officer."
+                        : "Fill in the missing vehicle or driver details."}
                     </p>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -451,9 +475,9 @@ export function AdminVehicleArrangementsView() {
                     Cancel pickup
                   </Button>
                 ) : null}
-                {active.status === "requested" ? (
-                  <Button disabled={busyId === active.id} onClick={() => void arrange()}>
-                    {busyId === active.id ? "Saving..." : "Mark arranged"}
+                {canSaveTransport ? (
+                  <Button disabled={busyId === active.id} onClick={() => void saveTransport()}>
+                    {busyId === active.id ? "Saving..." : requested ? "Mark arranged" : "Save transport details"}
                   </Button>
                 ) : null}
               </DialogFooter>

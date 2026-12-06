@@ -178,6 +178,22 @@ test("sub admin can inspect bonus rules and payout history without a payout acti
   await page.route("**/api/v1/referral-bonus-config", (route) => route.fulfill({ json: { configs: [{ id: FIXTURE_ID, bonus_amount: "2500", business_line: "loans", rule: { minimum_disbursal: 100000 }, active: true, is_referenced: true, created_at: "2026-09-01T12:00:00Z", updated_at: "2026-09-14T12:00:00Z" }] } }));
   await page.route("**/api/v1/referral-bonus-config/payout-activity/recent", (route) => route.fulfill({ json: { activity: [{ id: FIXTURE_ID, description: "Sample referral settlement", business_line: "loans", amount_paise: 250000, currency: "INR", status: "paid", created_at: "2026-09-14T12:00:00Z" }] } }));
   await page.goto("/dashboard/referral-rules");
+  await page.getByRole("button", { name: "About live referral rules" }).click();
+  await expect(page.getByText(/The live rule sets the reward/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "New rule" }).click();
+  const form = page.getByRole("dialog", { name: "New bonus rule" });
+  await expect(
+    form.getByRole("checkbox", { name: "Make this rule live immediately" }),
+  ).toBeDisabled();
+  await expect(form.getByText(/The ₹2500 rule is live for Loans/)).toBeVisible();
+  await form.getByRole("combobox", { name: "Department" }).click();
+  await page.getByRole("option", { name: "Real Estate" }).click();
+  await expect(
+    form.getByRole("checkbox", { name: "Make this rule live immediately" }),
+  ).toBeEnabled();
+  await form.getByRole("button", { name: "Close referral rule workspace" }).click();
+  await page.getByRole("button", { name: "Discard rule" }).click();
   await page.getByRole("link").filter({ hasText: "minimum disbursal" }).click();
   await expect(page.getByRole("heading", { name: "Bonus rule details" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("bonus-rule.png") });

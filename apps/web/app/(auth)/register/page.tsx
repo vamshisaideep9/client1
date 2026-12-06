@@ -16,6 +16,7 @@ import { AuthPageSkeleton } from "@/components/auth/auth-page-skeleton";
 import { MobileInput } from "@/components/auth/mobile-input";
 import { OtpForm } from "@/components/auth/otp-form";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
+import { PaymentDestination } from "@/features/settings/payment-destination";
 import { useAuth } from "@/components/auth/session-provider";
 import {
   EMPTY_OPTIONAL_PROFILE,
@@ -889,6 +890,14 @@ function RegisterPageContent() {
             </p>
           </div>
 
+          <details className="mb-5 rounded-lg border p-3">
+            <summary className="cursor-pointer font-medium">
+              Add a payment destination (optional)
+            </summary>
+            <div className="mt-3">
+              <PaymentDestination lines={serviceLines} />
+            </div>
+          </details>
           <form ref={profileFormRef} onSubmit={submitOptionalProfile} noValidate className="space-y-5">
             <OptionalProfileFields
               idPrefix="registration-profile"

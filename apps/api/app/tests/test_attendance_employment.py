@@ -102,10 +102,22 @@ async def test_employment_calendar_and_direct_review(client, monkeypatch):
             "expected_decisions": 0,
         }
         assert (await client.post(decision, headers=headers(other), json=review)).status_code == 404
+        details = f"{BASE}/requests/{request.json()['id']}/review"
+        assert (await client.get(details, headers=headers(other))).status_code == 404
+        assert (await client.get(details, headers=headers(manager))).json()[
+            "action"
+        ] == "recommendation"
+        assert (await client.get(details, headers=headers(admin))).json()[
+            "action"
+        ] == "awaiting_recommendation"
         reviewed = await client.post(decision, headers=headers(manager), json=review)
         assert reviewed.status_code == 200, reviewed.text
         assert reviewed.json()["status"] == "pending"
 
+        assert (await client.get(details, headers=headers(manager))).json()[
+            "action"
+        ] == "awaiting_admin"
+        assert (await client.get(details, headers=headers(admin))).json()["action"] == "decision"
         removed = await client.put(
             endpoint,
             headers=headers(admin),
@@ -119,6 +131,10 @@ async def test_employment_calendar_and_direct_review(client, monkeypatch):
         revoked = await client.get(f"{BASE}/roster", headers=headers(manager), params=roster)
         assert revoked.status_code == 200, revoked.text
         assert revoked.json()["members"] == []
+        assert (await client.get(details, headers=headers(manager))).status_code == 404
+        assert (await client.get(details, headers=headers(admin))).json()[
+            "action"
+        ] == "recommendation"
     finally:
         async with db_session.AsyncSessionLocal() as db:
             await db.execute(
