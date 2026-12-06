@@ -4,6 +4,60 @@
 
 Use this roster with the [ten client cases and expected-pay worksheet](dashboard-manual-test-plan.md#manual-ten-client-walkthrough). You create the accounts and perform every business action. The preparation command supplies the historical attendance before you open the first case.
 
+### Use the existing database on dev.dhanadhara.com
+
+Run the following in your droplet SSH session as `deploy`. Keep the existing database, volumes, users and hostname. Confirm the site's tester IP allowlist and mock OTP delivery before creating the roster. Use fictional records throughout. Keep the agreed rehearsal password confined to these new application logins.
+
+1. Before provisioning, check the existing November state. This command also works on releases that predate the walkthrough module. It prints three booleans.
+
+   ```bash
+   cd /opt/dhanadhara
+   ./infra/dev-droplet/dc.sh exec -T postgres sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   BEGIN READ ONLY;
+   SELECT current_database() = 'app' AS shared_dev_db,
+          EXISTS (SELECT 1 FROM attendance_month_revisions
+                  WHERE month = DATE '2026-11-01' AND reopened_at IS NULL) AS november_closed,
+          EXISTS (SELECT 1 FROM payment_runs
+                  WHERE month = DATE '2026-11-01' AND category = 'salary') AS salary_run_exists;
+   ROLLBACK;
+   SQL
+   ```
+
+   Expect `t | f | f` on the documented shared database. If November is already closed or has salary runs, preserve that history and pause the rehearsal before account setup. Completing payroll in a different open month would require a fixture and worksheet for that period. The hosted readiness check also detects a prior close that was later reopened.
+
+2. Once the reviewed hosted command is in an approved release on the droplet's tracked `main`, follow the [dev droplet update procedure](../infra/dev-droplet/README.md#updating). Check that the working tree is clean, the fetched release is the intended one, and the API exposes both hosted options before creating any accounts.
+
+   ```bash
+   git status --short --branch
+   git fetch origin main
+   git log -1 --oneline FETCH_HEAD
+   git grep -n -e '--hosted-dev' -e '--readiness' FETCH_HEAD -- apps/api/app/scripts/manual_walkthrough.py
+   ```
+
+   After confirming the approved release and both flags, run the update and readiness check. Wait for the API and scheduler to be healthy.
+
+   ```bash
+   git merge --ff-only FETCH_HEAD
+   ./infra/dev-droplet/dc.sh config --quiet
+   ./infra/dev-droplet/dc.sh restart api scheduler
+   ./infra/dev-droplet/dc.sh ps
+   walk() { ./infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -m app.scripts.manual_walkthrough --hosted-dev "$@"; }
+   walk --readiness
+   ```
+
+   The fixture itself has no web or dependency changes. Apply the droplet guide's rebuild steps to any other changes included in the approved release. Readiness checks the configured and connected database, development origin, mock payments and historical policy. A refusal gives the unmet prerequisite. Keep existing payroll runs and shared attendance policy intact.
+
+3. For a fresh run, readiness should report `0/30` identity pairs before registration. A partially completed run can resume after you verify that the reported accounts belong to this exercise. Leave any previous run's accounts and transactions intact. On the hosted site, complete the roster, grants, team setup and lead introductions in steps 1–3 below. Verify both identifiers before activating staff. Use a separate browser profile or sign out when switching roles.
+
+4. After all 15 staff are active, run the following in the same SSH shell. In a new shell, change back to `/opt/dhanadhara` and define `walk` again. Proceed to the first case only after the second command verifies all 450 dates.
+
+   ```bash
+   walk
+   walk --check
+   ```
+
+   Save the 15-row attendance report with your worksheet. Expect 30 dates per login, 240 in Loans and 210 in Real Estate. These are **roster totals**. The Admin dashboard includes other dev staff. Month close applies to the entire database. Coordinate November close with the teams using that month. If other staff or reservations appear in a payment draft, leave the draft untouched and coordinate with its owner. Approve rehearsal payments only after matching every selected recipient, source reference and amount to the worksheet.
+
 ### Prepare the local workspace
 
 Use a dedicated development stack with its own PostgreSQL database named `app_manual_walkthrough`, Redis and storage. Point the API, scheduler and attendance command at that same database. Keep the browser on localhost, enable local mock OTP delivery, and use the mock payment configuration with empty Razorpay keys and live batch release off. Use development-only verification codes and synthetic documents. Start with the schema at Alembic head and an existing local Main Admin. In a fresh stack the existing `app.scripts.seed_admin` command bootstraps that separate Main Admin. Run the rehearsal without the comprehensive demo or role-walkthrough seeds because both create case history.

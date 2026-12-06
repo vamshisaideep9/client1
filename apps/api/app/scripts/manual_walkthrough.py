@@ -1,4 +1,4 @@
-"""Prepare and verify November attendance for the local, manually registered demo staff."""
+"""Prepare November attendance for the manually registered walkthrough staff."""
 
 import argparse
 import asyncio
@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, text, tuple_
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -18,19 +18,25 @@ from app.models.attendance import (
     ATTENDANCE_POLICY_LOCK,
     AttendanceDay,
     AttendanceEmployment,
+    AttendanceMonthRevision,
     AttendancePolicy,
     AttendanceRequest,
     AttendanceRolloverState,
 )
+from app.models.payment_run import PaymentRun
 from app.models.profile import StaffProfile
 from app.models.user import User
+from app.schemas.attendance import LOP_LEAVE_TYPE
 from app.services import attendance as clock
 from app.services.attendance_codes import leave_badge, status_code
+from app.services.payment_runs import transaction_lock
 
 MONTH = date(2026, 11, 1)
 DAYS = tuple(MONTH + timedelta(days=n) for n in range(30))
 LAST = DAYS[-1]
 DATABASE = "app_manual_walkthrough"
+HOSTED_DATABASE = "app"
+HOSTED_ORIGIN = "https://dev.dhanadhara.com"
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -64,34 +70,46 @@ ROSTER = (
 )
 
 
-def check_environment():
+def check_environment(hosted_dev=False):
     url = make_url(settings.DATABASE_URL)
+    if hosted_dev:
+        target_matches = (
+            settings.PUBLIC_WEB_ORIGIN == HOSTED_ORIGIN
+            and url.drivername == "postgresql+asyncpg"
+            and url.host == "pgbouncer"
+            and url.port in (None, 5432)
+            and url.database == HOSTED_DATABASE
+        )
+    else:
+        target_matches = (
+            url.database == DATABASE
+            and url.host in LOOPBACK | {"postgres", "pgbouncer", "db"}
+            and urlsplit(settings.PUBLIC_WEB_ORIGIN).hostname in LOOPBACK
+        )
     if (
         settings.ENV != "development"
-        or url.database != DATABASE
-        or url.host not in LOOPBACK | {"postgres", "pgbouncer", "db"}
+        or not target_matches
         or url.query
-        or urlsplit(settings.PUBLIC_WEB_ORIGIN).hostname not in LOOPBACK
         or settings.RAZORPAY_KEY_ID
         or settings.RAZORPAY_KEY_SECRET
         or settings.FINANCE_RUNS_LIVE_RELEASE
     ):
         raise PreparationError(
-            "Use the local app_manual_walkthrough development database with mock payments."
+            "Check the selected development origin, database target, and mock payment settings."
         )
     if clock.work_date(clock.utc_now()) <= LAST:
         raise PreparationError("November 2026 must be complete.")
 
 
-async def profiles(db):
+async def profiles(db, *, lock):
     people = {}
-    rows = await db.execute(
+    query = (
         select(User.mobile, User.email, User.status, StaffProfile)
         .join(StaffProfile, StaffProfile.auth_user_uuid == User.id)
         .where(User.mobile.in_([actor.mobile for actor in ROSTER]))
         .order_by(StaffProfile.id)
-        .with_for_update(of=(StaffProfile, User))
     )
+    rows = await db.execute(query.with_for_update(of=(StaffProfile, User)) if lock else query)
     for mobile, email, status, staff in rows:
         if mobile in people:
             raise PreparationError("A demo staff login has more than one staff profile.")
@@ -116,8 +134,8 @@ async def profiles(db):
     return {actor: people[actor.mobile][2] for actor in ROSTER}
 
 
-async def calendars(db, check):
-    if not await db.scalar(select(func.count()).select_from(AttendancePolicy)) and not check:
+async def calendars(db, *, allow_bootstrap):
+    if allow_bootstrap and not await db.scalar(select(func.count()).select_from(AttendancePolicy)):
         db.add(
             AttendancePolicy(
                 version=1,
@@ -144,6 +162,29 @@ async def calendars(db, check):
     return result
 
 
+def paid_leave_kind(policy):
+    for key, quota in sorted(policy.leave_quotas.items()):
+        if (
+            key != LOP_LEAVE_TYPE
+            and quota >= 2
+            and policy.monthly_leave_rules.get(key, {}).get("accrual_units", 2) >= 2
+        ):
+            return key
+    raise PreparationError("The attendance policy needs a paid leave type allowing a full day.")
+
+
+def example_day(actor, calendar):
+    if not actor.example:
+        return None
+    first = 12 if actor.example == "half" else 10
+    for day, (policy, status) in calendar.items():
+        if day.day >= first and status == "absent":
+            if actor.example == "leave":
+                paid_leave_kind(policy)
+            return day
+    raise PreparationError(f"No eligible work date for login {actor.number}.")
+
+
 def expected_day(actor, staff, day, calendar, special_day):
     policy, status = calendar
     row = clock.new_day(
@@ -152,19 +193,7 @@ def expected_day(actor, staff, day, calendar, special_day):
     request = None
     example = actor.example if day == special_day else ""
     if example == "leave":
-        kind = next(
-            (
-                key
-                for key, quota in sorted(policy.leave_quotas.items())
-                if quota >= 2
-                and policy.monthly_leave_rules.get(key, {}).get("accrual_units", 2) >= 2
-            ),
-            None,
-        )
-        if kind is None:
-            raise PreparationError(
-                "The attendance policy needs a paid leave type allowing a full day."
-            )
+        kind = paid_leave_kind(policy)
         request_id = uuid5(NAMESPACE_URL, f"dhanadhara/manual-walkthrough/{staff.id}/{day}")
         units = {day.isoformat(): 2}
         request = AttendanceRequest(
@@ -208,14 +237,36 @@ def matches(stored, expected):
     )
 
 
-async def prepare_staff(db, actor, staff, calendar, check):
+async def prepare_staff(db, actor, staff, calendar, check, *, hosted_dev=False):
     employment = await db.get(AttendanceEmployment, staff.id)
+    # A new login may already have a default enrollment dated on registration.
+    # Preserve explicit dates, reviewers and edited assignments.
+    default_enrollment = (
+        employment is not None
+        and employment.start_day == clock.work_date(staff.created_at)
+        and employment.start_day > LAST
+        and employment.version == 1
+        and employment.end_day is None
+        and employment.reviewer_id is None
+        and employment.business_line == actor.line
+    )
+    extending = employment is None or default_enrollment
+    if (
+        hosted_dev
+        and extending
+        and clock.work_date(staff.created_at) > LAST
+        and await clock.closed_months(db, MONTH, clock.work_date(staff.created_at))
+    ):
+        raise PreparationError("Backdating this enrollment would change a closed period.")
     if employment is None and not check:
         db.add(
             AttendanceEmployment(
                 staff_profile_id=staff.id, start_day=MONTH, business_line=actor.line
             )
         )
+    elif hosted_dev and default_enrollment and not check:
+        employment.start_day = MONTH
+        employment.version += 1
     elif (
         employment is None
         or employment.start_day > MONTH
@@ -238,19 +289,7 @@ async def prepare_staff(db, actor, staff, calendar, check):
             )
         )
     }
-    special_day = None
-    if actor.example:
-        first = 12 if actor.example == "half" else 10
-        special_day = next(
-            (
-                day
-                for day, (_, status) in calendar.items()
-                if day.day >= first and status == "absent"
-            ),
-            None,
-        )
-        if not special_day:
-            raise PreparationError(f"No eligible work date for login {actor.number}.")
+    special_day = example_day(actor, calendar)
     badges = {}
     for day in DAYS:
         expected, request = expected_day(actor, staff, day, calendar[day], special_day)
@@ -287,6 +326,10 @@ async def prepare_staff(db, actor, staff, calendar, check):
         db.add(AttendanceRolloverState(staff_profile_id=staff.id, through_day=LAST))
     elif cursor.through_day < LAST:
         cursor.through_day = LAST
+    elif hosted_dev and extending and cursor.through_day > LAST and not check:
+        # A cursor set from the later registration date may have skipped the
+        # intervening December dates. Let the normal scheduler process them.
+        cursor.through_day = LAST
     await db.flush()
     observed = list(await db.scalars(query))
     counts = Counter(badges.get(row.day) or status_code(row) for row in observed)
@@ -298,36 +341,122 @@ async def prepare_staff(db, actor, staff, calendar, check):
     )
 
 
-async def prepare(db, *, check):
-    people = await profiles(db)
-    await db.execute(select(func.pg_advisory_xact_lock(ATTENDANCE_POLICY_LOCK)))
+async def hosted_period(db, *, lock):
+    if lock:
+        for line in ("loans", "real_estate"):
+            await transaction_lock(db, f"finance:{line}:salary:{MONTH}")
+    # A reopened month still has historical payroll inputs recorded in its revision.
+    if await db.scalar(
+        select(AttendanceMonthRevision.version)
+        .where(AttendanceMonthRevision.month == MONTH)
+        .limit(1)
+    ):
+        raise PreparationError("November has a prior close revision on this server.")
+    if await db.scalar(
+        select(PaymentRun.id)
+        .where(PaymentRun.category == "salary", PaymentRun.month == MONTH)
+        .limit(1)
+    ):
+        raise PreparationError("A November salary run already exists on this server.")
+
+
+async def readiness_report(db):
+    await hosted_period(db, lock=False)
+    calendar = await calendars(db, allow_bootstrap=False)
+    for actor in ROSTER:
+        example_day(actor, calendar[actor.line])
+    contacts = [(f"+919400000{n}", f"manual.{n}@example.com") for n in range(101, 131)]
+    mobiles, emails = zip(*contacts, strict=True)
+    found, paired = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(tuple_(User.mobile, User.email).in_(contacts)),
+            ).where(or_(User.mobile.in_(mobiles), func.lower(User.email).in_(emails)))
+        )
+    ).one()
+    if found != paired:
+        raise PreparationError(
+            "A reserved registration identifier is already in use by a different account."
+        )
+    return (
+        f"November is open with a supported policy and no salary run. "
+        f"{found}/30 roster identity pairs already registered. "
+        "Staff roles and attendance are checked during preparation."
+    )
+
+
+async def prepare(db, *, check, hosted_dev=False):
+    people = await profiles(db, lock=not check)
+    if not check:
+        await db.execute(select(func.pg_advisory_xact_lock(ATTENDANCE_POLICY_LOCK)))
+    if hosted_dev:
+        await hosted_period(db, lock=not check)
     if await clock.closed_months(db, MONTH, LAST):
         raise PreparationError("November attendance is already closed.")
-    calendar = await calendars(db, check)
+    calendar = await calendars(db, allow_bootstrap=not (check or hosted_dev))
     return [
-        await prepare_staff(db, actor, staff, calendar[actor.line], check)
+        await prepare_staff(db, actor, staff, calendar[actor.line], check, hosted_dev=hosted_dev)
         for actor, staff in people.items()
     ]
 
 
-async def run(check=False):
-    check_environment()
+async def run(check=False, *, hosted_dev=False, readiness=False):
+    if readiness and (not hosted_dev or check):
+        raise PreparationError("Use --readiness with --hosted-dev before the walkthrough.")
+    check_environment(hosted_dev)
     async with database.AsyncSessionLocal.begin() as db:
-        if await db.scalar(select(func.current_database())) != DATABASE:
-            raise PreparationError("Database connection does not target the local rehearsal.")
-        report = await prepare(db, check=check)
+        if check or readiness:
+            await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+        if await db.scalar(select(func.current_database())) != (
+            HOSTED_DATABASE if hosted_dev else DATABASE
+        ):
+            raise PreparationError("Database connection does not target the selected rehearsal.")
+        if hosted_dev:
+            # The service uses the existing owner connection. A restricted session
+            # could hide previous payroll or collisions and report false readiness.
+            hidden = await db.scalar(
+                text(
+                    """SELECT EXISTS (
+                        SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+                        AND pg_catalog.row_security_active(c.oid)
+                        AND (c.relname LIKE 'attendance_%'
+                             OR c.relname IN ('staff_profiles', 'auth_users', 'payment_runs'))
+                    )"""
+                )
+            )
+            if hidden:
+                raise PreparationError(
+                    "The API service connection cannot verify all rehearsal prerequisites."
+                )
+        if readiness:
+            return await readiness_report(db)
+        report = await prepare(db, check=check, hosted_dev=hosted_dev)
     return "login_suffix,department,days,attendance_codes,loss_of_pay_days\n" + "\n".join(report)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--hosted-dev",
+        action="store_true",
+        help="Target the designated dev server from its API container.",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--readiness",
+        action="store_true",
+        help="Read-only hosted prerequisites check before registering accounts.",
+    )
+    mode.add_argument(
         "--check",
         action="store_true",
         help="Verify existing November attendance without writing it.",
     )
     try:
-        print(asyncio.run(run(parser.parse_args().check)))
+        args = parser.parse_args()
+        print(asyncio.run(run(args.check, hosted_dev=args.hosted_dev, readiness=args.readiness)))
     except PreparationError as exc:
         parser.exit(1, f"{exc}\n")
     except (SQLAlchemyError, OSError) as exc:

@@ -4,6 +4,8 @@
 
 Use the [30-login roster and attendance setup](demo-data.md#manual-november-payroll-rehearsal). You operate each login. Before the first application, verify that November is open, the attendance check reports 450 dates, and the demo client accounts have no existing applications, deals, earnings or payments. Keep a local copy of these tables and enter your evidence as you go.
 
+**Shared hosted dev.** Follow the [droplet commands](demo-data.md#use-the-existing-database-on-devdhanadharacom) before registration and after staff activation. The 450 dates and eight salary examples are for the rehearsal roster. Existing staff also appear in department-wide reports. Use each new lead or application reference to identify the six case earnings. Apply example rates only to the relevant synthetic recipients.
+
 ### Run the client cases
 
 1. For Agent cases, complete the introduction before client registration as described in the roster. Begin each client journey by signing in as that client. Submit a loan application against the published loan product or enquire about the chosen property. Copy the lead reference and application or visit ID. Use the same mobile and record throughout.
@@ -32,6 +34,8 @@ Use the [30-login roster and attendance setup](demo-data.md#manual-november-payr
 2. As the appropriate Account Manager, set a single monthly **Basic** component of ₹25,000 effective 1 November 2026 for each of the eight recipients. For these training examples use zero deductions, withholding, advances and other components. Each recipient submits their cheque destination and Finance verifies it. Managers have attendance coverage. The two salary batches below select the four Telecallers and Officers in each line.
 3. In **My team → Payroll**, LTM and RTM each request a ₹500 allowance for Officer 1 in their own team for November. LAM and RAM accept their respective requests before submitting salary. The request window covers the current and preceding month, so do this step during December 2026. For a later rehearsal the historical allowance request is unavailable. Record that exception and compare against the base figures excluding ₹500, or enter the ₹500 manually in the draft and record its actual source.
 4. As ADM, review both lines under **Staff attendance** and close November once. Record the close revision. As LAM and RAM separately, open the November salary draft for their line, check the four recipients and their amounts, then submit. Review the following worksheet before approval.
+
+   On shared dev, coordinate the normal November close with whoever owns payroll for existing staff. It locks attendance for everyone and can generate department drafts containing other eligible recipients. Inspect the owner and full item list before claiming, editing or approving a batch. If another person owns the draft or it reserves unrelated payments, leave it with Finance. Continue rehearsal settlement when Finance has a compatible run for the named recipients. Keep existing approvals, deductions and settings intact.
 
 | Recipient | Attendance example | Loss days | Prorated basic | Allowance | Expected net | Actual net / payslip or receipt |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
