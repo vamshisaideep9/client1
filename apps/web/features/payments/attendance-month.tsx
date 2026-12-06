@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { ContextHelp } from "@/components/ui/context-help";
 import { Input } from "@/components/ui/input";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import {
@@ -76,7 +77,17 @@ export function AttendanceMonthPanel({
     <DashboardPanel
       id="attendance-month"
       title={`Attendance for ${monthName(month)}`}
-      description="Payroll uses the closed attendance month. Closing it prepares each department's payroll draft."
+      description={
+        closed
+          ? "Salary drafts use this closed attendance record. Finance reviews the drafts before release."
+          : "Finish checking attendance, then close the month to prepare each department’s salary draft. Salary payments still need approval."
+      }
+      action={
+        <ContextHelp label="closing attendance">
+          Open means attendance can still change. Closing saves the month’s attendance for payroll.
+          Record why you are closing or reopening it.
+        </ContextHelp>
+      }
     >
       {!state && !message && <p role="status">Loading attendance month…</p>}
       {state && (
@@ -88,7 +99,7 @@ export function AttendanceMonthPanel({
           {(state.can_close || closed) && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1 text-sm">
-                Note
+                {closed ? "Reason for reopening" : "Reason for closing"}
                 <Input
                   value={note}
                   maxLength={240}

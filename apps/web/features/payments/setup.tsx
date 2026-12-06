@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { formatPaise } from "@/lib/format";
 import { SPECIAL_ALLOWANCES, percentToBps, rupeesToPaise, type SpecialAllowance } from "@/lib/payroll";
@@ -177,7 +178,15 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
     <>
       <TdsSettingsPanel line={line} />
       {salary && (
-        <DashboardPanel title="Employee salary structure">
+        <DashboardPanel
+          title="Employee salary structure"
+          action={
+            <ContextHelp label="salary structures">
+              Select an employee and an effective month. Payroll uses these recurring earnings,
+              allowances and deductions to prepare the monthly salary draft.
+            </ContextHelp>
+          }
+        >
           <form onSubmit={save} className="space-y-3">
             <label className="grid gap-1">
               Employee
@@ -373,6 +382,12 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
       {salary && <SalaryAdvancesPanel line={line} people={people} />}
       <DashboardPanel
         title="Beneficiary verification"
+        action={
+          <ContextHelp label="beneficiary verification">
+            A recipient submits their destination in Settings. Confirm the details against your
+            approved records before the recipient can be included in a payment.
+          </ContextHelp>
+        }
         description="Verify the recipient and destination against Finance’s approved records before confirming."
       >
         {!destinations.length ? (

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -195,9 +196,10 @@ export function AttendanceBreakdownDialog({
           aria-label={triggerLabel}
         >
           {children}
+          <ChevronRight aria-hidden className="size-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-[min(64rem,calc(100vw-3rem))]">
         <DialogHeader>
           <DialogTitle>Attendance calculation · {period}</DialogTitle>
           <DialogDescription>

@@ -113,6 +113,7 @@ class RunSummary(RunPeriod):
     version: int
     updated_at: datetime
     count: int
+    recipient_count: int
     total_paise: int
 
 

@@ -1,50 +1,35 @@
 "use client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/session-provider";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import {
   categories,
   finance,
   message,
-  selectClass,
   type Category,
   type FinanceSchema,
-  type Line,
 } from "@/features/payments/finance-client";
 import { IncomeReceipt, PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
 import { formatPaise } from "@/lib/format";
 
 type Doc = FinanceSchema["PayDocument"];
 export default function MyPayPage() {
+  const { session } = useAuth();
   const [docs, setDocs] = React.useState<Doc[]>([]);
   const [selected, setSelected] = React.useState<Doc>();
-  const [line, setLine] = React.useState<Line>("loans");
-  const [method, setMethod] = React.useState("bank_account");
-  const [account, setAccount] = React.useState("");
-  const [ifsc, setIfsc] = React.useState("");
-  const [vpa, setVpa] = React.useState("");
-  const [destination, setDest] = React.useState<FinanceSchema["BeneficiaryRead"]>();
-  const [refresh, setRefresh] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
-  const [busy, setBusy] = React.useState(false);
   const [feedback, setFeedback] = React.useState("");
   React.useEffect(() => {
     let active = true;
-    setLoading(true);
-    setDest(undefined);
-    Promise.all([
-      finance<Doc[]>("/me/documents"),
-      finance<FinanceSchema["BeneficiaryRead"][]>("/me/destination?line=" + line),
-    ])
-      .then(([d, b]) => {
-        if (active) {
-          setDocs(d);
-          setDest(b[0]);
-        }
+    finance<Doc[]>("/me/documents")
+      .then((rows) => {
+        if (active) setDocs(rows);
       })
-      .catch((e) => {
-        if (active) setFeedback(message(e));
+      .catch((error) => {
+        if (active) setFeedback(message(error));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -52,34 +37,7 @@ export default function MyPayPage() {
     return () => {
       active = false;
     };
-  }, [line, refresh]);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await finance("/me/destination?line=" + line, {
-        method: "PUT",
-        body: {
-          method,
-          destination:
-            method === "vpa"
-              ? { vpa }
-              : method === "bank_account"
-                ? { account_number: account, ifsc }
-                : {},
-        },
-      });
-      setAccount("");
-      setIfsc("");
-      setVpa("");
-      setFeedback("Payment details submitted for verification.");
-      setRefresh((x) => x + 1);
-    } catch (err) {
-      setFeedback(message(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, []);
   if (selected)
     return (
       <DashboardPage>
@@ -134,9 +92,19 @@ export default function MyPayPage() {
   return (
     <DashboardPage>
       <DashboardHeader title="My pay and payments" />
-      <DashboardPanel title="Payslips and payment receipts">
+      <DashboardPanel
+        title="Payslips and payment receipts"
+        action={
+          <ContextHelp label="payslips and receipts">
+            Your payslip explains earnings, deductions and net salary after approval. Your receipt
+            confirms a settled transfer and shows its reference.
+          </ContextHelp>
+        }
+      >
         {loading ? (
           <p role="status">Loading documents…</p>
+        ) : feedback ? (
+          <p role="alert">{feedback}</p>
         ) : !docs.length ? (
           <p>
             Your payslip appears after payroll approval. Your receipt appears after the transfer
@@ -172,71 +140,14 @@ export default function MyPayPage() {
           </ul>
         )}
       </DashboardPanel>
-      <DashboardPanel title="My payment destination">
-        <form className="grid max-w-lg gap-3" onSubmit={submit}>
-          <label className="grid">
-            Department
-            <select
-              className={selectClass}
-              value={line}
-              onChange={(e) => setLine(e.target.value as Line)}
-            >
-              <option value="loans">Loans</option>
-              <option value="real_estate">Real Estate</option>
-            </select>
-          </label>
-          {destination && (
-            <p>
-              {destination.hint} ·{" "}
-              {destination.verified ? "Verified" : "Awaiting Finance verification"}
-            </p>
-          )}
-          <label className="grid">
-            Payment method
-            <select
-              className={selectClass}
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-            >
-              <option value="bank_account">Bank transfer</option>
-              <option value="vpa">UPI</option>
-              <option value="cheque">Manual cheque</option>
-            </select>
-          </label>
-          {method === "bank_account" && (
-            <>
-              <label>
-                Account number
-                <Input
-                  required
-                  minLength={6}
-                  maxLength={40}
-                  autoComplete="off"
-                  value={account}
-                  onChange={(e) => setAccount(e.target.value)}
-                />
-              </label>
-              <label>
-                IFSC
-                <Input
-                  required
-                  autoComplete="off"
-                  value={ifsc}
-                  onChange={(e) => setIfsc(e.target.value)}
-                />
-              </label>
-            </>
-          )}
-          {method === "vpa" && (
-            <label>
-              UPI ID
-              <Input required value={vpa} onChange={(e) => setVpa(e.target.value)} />
-            </label>
-          )}
-          <Button disabled={busy}>Submit for verification</Button>
-        </form>
-      </DashboardPanel>
-      {feedback && <p role="status">{feedback}</p>}
+      {session && session.role !== "admin" && (
+        <Link
+          className="text-sm text-brand-link underline"
+          href="/dashboard/settings#payment-destination"
+        >
+          Manage payment destination in Settings
+        </Link>
+      )}
     </DashboardPage>
   );
 }

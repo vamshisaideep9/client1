@@ -182,7 +182,7 @@ test("an Account Manager records an advance that payroll pays, recovers and expl
   await expect(row.getByText("Gross Salary: ₹34,000")).toBeVisible();
   await expect(row.getByText("Net Salary: ₹29,700")).toBeVisible();
 
-  await row.getByRole("button", { name: "View attendance calculation" }).click();
+  await row.getByRole("button", { name: "View attendance calculation" }).locator("svg").click();
   const dialog = page.getByRole("dialog", { name: /Attendance calculation · November 2026/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("P, LT")).toBeVisible();

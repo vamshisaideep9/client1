@@ -17703,6 +17703,8 @@ export interface components {
             owner_id: string | null;
             /** Owner Name */
             owner_name: string;
+            /** Recipient Count */
+            recipient_count: number;
             /** State */
             state: string;
             /**

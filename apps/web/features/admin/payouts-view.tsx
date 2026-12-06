@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import {
   DataTable,
@@ -412,7 +413,15 @@ export function PayoutsView() {
             ? "Approve, reject, and settle cashback, referral, and commission disbursements."
             : scoped ? "Review payouts in your assigned departments." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
         }
-        actions={canPrepare ? <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button> : undefined}
+        actions={
+          <div className="flex items-center gap-2">
+            <ContextHelp label="Payouts">
+              A payout is a transfer to one recipient. Check the recipient, amount and settlement
+              status here. Finance prepares salary and other batches in Payments.
+            </ContextHelp>
+            {canPrepare && <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button>}
+          </div>
+        }
       />
 
       <FilterBar

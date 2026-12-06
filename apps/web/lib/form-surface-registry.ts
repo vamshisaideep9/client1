@@ -7,7 +7,6 @@
 export type FormSurfaceKind = "mutation" | "filter" | "calculator" | "composite";
 
 export const FORM_SURFACE_REGISTRY = {
-  "app/(app)/dashboard/my-pay/page.tsx": "mutation",
   "features/payments/run-review.tsx": "mutation",
   "features/payments/attendance-month.tsx": "mutation",
   "features/payments/run-workspace.tsx": "mutation",
@@ -153,6 +152,7 @@ export const FORM_SURFACE_REGISTRY = {
   "features/real-estate/submission-filter-bar.tsx": "filter",
   "features/real-estate/submit-property-form.tsx": "mutation",
   "features/settings/journey-details-card.tsx": "mutation",
+  "features/settings/payment-destination.tsx": "mutation",
   "features/settings/payout-details-card.tsx": "mutation",
   "features/settings/cancelled-cheque-row.tsx": "mutation",
   "features/settings/personalization-settings-card.tsx": "mutation",
