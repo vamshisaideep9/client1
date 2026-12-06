@@ -146,7 +146,7 @@ async def test_attendance_clock_review_roster_and_export(client, monkeypatch):
     assert len(response.json()["decisions"]) == 2
     response = await client.get(f"{BASE}/me", headers=headers(token))
     assert response.json()["balances"] == [
-        {"leave_type": "casual_leave", "allocated_units": 3, "used_units": 0}
+        {"leave_type": "casual_leave", "allocated_units": 3, "used_units": 0, "paid": True}
     ]
 
     corrected = await client.post(

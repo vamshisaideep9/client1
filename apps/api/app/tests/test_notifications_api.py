@@ -137,16 +137,19 @@ async def test_support_ticket_create_emits_notification(client: AsyncClient) -> 
     token, _ = await full_registration(client, lines=["real_estate"])
     headers = {"Authorization": f"Bearer {token}"}
 
-    await client.post(
+    created = await client.post(
         "/api/v1/support-tickets/tickets",
         headers=headers,
         json={"category": "general", "subject": "Help", "body": "I need help with my account."},
     )
+    assert created.status_code == 201, created.text
 
     listed = await client.get("/api/v1/notifications", headers=headers)
     notifications = listed.json()["notifications"]
     assert len(notifications) == 1
     assert notifications[0]["type"] == "support_ticket_received"
+    # Round 4: the notification opens this ticket on the Support page.
+    assert notifications[0]["href"] == f"/dashboard/support?ticket={created.json()['id']}"
 
 
 @pytest.mark.asyncio

@@ -34,6 +34,7 @@ from app.models.user import business_line_enum
 
 
 class TransactionType(enum.StrEnum):
+    SALARY = "salary"
     CASHBACK = "cashback"
     REFERRAL_BONUS = "referral_bonus"
     COMMISSION = "commission"
@@ -74,6 +75,15 @@ class Transaction(Base):
         transaction_status_enum, nullable=False, default=TransactionStatus.PENDING
     )
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # CS-034 TDS split: amount_paise is the money moved (net). NULL on legacy rows,
+    # which read as gross = amount and no TDS.
+    gross_amount_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    tds_bps: Mapped[int | None] = mapped_column(nullable=True)
+    tds_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Round 4 slice 10: the GST withheld with TDS (gross = amount + tds + gst). NULL
+    # on rows recorded before GST, which read as no GST.
+    gst_bps: Mapped[int | None] = mapped_column(nullable=True)
+    gst_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     description: Mapped[str] = mapped_column(String(200), nullable=False)
     # External payout id / future money-layer idempotency key.

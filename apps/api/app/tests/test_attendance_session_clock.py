@@ -156,10 +156,13 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     )
     assert response.status_code == 204, response.text
     tuesday = monday + timedelta(days=1)
+    # Round 4: a comp-off needs approved work on that holiday first.
+    await approve("holiday_work", sunday, end=sunday)
     await approve("comp_off", sunday, end=tuesday)
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)
     dates = {row["day"]: row for row in report.json()["days"]}
-    assert dates[str(sunday)]["adjustments"] == ["holiday_work"]
+    assert dates[str(sunday)]["adjustments"] == ["comp_off", "holiday_work"]
+    assert dates[str(sunday)]["code"] == "CO"
     assert dates[str(tuesday)]["adjustments"] == ["comp_off"]
     assert dates[str(tuesday)]["lop_units"] == 0
 
@@ -201,16 +204,25 @@ async def test_session_clock_rollover_and_reviewed_attendance(
         assert absent["worked_minutes"] == 0 and absent["lop_units"] == 4
 
     request_id = submitted.json()["id"]
+    review_path = f"{BASE}/requests/{request_id}/review"
+    before_review = await client.get(review_path, headers=headers(admin))
+    assert before_review.status_code == 200, before_review.text
+    assert before_review.json()["action"] == "recommendation"
+    assert (await client.get(review_path, headers=employee)).status_code == 403
     response = await client.post(
         f"{BASE}/requests/{request_id}/decision",
         headers=headers(admin),
         json={**recommend, "expected_decisions": 0},
     )
     assert response.status_code == 200, response.text
+    assert (await client.get(review_path, headers=headers(admin))).json()[
+        "action"
+    ] == "awaiting_admin"
+    assert (await client.get(review_path, headers=headers(checker))).json()["action"] == "decision"
     response = await client.post(
         f"{BASE}/requests/{request_id}/decision",
         headers=headers(checker),
-        json={**decide, "expected_decisions": 1},
+        json={"status": "approved", "expected_decisions": 1},
     )
     assert response.status_code == 200, response.text
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)

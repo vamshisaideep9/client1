@@ -43,7 +43,7 @@ async def _seed_config(created_by_uuid: str) -> str:
             business_line="loans",
             bonus_amount=500,
             rule={"min_conversion": 1},
-            active=True,
+            active=False,
             created_by_uuid=uuid.UUID(created_by_uuid),
         )
         db.add(config)
@@ -181,7 +181,7 @@ async def test_insert_check_rejects_foreign_creator(client: AsyncClient) -> None
                     text(
                         "INSERT INTO referral_bonus_config "
                         "(id, business_line, bonus_amount, rule, active, created_by_uuid) "
-                        "VALUES (gen_random_uuid(), 'loans', 500, '{}'::jsonb, true, "
+                        "VALUES (gen_random_uuid(), 'loans', 500, '{}'::jsonb, false, "
                         "gen_random_uuid())"
                     )
                 )
@@ -203,7 +203,7 @@ async def test_platform_admin_can_insert(client: AsyncClient) -> None:
                 text(
                     "INSERT INTO referral_bonus_config "
                     "(id, business_line, bonus_amount, rule, active, created_by_uuid) "
-                    "VALUES (gen_random_uuid(), 'loans', 500, '{}'::jsonb, true, :uuid)"
+                    "VALUES (gen_random_uuid(), 'loans', 500, '{}'::jsonb, false, :uuid)"
                 ),
                 {"uuid": uid},
             )
