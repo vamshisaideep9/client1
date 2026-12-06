@@ -3,6 +3,7 @@ import { mockMobileApi } from "./helpers/mobile-fixtures";
 
 for (const month of ["2026-09", "2026-10"]) {
   test(`review and save a fee cashback for ${month}`, async ({ page, baseURL }) => {
+    if (month === "2026-09") await page.setViewportSize({ width: 390, height: 844 });
     await mockMobileApi(page, "admin");
     await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
     const run = {
@@ -43,6 +44,10 @@ for (const month of ["2026-09", "2026-10"]) {
     await page.getByLabel("Payment month").fill(month);
     await page.getByRole("button", { name: "Review payments" }).click();
     const stale = page.getByRole("checkbox", { name: "Include Changed Client" });
+    const changedRow = page.getByRole("listitem").filter({ has: stale });
+    const destinationReason = /Blocked — The recipient has no verified payment destination/;
+    await expect(changedRow.getByText(destinationReason)).toBeVisible();
+    await expect(stale).toHaveAccessibleDescription(destinationReason);
     await expect(stale).toBeChecked();
     await expect(page.getByRole("button", { name: "Save reviewed selection" })).toBeDisabled();
     await stale.uncheck();
@@ -55,7 +60,10 @@ for (const month of ["2026-09", "2026-10"]) {
     await expect(checkbox).toBeChecked();
     const held = page.getByRole("checkbox", { name: "Include Held Client" });
     await expect(held).toBeDisabled();
-    await expect(held).toHaveAccessibleDescription(blocked.issue);
+    const heldRow = page.getByRole("listitem").filter({ has: held });
+    await expect(heldRow.getByText("Blocked — " + blocked.issue)).toBeVisible();
+    await expect(held).toHaveAccessibleDescription("Blocked — " + blocked.issue);
+    await expect(page.getByRole("listitem").filter({ has: checkbox }).getByText("Blocked")).toHaveCount(0);
     await page.getByRole("button", { name: "Save reviewed selection" }).click();
     await expect(page.getByRole("button", { name: "Send for approval" })).toBeEnabled();
   });

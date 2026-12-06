@@ -1,5 +1,7 @@
 # Feature implementation status
 
+**Payment preparation · blocked recipients.** Each affected row shows “Blocked” and its reason before the amount breakdown. Missing destination verification includes instructions for the recipient and Finance. Reservations show the run ID. The checkbox references that same explanation for screen readers. Web lint and all four Chromium payment journeys passed, including the blocked rows on phone and desktop. [Review branch](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fpayment-block-reasons).
+
 **Payment draft selection.** A walkthrough Admin can select the pending Loans fee cashback in an editable draft for any month until a run reserves it. The seed creates the closed loan and its refund together, independently of historical loan scenarios that can roll back on the one-active-loan constraint. The review screen identifies blocked payments, explains where to verify a destination and lets the owner remove a stale selection. The regression passed on a freshly migrated PostgreSQL 18 database across two months.
 
 Web lint, type checking, all 1,365 web unit tests and all four Chromium payment-run journeys passed on the compiled app with synthetic payment records. Windows blocked standalone symlink creation during final packaging. [Upstream #443](https://github.com/brollysolutions/client1/pull/443) and [mirror #144](https://github.com/vamshisaideep9/client1/pull/144).

@@ -1,5 +1,7 @@
 # Living implementation plan
 
+**Payment review block reasons · implemented for review.** Payment review now places the server's reason directly below each blocked recipient. The release browser gate covers September on a phone and October on desktop. Next step is review and merge. [Review branch](https://github.com/brollysolutions/client1/pulls?q=head%3Afix%2Fpayment-block-reasons).
+
 **Cashback selection in payment drafts — ready for review.** The shared review form accepts eligible payments across months and lets the owner remove a saved payment that became blocked. A dedicated transaction creates a closed walkthrough loan and its unpaid refund. A fresh PostgreSQL 18 database confirmed that rerunning the scenario preserves one cashback and that saving it in September reserves it against October.
 
 All four payment-run browser journeys passed on the compiled Next.js route. Review in [upstream #443](https://github.com/brollysolutions/client1/pull/443) and [mirror #144](https://github.com/vamshisaideep9/client1/pull/144).
