@@ -26,6 +26,7 @@ from app.schemas.property_submissions import SubmissionUpdate
 from app.services import property_submissions as submission_service
 from app.services import storage
 from app.services.media_processing import MalwareDetected
+from app.tests.contest_support import main_admin_token
 from conftest import full_registration, legacy_staff_token
 
 _PROJECT_AMENITIES = " ".join(["landscaped"] * 150)
@@ -626,7 +627,7 @@ async def test_admin_correction_requires_platform_admin_and_approved_source(
     admin = await client.patch(
         f"/api/v1/property-submissions/{created.json()['id']}/correction",
         json=payload,
-        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert admin.status_code == 409, admin.text
 

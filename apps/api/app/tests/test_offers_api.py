@@ -13,6 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
+from app.tests.contest_support import main_admin_token
 from conftest import full_registration, legacy_staff_token
 
 
@@ -455,7 +456,7 @@ async def test_admin_soft_removes_offer_and_it_leaves_queue(client: AsyncClient)
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=sub_headers)
     offer_id = created.json()["id"]
     await client.post(f"/api/v1/offers/{offer_id}/submit", headers=sub_headers)

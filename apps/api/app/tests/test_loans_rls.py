@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration, loan_application_payload, unique_mobile
 
 
@@ -119,6 +120,7 @@ async def _select_as(
     business_line: str = "",
     platform_scope: str = "false",
     staff_profile_uuid: str = "",
+    as_main_admin: bool = False,
 ) -> list[dict]:
     """Open a fresh connection, drop to api_user, set the RLS context, list rows."""
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
@@ -154,6 +156,8 @@ async def _select_as(
                     "ps": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM loan_applications"))
             keys = list(result.keys())
             rows = [dict(zip(keys, row, strict=True)) for row in result.fetchall()]
@@ -229,7 +233,7 @@ async def test_admin_platform_scope_sees_all_lines(client: AsyncClient) -> None:
     cpu = await _client_profile_uuid(mobile)
     app_id = await _seed_loan_application(cpu)
 
-    rows = await _select_as(role="admin", platform_scope="true")
+    rows = await _select_as(role="admin", platform_scope="true", as_main_admin=True)
     assert uuid.UUID(app_id) in [r["id"] for r in rows]
 
 

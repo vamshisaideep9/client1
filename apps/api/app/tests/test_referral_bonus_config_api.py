@@ -17,6 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
+from app.tests.contest_support import main_admin_token
 from conftest import full_registration, legacy_staff_token, unique_mobile
 
 _URL = "/api/v1/referral-bonus-config"
@@ -219,7 +220,7 @@ async def test_admin_can_list(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     created = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await main_admin_token()}"})
     assert res.status_code == 200, res.text
     assert created["id"] in [c["id"] for c in res.json()["configs"]]
 

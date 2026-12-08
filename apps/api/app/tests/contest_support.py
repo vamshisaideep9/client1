@@ -80,8 +80,8 @@ async def seed_staff(
         return user, profile
 
 
-async def main_admin_token() -> str:
-    """Authenticate the single Main Admin already provisioned in the test database."""
+async def main_admin_identity() -> tuple[User, StaffProfile]:
+    """Return the provisioned Main Admin, creating it once for an empty test database."""
     async with db_session.AsyncSessionLocal() as db:
         existing = (
             await db.execute(
@@ -99,6 +99,24 @@ async def main_admin_token() -> str:
             await db.commit()
     else:
         user, profile = existing
+    return user, profile
+
+
+async def bind_main_admin_identity(conn) -> str:
+    """Bind the real Main Admin to a raw api_user transaction testing platform access."""
+    user, profile = await main_admin_identity()
+    await conn.execute(
+        text(
+            "SELECT set_config('app.auth_user_uuid', :uid, true), "
+            "set_config('app.staff_profile_uuid', :sid, true)"
+        ),
+        {"uid": str(user.id), "sid": str(profile.id)},
+    )
+    return str(user.id)
+
+
+async def main_admin_token() -> str:
+    user, profile = await main_admin_identity()
     return create_access_token(
         {
             "sub": str(user.id),

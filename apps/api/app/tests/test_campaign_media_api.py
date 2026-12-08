@@ -9,8 +9,8 @@ from httpx import AsyncClient
 from PIL import Image
 from sqlalchemy import text
 
-from app.core.security import create_access_token
-from conftest import full_registration
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -25,8 +25,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(uid: str, role: str) -> str:
-    return create_access_token(
+async def _token(uid: str, role: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": role, "business_line": "both", "platform_scope": "true"}
     )
 
@@ -50,8 +50,8 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
-    admin_headers = {"Authorization": f"Bearer {_token(uid, 'admin')}"}
+    sub_headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
 
     upload = await client.post(
         "/api/v1/campaign-media/image-upload-url",
@@ -150,7 +150,7 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
 async def test_media_metadata_patch_rejects_null_and_oversized_tags(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
+    headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
 
     missing = "00000000-0000-0000-0000-000000000001"
     assert (
@@ -176,7 +176,7 @@ async def test_media_metadata_patch_rejects_null_and_oversized_tags(client: Asyn
 async def test_non_campaign_role_cannot_read_media_library(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    client_headers = {"Authorization": f"Bearer {_token(uid, 'client')}"}
+    client_headers = {"Authorization": f"Bearer {await _token(uid, 'client')}"}
     response = await client.get("/api/v1/campaign-media", headers=client_headers)
     assert response.status_code == 403
 
@@ -207,7 +207,7 @@ async def test_failed_media_transaction_removes_untracked_public_object(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
+    headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
     staging_key = "private/campaign-media/staging/11111111-1111-1111-1111-111111111111/fail.webp"
 
     with pytest.raises(RuntimeError, match="simulated audit transaction failure"):

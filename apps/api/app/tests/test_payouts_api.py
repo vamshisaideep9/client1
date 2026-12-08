@@ -158,7 +158,8 @@ async def test_create_rejects_client(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_create_rejects_line_staff(client: AsyncClient) -> None:
-    _, staff_uid = await _make_admin(client)
+    _, mobile = await full_registration(client)
+    staff_uid = await _auth_user_id(mobile)
     line_staff_token = await _admin_token(staff_uid, role="sub_admin", platform_scope="false")
     resp = await client.post(
         "/api/v1/payouts",
