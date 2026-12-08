@@ -21182,6 +21182,8 @@ export interface components {
             kind: "image" | "video" | "youtube";
             /** Label */
             label: string;
+            /** Position */
+            position: number;
             /** Source */
             source: string;
         };

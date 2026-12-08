@@ -80,8 +80,13 @@ export function useMediaExpiry(ends: (string | null | undefined)[]) {
   useEffect(() => {
     const redraw = () => tick((count) => count + 1);
     const stop = observePublications(redraw);
-    const timer = Number.isFinite(deadline) ? window.setTimeout(redraw,
-      Math.min(2_147_000_000, Math.max(0, deadline - mediaNow() + 1))) : undefined;
+    let timer: number | undefined;
+    const wake = () => {
+      const remaining = deadline - mediaNow();
+      if (remaining <= 0) redraw();
+      else timer = window.setTimeout(wake, Math.min(2_147_000_000, remaining + 1));
+    };
+    if (Number.isFinite(deadline)) wake();
     return () => { stop(); window.clearTimeout(timer); };
   }, [deadline, offset]);
   return mediaNow();

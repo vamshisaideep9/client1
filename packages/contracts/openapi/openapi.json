@@ -38759,12 +38759,17 @@
             "title": "Label",
             "type": "string"
           },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
           "source": {
             "title": "Source",
             "type": "string"
           }
         },
         "required": [
+          "position",
           "label",
           "kind",
           "source"

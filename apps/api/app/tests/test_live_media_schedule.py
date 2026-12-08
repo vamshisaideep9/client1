@@ -84,8 +84,8 @@ async def test_website_media_returns_only_current_published_placements(client):
         }
 
     media = [
-        entry("current", starts_at=now - timedelta(seconds=2)),
         entry("future", starts_at=now + timedelta(hours=2)),
+        entry("current", starts_at=now - timedelta(seconds=2)),
         entry("expired", ends_at=now),
     ]
     async with db_session.AsyncSessionLocal() as db:
@@ -105,6 +105,7 @@ async def test_website_media_returns_only_current_published_placements(client):
         res = await client.get("/api/v1/public/website-content/media/" + key)
         assert res.status_code == 200
         assert [item["label"] for item in res.json()] == ["current"]
+        assert res.json()[0]["position"] == 1
         doc = await client.get("/api/v1/public/website-content/" + key)
         assert doc.status_code == 200
         assert not doc.json()["content"]["media"]

@@ -91,10 +91,11 @@ test("expiring a website placement unmounts its video and preserves the second p
   let reads = 0;
   await page.route("**/api/v1/public/website-content/media/page/home", route => {
     reads++;
+    const second = { position: 1, label: "Second video", kind: "youtube", source: "abcdefghijk", ends_at: null };
     return route.fulfill({ json: Date.now() < end ? [
-      { label: "First video", kind: "youtube", source: "abcdefghijk", ends_at: new Date(end).toISOString() },
-      { label: "Second video", kind: "youtube", source: "abcdefghijk", ends_at: null },
-    ] : [] });
+      { position: 0, label: "First video", kind: "youtube", source: "abcdefghijk", ends_at: new Date(end).toISOString() },
+      second,
+    ] : end ? [{ ...second, label: "Updated second video" }] : [] });
   });
   await page.goto("/");
   await expect.poll(() => reads, { timeout: 30000 }).toBeGreaterThan(0);
@@ -104,5 +105,12 @@ test("expiring a website placement unmounts its video and preserves the second p
   await first.getByRole("button").first().click();
   await expect(page.locator('figure iframe')).toHaveCount(1);
   await expect(page.locator("figure iframe")).toHaveCount(0, { timeout: 5000 });
-  await expect(page.getByRole("button", { name: /Second video/i })).toBeVisible();
+  await page.getByRole("button", { name: /Second video/i }).click();
+  const player = page.locator("figure iframe");
+  await player.evaluate(node => { node.dataset.originalPlayer = "yes"; });
+  const before = reads;
+  await page.evaluate(() => window.dispatchEvent(new Event("test-publication")));
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(player).toHaveAttribute("title", "Updated second video");
+  await expect(player).toHaveAttribute("data-original-player", "yes");
 });

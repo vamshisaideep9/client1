@@ -192,8 +192,8 @@ async def published_website_media(key: str, response: Response, db: AsyncSession
         return []
     now = datetime.now(UTC)
     placements = [WebsiteMedia.model_validate(item) for item in revision.content.get("media", [])]
-    visible = [item for item in placements if item.visible(now)]
-    ids = [item.asset_id for item in visible if item.asset_id]
+    visible = [(position, item) for position, item in enumerate(placements) if item.visible(now)]
+    ids = [item.asset_id for _, item in visible if item.asset_id]
     assets = (
         {
             asset.id: asset
@@ -209,7 +209,7 @@ async def published_website_media(key: str, response: Response, db: AsyncSession
         else {}
     )
     items = []
-    for item in visible:
+    for position, item in visible:
         asset = assets.get(item.asset_id)
         source = item.youtube_id or (asset_image_url(asset.image_ref) if asset else None)
         if source:
@@ -221,7 +221,13 @@ async def published_website_media(key: str, response: Response, db: AsyncSession
                 else "image"
             )
             items.append(
-                WebsiteMediaRead(label=item.label, source=source, kind=kind, ends_at=item.ends_at)
+                WebsiteMediaRead(
+                    position=position,
+                    label=item.label,
+                    source=source,
+                    kind=kind,
+                    ends_at=item.ends_at,
+                )
             )
     return items
 

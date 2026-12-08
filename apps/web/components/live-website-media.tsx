@@ -27,10 +27,10 @@ export function WebsiteMediaSlot({ documentKey }: { documentKey: string }) {
     return () => { stop(); controller?.abort(); };
   }, [documentKey]);
   const now = useMediaExpiry(items.map(item => item.ends_at));
-  return <>{items.map((item, index) => {
+  return <>{items.map((item) => {
     if (item.ends_at && Date.parse(item.ends_at) <= now) return null;
     if (item.kind !== "youtube" && !isAllowedAssetUrl(item.source)) return null;
-    return <figure data-scheduled-media key={item.kind + item.source + index} className="relative mx-auto my-4 aspect-video max-w-5xl overflow-hidden rounded-xl">
+    return <figure data-scheduled-media key={item.position + ":" + item.source} className="relative mx-auto my-4 aspect-video max-w-5xl overflow-hidden rounded-xl">
       {item.kind === "image" ? <Image fill sizes="(max-width: 1024px) 100vw, 1024px" src={item.source} alt={item.label} className="h-full w-full object-contain" />
         : <BannerVideo className="absolute inset-0" title={item.label} videoUrl={item.kind === "video" ? item.source : undefined}
             youtubeId={item.kind === "youtube" ? item.source : undefined} />}

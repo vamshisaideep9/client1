@@ -36,6 +36,7 @@ class WebsiteMedia(MediaWindow):
 
 
 class WebsiteMediaRead(BaseModel):
+    position: int
     label: str
     kind: Literal["image", "video", "youtube"]
     source: str
