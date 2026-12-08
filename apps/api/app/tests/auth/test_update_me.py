@@ -126,6 +126,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
         "income_source": "business_income",
         "income_amount_minor": 12_500_000,
         "income_period": "annual",
+        "date_of_birth": "1990-01-24",
+        "marital_status": "married",
         "occupation": "Textile business owner",
         "location": "Kondapur, Hyderabad",
     }
@@ -134,6 +136,15 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
     assert saved.status_code == 200, saved.text
     for key, value in payload.items():
         assert saved.json()[key] == value
+
+    other_token, _ = await full_registration(client)
+    other = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {other_token}"})
+    assert other.json()["date_of_birth"] is None
+    assert other.json()["marital_status"] is None
+    unchanged = await client.patch(
+        "/api/v1/auth/me", headers=headers, json={"first_name": "Aarav", "last_name": "Sharma"}
+    )
+    assert unchanged.json()["date_of_birth"] == payload["date_of_birth"]
 
     cleared = await client.patch(
         "/api/v1/auth/me",
@@ -146,6 +157,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
             "income_source": None,
             "income_amount_minor": None,
             "income_period": None,
+            "date_of_birth": None,
+            "marital_status": None,
             "occupation": None,
             "location": None,
         },
@@ -158,6 +171,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
         "income_amount_minor",
         "income_period",
         "occupation",
+        "date_of_birth",
+        "marital_status",
         "location",
     ):
         assert cleared.json()[key] is None
@@ -258,3 +273,10 @@ async def test_agents_and_admins_keep_editing_their_profile(client: AsyncClient,
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["first_name"] == "Kept"
+
+    private = await client.patch(
+        "/api/v1/auth/me",
+        headers=headers,
+        json={"first_name": "Kept", "last_name": "Name", "date_of_birth": "2000-01-02"},
+    )
+    assert private.status_code == 403

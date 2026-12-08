@@ -1,4 +1,6 @@
 "use client";
+
+import { CampaignReviewDetails } from "./campaign-review-details";
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
@@ -294,6 +296,7 @@ export function OffersView({
               previewFirst={isAdmin}
               editor={<div className="space-y-5">
                 <section className="space-y-4 rounded-xl border border-border p-4">
+                  {isAdmin && <CampaignReviewDetails campaign={active} />}
                   <ReadOnlyField label="Campaign title" value={active.title} />
                   <ReadOnlyField label="Partner" value={active.partner_name} />
                   <ReadOnlyField label="Description" value={active.description} />

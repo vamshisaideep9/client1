@@ -89,11 +89,11 @@ export default function DashboardPage() {
   }
 
   if (activeLine === "real_estate") {
-    return <><PersonalizedPlacements businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense><ClientRelationshipManagerCard line="real_estate" /></>;
+    return <><PersonalizedPlacements showBanners businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense><ClientRelationshipManagerCard line="real_estate" /></>;
   }
 
   // profiles may be empty briefly right after signup (backfilled by the scheduler);
   // the applications view still renders its own empty state, so nothing to gate on me here.
   void me;
-  return <><PersonalizedPlacements businessLine="loans" /><LoansApplications /><ClientRelationshipManagerCard line="loans" /></>;
+  return <><PersonalizedPlacements showBanners businessLine="loans" /><LoansApplications /><ClientRelationshipManagerCard line="loans" /></>;
 }

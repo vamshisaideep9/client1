@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
@@ -10,6 +11,7 @@ from app.core.security import REFERRAL_CODE_RE, normalize_referral_code
 from app.schemas.admin_hierarchy import Grant
 from app.schemas.pincodes import PincodePlaceRead, PincodeValue
 from app.schemas.profile_metadata import RoleProfileRead
+from app.schemas.staff_information import MaritalStatus, today_ist
 from app.schemas.sub_admin_access import SubAdminAccess
 
 # Channel an OTP was actually delivered through. "none" = all channels mocked/failed
@@ -221,6 +223,8 @@ class ClientProfileSummary(BaseModel):
 
 
 class MeResponse(BaseModel):
+    date_of_birth: date | None = None
+    marital_status: MaritalStatus | None = None
     admin_grants: list[Grant] | None = None
     sub_admin_access: SubAdminAccess | None = None
     role_profiles: list[RoleProfileRead] = Field(default_factory=list)
@@ -268,6 +272,16 @@ class MeUpdateRequest(BaseModel):
     location: Annotated[str | None, Field(min_length=1, max_length=500)] = None
     # CS-026: six digits, first digit 1-9. Omit to keep, null to clear.
     pincode: PincodeValue | None = None
+
+    date_of_birth: date | None = None
+    marital_status: MaritalStatus | None = None
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def birth_date_not_future(cls, value: date | None) -> date | None:
+        if value is not None and value > today_ist():
+            raise ValueError("Date of birth cannot be in the future.")
+        return value
 
     @field_validator("first_name", "last_name")
     @classmethod

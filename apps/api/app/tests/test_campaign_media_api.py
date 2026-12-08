@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
@@ -103,6 +104,43 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
     assert patched.json()["title"] == "Loan journey, refreshed"
     assert patched.json()["tags"] == ["journey", "client"]
     assert patched.json()["source_reference"] == "Commissioned campaign artwork"
+
+    website = "/api/v1/website-content"
+    options = await client.get(f"{website}/media-options", headers=admin_headers)
+    assert options.status_code == 200
+    assert body["id"] in {item["id"] for item in options.json()}
+    key = f"article/media-{uuid4().hex}"
+    document = f"{website}/documents/{key}"
+    publish = f"{website}/publish/{key}"
+    content = {"title": "Scheduled artwork", "body": "Article with reusable artwork."}
+    placement = {"asset_id": body["id"], "label": "Article artwork"}
+    draft = await client.put(
+        document,
+        headers=admin_headers,
+        json={
+            "expected_version": 0,
+            "content": {**content, "media": [placement]},
+        },
+    )
+    assert draft.status_code == 200, draft.text
+    published = await client.post(publish, headers=admin_headers, json={"expected_version": 1})
+    assert published.status_code == 200, published.text
+    current = await client.get("/api/v1/public/website-content/media/" + key)
+    assert current.json()[0]["label"] == "Article artwork"
+    blocked = await client.delete(f"/api/v1/campaign-media/{body['id']}", headers=sub_headers)
+    assert blocked.status_code == 409, blocked.text
+    draft = await client.put(
+        document,
+        headers=admin_headers,
+        json={
+            "expected_version": 2,
+            "content": content,
+        },
+    )
+    assert draft.status_code == 200
+    assert (
+        await client.post(publish, headers=admin_headers, json={"expected_version": 3})
+    ).status_code == 200
 
     offer = await client.post(
         "/api/v1/offers",

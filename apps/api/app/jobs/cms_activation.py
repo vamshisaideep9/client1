@@ -1,47 +1,7 @@
-"""CMS activation job — writes BannerStatus.LIVE/ARCHIVED and OfferStatus.ACTIVE/EXPIRED.
+"""Apply due campaign transitions under row locks in one transaction.
 
-Before this job existed, BannerStatus.LIVE and OfferStatus.EXPIRED were dead enum
-values: services/offers.py's request transition maps give EXPIRED no incoming
-edge (it is scheduler-owned by design, see that module's comment). This job is
-that scheduler. Since 2026-11-16 services/banners.py's approve_banner also calls
-activate_banner_if_due (below) in its own transaction, so a banner that is due
-and whose slot is free goes live at approval; future-dated or blocked banners
-still wait for this job.
-
-NULL-timestamp semantics, one rule for both resources: a NULL bound is an OPEN
-bound. NULL starts_at means "already started"; NULL ends_at means "never
-ends". This is not the only defensible reading, but it is the only one that
-does not ship dead: apps/web/features/sub-admin/banner-form.tsx has no
-starts_at/ends_at inputs at all, so every UI-authored banner has NULL
-timestamps. Reading NULL starts_at as "never activate" would make this job a
-no-op on 100% of real banners; Admin approval is the intentional publish act,
-and this job just completes it. Symmetrically, NULL ends_at as "auto-archive
-immediately" would archive every evergreen banner/offer the moment it went
-live, so NULL ends_at means "evergreen, never auto-expire".
-
-Runs on a plain AsyncSessionLocal() session (app superuser, bypasses RLS) via
-`import app.db.session as db_session` -- resolved at call time, NOT
-`from app.db.session import AsyncSessionLocal` at module level. This is
-deliberate: the module-level form is what forces a module onto
-conftest._patch_db_null_pool's rebind list (see that fixture's docstring).
-Resolving at call time means this job's tests get the NullPool engine for
-free, same as prune_expired_refresh_tokens
-(app/scheduler/main.py). Do NOT "fix" this to a top-level import; that would
-break tests silently no more than it would break production, but it would
-add an unneeded conftest edit.
-
-Idempotent by construction: each operation selects only the exact source status
-it then overwrites while holding row locks, so a second run finds nothing left
-to do. max_instances=1 on the scheduler registration prevents overlapping
-runs; the row locks make an overlap safe as well.
-
-All four lifecycle operations run in ONE transaction (banners then offers, activate
-before archive/expire within each): a single logical clock tick, so a banner
-and its companion offer that were both due at this tick flip together. Activate-
-before-archive also lets a banner or offer whose starts_at AND ends_at are
-both already in the past (reachable via the API even though the banner-form UI
-never sets these fields) converge in one tick -- approved -> live -> archived
-in a single run, rather than sitting live for one extra interval.
+Expire old banner slots before claiming their successors. Approval also uses
+activate_banner_if_due so immediately eligible work can publish on save.
 """
 
 from __future__ import annotations
@@ -72,6 +32,7 @@ def _due_approved_banners(now: datetime | None = None) -> Select[tuple[Banner]]:
         Banner.status == BannerStatus.APPROVED,
         Banner.removed_at.is_(None),
         or_(Banner.starts_at.is_(None), Banner.starts_at <= start_bound),
+        or_(Banner.ends_at.is_(None), Banner.ends_at > start_bound),
     )
 
 
@@ -169,6 +130,7 @@ async def _activate_banners(session: AsyncSession) -> int:
     activated = 0
     for banner in candidates:
         if await _activate_if_eligible(session, banner):
+            await session.flush()
             activated += 1
     return activated
 
@@ -178,7 +140,7 @@ async def _archive_banners(session: AsyncSession) -> int:
         await session.scalars(
             select(Banner)
             .where(
-                Banner.status == BannerStatus.LIVE,
+                Banner.status.in_((BannerStatus.LIVE, BannerStatus.APPROVED)),
                 Banner.removed_at.is_(None),
                 Banner.ends_at.is_not(None),
                 Banner.ends_at <= func.now(),
@@ -262,8 +224,9 @@ async def cms_activation() -> dict[str, int]:
     logger.info("job.cms_activation.start")
     try:
         async with db_session.AsyncSessionLocal() as session:
-            banners_activated = await _activate_banners(session)
             banners_archived = await _archive_banners(session)
+            await session.flush()
+            banners_activated = await _activate_banners(session)
             offers_activated = await _activate_offers(session)
             offers_expired = await _expire_offers(session)
             await session.commit()

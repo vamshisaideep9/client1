@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import type { components } from "@contracts/generated/schema";
+import { instantFromIST, timeInputIST } from "@/lib/media-time";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -137,6 +138,7 @@ function DocumentEditor({ documentKey, title, canPublish, onSave }: {
   const [content, setContent] = useState<WebsiteContent>({ title: "", summary: "", body: "" });
   const [history, setHistory] = useState<Schema["WebsiteRevisionRead"][]>([]);
   const [restoreRevision, setRestoreRevision] = useState("");
+  const [assets, setAssets] = useState<Schema["WebsiteAssetOption"][]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -148,6 +150,7 @@ function DocumentEditor({ documentKey, title, canPublish, onSave }: {
 
   useEffect(() => {
     let active = true;
+    void apiRequest<Schema["WebsiteAssetOption"][]>(base + "/media-options").then(r => { if (active && r.ok) setAssets(r.data); });
     void apiRequest<DocumentRead>(endpoint).then(async (result) => {
       if (!active) return;
       if (result.ok) {
@@ -228,6 +231,23 @@ function DocumentEditor({ documentKey, title, canPublish, onSave }: {
                     onChange={(next) => change({ sections: next })} />
                 </>
               ) : null}
+              <fieldset className="space-y-3">
+                <legend>Scheduled media</legend>
+                {(content.media ?? []).map((item, index) => {
+                  const update = (patch: Partial<typeof item>) => change({ media: content.media?.map((row, i) => i === index ? { ...row, ...patch } : row) });
+                  return <div key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+                    <label>Media source<select className={selectClass} value={item.asset_id || "youtube"} onChange={e => update(
+                      e.target.value === "youtube" ? { asset_id: null, youtube_id: "" } : { asset_id: e.target.value, youtube_id: null }
+                    )}><option value="youtube">YouTube video</option>{assets.map(asset => <option key={asset.id} value={asset.id}>{asset.title}</option>)}</select></label>
+                    {!item.asset_id && <label>YouTube video ID<Input required pattern="[A-Za-z0-9_-]{11}" value={item.youtube_id ?? ""} onChange={e => update({ youtube_id: e.target.value })} /></label>}
+                    <label>Accessible description<Input required value={item.label} maxLength={180} onChange={e => update({ label: e.target.value })} /></label>
+                    <label>Starts at (IST)<Input type="datetime-local" step="1" value={timeInputIST(item.starts_at)} onChange={e => update({ starts_at: instantFromIST(e.target.value) })} /></label>
+                    <label>Ends at (IST)<Input type="datetime-local" step="1" value={timeInputIST(item.ends_at)} onChange={e => update({ ends_at: instantFromIST(e.target.value) })} /></label>
+                    <Button type="button" variant="outline" onClick={() => change({ media: content.media?.filter((_, i) => i !== index) })}>Remove media</Button>
+                  </div>;
+                })}
+                <Button type="button" variant="outline" onClick={() => change({ media: [...(content.media ?? []), { label: "", youtube_id: "" }] })}>Add media placement</Button>
+              </fieldset>
               <EntryFields title="FAQs" first="Question" second="Answer"
                 values={faq.map(({ question, answer }) => ({ title: question, body: answer }))}
                 onChange={(next) => change({ faq: next.map(({ title, body }): Faq => ({ question: title, answer: body })) })} />
@@ -254,6 +274,7 @@ function DocumentEditor({ documentKey, title, canPublish, onSave }: {
           {preview ? (
             <section className="rounded-xl border border-border p-4" aria-label="Private draft preview">
               <WebsiteBody content={content} />
+              {content.media?.map((item, i) => <p key={i}>{item.label} · {item.starts_at ? timeInputIST(item.starts_at).replace("T", " ") + " IST" : "On publication"} to {item.ends_at ? timeInputIST(item.ends_at).replace("T", " ") + " IST" : "no scheduled end"}</p>)}
               <dl className="space-y-3">
                 {faq.map((item, index) => <div key={index}><dt className="font-medium">{item.question}</dt><dd>{item.answer}</dd></div>)}
               </dl>

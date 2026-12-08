@@ -1,5 +1,7 @@
 "use client";
 
+import { useMe } from "@/features/dashboard/me-provider";
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,6 +38,8 @@ function ApplyCta({ className }: { className?: string }) {
 }
 
 export function LoansApplications() {
+  const { me } = useMe();
+  const name = [me?.firstName.trim(), me?.lastName.trim()].filter(Boolean).join(" ");
   const router = useRouter();
   const [applications, setApplications] = React.useState<LoanApplication[]>([]);
   const [status, setStatus] = React.useState<Status>("loading");
@@ -104,7 +108,7 @@ export function LoansApplications() {
   return (
     <DashboardPage>
       <DashboardHeader
-        title="Your loan journey"
+        title={name ? `Welcome, ${name}` : "Welcome"}
         description="Track applications, see their latest status, and start a new request."
         actions={<ApplyCta />}
       />

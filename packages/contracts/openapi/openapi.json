@@ -9714,6 +9714,18 @@
             ],
             "title": "Deep Link"
           },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9790,6 +9802,18 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Discount Value",
             "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
           },
           "id": {
             "format": "uuid",
@@ -10446,6 +10470,17 @@
             "title": "Created By Uuid",
             "type": "string"
           },
+          "creator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Name"
+          },
           "cta_label": {
             "anyOf": [
               {
@@ -10622,6 +10657,18 @@
           },
           "status": {
             "$ref": "#/components/schemas/BannerStatus"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
           },
           "subtitle": {
             "anyOf": [
@@ -20365,6 +20412,18 @@
             ],
             "title": "Admin Grants"
           },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
           "email": {
             "anyOf": [
               {
@@ -20474,6 +20533,23 @@
             ],
             "title": "Location"
           },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
           "mobile": {
             "title": "Mobile",
             "type": "string"
@@ -20558,6 +20634,18 @@
       "MeUpdateRequest": {
         "description": "Client edit of their own profile. mobile is immutable (account identity).",
         "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
           "email": {
             "anyOf": [
               {
@@ -20669,6 +20757,23 @@
             ],
             "title": "Location"
           },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
           "occupation": {
             "anyOf": [
               {
@@ -20700,6 +20805,36 @@
           "last_name"
         ],
         "title": "MeUpdateRequest",
+        "type": "object"
+      },
+      "MediaWindow": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "title": "MediaWindow",
         "type": "object"
       },
       "MessageResponse": {
@@ -22358,6 +22493,17 @@
             "title": "Created By Uuid",
             "type": "string"
           },
+          "creator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Name"
+          },
           "description": {
             "anyOf": [
               {
@@ -22539,6 +22685,18 @@
           },
           "status": {
             "$ref": "#/components/schemas/OfferStatus"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
           },
           "terms_summary": {
             "anyOf": [
@@ -24056,6 +24214,200 @@
           "submitted_at"
         ],
         "title": "PendingApprovalItem",
+        "type": "object"
+      },
+      "PendingBannerUpdate": {
+        "properties": {
+          "audience_rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "deep_link": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deep Link"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "image_key": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^public/(banners|campaign-media)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9._-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Key"
+          },
+          "media_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Asset Id"
+          },
+          "offer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "property_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Id"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "video_media_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Media Asset Id"
+          },
+          "youtube_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Url"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "PendingBannerUpdate",
         "type": "object"
       },
       "PersonalizationPreferenceRead": {
@@ -25629,6 +25981,18 @@
             "title": "Content Type",
             "type": "string"
           },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
           "kind": {
             "enum": [
               "image",
@@ -25648,6 +26012,84 @@
           "content_type"
         ],
         "title": "PropertyMediaRead",
+        "type": "object"
+      },
+      "PropertyMediaSchedule": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "PropertyMediaSchedule",
+        "type": "object"
+      },
+      "PropertyMediaScheduleWrite": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/MediaWindow"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "expected"
+        ],
+        "title": "PropertyMediaScheduleWrite",
         "type": "object"
       },
       "PropertyMediaUploadRequest": {
@@ -25771,6 +26213,23 @@
                 "type": "null"
               }
             ]
+          },
+          "cover_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Ends At"
+          },
+          "cover_visible": {
+            "default": true,
+            "title": "Cover Visible",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -26520,7 +26979,7 @@
         "type": "object"
       },
       "PublicBannerRead": {
-        "description": "Anonymous-read shape (docs/specs/public-banner-serving.md).\n\nDeliberately NOT a subclass of BannerRead: a separate hand-written schema\nmeans a future sensitive column added to the authenticated read can never\nsilently surface here. Every exclusion below has a reason:\n\n- image_key: still excluded -- it's a storage key, not a URL, and its\n  shape (`public/banners/{uuid}/{name}`) leaks bucket layout for no\n  benefit to a public consumer. `image_url` (below) is the servable\n  replacement, computed at the router from image_key via\n  services/storage.py::public_asset_url -- never round-tripped from the\n  column directly, so a non-`public/`-prefixed key (shouldn't exist post\n  write-validator, but see the backfill migration) degrades to None\n  instead of ever reaching a client.\n- audience_rules: targeting internals, meaningless (and a segmentation\n  disclosure) to an anonymous client that can never be targeted.\n- priority: an ordering INPUT, already fully expressed by response order.\n  Exposing it invites a client-side re-sort that would diverge from the\n  server's.\n- status: constant \"live\" by construction on this path. Exposing a\n  constant invites a client-side filter that would quietly become the\n  de-facto access control.\n- created_by_uuid / approved_by_uuid: staff identities, never public.\n- review_note: candid reviewer-to-author feedback.\n- starts_at / ends_at: the endpoint has already applied the window\n  (services/public_catalog.py); republishing it lets a client\n  second-guess the server and discloses unlaunched campaign timing.\n- created_at / updated_at: internal metadata, no display use.\n- business_line: the public hero is cross-line (ADR-0007 makes both lines\n  render identically -- blue-only accent), so nothing in the hero varies\n  by line. Exposing it would also invite a client-side line filter that\n  could become shadow access control.\n- banner_type: the two servable types (default, action) render\n  identically on the hero; exposing it invites a client branch and makes\n  a future enum value a silent frontend break instead of a backend\n  allowlist decision (see services/public_catalog.py's banner_type filter).\n\ndeep_link IS included -- it is the CTA href, author-supplied, and the hero\ncannot function without it. Writes accept only a same-site path or a\nstrict https link (BannerCreate/BannerUpdate), and the frontend\n(lib/banner-cta.ts) re-checks it before building a CTA, opening external\nlinks in a new tab. Rows written before that validation are still\nre-checked there.\n\nimage_url IS included -- the direct, unsigned URL for a `public/`-prefixed\nimage_key (None if the banner has no image, or -- should never happen\npost write-validator -- a non-conforming one). The frontend applies an\nallowed-host guard before ever passing this to next/image, mirroring the\ndeep_link same-origin guard above: see lib/public-banners.ts.",
+        "description": "Anonymous-read shape (docs/specs/public-banner-serving.md).\n\nDeliberately NOT a subclass of BannerRead: a separate hand-written schema\nmeans a future sensitive column added to the authenticated read can never\nsilently surface here. Every exclusion below has a reason:\n\n- image_key: still excluded -- it's a storage key, not a URL, and its\n  shape (`public/banners/{uuid}/{name}`) leaks bucket layout for no\n  benefit to a public consumer. `image_url` (below) is the servable\n  replacement, computed at the router from image_key via\n  services/storage.py::public_asset_url -- never round-tripped from the\n  column directly, so a non-`public/`-prefixed key (shouldn't exist post\n  write-validator, but see the backfill migration) degrades to None\n  instead of ever reaching a client.\n- audience_rules: targeting internals, meaningless (and a segmentation\n  disclosure) to an anonymous client that can never be targeted.\n- priority: an ordering INPUT, already fully expressed by response order.\n  Exposing it invites a client-side re-sort that would diverge from the\n  server's.\n- status: constant \"live\" by construction on this path. Exposing a\n  constant invites a client-side filter that would quietly become the\n  de-facto access control.\n- created_by_uuid / approved_by_uuid: staff identities, never public.\n- review_note: candid reviewer-to-author feedback.\n- starts_at: future inventory is withheld. ends_at allows local expiry\n  (services/public_catalog.py); republishing it lets a client\n  second-guess the server and discloses unlaunched campaign timing.\n- created_at / updated_at: internal metadata, no display use.\n- business_line: the public hero is cross-line (ADR-0007 makes both lines\n  render identically -- blue-only accent), so nothing in the hero varies\n  by line. Exposing it would also invite a client-side line filter that\n  could become shadow access control.\n- banner_type: the two servable types (default, action) render\n  identically on the hero; exposing it invites a client branch and makes\n  a future enum value a silent frontend break instead of a backend\n  allowlist decision (see services/public_catalog.py's banner_type filter).\n\ndeep_link IS included -- it is the CTA href, author-supplied, and the hero\ncannot function without it. Writes accept only a same-site path or a\nstrict https link (BannerCreate/BannerUpdate), and the frontend\n(lib/banner-cta.ts) re-checks it before building a CTA, opening external\nlinks in a new tab. Rows written before that validation are still\nre-checked there.\n\nimage_url IS included -- the direct, unsigned URL for a `public/`-prefixed\nimage_key (None if the banner has no image, or -- should never happen\npost write-validator -- a non-conforming one). The frontend applies an\nallowed-host guard before ever passing this to next/image, mirroring the\ndeep_link same-origin guard above: see lib/public-banners.ts.",
         "properties": {
           "cta_label": {
             "anyOf": [
@@ -26543,6 +27002,18 @@
               }
             ],
             "title": "Deep Link"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
           },
           "id": {
             "format": "uuid",
@@ -27003,6 +27474,23 @@
               }
             ]
           },
+          "cover_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Ends At"
+          },
+          "cover_visible": {
+            "default": true,
+            "title": "Cover Visible",
+            "type": "boolean"
+          },
           "developer_name": {
             "anyOf": [
               {
@@ -27278,6 +27766,23 @@
           },
           "category": {
             "$ref": "#/components/schemas/PropertyCategory"
+          },
+          "cover_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Ends At"
+          },
+          "cover_visible": {
+            "default": true,
+            "title": "Cover Visible",
+            "type": "boolean"
           },
           "developer_name": {
             "anyOf": [
@@ -37917,6 +38422,30 @@
         "title": "WebsiteAccess",
         "type": "object"
       },
+      "WebsiteAssetOption": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "mime_type"
+        ],
+        "title": "WebsiteAssetOption",
+        "type": "object"
+      },
       "WebsiteContent": {
         "additionalProperties": false,
         "properties": {
@@ -37963,6 +38492,14 @@
             },
             "title": "Form Copy",
             "type": "object"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/WebsiteMedia"
+            },
+            "maxItems": 20,
+            "title": "Media",
+            "type": "array"
           },
           "sections": {
             "items": {
@@ -38130,6 +38667,109 @@
           "enabled"
         ],
         "title": "WebsiteGrantWrite",
+        "type": "object"
+      },
+      "WebsiteMedia": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "label": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "youtube_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{11}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Id"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "WebsiteMedia",
+        "type": "object"
+      },
+      "WebsiteMediaRead": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "video",
+              "youtube"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "kind",
+          "source"
+        ],
+        "title": "WebsiteMediaRead",
         "type": "object"
       },
       "WebsitePublishWrite": {
@@ -53460,6 +54100,15 @@
               "title": "Banner Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_version",
+            "required": true,
+            "schema": {
+              "title": "Expected Version",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -53702,6 +54351,64 @@
           }
         ],
         "summary": "Create Replacement",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/v1/banners/{banner_id}/review": {
+      "patch": {
+        "operationId": "edit_pending_api_v1_banners__banner_id__review_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingBannerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Edit Pending",
         "tags": [
           "banners"
         ]
@@ -64703,6 +65410,118 @@
         ]
       }
     },
+    "/api/v1/properties/{property_id}/media-schedule": {
+      "get": {
+        "operationId": "property_media_schedule_api_v1_properties__property_id__media_schedule_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "property_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Property Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PropertyMediaSchedule"
+                  },
+                  "title": "Response Property Media Schedule Api V1 Properties  Property Id  Media Schedule Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Property Media Schedule",
+        "tags": [
+          "properties"
+        ]
+      }
+    },
+    "/api/v1/properties/{property_id}/media-schedule/{key}": {
+      "put": {
+        "operationId": "set_property_media_schedule_api_v1_properties__property_id__media_schedule__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "property_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Property Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropertyMediaScheduleWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Property Media Schedule",
+        "tags": [
+          "properties"
+        ]
+      }
+    },
     "/api/v1/properties/{property_id}/status": {
       "patch": {
         "operationId": "update_property_status_api_v1_properties__property_id__status_patch",
@@ -65919,6 +66738,20 @@
         ]
       }
     },
+    "/api/v1/public/media-events": {
+      "get": {
+        "operationId": "media_events_api_v1_public_media_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Media Events",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/public/properties": {
       "get": {
         "operationId": "list_properties_public_api_v1_public_properties_get",
@@ -66226,6 +67059,52 @@
           }
         },
         "summary": "Public Articles",
+        "tags": [
+          "public-content"
+        ]
+      }
+    },
+    "/api/v1/public/website-content/media/{key}": {
+      "get": {
+        "operationId": "published_website_media_api_v1_public_website_content_media__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebsiteMediaRead"
+                  },
+                  "title": "Response Published Website Media Api V1 Public Website Content Media  Key  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Published Website Media",
         "tags": [
           "public-content"
         ]
@@ -68894,6 +69773,36 @@
           }
         ],
         "summary": "Update Editor",
+        "tags": [
+          "website-content"
+        ]
+      }
+    },
+    "/api/v1/website-content/media-options": {
+      "get": {
+        "operationId": "website_media_options_api_v1_website_content_media_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebsiteAssetOption"
+                  },
+                  "title": "Response Website Media Options Api V1 Website Content Media Options Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Website Media Options",
         "tags": [
           "website-content"
         ]
