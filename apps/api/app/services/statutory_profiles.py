@@ -44,7 +44,7 @@ GENDER_LABELS = {
     "non_binary": "Non-binary",
     "prefer_not_to_say": "Prefer not to say",
 }
-PROFILE_FIELDS = ("uan", "pf_number", "date_of_birth", "work_location")
+PROFILE_FIELDS = ("uan", "pf_number", "date_of_birth", "work_location", "aadhaar_last_four")
 
 
 def mask_pan(pan: str) -> str:
@@ -76,6 +76,7 @@ def read_model(
         name=_name(user),
         staff_code=staff.staff_code,
         pan_masked=row.pan_masked if row else None,
+        aadhaar_last_four=row.aadhaar_last_four if row else None,
         uan=row.uan if row else None,
         pf_number=row.pf_number if row else None,
         date_of_birth=row.date_of_birth if row else None,

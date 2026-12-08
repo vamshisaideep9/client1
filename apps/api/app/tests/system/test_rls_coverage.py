@@ -50,6 +50,7 @@ DENY_ALL_TABLES: dict[str, str] = {
     "person_gst_rates": "A person's GST rate is private and finance-service only.",
     "salary_advance_recoveries": "Recoveries are written at payroll release by finance only.",
     "staff_statutory_profiles": "PAN ciphertext and statutory identifiers are finance only.",
+    "staff_personal_details": "Only the owning employee can access private HR contact details.",
     "employee_assignment_cursors": _CURSOR_REASON,
     "lead_assignment_cursors": _CURSOR_REASON,
 }

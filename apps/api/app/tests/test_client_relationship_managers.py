@@ -293,6 +293,12 @@ async def test_agent_introduced_client_gets_the_agents_relationship_manager(
     row = await _assignment(profile_id)
     assert row is not None
     assert (row.staff_profile_uuid, row.source, row.assigned_by) == (rm["staff_id"], "agent", None)
+    manager_headers = _headers(rm["token"])
+    agents = await client.get("/api/v1/relationships", headers=manager_headers)
+    clients = await client.get("/api/v1/relationships/clients", headers=manager_headers)
+    assert agents.status_code == clients.status_code == 200
+    assert str(agent.id) in {item["id"] for item in agents.json()}
+    assert str(profile_id) in {item["id"] for item in clients.json()["clients"]}
     [entry] = await _audits(profile_id)
     assert entry.actor_uuid is None and entry.actor_role is None
     assert entry.business_line == "loans"

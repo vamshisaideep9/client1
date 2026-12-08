@@ -48,6 +48,7 @@ from app.schemas.payroll_components import (
     StatutoryProfileRead,
 )
 from app.schemas.payroll_requests import PayrollRequestDecision, PayrollRequestRead, RequestStatus
+from app.schemas.staff_information import MyStaffProfile, StaffPersonalDetails
 from app.schemas.sub_admin_access import AccessLine
 from app.services import (
     attendance_breakdown,
@@ -63,6 +64,7 @@ from app.services import payment_setup as setup
 from app.services.finance_access import finance_access
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
+from app.services.staff_information import my_staff_profile
 
 router = APIRouter()
 
@@ -86,6 +88,18 @@ async def session(response: Response) -> AsyncIterator[AsyncSession]:
 
 DB = Depends(session, scope="function")
 USER = Depends(get_personal_user)
+
+
+@router.get("/me/profile", response_model=MyStaffProfile)
+async def read_my_profile(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await my_staff_profile(db, actor)
+
+
+@router.put("/me/profile", response_model=MyStaffProfile)
+async def save_my_profile(
+    data: StaffPersonalDetails, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    return await my_staff_profile(db, actor, data)
 
 
 @router.get("/me/documents", response_model=list[PayDocument])

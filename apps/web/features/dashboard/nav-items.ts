@@ -64,6 +64,7 @@ export type NavSectionKey =
   | "workspace"
   | "operations"
   | "people"
+  | "my-info"
   | "finance"
   | "content"
   | "insights";
@@ -103,6 +104,7 @@ const SECTION_META: readonly {
   { key: "workspace", label: null },
   { key: "operations", label: "Operations" },
   { key: "people", label: "People & access" },
+  { key: "my-info", label: "My Info" },
   { key: "finance", label: "Finance" },
   { key: "content", label: "Content" },
   { key: "insights", label: "Insights" },
@@ -113,7 +115,16 @@ const SECTION_META: readonly {
 // dependencies and PostgreSQL RLS remain the authorization boundary.
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "payment-runs", label: "Payments", href: "/dashboard/payment-runs", icon: DASHBOARD_ICONS.payouts, capability: "paymentRuns", section: "finance" },
-  { key: "my-pay", label: "My pay and payments", href: "/dashboard/my-pay", icon: DASHBOARD_ICONS.payouts, capability: "shared", section: "finance" },
+  { key: "my-profile", label: "My Profile", href: "/dashboard/my-profile", icon: DASHBOARD_ICONS.profile, capability: "staffAttendance", section: "my-info" },
+  {
+    key: "staff-attendance",
+    label: "Attendance",
+    href: "/dashboard/attendance",
+    icon: DASHBOARD_ICONS.attendance,
+    capability: "staffAttendance",
+    section: "my-info",
+  },
+  { key: "my-pay", label: "Payroll", href: "/dashboard/my-pay", icon: DASHBOARD_ICONS.payouts, capability: "shared", section: "my-info" },
   {
     key: "website-content",
     label: "Website Content",
@@ -414,14 +425,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "insights",
   },
   {
-    key: "staff-attendance",
-    label: "Attendance",
-    href: "/dashboard/attendance",
-    icon: DASHBOARD_ICONS.attendance,
-    capability: "staffAttendance",
-    section: "workspace",
-  },
-  {
     key: "attendance-management",
     label: "Attendance",
     href: "/dashboard/attendance-management",
@@ -684,6 +687,7 @@ export const DASHBOARD_ROUTE_RULES: readonly DashboardRouteRule[] = [
   { path: "/dashboard/attendance", exact: true, capabilities: ["staffAttendance"] },
   { path: "/dashboard/attendance-management", exact: true, capabilities: ["attendanceManagement"] },
   { path: "/dashboard/payment-runs", exact: true, capabilities: ["paymentRuns"] },
+  { path: "/dashboard/my-profile", exact: true, capabilities: ["staffAttendance"] },
   { path: "/dashboard/my-pay", exact: true, capabilities: ["shared"] },
   { path: "/dashboard/finance", exact: true, capabilities: ["subAdmin"] },
   { path: "/dashboard/relationships", exact: true, capabilities: ["relationships"] },
@@ -773,7 +777,7 @@ function hasCapability(
 
 function scopedPathAllowed(pathname: string, context: DashboardAccessContext): boolean | undefined {
   if (context.role !== "sub_admin") return;
-  if (pathname === "/dashboard/website-content" || pathname === "/dashboard/my-pay") return true;
+  if (pathname === "/dashboard/website-content" || pathname === "/dashboard/my-pay" || pathname === "/dashboard/my-profile") return true;
   if (pathname === "/dashboard/payment-runs") return assignedLines(context.subAdminAccess,"account_manager","view").length > 0;
   const access = context.subAdminAccess;
   if (!access && !context.subAdminAccessLoading) return pathname === "/dashboard/relationships" ? false : undefined;

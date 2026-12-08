@@ -296,3 +296,26 @@ test("a login on another device shows here when the window regains focus", async
   await expect(page.getByRole("button", { name: "Logout", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Login", exact: true })).toHaveCount(0);
 });
+
+for (const boundary of [
+  { label: "Login", start: "2026-11-21T03:44:59Z", opens: true },
+  { label: "Logout", start: "2026-11-21T13:14:59Z", opens: false },
+]) {
+  test(`attendance ${boundary.label} switches at the IST boundary on an open page`, async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+    await mockMobileApi(page, "employee");
+    await page.clock.install({ time: new Date("2026-11-20T23:59:00Z") });
+    await page.clock.pauseAt(new Date("2026-11-21T00:00:00Z"));
+    const row = boundary.opens ? null : staffDay("2026-11-21", { status: "checked_in", check_out: null });
+    await page.route("**/api/v1/attendance/me?**", (route) =>
+      route.fulfill({ json: { ...myAttendance(row), server_time: boundary.start } })
+    );
+    await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+    const punch = page.getByRole("button", { name: boundary.label, exact: true });
+    if (boundary.opens) await expect(punch).toBeDisabled();
+    else await expect(punch).toBeEnabled();
+    await page.clock.runFor(1_000);
+    if (boundary.opens) await expect(punch).toBeEnabled();
+    else await expect(punch).toBeDisabled();
+  });
+}

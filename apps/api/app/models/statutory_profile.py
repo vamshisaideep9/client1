@@ -24,6 +24,7 @@ class StaffStatutoryProfile(Base):
     pan_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     pan_masked: Mapped[str | None] = mapped_column(String(10))
     pan_version: Mapped[UUID | None]
+    aadhaar_last_four: Mapped[str | None] = mapped_column(String(4))
     uan: Mapped[str | None] = mapped_column(String(12))
     pf_number: Mapped[str | None] = mapped_column(String(30))
     date_of_birth: Mapped[date | None]

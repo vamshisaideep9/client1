@@ -327,7 +327,7 @@ export function RunReview({
                     <>
                       The recipient has no verified payment destination.
                       {editable &&
-                        " The recipient can submit details in Settings under Payment destination. Finance can verify them in Payment settings. Then refresh this run."}
+                        " The recipient can submit details in Payroll under Payment destination. Finance can verify them in Payment settings. Then refresh this run."}
                     </>
                   ) : (
                     item.issue

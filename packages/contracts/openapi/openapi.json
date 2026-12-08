@@ -9329,6 +9329,7 @@
           "salary_advance_cancelled",
           "salary_advance_settled",
           "staff_statutory_updated",
+          "staff_personal_updated",
           "gst_rate_updated",
           "client_relationship_manager_set"
         ],
@@ -21447,6 +21448,64 @@
         "title": "MyRelationshipManager",
         "type": "object"
       },
+      "MyStaffProfile": {
+        "properties": {
+          "date_of_joining": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Joining"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/StaffReportingLine"
+            },
+            "title": "Departments",
+            "type": "array"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "nominee_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominee Age"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/StaffPersonalDetails"
+          },
+          "statutory": {
+            "$ref": "#/components/schemas/StatutoryProfileRead"
+          }
+        },
+        "required": [
+          "statutory",
+          "departments",
+          "personal"
+        ],
+        "title": "MyStaffProfile",
+        "type": "object"
+      },
       "MyStanding": {
         "description": "The caller's own standing (or their team's, for a manager).",
         "properties": {
@@ -30599,6 +30658,192 @@
         "title": "StaffInvitePreview",
         "type": "object"
       },
+      "StaffNominee": {
+        "additionalProperties": false,
+        "properties": {
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "gender": {
+            "enum": [
+              "female",
+              "male",
+              "non_binary",
+              "prefer_not_to_say"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "relationship": {
+            "enum": [
+              "spouse",
+              "mother",
+              "father",
+              "brother",
+              "son",
+              "daughter"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "date_of_birth",
+          "relationship",
+          "gender"
+        ],
+        "title": "StaffNominee",
+        "type": "object"
+      },
+      "StaffPersonalDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative_number": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[0-9]{10,15}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternative Number"
+          },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
+          "marriage_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marriage Date"
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[0-9]{10,15}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
+          "nominee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffNominee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "personal_email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Email"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "StaffPersonalDetails",
+        "type": "object"
+      },
+      "StaffReportingLine": {
+        "properties": {
+          "department": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Department",
+            "type": "string"
+          },
+          "manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager"
+          },
+          "payment_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Hint"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "department"
+        ],
+        "title": "StaffReportingLine",
+        "type": "object"
+      },
       "StaffSpecialtyUpdateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -31162,6 +31407,18 @@
         "additionalProperties": false,
         "description": "Partial update: omit a field to keep it, send null to clear it.\n\n``pan`` is write-only: responses carry only its masked form.",
         "properties": {
+          "aadhaar_last_four": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Last Four"
+          },
           "date_of_birth": {
             "anyOf": [
               {
@@ -31246,6 +31503,17 @@
       },
       "StatutoryProfileRead": {
         "properties": {
+          "aadhaar_last_four": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Last Four"
+          },
           "date_of_birth": {
             "anyOf": [
               {
@@ -56734,6 +57002,76 @@
           }
         ],
         "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/profile": {
+      "get": {
+        "operationId": "read_my_profile_api_v1_finance_me_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStaffProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read My Profile",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "operationId": "save_my_profile_api_v1_finance_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPersonalDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStaffProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Save My Profile",
         "tags": [
           "finance"
         ]

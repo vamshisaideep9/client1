@@ -66,6 +66,11 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def require_punch_window(now: datetime) -> None:
+    if not time(9, 15) <= now.astimezone(IST).time() < time(18, 45):
+        raise AttendanceError("Attendance punches open at 9:15 am and close at 6:45 pm IST.")
+
+
 def work_date(now: datetime) -> date:
     return now.astimezone(IST).date()
 
@@ -688,6 +693,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
             if now < midnight_after(active.day):
                 if checking_in:
                     return active
+                require_punch_window(now)
                 active.original_check_out = active.check_out = now
                 apply_clock_result(active, policy)
                 if policy.session_clock:
@@ -746,6 +752,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
             raise AttendanceError("This date is recorded in another business line.")
         if policy.session_clock and row.business_line is None:
             row.business_line = business_line
+        require_punch_window(now)
         row.original_check_in = row.check_in = now
         row.status, row.source = "checked_in", "clock"
         row.late = (

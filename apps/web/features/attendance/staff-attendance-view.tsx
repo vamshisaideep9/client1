@@ -35,10 +35,28 @@ import {
 } from "./attendance-requests";
 import { useAttendanceState } from "./use-attendance-state";
 
+function usePunchWindow(serverTime: string) {
+  const observed = Date.parse(serverTime);
+  const day = istDay(new Date(observed));
+  const opens = Date.parse(day + "T09:15:00+05:30");
+  const closes = Date.parse(day + "T18:45:00+05:30");
+  const [elapsed, setElapsed] = useState({ observed, ms: 0 });
+  const now = observed + (elapsed.observed === observed ? elapsed.ms : 0);
+  useEffect(() => {
+    const started = performance.now();
+    const timers = [opens, closes].filter((at) => at > observed).map((at) =>
+      window.setTimeout(() => setElapsed({ observed, ms: Math.max(at - observed, performance.now() - started) }), at - observed)
+    );
+    return () => timers.forEach(window.clearTimeout);
+  }, [observed, opens, closes]);
+  return { open: now >= opens && now < closes, ended: now >= closes };
+}
+
 function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [elapsed, setElapsed] = useState(0);
+  const windowState = usePunchWindow(payload.server_time);
   const row = payload.today;
   const running = row?.status === "checked_in";
   useEffect(() => {
@@ -83,7 +101,11 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
         <div><dt className="text-text-secondary">{row?.system_check_out && !row.original_check_out && row.system_check_out === row.check_out ? "System logout (IST)" : "Logout (IST)"}</dt><dd>{attendanceTime(row?.check_out ?? null)}</dd></div>
         <div><dt className="text-text-secondary">{running ? "Elapsed (estimate)" : "Worked"}</dt><dd>{duration(running ? elapsed : row?.worked_minutes ?? 0)}</dd></div>
       </dl>
-      {clockAvailable ? <Button disabled={busy} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
+      {clockAvailable ? <Button disabled={busy || !windowState.open} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
+      {clockAvailable && !windowState.open && <p className="text-sm text-text-secondary">
+        Attendance opens at 9:15 am and closes at 6:45 pm IST.
+        {running && windowState.ended && " For a missed logout, select the date in Attendance and request a correction."}
+      </p>}
       {outsideEmployment && !running ? <p className="text-sm text-text-secondary">This work date is outside your recorded employment period.</p> : null}
       {message ? <p role="status" className="text-sm text-text-secondary">{message}</p> : null}
     </div>

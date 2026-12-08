@@ -19,6 +19,7 @@ const GENDERS: [NonNullable<Update["gender"]>, string][] = [
 
 type Draft = {
   pan: string;
+  aadhaar_last_four: string;
   uan: string;
   pf_number: string;
   date_of_birth: string;
@@ -29,6 +30,7 @@ type Draft = {
 function draftOf(profile?: Profile): Draft {
   return {
     pan: "",
+    aadhaar_last_four: profile?.aadhaar_last_four ?? "",
     uan: profile?.uan ?? "",
     pf_number: profile?.pf_number ?? "",
     date_of_birth: profile?.date_of_birth ?? "",
@@ -45,7 +47,7 @@ export function statutoryChanges(profile: Profile | undefined, draft: Draft): Up
   const before = draftOf(profile);
   const body: Record<string, string | null> = {};
   if (draft.pan.trim()) body.pan = draft.pan.trim().toUpperCase();
-  for (const key of ["uan", "pf_number", "date_of_birth", "gender", "work_location"] as const) {
+  for (const key of ["aadhaar_last_four", "uan", "pf_number", "date_of_birth", "gender", "work_location"] as const) {
     const value = draft[key].trim();
     if (value !== before[key]) body[key] = value || null;
   }
@@ -144,6 +146,10 @@ export function StatutoryDetailsPanel({ line, people }: { line: Line; people: Pe
                     : "Not set."
                   : "PAN storage is unavailable in this environment."}
               </span>
+            </label>
+            <label className="grid gap-1">
+              Aadhaar last four digits
+              <Input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} {...field("aadhaar_last_four")} />
             </label>
             <label className="grid gap-1">
               UAN

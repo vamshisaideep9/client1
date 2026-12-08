@@ -34,6 +34,7 @@ export const FORM_SURFACE_REGISTRY = {
   "features/sub-admin/destination-input.tsx": "composite",
   "app/(app)/dashboard/apply/page.tsx": "mutation",
   "app/(app)/dashboard/notifications/page.tsx": "filter",
+  "app/(app)/dashboard/my-profile/page.tsx": "mutation",
   "app/(app)/dashboard/settings/page.tsx": "mutation",
   "app/(app)/dashboard/support/page.tsx": "mutation",
   "app/(app)/dashboard/transactions/page.tsx": "filter",

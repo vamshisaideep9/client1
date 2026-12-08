@@ -99,6 +99,7 @@ class StatutoryProfileInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     pan: Pan | None = None
+    aadhaar_last_four: Annotated[str, Field(pattern=r"^[0-9]{4}$")] | None = None
     uan: Uan | None = None
     pf_number: PfNumber | None = None
     date_of_birth: date | None = None
@@ -122,6 +123,7 @@ class StatutoryProfileRead(BaseModel):
     staff_code: str
     # Only ever the masked ABCDE****F form.
     pan_masked: str | None = None
+    aadhaar_last_four: str | None = None
     uan: str | None = None
     pf_number: str | None = None
     date_of_birth: date | None = None

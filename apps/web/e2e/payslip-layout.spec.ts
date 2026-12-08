@@ -267,7 +267,7 @@ test("the payslip fits a 390 px phone without horizontal scrolling", async ({ pa
   expect(deductions!.y).toBeGreaterThan(earnings!.y + earnings!.height - 1);
 });
 
-test("staff update their own destination in Settings and see its verification status", async ({
+test("staff update their own destination in Payroll and see its verification status", async ({
   page,
   baseURL,
 }) => {
@@ -287,8 +287,7 @@ test("staff update their own destination in Settings and see its verification st
     return route.fulfill({ json: saved ? [{ hint: "e***@demo", verified: false }] : [] });
   });
   await page.goto("/dashboard/my-pay");
-  await expect(page.getByRole("button", { name: "Submit for verification" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Manage payment destination in Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Payroll", exact: true })).toBeVisible();
   const form = page.getByRole("region", { name: "Payment destination" });
   await form.getByLabel("Payment method").selectOption("vpa");
   await form.getByLabel("UPI ID").fill("employee@demo");
@@ -296,3 +295,26 @@ test("staff update their own destination in Settings and see its verification st
   await expect(form.getByText(/e\*\*\*@demo.*Awaiting Finance verification/)).toBeVisible();
   await expect(form.getByLabel("UPI ID")).toHaveValue("");
 });
+
+for (const width of [390, 1440]) {
+  test(`My Info opens and collapses from the keyboard at ${width}px`, async ({ page, baseURL }) => {
+    await mockMobileApi(page, "employee");
+    await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard/my-pay");
+    if (width < 1024) await page.getByRole("button", { name: "Open menu" }).click();
+    else {
+      const expand = page.getByRole("button", { name: "Expand sidebar" });
+      if (await expand.isVisible()) await expand.click();
+    }
+    const section = page.getByRole("button", { name: "My Info", exact: true });
+    await expect(section).toHaveAttribute("aria-expanded", "true");
+    const profile = page.getByRole("link", { name: "My Profile", exact: true });
+    await expect(profile).toBeVisible();
+    await section.focus();
+    await page.keyboard.press("Enter");
+    await expect(profile).toBeHidden();
+    await page.keyboard.press("Space");
+    await expect(profile).toBeVisible();
+  });
+}

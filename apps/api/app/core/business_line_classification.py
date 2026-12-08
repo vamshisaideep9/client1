@@ -122,6 +122,7 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "salary_advances": ClassificationMode.OPERATIONAL,
     "salary_advance_recoveries": ClassificationMode.DERIVED,
     "staff_statutory_profiles": ClassificationMode.IDENTITY,
+    "staff_personal_details": ClassificationMode.IDENTITY,
     "payouts": ClassificationMode.OPERATIONAL,
     "personalization_preferences": ClassificationMode.IDENTITY,
     "properties": ClassificationMode.FIXED_REAL_ESTATE,
