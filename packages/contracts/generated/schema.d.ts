@@ -687,6 +687,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/hierarchy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hierarchy */
+        get: operations["hierarchy_api_v1_admin_hierarchy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/admins/{target}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Grant Admin Powers */
+        put: operations["grant_admin_powers_api_v1_admin_hierarchy_admins__target__grants_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/admins/{target}/return-roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return Direct Reports */
+        post: operations["return_direct_reports_api_v1_admin_hierarchy_admins__target__return_roster_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/enforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enforce Permissions */
+        post: operations["enforce_permissions_api_v1_admin_hierarchy_enforce_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/sub-admins/{target}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invite Sub Admin */
+        post: operations["invite_sub_admin_api_v1_admin_hierarchy_sub_admins__target__invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/sub-admins/{target}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Sub Admin Status */
+        post: operations["set_sub_admin_status_api_v1_admin_hierarchy_sub_admins__target__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hierarchy/sub-admins/{target}/supervisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Transfer Sub Admin */
+        put: operations["transfer_sub_admin_api_v1_admin_hierarchy_sub_admins__target__supervisor_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/home": {
         parameters: {
             query?: never;
@@ -8560,6 +8679,26 @@ export interface components {
              */
             user_uuid: string;
         };
+        /** AdminSummary */
+        AdminSummary: {
+            /** Active */
+            active: boolean;
+            /** Grants */
+            grants: components["schemas"]["Grant"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legacy */
+            legacy: boolean;
+            /** Name */
+            name: string;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Version */
+            version: number;
+        };
         /** AdminTaskRead */
         AdminTaskRead: {
             /** Assigned Employee Name */
@@ -10749,7 +10888,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set";
+        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -11655,6 +11794,15 @@ export interface components {
              * @default 0
              */
             working_days: number;
+        };
+        /** Capability */
+        Capability: {
+            /** Action */
+            action: string;
+            /** Label */
+            label: string;
+            /** Scopes */
+            scopes: string[];
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -13595,6 +13743,23 @@ export interface components {
          * @enum {string}
          */
         Furnishing: "unfurnished" | "semi" | "furnished";
+        /** Grant */
+        Grant: {
+            /** Action */
+            action: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "platform" | "loans" | "real_estate";
+        };
+        /** GrantUpdate */
+        GrantUpdate: {
+            /** Expected Version */
+            expected_version: number;
+            /** Grants */
+            grants: components["schemas"]["Grant"][];
+        };
         /** GstRateInput */
         GstRateInput: {
             /**
@@ -13631,6 +13796,28 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HierarchyRead */
+        HierarchyRead: {
+            /** Admins */
+            admins: components["schemas"]["AdminSummary"][];
+            /** Catalogue */
+            catalogue: components["schemas"]["Capability"][];
+            /** Enforced */
+            enforced: boolean;
+            /** Is Main */
+            is_main: boolean;
+            /**
+             * Main Id
+             * Format: uuid
+             */
+            main_id: string;
+            /** Managed */
+            managed: boolean;
+            /** Powers */
+            powers: components["schemas"]["Grant"][];
+            /** Roster */
+            roster: components["schemas"]["RosterEntry"][];
         };
         /** IndividualPropertyDetails */
         IndividualPropertyDetails: {
@@ -14481,6 +14668,8 @@ export interface components {
         };
         /** MeResponse */
         MeResponse: {
+            /** Admin Grants */
+            admin_grants?: components["schemas"]["Grant"][] | null;
             /** Email */
             email: string | null;
             /**
@@ -17665,6 +17854,13 @@ export interface components {
          * @enum {string}
          */
         ResidentialConfiguration: "1_bhk" | "2_bhk" | "2_5_bhk" | "3_bhk" | "3_5_bhk" | "4_bhk" | "5_plus_bhk" | "studio";
+        /** ReturnRoster */
+        ReturnRoster: {
+            /** Versions */
+            versions: {
+                [key: string]: number;
+            };
+        };
         /** RoleProfileRead */
         RoleProfileRead: {
             /** Business Line */
@@ -17687,6 +17883,29 @@ export interface components {
             role: "admin" | "sub_admin" | "telecaller" | "employee" | "agent";
             /** Teams */
             teams?: components["schemas"]["ProfileTeamRead"][];
+        };
+        /** RosterEntry */
+        RosterEntry: {
+            /** Access Status */
+            access_status: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Staff Code */
+            staff_code: string;
+            /** Status */
+            status: string;
+            /**
+             * Supervisor Id
+             * Format: uuid
+             */
+            supervisor_id: string;
+            /** Version */
+            version: number;
         };
         /** RunAction */
         RunAction: {
@@ -18401,6 +18620,18 @@ export interface components {
         StaffSpecialtyUpdateRequest: {
             /** Loan Specialty Id */
             loan_specialty_id: string | null;
+        };
+        /** StaffStatus */
+        StaffStatus: {
+            /** Expected Version */
+            expected_version: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "suspended";
         };
         /** StaffTeamCreate */
         StaffTeamCreate: {
@@ -20374,6 +20605,16 @@ export interface components {
          * @enum {string}
          */
         TransactionType: "salary" | "cashback" | "referral_bonus" | "commission" | "contest_reward";
+        /** Transfer */
+        Transfer: {
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Supervisor Id
+             * Format: uuid
+             */
+            supervisor_id: string;
+        };
         /** TrendPoint */
         TrendPoint: {
             /**
@@ -22005,6 +22246,207 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeeCashbackPayoutResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hierarchy_api_v1_admin_hierarchy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HierarchyRead"];
+                };
+            };
+        };
+    };
+    grant_admin_powers_api_v1_admin_hierarchy_admins__target__grants_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_direct_reports_api_v1_admin_hierarchy_admins__target__return_roster_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnRoster"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enforce_permissions_api_v1_admin_hierarchy_enforce_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    invite_sub_admin_api_v1_admin_hierarchy_sub_admins__target__invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInviteLinkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sub_admin_status_api_v1_admin_hierarchy_sub_admins__target__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_sub_admin_api_v1_admin_hierarchy_sub_admins__target__supervisor_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transfer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

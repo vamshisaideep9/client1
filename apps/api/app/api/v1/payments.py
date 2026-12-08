@@ -50,6 +50,7 @@ from app.schemas.payments import (
 )
 from app.services import agent_payout_cheque, agent_payout_details, storage
 from app.services import payments as payments_service
+from app.services.admin_powers import allowed_lines, limit_line
 from app.services.payout_leads import payout_lead_refs, payout_record_refs
 from app.services.payout_links import list_link_divergences
 from app.services.payout_recipients import resolve_payout_identities, search_payout_recipients
@@ -152,7 +153,9 @@ async def _to_read(
         identities_by_line[line] = await resolve_payout_identities(
             uuids,
             prefer_line=prefer_line,
-            profile_line=line if current_user.sub_admin_access is not None else None,
+            profile_line=line
+            if current_user.sub_admin_access is not None or current_user.admin_grants is not None
+            else None,
         )
 
     # On the caller's RLS session: only leads the caller can already read.
@@ -177,6 +180,10 @@ async def _to_read(
         read.viewer_can_approve = (
             p.status == PayoutStatus.PENDING_APPROVAL
             and is_platform_admin(current_user)
+            and (
+                current_user.admin_grants is None
+                or p.business_line in allowed_lines(current_user, "payments.approve_payout")
+            )
             and p.maker_user_uuid != current_user.id
             and p.recipient_user_uuid != current_user.id
         )
@@ -190,6 +197,8 @@ async def create_payout(
     current_user: CurrentUser = Depends(finance_prepare),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        limit_line(current_user, "payments.create_payout", req.business_line)
     if current_user.sub_admin_access is None:
         _require_payout_requester(current_user)
     else:
@@ -224,6 +233,9 @@ async def approve_payout(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(current_user, "payments.approve_payout", record.business_line or "platform")
     _require_admin(current_user)
     try:
         await payments_service.approve_payout(
@@ -245,6 +257,9 @@ async def reject_payout(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(current_user, "payments.reject_payout", record.business_line or "platform")
     _require_admin(current_user, action="Rejecting a payout")
     payout = await _get_payout_or_404(db, payout_id)
     if payout.type == PayoutType.REFERRAL_BONUS:
@@ -298,6 +313,9 @@ async def issue_manual_cheque(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(current_user, "payments.issue_manual_cheque", record.business_line or "platform")
     _require_admin(current_user, action="Issuing a cheque payout")
     try:
         await payments_service.issue_manual_cheque(
@@ -318,6 +336,9 @@ async def clear_manual_cheque(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(current_user, "payments.clear_manual_cheque", record.business_line or "platform")
     _require_admin(current_user, action="Clearing a cheque payout")
     try:
         await payments_service.clear_manual_cheque(
@@ -338,6 +359,9 @@ async def fail_manual_cheque(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(current_user, "payments.fail_manual_cheque", record.business_line or "platform")
     _require_admin(current_user, action="Failing a cheque payout")
     try:
         await payments_service.fail_manual_cheque(
@@ -359,6 +383,11 @@ async def reverse_manual_cheque(
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> PayoutRead:
+    if current_user.admin_grants is not None:
+        record = await _get_payout_or_404(db, payout_id)
+        limit_line(
+            current_user, "payments.reverse_manual_cheque", record.business_line or "platform"
+        )
     _require_admin(current_user, action="Reversing a cheque payout")
     try:
         await payments_service.reverse_manual_cheque(
@@ -381,7 +410,11 @@ async def list_payout_recipients(
     current_user: CurrentUser = Depends(finance_prepare),
 ) -> PayoutRecipientListResponse:
     """Minimal recipient picker for an authorized payout requester."""
-    line = None
+    line = (
+        limit_line(current_user, "payments.list_payout_recipients", business_line)
+        if current_user.admin_grants is not None
+        else None
+    )
     if current_user.sub_admin_access is None:
         _require_payout_requester(current_user)
     else:
@@ -605,6 +638,9 @@ async def list_payouts(
         # Defence in depth over payouts_rls: delegated Sub Admins are makers and
         # may only see the requests they raised, never another maker's queue.
         stmt = stmt.where(Payout.maker_user_uuid == current_user.id)
+    lines = allowed_lines(current_user, "payments.list_payouts")
+    if lines is not None:
+        stmt = stmt.where(Payout.business_line.in_(lines))
     if status_filter is not None:
         stmt = stmt.where(Payout.status == status_filter)
     result = await db.execute(stmt)

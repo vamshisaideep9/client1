@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.admin import router as admin_router
+from app.api.v1.admin_hierarchy import router as hierarchy_router
 from app.api.v1.admin_operations import router as admin_operations_router
 from app.api.v1.admin_teams import router as admin_teams_router
 from app.api.v1.admin_vehicle_arrangements import router as admin_vehicle_arrangements_router
@@ -143,6 +144,7 @@ app.include_router(
     prefix="/api/v1/admin/mobile-change-requests",
     tags=["admin"],
 )
+app.include_router(hierarchy_router, prefix="/api/v1/admin", tags=["admin-hierarchy"])
 app.include_router(admin_router, prefix="/api/v1/admin", tags=["admin"])
 app.include_router(
     admin_operations_router,

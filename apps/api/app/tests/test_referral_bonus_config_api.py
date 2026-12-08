@@ -17,7 +17,8 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 _URL = "/api/v1/referral-bonus-config"
 
@@ -52,14 +53,14 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -106,7 +107,7 @@ async def _seed_referral_history(config_id: str, referrer_uuid: str) -> None:
 async def test_sub_admin_create(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    body = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    body = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
     assert body["created_by_uuid"] == uid
     assert body["active"] is False
 
@@ -118,7 +119,7 @@ async def test_negative_bonus_amount_is_validation_error(client: AsyncClient) ->
     res = await client.post(
         _URL,
         json=_payload(bonus_amount="-5"),
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -145,7 +146,7 @@ async def test_platform_admin_can_create(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
-        _URL, json=_payload(), headers={"Authorization": f"Bearer {_admin_token(uid)}"}
+        _URL, json=_payload(), headers={"Authorization": f"Bearer {await _admin_token(uid)}"}
     )
     assert res.status_code == 201, res.text
 
@@ -200,14 +201,14 @@ async def test_platform_admin_can_update(client: AsyncClient, available_departme
     """Same require_sub_admin guard as create — Admin has no write path here."""
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    config = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"})
+    config = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"})
     _, admin_mobile = await full_registration(client, lines=["loans"])
     admin_uid = await _auth_user_uuid(admin_mobile)
 
     res = await client.patch(
         f"{_URL}/{config['id']}",
         json={"active": True},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["active"] is True
@@ -217,9 +218,9 @@ async def test_platform_admin_can_update(client: AsyncClient, available_departme
 async def test_admin_can_list(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    created = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    created = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await main_admin_token()}"})
     assert res.status_code == 200, res.text
     assert created["id"] in [c["id"] for c in res.json()["configs"]]
 
@@ -229,7 +230,7 @@ async def test_telecaller_list_is_empty(client: AsyncClient) -> None:
     """RLS denial by absence — the route is reachable, the rows are not."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
 
     token = create_access_token(
         {"sub": uid, "role": "telecaller", "business_line": "loans", "platform_scope": "false"}
@@ -248,7 +249,7 @@ async def test_telecaller_list_is_empty(client: AsyncClient) -> None:
 async def test_edit_activates(client: AsyncClient, available_departments) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers)
 
     res = await client.patch(f"{_URL}/{config['id']}", json={"active": True}, headers=headers)
@@ -262,7 +263,7 @@ async def test_activation_conflict_is_per_department_and_retirement_frees_slot(
 ) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     first, second = await _create(client, headers), await _create(client, headers)
     results = await asyncio.gather(
         *(
@@ -289,7 +290,7 @@ async def test_activation_conflict_is_per_department_and_retirement_frees_slot(
 async def test_edit_bonus_amount_and_rule(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers)
 
     res = await client.patch(
@@ -308,7 +309,7 @@ async def test_edit_bonus_amount_and_rule(client: AsyncClient) -> None:
 async def test_edit_rejects_null_for_non_nullable_fields(client: AsyncClient, field: str) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers)
 
     response = await client.patch(f"{_URL}/{config['id']}", json={field: None}, headers=headers)
@@ -320,7 +321,7 @@ async def test_edit_rejects_null_for_non_nullable_fields(client: AsyncClient, fi
 async def test_edit_by_non_owner_is_hidden_by_rls(client: AsyncClient) -> None:
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    config = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"})
+    config = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"})
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
@@ -328,7 +329,7 @@ async def test_edit_by_non_owner_is_hidden_by_rls(client: AsyncClient) -> None:
     res = await client.patch(
         f"{_URL}/{config['id']}",
         json={"active": True},
-        headers={"Authorization": f"Bearer {_sub_admin_token(other_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"},
     )
     assert res.status_code == 404, res.text
 
@@ -337,7 +338,7 @@ async def test_edit_by_non_owner_is_hidden_by_rls(client: AsyncClient) -> None:
 async def test_business_line_is_not_editable(client: AsyncClient, available_departments) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers, business_line="loans")
 
     res = await client.patch(f"{_URL}/{config['id']}", json={"active": True}, headers=headers)
@@ -352,7 +353,7 @@ async def test_edit_unknown_id_is_not_found(client: AsyncClient) -> None:
     res = await client.patch(
         f"{_URL}/{uuid.uuid4()}",
         json={"active": True},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 404
 
@@ -366,7 +367,7 @@ async def test_edit_unknown_id_is_not_found(client: AsyncClient) -> None:
 async def test_get_detail(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers)
 
     res = await client.get(f"{_URL}/{config['id']}", headers=headers)
@@ -379,7 +380,7 @@ async def test_get_detail_unknown_id_is_not_found(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     res = await client.get(
-        f"{_URL}/{uuid.uuid4()}", headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+        f"{_URL}/{uuid.uuid4()}", headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     )
     assert res.status_code == 404
 
@@ -388,7 +389,7 @@ async def test_get_detail_unknown_id_is_not_found(client: AsyncClient) -> None:
 async def test_owner_can_delete_retired_unused_rule(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers, active=False)
 
     deleted = await client.delete(f"{_URL}/{config['id']}", headers=headers)
@@ -403,7 +404,7 @@ async def test_active_rule_must_be_retired_before_delete(
 ) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers, active=True)
 
     response = await client.delete(f"{_URL}/{config['id']}", headers=headers)
@@ -415,7 +416,7 @@ async def test_active_rule_must_be_retired_before_delete(
 async def test_rule_with_referral_history_is_retained_and_reported(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     config = await _create(client, headers, active=False)
     await _seed_referral_history(config["id"], uid)
 
@@ -458,7 +459,7 @@ async def test_payout_activity_lists_referral_bonus_transactions(client: AsyncCl
 
     res = await client.get(
         f"{_URL}/payout-activity/recent",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert txn_id in [row["id"] for row in res.json()["activity"]]
@@ -489,7 +490,7 @@ async def test_payout_activity_excludes_cashback(client: AsyncClient) -> None:
 
     res = await client.get(
         f"{_URL}/payout-activity/recent",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert txn_id not in [row["id"] for row in res.json()["activity"]]
@@ -533,6 +534,6 @@ async def test_admin_can_see_payout_activity(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     res = await client.get(
         f"{_URL}/payout-activity/recent",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text

@@ -46,6 +46,7 @@ from app.schemas.personalization import (
     audience_rules_valid_for_banner,
 )
 from app.services import pincodes as pincode_service
+from app.services.admin_powers import allowed_lines
 from app.services.audit_log import record as record_audit
 from app.services.banners import (
     IMAGE_MAX_BYTES,
@@ -615,7 +616,12 @@ async def remove(
     payload: RejectRequest,
     current_user: CurrentUser = Depends(require_platform_admin),
 ) -> BannerRead:
-    banner = await remove_banner(banner_id, current_user.id, payload.note)
+    banner = await remove_banner(
+        banner_id,
+        current_user.id,
+        payload.note,
+        permitted_lines=allowed_lines(current_user, "banners.remove"),
+    )
     if banner is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Banner not found.")
     return _read(banner)
@@ -702,7 +708,11 @@ async def approve(
     db: AsyncSession = Depends(get_db),
 ) -> BannerRead:
     try:
-        banner = await approve_banner(banner_id, current_user.id)
+        banner = await approve_banner(
+            banner_id,
+            current_user.id,
+            permitted_lines=allowed_lines(current_user, "banners.approve"),
+        )
     except BannerAlreadyReviewed as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -731,7 +741,12 @@ async def reject(
     db: AsyncSession = Depends(get_db),
 ) -> BannerRead:
     try:
-        banner = await reject_banner(banner_id, current_user.id, payload.note)
+        banner = await reject_banner(
+            banner_id,
+            current_user.id,
+            payload.note,
+            permitted_lines=allowed_lines(current_user, "banners.reject"),
+        )
     except BannerAlreadyReviewed as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

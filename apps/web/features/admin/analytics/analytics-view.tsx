@@ -27,6 +27,9 @@ import {
   MetricCard,
   MetricGrid,
 } from "@/features/dashboard/dashboard-ui";
+import { FetchError } from "@/features/dashboard/fetch-error";
+import { useMe } from "@/features/dashboard/me-provider";
+import type { Me } from "@/lib/auth";
 import { formatConversionRate, nextSort } from "@/lib/reports";
 import {
   downloadReportCsv,
@@ -229,15 +232,41 @@ function TeamPerformance({ teams }: { teams: TeamPerformanceSummary[] }) {
 // Filters, sort and page live in the URL under the tab's own prefix (see
 // report-url-state.ts), so this panel can unmount on a tab switch and come
 // back exactly as it was.
-function ReportPanel({ kind }: { kind: ReportKind }) {
+const departments = ["loans", "real_estate"] as const;
+
+function reportLines(kind: ReportKind, grants: Me["adminGrants"]) {
+  return departments.filter(line =>
+    (kind !== "loans" || line === "loans") && (kind !== "deals" || line === "real_estate") &&
+    (grants == null || grants.some(g =>
+      (g.action === "reports.view" || g.action === "reports.export") && g.scope === line
+    ))
+  );
+}
+
+function ReportPanel({ kind, grants }: { kind: ReportKind; grants: Me["adminGrants"] }) {
   const [defaults] = React.useState(() => defaultReportFilters());
   const [query, setQuery] = useQueryStates(REPORT_QUERY_PARSERS, {
     ...ANALYTICS_URL_OPTIONS,
     urlKeys: REPORT_URL_KEYS[kind],
   });
   const view = React.useMemo(() => reportViewFromQuery(kind, query, defaults), [kind, query, defaults]);
-  const { filters, sortBy, sortDir, page } = view;
-  const offset = (page - 1) * REPORT_PAGE_SIZE;
+  const lines = reportLines(kind, grants);
+  const requested = view.filters.businessLine;
+  const selected = requested && lines.includes(requested)
+    ? requested
+    : lines.length === 1 ? lines[0] : undefined;
+  const filters = React.useMemo(
+    () => grants && requested !== selected ? { ...view.filters, businessLine: selected } : view.filters,
+    [grants, requested, selected, view.filters],
+  );
+  const selectedLines = selected ? [selected] : lines;
+  const allows = (action: string, line: string) =>
+    grants == null || grants.some((g) => g.action === action && g.scope === line);
+  const readLines = selectedLines.filter((line) => allows("reports.view", line));
+  const canView = grants == null || readLines.length > 0;
+  const canExport = grants == null || (readLines.length > 0
+    ? readLines.every((line) => allows("reports.export", line))
+    : selectedLines.some((line) => allows("reports.export", line)));
 
   const setView = React.useCallback(
     (next: ReportView) => void setQuery(reportViewToQuery(next, defaults)),
@@ -245,18 +274,6 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
   );
   // A filter or sort change starts again from the first page.
   const setFilters = (next: ReportFilterValue) => setView({ ...view, filters: next, page: 1 });
-  const toggleSort = (column: string) => setView({ ...view, ...nextSort({ sortBy, sortDir }, column), page: 1 });
-
-  const { data, current, rows, summary, total, loading, error, reload, hasNextPage, hasPrevPage } = useReport(
-    kind,
-    filters,
-    { sortBy, sortDir, offset },
-  );
-
-  // A page past the end (an old link, or fewer rows since) goes back to the first.
-  React.useEffect(() => {
-    if (current && data && page > 1 && offset >= data.total) setView({ ...view, page: 1 });
-  }, [current, data, page, offset, view, setView]);
 
   const [exporting, setExporting] = React.useState(false);
 
@@ -266,7 +283,7 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
       dateFrom: filters.dateFrom,
       dateTo: filters.dateTo,
       bucket: filters.bucket,
-      businessLine: filters.businessLine,
+      businessLine: filters.businessLine ?? (grants && readLines.length === 1 ? readLines[0] : undefined),
       agentProfileUuids: filters.agentProfileUuids,
       detail: kind === "agents" ? undefined : filters.detail,
     };
@@ -284,6 +301,43 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
     }
   }
 
+  return (
+    <div className="space-y-4">
+      <ReportFilterBar kind={kind} value={filters} onChange={setFilters} permittedLines={grants ? lines : undefined} canViewReports={canView} />
+      {canExport && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => void onExport("csv")} disabled={exporting}>
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+            Export CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void onExport("xlsx")} disabled={exporting}>
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
+            Export Excel
+          </Button>
+        </div>
+      )}
+      {canView && <ReportResults kind={kind} filters={filters} view={view} setView={setView} />}
+    </div>
+  );
+}
+
+function ReportResults({ kind, filters, view, setView }: {
+  kind: ReportKind; filters: ReportFilterValue; view: ReportView; setView: (v: ReportView) => void;
+}) {
+  const { sortBy, sortDir, page } = view;
+  const offset = (page - 1) * REPORT_PAGE_SIZE;
+  const toggleSort = (column: string) => setView({ ...view, ...nextSort({ sortBy, sortDir }, column), page: 1 });
+  const { data, current, rows, summary, total, loading, error, reload, hasNextPage, hasPrevPage } = useReport(
+    kind,
+    filters,
+    { sortBy, sortDir, offset },
+  );
+
+  // A page past the end (an old link, or fewer rows since) goes back to the first.
+  React.useEffect(() => {
+    if (current && data && page > 1 && offset >= data.total) setView({ ...view, page: 1 });
+  }, [current, data, page, offset, view, setView]);
+
   const columns = COLUMN_DEFS[kind];
   const rowKey = ROW_KEY[kind];
   const tiles = kind === "agents" ? agentsTiles(summary as AgentsSummary | null) : journeyTiles(summary as ReportSummary | null);
@@ -292,8 +346,6 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
 
   return (
     <div className="space-y-4">
-      <ReportFilterBar kind={kind} value={filters} onChange={setFilters} />
-
       {loading && tiles.length === 0 ? (
         <MetricGrid>
           {Array.from({ length: kind === "agents" ? 4 : 3 }).map((_, index) => (
@@ -309,25 +361,6 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
       )}
 
       <ReportCharts kind={kind} filters={filters} />
-
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => void onExport("csv")} disabled={exporting || loading}>
-          {exporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Download className="h-4 w-4" aria-hidden="true" />
-          )}
-          Export CSV
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => void onExport("xlsx")} disabled={exporting || loading}>
-          {exporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-          )}
-          Export Excel
-        </Button>
-      </div>
 
       <ReportTable
         rows={rows}
@@ -375,41 +408,50 @@ function ReportPanel({ kind }: { kind: ReportKind }) {
 // already made on this page are reused (ReportCacheProvider), so returning to
 // a tab shows its data at once instead of skeletons.
 export function AnalyticsView() {
+  const { me, status, error, errorStatus, retry } = useMe();
+  const grants = me?.adminGrants;
   const [tab, setTab] = useQueryState(TAB_QUERY_KEY, tabParser);
   const [monthParam, setMonthParam] = useQueryState(
     ATTENDANCE_MONTH_QUERY_KEY,
     parseAsString.withOptions(ANALYTICS_URL_OPTIONS),
   );
   const month = attendanceMonthFromQuery(monthParam);
+  const tabs = REPORT_TABS.filter(({ value }) => !grants || reportLines(value, grants).length > 0);
+  const canViewAttendance = !grants || grants.some(g => g.action === "attendance.get_month_report");
+  const activeTab = tabs.some(t => t.value === tab) || (tab === "attendance" && canViewAttendance)
+    ? tab : tabs[0]?.value ?? "attendance";
+
+  if (status === "loading") return <Skeleton className="h-32" />;
+  if (status === "error") return <FetchError status={errorStatus} message={error} onRetry={retry} />;
 
   return (
-    <ReportCacheProvider>
+    <ReportCacheProvider key={JSON.stringify(grants ?? null)}>
       <DashboardPage>
         <DashboardHeader
           title="Analytics & reports"
-          description="Lead, loan, and real estate activity, per-agent performance, and attendance across both departments."
+          description="Lead, loan, and real estate activity, per-agent performance, and attendance."
         />
 
-        <Tabs value={tab} onValueChange={(next) => void setTab(next as AnalyticsTab)}>
+        <Tabs value={activeTab} onValueChange={(next) => void setTab(next as AnalyticsTab)}>
           <TabsList className="h-auto w-full justify-start overflow-x-auto">
-            {REPORT_TABS.map((k) => (
+            {tabs.map((k) => (
               <TabsTrigger key={k.value} value={k.value}>
                 {k.label}
               </TabsTrigger>
             ))}
-            <TabsTrigger value="attendance">Attendance</TabsTrigger>
+            {canViewAttendance && <TabsTrigger value="attendance">Attendance</TabsTrigger>}
           </TabsList>
-          {REPORT_TABS.map((k) => (
+          {tabs.map((k) => (
             <TabsContent key={k.value} value={k.value} className="mt-4">
-              <ReportPanel kind={k.value} />
+              <ReportPanel kind={k.value} grants={grants} />
             </TabsContent>
           ))}
-          <TabsContent value="attendance" className="mt-4">
+          {canViewAttendance && <TabsContent value="attendance" className="mt-4">
             <AttendanceMonthPanel
               month={month}
               onMonthChange={(next) => void setMonthParam(next === attendanceMonthFromQuery(null) ? null : next)}
             />
-          </TabsContent>
+          </TabsContent>}
         </Tabs>
       </DashboardPage>
     </ReportCacheProvider>

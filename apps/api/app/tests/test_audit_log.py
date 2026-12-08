@@ -18,10 +18,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from app.core.security import create_access_token
 from app.models.audit_log import AuditAction
 from app.services.audit_log import AuditDetailRejected, record
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -35,8 +34,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -45,7 +44,7 @@ async def _make_staff(client: AsyncClient, *, role: str = "admin") -> tuple[str,
     mobile = unique_mobile()
     await full_registration(client, mobile=mobile, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    return _token(uid, role=role), uid
+    return await _token(uid, role=role), uid
 
 
 def _headers(token: str) -> dict[str, str]:

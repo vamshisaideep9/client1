@@ -2894,6 +2894,53 @@
         "title": "AdminSiteVisitRead",
         "type": "object"
       },
+      "AdminSummary": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legacy": {
+            "title": "Legacy",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "legacy",
+          "version",
+          "reviewed",
+          "grants"
+        ],
+        "title": "AdminSummary",
+        "type": "object"
+      },
       "AdminTaskRead": {
         "properties": {
           "assigned_employee_name": {
@@ -9331,6 +9378,7 @@
         "enum": [
           "agent_approved",
           "agent_rejected",
+          "admin_supervision_changed",
           "staff_created",
           "staff_specialty_updated",
           "staff_feature_granted",
@@ -12133,6 +12181,32 @@
           "amount_paise"
         ],
         "title": "Candidate",
+        "type": "object"
+      },
+      "Capability": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "scopes"
+        ],
+        "title": "Capability",
         "type": "object"
       },
       "ChangePasswordRequest": {
@@ -17566,6 +17640,54 @@
         "title": "Furnishing",
         "type": "string"
       },
+      "Grant": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "platform",
+              "loans",
+              "real_estate"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "scope"
+        ],
+        "title": "Grant",
+        "type": "object"
+      },
+      "GrantUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "maxItems": 1000,
+            "title": "Grants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expected_version",
+          "grants"
+        ],
+        "title": "GrantUpdate",
+        "type": "object"
+      },
       "GstRateInput": {
         "properties": {
           "note": {
@@ -17641,6 +17763,67 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HierarchyRead": {
+        "properties": {
+          "admins": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSummary"
+            },
+            "title": "Admins",
+            "type": "array"
+          },
+          "catalogue": {
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "title": "Catalogue",
+            "type": "array"
+          },
+          "enforced": {
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "is_main": {
+            "title": "Is Main",
+            "type": "boolean"
+          },
+          "main_id": {
+            "format": "uuid",
+            "title": "Main Id",
+            "type": "string"
+          },
+          "managed": {
+            "title": "Managed",
+            "type": "boolean"
+          },
+          "powers": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "title": "Powers",
+            "type": "array"
+          },
+          "roster": {
+            "items": {
+              "$ref": "#/components/schemas/RosterEntry"
+            },
+            "title": "Roster",
+            "type": "array"
+          }
+        },
+        "required": [
+          "managed",
+          "is_main",
+          "main_id",
+          "admins",
+          "roster",
+          "catalogue",
+          "powers",
+          "enforced"
+        ],
+        "title": "HierarchyRead",
         "type": "object"
       },
       "IndividualPropertyDetails": {
@@ -20168,6 +20351,20 @@
       },
       "MeResponse": {
         "properties": {
+          "admin_grants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Grant"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Grants"
+          },
           "email": {
             "anyOf": [
               {
@@ -29209,6 +29406,25 @@
         "title": "ResidentialConfiguration",
         "type": "string"
       },
+      "ReturnRoster": {
+        "properties": {
+          "versions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Versions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "versions"
+        ],
+        "title": "ReturnRoster",
+        "type": "object"
+      },
       "RoleProfileRead": {
         "properties": {
           "business_line": {
@@ -29285,6 +29501,51 @@
           "business_line"
         ],
         "title": "RoleProfileRead",
+        "type": "object"
+      },
+      "RosterEntry": {
+        "properties": {
+          "access_status": {
+            "title": "Access Status",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supervisor_id": {
+            "format": "uuid",
+            "title": "Supervisor Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "staff_code",
+          "supervisor_id",
+          "status",
+          "access_status",
+          "version"
+        ],
+        "title": "RosterEntry",
         "type": "object"
       },
       "RunAction": {
@@ -31020,6 +31281,37 @@
           "loan_specialty_id"
         ],
         "title": "StaffSpecialtyUpdateRequest",
+        "type": "object"
+      },
+      "StaffStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "status",
+          "reason"
+        ],
+        "title": "StaffStatus",
         "type": "object"
       },
       "StaffTeamCreate": {
@@ -36903,6 +37195,27 @@
         "title": "TransactionType",
         "type": "string"
       },
+      "Transfer": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "supervisor_id": {
+            "format": "uuid",
+            "title": "Supervisor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "supervisor_id"
+        ],
+        "title": "Transfer",
+        "type": "object"
+      },
       "TrendPoint": {
         "properties": {
           "day": {
@@ -40241,6 +40554,303 @@
         "summary": "Create Fee Cashback Payout",
         "tags": [
           "fee-cashbacks"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy": {
+      "get": {
+        "operationId": "hierarchy_api_v1_admin_hierarchy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HierarchyRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Hierarchy",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/admins/{target}/grants": {
+      "put": {
+        "operationId": "grant_admin_powers_api_v1_admin_hierarchy_admins__target__grants_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Grant Admin Powers",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/admins/{target}/return-roster": {
+      "post": {
+        "operationId": "return_direct_reports_api_v1_admin_hierarchy_admins__target__return_roster_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnRoster"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Return Direct Reports",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/enforce": {
+      "post": {
+        "operationId": "enforce_permissions_api_v1_admin_hierarchy_enforce_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Enforce Permissions",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/sub-admins/{target}/invite": {
+      "post": {
+        "operationId": "invite_sub_admin_api_v1_admin_hierarchy_sub_admins__target__invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInviteLinkRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Invite Sub Admin",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/sub-admins/{target}/status": {
+      "post": {
+        "operationId": "set_sub_admin_status_api_v1_admin_hierarchy_sub_admins__target__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Sub Admin Status",
+        "tags": [
+          "admin-hierarchy"
+        ]
+      }
+    },
+    "/api/v1/admin/hierarchy/sub-admins/{target}/supervisor": {
+      "put": {
+        "operationId": "transfer_sub_admin_api_v1_admin_hierarchy_sub_admins__target__supervisor_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Transfer Sub Admin",
+        "tags": [
+          "admin-hierarchy"
         ]
       }
     },

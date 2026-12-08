@@ -36,28 +36,20 @@ async def create_for_commissions(
     *,
     maker_uuid: UUID,
     maker_role: str,
+    permitted_lines: set[str] | None,
     bulk: bool,
 ) -> UUID:
     """Claim all selected sources in the same transaction as the payout."""
     async with db_session.AsyncSessionLocal() as db, db.begin():
-        rows = (
-            await db.scalars(
-                select(Commission)
-                .where(
-                    Commission.id.in_(ids),
-                    Commission.status == CommissionStatus.PENDING,
-                    Commission.payout_uuid.is_(None),
-                )
-                .order_by(Commission.id)
-                .with_for_update()
-            )
-        ).all()
+        sources = select(Commission).where(Commission.id.in_(ids))
+        if permitted_lines is not None:
+            sources = sources.where(Commission.business_line.in_(permitted_lines))
+        rows = (await db.scalars(sources.order_by(Commission.id).with_for_update())).all()
         if len(rows) != len(ids):
-            found = await db.scalar(
-                select(func.count()).select_from(Commission).where(Commission.id.in_(ids))
-            )
-            if found != len(ids):
-                raise CommissionNotFound("One or more commissions were not found.")
+            raise CommissionNotFound("One or more commissions were not found.")
+        if any(
+            row.status != CommissionStatus.PENDING or row.payout_uuid is not None for row in rows
+        ):
             raise CommissionAlreadyResolved("A selected commission is not awaiting payout.")
 
         from app.services.payment_reservations import reserved

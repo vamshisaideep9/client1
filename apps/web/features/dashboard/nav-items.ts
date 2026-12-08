@@ -77,6 +77,7 @@ export type DashboardAccessContext = {
   staffFeatures?: readonly StaffFeature[];
   /** Navigation hint only: the Sub Admin manages at least one live team. */
   managesTeam?: boolean;
+  adminGrants?: readonly {action:string;scope:string}[] | null;
   subAdminAccess?: SubAdminAccess | null;
   subAdminAccessLoading?: boolean;
   websiteDraftAccess?: boolean;
@@ -775,7 +776,54 @@ function hasCapability(
   return context.profileLines.some((line) => allowedLines.includes(line));
 }
 
+const ADMIN_PAGE_POWERS: Record<string, string[]> = {
+  notifications: ["notifications.inbox"],
+  "referral-rules": ["referral_bonus."],
+  "website-content": ["website_content."],
+  analytics: ["reports.", "attendance.get_month_report"],
+  operations: ["admin_operations."],
+  payouts: ["payments."],
+  finance: ["payment_runs.", "payments."],
+  "payment-runs": ["payment_runs."],
+  "admin-leads": ["admin.list_leads", "admin.list_assigned", "admin.get_lead_details"],
+  "admin-tasks": ["admin.list_tasks"],
+  "loan-applications": ["admin.list_loan_applications"],
+  "property-deals": ["admin.list_property_deals"],
+  "audit-log": ["admin.list_audit_entries"],
+  offers: ["offers."],
+  banners: ["banners."],
+  "campaign-approvals": ["offers.", "banners.", "content."],
+  "attendance-management": ["attendance."],
+  properties: ["properties."],
+  "my-submissions": ["property_submissions."],
+  "property-review": ["property_submissions."],
+  "commission-rates": ["commission_rates."],
+  commissions: ["commissions."],
+  "fee-cashbacks": ["fee_cashbacks."],
+  "referral-payouts": ["referrals."],
+  "document-verification": ["document_verification."],
+  teams: ["admin_teams."],
+  products: ["product_dashboard.", "admin.get_product_staffing"],
+  "contest-approvals": ["contests."],
+  contests: ["contests."],
+  "vehicle-arrangements": ["admin_vehicle_arrangements."],
+  agents: ["admin.list_agent_applications", "admin.list_agent_invite_candidates"],
+  "support-tickets": ["admin.list_support_tickets", "contact_change.", "mobile_change."],
+  broadcast: ["notifications.preview_broadcast", "notifications.send_broadcast", "notifications.list_notifications_for_admin"],
+  "loan-config": ["admin.list_admin_loan_types", "admin.list_admin_banks"],
+  transactions: ["transactions."],
+};
+
 function scopedPathAllowed(pathname: string, context: DashboardAccessContext): boolean | undefined {
+  if (context.role === "admin" && context.adminGrants != null) {
+    const page = pathname.split("/")[2] ?? "";
+    const shared = ["", "settings", "users", "my-pay", "my-profile", "terms", "cookies", "privacy", "help-center", "get-started", "support"];
+    if (shared.includes(page)) return true;
+    const powers = ADMIN_PAGE_POWERS[page] ?? [];
+    return context.adminGrants.some(({ action }) => powers.some(power =>
+      power.endsWith(".") ? action.startsWith(power) : action === power,
+    ));
+  }
   if (context.role !== "sub_admin") return;
   if (pathname === "/dashboard/website-content" || pathname === "/dashboard/my-pay" || pathname === "/dashboard/my-profile") return true;
   if (pathname === "/dashboard/payment-runs") return assignedLines(context.subAdminAccess,"account_manager","view").length > 0;

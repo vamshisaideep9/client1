@@ -17,7 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, mark_pre_rollout_admin, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -52,6 +52,8 @@ async def _seed_admin() -> tuple[str, str]:
             status=ProfileStatus.ACTIVE,
         )
         db.add(profile)
+        await db.flush()
+        await mark_pre_rollout_admin(db, profile.id)
         await db.commit()
         return str(user.id), str(profile.id)
 

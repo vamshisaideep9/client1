@@ -17,7 +17,7 @@ from app.models.profile import ProfileScope, ProfileStatus, StaffProfile, StaffR
 from app.models.task import Task
 from app.models.user import User
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, mark_pre_rollout_admin, unique_mobile
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -101,6 +101,9 @@ async def _seed_staff(role: StaffRole, business_line: str | None) -> tuple[str, 
             status=ProfileStatus.ACTIVE,
         )
         db.add(profile)
+        await db.flush()
+        if role == StaffRole.ADMIN:
+            await mark_pre_rollout_admin(db, profile.id)
         await db.commit()
         token = create_access_token(
             {

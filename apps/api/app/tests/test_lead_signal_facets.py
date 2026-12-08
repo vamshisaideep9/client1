@@ -36,6 +36,8 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.security import create_access_token
+from app.models.profile import StaffRole
+from app.tests.contest_support import seed_staff
 from app.tests.test_admin_hierarchy_api import _headers, _sub_admin
 from app.tests.test_staff_teams_api import seed_line_staff, seed_team
 from conftest import unique_mobile
@@ -860,8 +862,8 @@ async def test_invalid_role_line_filter_pairs_are_422(
         auth, profile = await _agent(line)
         headers = _token(auth, role, line, agent_profile_uuid=profile)
     elif role == "sub_admin":
-        auth, _ = await _staff("telecaller")
-        headers = _token(auth, role, line)
+        user, profile = await seed_staff(StaffRole.SUB_ADMIN)
+        headers = _token(user.id, role, line, staff_profile_uuid=profile.id)
     else:
         auth, profile = await _staff(role, line)
         headers = _token(auth, role, line, staff_profile_uuid=profile)

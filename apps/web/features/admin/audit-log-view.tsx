@@ -90,6 +90,7 @@ const ACTION_META: Record<AuditAction, { label: string; icon: LucideIcon; tone: 
   gst_rate_updated: { label: "GST rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   sub_admin_access_updated: { label: "Sub Admin access updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   client_relationship_manager_set: { label: "Client Relationship Manager changed", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  admin_supervision_changed: { label: "Admin supervision changed", icon: ShieldCheck, tone: "bg-info/10 text-info" },
   staff_feature_granted: {
     label: "Staff access granted",
     icon: ShieldCheck,

@@ -11,8 +11,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, text
 
-from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 OPERATION_PATHS = (
     "/api/v1/admin/operations/auth-events",
@@ -38,8 +37,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(user_id)
 
 
-def _token(user_id: str, *, role: str, platform_scope: str, business_line: str = "") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str, platform_scope: str, business_line: str = "") -> str:
+    return await legacy_staff_token(
         {
             "sub": user_id,
             "role": role,
@@ -283,9 +282,8 @@ async def test_platform_admin_lists_only_minimized_operational_fields(client: As
     client_user_id, record_ids = await _seed_operational_records(client)
     _, admin_mobile = await full_registration(client)
     admin_user_id = await _auth_user_uuid(admin_mobile)
-    headers = {
-        "Authorization": f"Bearer {_token(admin_user_id, role='admin', platform_scope='true')}"
-    }
+    token = await _token(admin_user_id, role="admin", platform_scope="true")
+    headers = {"Authorization": f"Bearer {token}"}
 
     responses = {
         path: await client.get(path, params={"limit": 100}, headers=headers)
@@ -438,9 +436,8 @@ async def test_platform_admin_lists_only_minimized_operational_fields(client: As
 async def test_operational_record_pagination_has_stable_total(client: AsyncClient) -> None:
     _, admin_mobile = await full_registration(client)
     admin_user_id = await _auth_user_uuid(admin_mobile)
-    headers = {
-        "Authorization": f"Bearer {_token(admin_user_id, role='admin', platform_scope='true')}"
-    }
+    token = await _token(admin_user_id, role="admin", platform_scope="true")
+    headers = {"Authorization": f"Bearer {token}"}
 
     first = await client.get(OPERATION_PATHS[0], params={"limit": 1, "offset": 0}, headers=headers)
     second = await client.get(OPERATION_PATHS[0], params={"limit": 1, "offset": 1}, headers=headers)
@@ -469,7 +466,7 @@ async def test_non_platform_admins_cannot_list_operational_records(
 ) -> None:
     _, mobile = await full_registration(client)
     user_id = await _auth_user_uuid(mobile)
-    access_token = _token(
+    access_token = await _token(
         user_id,
         role=role,
         platform_scope=platform_scope,

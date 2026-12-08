@@ -19,7 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banner_catalog import CATEGORIES_BY_PLACEMENT
 from app.core.security import create_access_token
-from conftest import full_registration
+from app.tests.contest_support import main_admin_identity, main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 # Derived from the catalogue: this test is about template MATCHING, so a
 # literal count would make every new placement fail here for no reason.
@@ -36,14 +37,14 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -144,7 +145,7 @@ async def test_sub_admin_create_starts_draft(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     body = res.json()
@@ -176,7 +177,7 @@ async def test_create_validation_error(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/banners",
         json=bad,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -185,7 +186,7 @@ async def test_create_validation_error(client: AsyncClient) -> None:
 async def test_personalized_banner_requires_typed_audience(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
 
     missing = await client.post(
         "/api/v1/banners",
@@ -218,7 +219,7 @@ async def test_default_banner_rejects_targeting_rules(client: AsyncClient) -> No
     response = await client.post(
         "/api/v1/banners",
         json={**_PAYLOAD, "audience_rules": {"version": 1, "user_types": ["client"]}},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
 
     assert response.status_code == 422
@@ -231,12 +232,12 @@ async def test_submit_moves_to_pending_approval(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
     res = await client.post(
         f"/api/v1/banners/{banner_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["status"] == "pending_approval"
@@ -249,16 +250,16 @@ async def test_sub_admin_cannot_approve_own_banner(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
     await client.post(
         f"/api/v1/banners/{banner_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     res = await client.post(
         f"/api/v1/banners/{banner_id}/approve",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
 
@@ -270,26 +271,27 @@ async def test_admin_approve(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
     await client.post(
         f"/api/v1/banners/{banner_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     try:
         res = await client.post(
             f"/api/v1/banners/{banner_id}/approve",
-            headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+            headers={"Authorization": f"Bearer {await main_admin_token()}"},
         )
         assert res.status_code == 200, res.text
         body = res.json()
         # No start date and no category slot: due now, so approval publishes it.
         assert body["status"] == "live"
-        assert body["approved_by_uuid"] == uid
+        reviewer, _ = await main_admin_identity()
+        assert body["approved_by_uuid"] == str(reviewer.id)
         notifications = await client.get(
             "/api/v1/notifications",
-            headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+            headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
         )
         assert any(
             item["type"] == "campaign_approved"
@@ -316,7 +318,7 @@ async def test_platform_admin_cannot_author_or_patch_a_banner(client: AsyncClien
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"},
     )
     banner_id = created.json()["id"]
     _, admin_mobile = await full_registration(client, lines=["loans"])
@@ -324,14 +326,14 @@ async def test_platform_admin_cannot_author_or_patch_a_banner(client: AsyncClien
     create_res = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert create_res.status_code == 403
 
     res = await client.patch(
         f"/api/v1/banners/{banner_id}",
         json={"title": "Admin correction"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert res.status_code == 403
 
@@ -343,14 +345,14 @@ async def test_submit_an_already_approved_banner_conflicts(client: AsyncClient) 
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
-    sub_admin_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    sub_admin_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
     await client.post(
         f"/api/v1/banners/{banner_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     res = await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
     assert res.status_code == 409
@@ -363,14 +365,14 @@ async def test_double_approve_conflicts(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
     await client.post(
         f"/api/v1/banners/{banner_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
-    headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     await client.post(f"/api/v1/banners/{banner_id}/approve", headers=headers)
     second = await client.post(f"/api/v1/banners/{banner_id}/approve", headers=headers)
     assert second.status_code == 409
@@ -383,24 +385,24 @@ async def test_reject_sets_note(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
     await client.post(
         f"/api/v1/banners/{banner_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     res = await client.post(
         f"/api/v1/banners/{banner_id}/reject",
         json={"note": "Image asset missing."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert res.status_code == 200
     assert res.json()["status"] == "rejected"
     assert res.json()["review_note"] == "Image asset missing."
     notifications = await client.get(
         "/api/v1/notifications",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert any(
         item["type"] == "campaign_changes_requested"
@@ -415,15 +417,15 @@ async def test_reject_then_resubmit(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
-    sub_admin_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    sub_admin_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
     await client.post(
         f"/api/v1/banners/{banner_id}/reject",
         json={"note": "Fix the deep link."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     edited = await client.patch(
         f"/api/v1/banners/{banner_id}",
@@ -443,10 +445,10 @@ async def test_edit_while_pending_approval_conflicts(client: AsyncClient) -> Non
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     banner_id = created.json()["id"]
-    sub_admin_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    sub_admin_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
     res = await client.patch(
         f"/api/v1/banners/{banner_id}",
@@ -458,11 +460,9 @@ async def test_edit_while_pending_approval_conflicts(client: AsyncClient) -> Non
 
 @pytest.mark.asyncio
 async def test_approve_missing_is_404(client: AsyncClient) -> None:
-    _, mobile = await full_registration(client, lines=["loans"])
-    uid = await _auth_user_uuid(mobile)
     res = await client.post(
         "/api/v1/banners/00000000-0000-0000-0000-000000000000/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert res.status_code == 404
 
@@ -475,13 +475,13 @@ async def test_other_sub_admin_can_edit_and_submit_shared_draft(client: AsyncCli
     created = await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"},
     )
     banner_id = created.json()["id"]
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
-    other_headers = {"Authorization": f"Bearer {_sub_admin_token(other_uid)}"}
+    other_headers = {"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"}
 
     edit_res = await client.patch(
         f"/api/v1/banners/{banner_id}",
@@ -512,7 +512,7 @@ async def test_cross_line_banner_can_be_authored(client: AsyncClient) -> None:
     created = await client.post(
         "/api/v1/banners",
         json={**_PAYLOAD, "business_line": "both"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert created.status_code == 201, created.text
     assert created.json()["business_line"] == "both"
@@ -531,7 +531,7 @@ async def test_sponsor_strip_campaign_is_not_locked_to_one_business_line(
     """
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
 
     templates = await client.get("/api/v1/banners/templates", headers=headers)
     slots = [item for item in templates.json()["templates"] if item["placement"] == "homepage_ad"]
@@ -570,7 +570,7 @@ async def test_sponsor_strip_campaign_is_not_locked_to_one_business_line(
 async def test_public_campaign_requires_active_matching_template(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
 
     templates = await client.get("/api/v1/banners/templates", headers=headers)
     assert templates.status_code == 200, templates.text
@@ -670,8 +670,8 @@ async def test_property_campaign_requires_active_category_match_and_copies_to_re
 ) -> None:
     _, mobile = await full_registration(client, lines=["real_estate"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     templates = (await client.get("/api/v1/banners/templates", headers=sub_headers)).json()[
         "templates"
     ]
@@ -759,8 +759,8 @@ async def test_property_campaign_requires_active_category_match_and_copies_to_re
 async def test_reviewed_campaign_replacement_archive_and_draft_delete(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     templates = await client.get("/api/v1/banners/templates", headers=sub_headers)
     template = next(
         item
@@ -815,7 +815,7 @@ async def test_template_upload_is_sub_admin_only_and_uses_private_staging(
     response = await client.post(
         "/api/v1/banners/templates/image-upload-url",
         json=payload,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert response.status_code == 200, response.text
     assert response.json()["object_key"].startswith("private/banner-templates/staging/")
@@ -823,7 +823,7 @@ async def test_template_upload_is_sub_admin_only_and_uses_private_staging(
     denied = await client.post(
         "/api/v1/banners/templates/image-upload-url",
         json=payload,
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert denied.status_code == 403
 
@@ -832,7 +832,7 @@ async def test_template_upload_is_sub_admin_only_and_uses_private_staging(
 async def test_banner_patch_rejects_a_stale_team_edit(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/banners", json=_PAYLOAD, headers=headers)
     assert created.status_code == 201, created.text
     banner = created.json()
@@ -859,8 +859,8 @@ async def test_admin_soft_removes_reviewed_banner_and_it_leaves_queue(
 ) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     created = await client.post("/api/v1/banners", json=_PAYLOAD, headers=sub_headers)
     banner_id = created.json()["id"]
     await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_headers)
@@ -892,7 +892,7 @@ async def test_non_sub_admin_non_admin_sees_empty_list(client: AsyncClient) -> N
     await client.post(
         "/api/v1/banners",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     token = create_access_token(
         {"sub": uid, "role": "telecaller", "business_line": "loans", "platform_scope": "false"}
@@ -915,7 +915,7 @@ async def test_create_and_patch_carry_subtitle_and_cta_label(client: AsyncClient
     created = await client.post(
         "/api/v1/banners",
         json=payload,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert created.status_code == 201, created.text
     body = created.json()
@@ -926,7 +926,7 @@ async def test_create_and_patch_carry_subtitle_and_cta_label(client: AsyncClient
     patched = await client.patch(
         f"/api/v1/banners/{banner_id}",
         json={"cta_label": "Get started"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert patched.status_code == 200, patched.text
     assert patched.json()["cta_label"] == "Get started"
@@ -940,7 +940,7 @@ async def test_image_upload_url_returns_conforming_key(client: AsyncClient) -> N
     res = await client.post(
         "/api/v1/banners/image-upload-url",
         json={"content_type": "image/jpeg", "filename": "diwali-hero.jpg"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     body = res.json()
@@ -961,7 +961,7 @@ async def test_image_upload_url_rejects_unsupported_content_type(client: AsyncCl
         # this is caught by Pydantic (422), not the service's UnsupportedImageType
         # branch (400). Both paths reject it; this asserts the 422 boundary.
         json={"content_type": "image/svg+xml", "filename": "logo.svg"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -992,7 +992,7 @@ async def test_create_accepts_a_conforming_image_key(client: AsyncClient) -> Non
     res = await client.post(
         "/api/v1/banners",
         json=payload,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     assert res.json()["image_key"] == payload["image_key"]
@@ -1015,7 +1015,7 @@ async def test_create_rejects_a_non_conforming_image_key(client: AsyncClient) ->
         res = await client.post(
             "/api/v1/banners",
             json={**_PAYLOAD, "image_key": bad_key},
-            headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+            headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
         )
         assert res.status_code == 422, f"expected 422 for {bad_key!r}, got {res.status_code}"
 
@@ -1032,8 +1032,8 @@ async def _banner_in_status(
 ) -> str:
     """Drive a banner through the real API to draft, pending, rejected,
     approved (future start, so it stays approved) or live (no start, no slot)."""
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     body = dict(payload or _PAYLOAD)
     if target == "approved":
         body["starts_at"] = _FUTURE_START
@@ -1070,7 +1070,7 @@ async def test_sub_admin_deletes_a_banner_until_it_goes_live(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     banner_id = await _banner_in_status(client, uid, status)
     try:
         deleted = await client.delete(f"/api/v1/banners/{banner_id}", headers=headers)
@@ -1097,8 +1097,8 @@ async def test_sub_admin_deletes_a_banner_until_it_goes_live(
 async def test_live_banner_cannot_be_deleted_or_archived_by_sub_admin(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     banner_id = await _banner_in_status(client, uid, "live")
     try:
         deleted = await client.delete(f"/api/v1/banners/{banner_id}", headers=sub_headers)
@@ -1132,7 +1132,7 @@ async def test_admin_cannot_hard_delete_a_banner(client: AsyncClient) -> None:
     try:
         res = await client.delete(
             f"/api/v1/banners/{banner_id}",
-            headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+            headers={"Authorization": f"Bearer {await main_admin_token()}"},
         )
         assert res.status_code == 403
         assert await _banner_status(banner_id) == "pending_approval"
@@ -1144,7 +1144,7 @@ async def test_admin_cannot_hard_delete_a_banner(client: AsyncClient) -> None:
 async def test_archived_banner_cannot_be_deleted(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     banner_id = await _banner_in_status(client, uid, "approved")
     try:
         archived = await client.post(f"/api/v1/banners/{banner_id}/archive", headers=headers)
@@ -1161,7 +1161,7 @@ async def test_archived_banner_cannot_be_deleted(client: AsyncClient) -> None:
 async def test_sub_admin_can_still_archive_before_live(client: AsyncClient, status: str) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     banner_id = await _banner_in_status(client, uid, status)
     try:
         archived = await client.post(f"/api/v1/banners/{banner_id}/archive", headers=headers)
@@ -1177,7 +1177,7 @@ async def test_banner_with_a_pending_replacement_is_deleted_after_it(client: Asy
     cannot run: deleting the source first must be a clear 409, never a 500."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     source_id = await _banner_in_status(client, uid, "approved")
     try:
         replacement = await client.post(f"/api/v1/banners/{source_id}/replacement", headers=headers)
@@ -1225,8 +1225,8 @@ async def test_approval_respects_the_live_slot_and_replacements(client: AsyncCli
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     templates = (await client.get("/api/v1/banners/templates", headers=sub_headers)).json()[
         "templates"
     ]
@@ -1302,7 +1302,7 @@ async def test_approval_stays_approved_when_activation_loses_a_slot_race(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     templates = (await client.get("/api/v1/banners/templates", headers=sub_headers)).json()[
         "templates"
     ]
@@ -1352,7 +1352,7 @@ async def test_approval_stays_approved_when_activation_loses_a_slot_race(
         monkeypatch.setattr(banners_service, "activate_banner_if_due", _write_without_slot_check)
         approved = await client.post(
             f"/api/v1/banners/{pending_id}/approve",
-            headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+            headers={"Authorization": f"Bearer {await main_admin_token()}"},
         )
         assert approved.status_code == 200, approved.text
         assert approved.json()["status"] == "approved"
@@ -1377,7 +1377,7 @@ async def test_approval_stays_approved_when_activation_loses_a_slot_race(
 async def test_cta_accepts_a_site_path_or_https_link(client: AsyncClient, deep_link: str) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post(
         "/api/v1/banners", json={**_PAYLOAD, "deep_link": deep_link}, headers=headers
     )
@@ -1416,7 +1416,7 @@ async def test_cta_accepts_a_site_path_or_https_link(client: AsyncClient, deep_l
 async def test_cta_rejects_unsafe_links(client: AsyncClient, deep_link: str) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post(
         "/api/v1/banners", json={**_PAYLOAD, "deep_link": deep_link}, headers=headers
     )

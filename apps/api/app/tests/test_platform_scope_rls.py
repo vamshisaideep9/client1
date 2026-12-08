@@ -20,6 +20,7 @@ from sqlalchemy import select, text
 import app.db.session as _session_mod
 from app.core.deps import _set_rls_context
 from app.models.attendance import AttendanceRecurringHoliday
+from app.tests.contest_support import bind_main_admin_identity
 
 # Policies whose predicate mentions BOTH app.platform_scope and 'sub_admin'
 # somewhere in the same USING/WITH CHECK string — a coarse substring check, so
@@ -349,6 +350,8 @@ async def test_recurring_holiday_read_scope(
             agent_profile_uuid="",
             staff_profile_uuid="",
         )
+        if role == "admin" and scope == "true":
+            await bind_main_admin_identity(db)
         rows = await db.scalars(
             select(AttendanceRecurringHoliday.business_line).where(
                 AttendanceRecurringHoliday.id.in_([holiday.id for holiday in holidays])

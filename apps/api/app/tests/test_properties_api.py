@@ -16,8 +16,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from app.core.security import create_access_token
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 
 async def _seed_property(
@@ -68,8 +67,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(value)
 
 
-def _admin_token(user_uuid: str, *, platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _admin_token(user_uuid: str, *, platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {
             "sub": user_uuid,
             "role": "admin",
@@ -200,7 +199,7 @@ async def test_platform_admin_lists_and_publishes_inactive_listing_with_safe_aud
     property_id = await _seed_property(active=False, title="Admin Publish Listing")
     _, admin_mobile = await full_registration(client, lines=["real_estate"])
     admin_uuid = await _auth_user_uuid(admin_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uuid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uuid)}"}
 
     listed = await client.get("/api/v1/properties", headers=headers)
     assert listed.status_code == 200, listed.text
@@ -232,7 +231,7 @@ async def test_listing_status_rejects_client_and_line_scoped_admin(client: Async
     client_token, client_mobile = await full_registration(client, lines=["real_estate"])
     user_uuid = await _auth_user_uuid(client_mobile)
 
-    for token in (client_token, _admin_token(user_uuid, platform_scope="false")):
+    for token in (client_token, await _admin_token(user_uuid, platform_scope="false")):
         response = await client.patch(
             f"/api/v1/properties/{property_id}/status",
             headers={"Authorization": f"Bearer {token}"},

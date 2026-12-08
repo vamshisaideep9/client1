@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/features/analytics/date-range-picker";
 import {
+  DEFAULT_LINE_OPTIONS,
   EMPTY_FILTERS,
   FilterBar,
   type FilterBarValue,
@@ -182,14 +183,18 @@ export function ReportFilterBar({
   kind,
   value,
   onChange,
+  permittedLines,
+  canViewReports = true,
 }: {
+  canViewReports?: boolean;
+  permittedLines?: readonly ReportBusinessLine[];
   kind: ReportKind;
   value: ReportFilterValue;
   onChange: (next: ReportFilterValue) => void;
 }) {
-  const { options: agentOptions, loading: agentsLoading } = useAgentOptions(value.businessLine);
+  const { options: agentOptions, loading: agentsLoading } = useAgentOptions(value.businessLine, canViewReports);
   const journey = kind !== "agents";
-  const telecallers = useOptions(journey ? `telecallers:${value.businessLine ?? "all"}` : null, async () => {
+  const telecallers = useOptions(journey && canViewReports ? `telecallers:${value.businessLine ?? "all"}` : null, async () => {
     const res = await getReportTelecallers(value.businessLine);
     return res.ok
       ? res.data.map((t) => ({ value: t.staff_profile_uuid, label: `${t.name} (${t.staff_code})` }))
@@ -350,6 +355,7 @@ export function ReportFilterBar({
 
   return (
     <FilterBar
+      lineOptions={permittedLines && DEFAULT_LINE_OPTIONS.filter(option => permittedLines.some(line => line === option.value))}
       value={filters}
       onChange={updateSharedFilters}
       onClear={() => onChange(baseline)}
@@ -400,7 +406,7 @@ export function ReportFilterBar({
             </Select>
           ) : null}
 
-          <MultiSelect
+          {canViewReports && <MultiSelect
             label="Agents"
             ariaLabel="Filter by agents"
             value={value.agentProfileUuids}
@@ -414,7 +420,7 @@ export function ReportFilterBar({
             loadingText="Loading agents…"
             emptyText="No agents found."
             noMatchText="No agents found."
-          />
+          />}
 
           {specs.filter((spec) => !spec.group).map(control)}
         </>
