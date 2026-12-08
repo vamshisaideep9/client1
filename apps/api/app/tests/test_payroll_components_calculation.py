@@ -10,6 +10,8 @@ from pydantic import ValidationError
 
 from app.schemas.payment_runs import Candidate, SalaryInput, Selection
 from app.schemas.payroll_components import SalaryAdvanceInput, StatutoryProfileInput
+from app.services.attendance_codes import FIXED_CODES
+from app.services.attendance_summary import monthly_summary, rate_periods
 from app.services.pay_documents import payslip_lines
 from app.services.payment_candidates import prorate, settle
 from app.services.payment_runs import apply_selection
@@ -33,6 +35,30 @@ def full_month(month: date, units: int = 0) -> dict[date, int]:
         result[day] = units
         day += timedelta(days=1)
     return result
+
+
+def test_zero_activity_summary_includes_every_code():
+    summary = monthly_summary(SimpleNamespace(days=[]), {}, {}, [], [], set())
+    assert {row.code for row in summary} == {*FIXED_CODES, "CL", "SL", "LOP"}
+    assert all(not row.dates and row.used == row.lop_units == 0 for row in summary)
+    allowances = {row.code: row.allowance for row in summary}
+    assert (allowances["LT"], allowances["EE"], allowances["P"]) == (3, 1, None)
+
+
+def test_rate_terms_reconcile_midmonth_change_and_partial_employment():
+    start, end = date(2026, 11, 4), date(2026, 11, 26)
+    change = date(2026, 11, 15)
+    rates = {MONTH: {"Basic": 2_500_000}, change: {"Basic": 3_100_000, "mobile_allowance": 50_000}}
+    loss = {date(2026, 11, 9): 2, date(2026, 11, 17): 1}
+    terms = rate_periods(MONTH, start, end, rates, loss)
+    assert [(t.start, t.end) for t in terms["Basic"]] == [
+        (start, change - timedelta(days=1)),
+        (change, end),
+    ]
+    assert {
+        key: (sum(t.monthly_paise * t.paid_quarters for t in group) + 50) // 100
+        for key, group in terms.items()
+    } == calculate_month(MONTH, start, end, rates, loss)
 
 
 def test_structure_allowances_prorate_exactly_like_the_base_salary():

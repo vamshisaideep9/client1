@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { selectUnreadPreview } from "@/lib/notification-state";
 
 import { NotificationLink } from "./notification-link";
-import { formatNotificationTime, NOTIFICATION_TYPE_ICON } from "./notification-presenter";
+import { formatNotificationTime, notificationSubject, NOTIFICATION_TYPE_ICON } from "./notification-presenter";
 import { useNotifications } from "./notifications-provider";
 
 const PREVIEW_LIMIT = 5;
@@ -140,6 +140,7 @@ export function NotificationBell() {
         ) : (
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
             {previewItems.map((notification) => {
+              const subject = notificationSubject(notification.href);
               const Icon = NOTIFICATION_TYPE_ICON[notification.type];
               const content = (
                 <>
@@ -153,9 +154,10 @@ export function NotificationBell() {
                         {formatNotificationTime(notification.createdAt)}
                       </span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-text-secondary">
+                    <span className="mt-0.5 block break-words text-xs leading-5 text-text-secondary">
                       {notification.body}
                     </span>
+                    {subject && <span className="mt-1 block break-all text-xs text-text-secondary">{subject}</span>}
                   </span>
                   {/* Every previewed row is unread by construction (selectUnreadPreview). */}
                   <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-text-primary" aria-label="Unread" />

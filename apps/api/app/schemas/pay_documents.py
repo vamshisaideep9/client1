@@ -25,6 +25,7 @@ class PayDocument(BaseModel):
     amount_paise: int
     status: str
     issued_at: datetime
+    receipt_number: str = ""
     reference: str
     related_payslip: UUID | None = None
     destination: str = ""

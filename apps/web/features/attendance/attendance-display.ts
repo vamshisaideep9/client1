@@ -6,7 +6,7 @@ export const ATTENDANCE_STATUS: Record<AttendanceDay["status"], string> = {
   checked_in: "Logged in",
   present: "Present",
   half_day: "Half day",
-  short_day: "Early exit",
+  short_day: "Short day",
   absent: "Absent",
   missing_checkout: "Missing logout",
   on_leave: "On leave",
@@ -65,6 +65,7 @@ export const CODE_HUES = {
   HD: "orange",
   LT: "yellow",
   EE: "violet",
+  SD: "brown",
   A: "red",
   AL: "fuchsia",
   H: "blue",
@@ -82,6 +83,7 @@ const FIXED_TONES: Record<AttendanceFixedCode, string> = {
   P: "bg-green-100 text-green-950 dark:bg-green-900 dark:text-green-100",
   HD: "bg-orange-100 text-orange-950 dark:bg-orange-900 dark:text-orange-100",
   LT: "bg-yellow-100 text-yellow-950 dark:bg-yellow-900 dark:text-yellow-100",
+  SD: "bg-brown-100 text-brown-950 dark:bg-brown-900 dark:text-brown-100",
   EE: "bg-violet-100 text-violet-950 dark:bg-violet-900 dark:text-violet-100",
   A: "bg-red-100 text-red-950 dark:bg-red-900 dark:text-red-100",
   AL: "bg-fuchsia-100 text-fuchsia-950 dark:bg-fuchsia-900 dark:text-fuchsia-100",
@@ -97,7 +99,8 @@ const FIXED_LABELS: Record<AttendanceFixedCode, string> = {
   P: "Present",
   HD: "Half day",
   LT: "Late login",
-  EE: "Early exit",
+  EE: "Approved early exit",
+  SD: "Short day",
   A: "Absent",
   AL: "Auto logout",
   H: "Holiday",
@@ -124,10 +127,10 @@ export const isFixedCode = (code: string): code is AttendanceFixedCode => Object
 export const LEAVE_HUES = ["sky", "emerald", "rose", "amber", "purple", "cyan", "pink", "stone"] as const;
 export type LeaveHue = (typeof LEAVE_HUES)[number];
 const LEAVE_TONES: Record<LeaveHue, string> = {
+  amber: "border border-amber-600 bg-white text-amber-900 dark:border-amber-400 dark:bg-slate-950 dark:text-amber-200",
   sky: "border border-sky-600 bg-white text-sky-900 dark:border-sky-400 dark:bg-slate-950 dark:text-sky-200",
   emerald: "border border-emerald-600 bg-white text-emerald-900 dark:border-emerald-400 dark:bg-slate-950 dark:text-emerald-200",
   rose: "border border-rose-600 bg-white text-rose-900 dark:border-rose-400 dark:bg-slate-950 dark:text-rose-200",
-  amber: "border border-amber-600 bg-white text-amber-900 dark:border-amber-400 dark:bg-slate-950 dark:text-amber-200",
   purple: "border border-purple-600 bg-white text-purple-900 dark:border-purple-400 dark:bg-slate-950 dark:text-purple-200",
   cyan: "border border-cyan-600 bg-white text-cyan-900 dark:border-cyan-400 dark:bg-slate-950 dark:text-cyan-200",
   pink: "border border-pink-600 bg-white text-pink-900 dark:border-pink-400 dark:bg-slate-950 dark:text-pink-200",
@@ -163,7 +166,8 @@ export function fallbackCode(day: AttendanceDay): AttendanceFixedCode | null {
   if (day.calendar_status === "holiday" || day.status === "holiday") return "H";
   if ((day.status === "absent" || day.status === "on_leave") && day.check_in && !day.check_out && day.system_check_out) return "AL";
   if (day.status === "absent") return "A";
-  if (day.status === "short_day" || day.early_exit) return "EE";
+  if (day.adjustments?.includes("early_exit")) return "EE";
+  if (day.status === "short_day" || day.early_exit) return "SD";
   if (day.late) return "LT";
   if (day.status === "half_day") return "HD";
   if (day.status === "present") return "P";

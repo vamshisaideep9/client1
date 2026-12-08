@@ -108,6 +108,22 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)
     assert report.status_code == 200, report.text
     assert sum(row["lop_units"] for row in report.json()["days"]) == 7
+    calculation = await client.get(
+        "/api/v1/finance/attendance-breakdown",
+        params={"month": first.isoformat()},
+        headers=employee,
+    )
+    assert calculation.status_code == 200, calculation.text
+    detail = calculation.json()
+    by_code = {row["code"]: row for row in detail["summary"]}
+    assert (by_code["LT"]["allowance"], by_code["LT"]["used"], by_code["LT"]["lop_units"]) == (
+        3,
+        6,
+        7,
+    )
+    assert by_code["SD"]["dates"] == [] and by_code["EE"]["used"] == 0
+    assert sum(row["lop_units"] for row in detail["summary"]) == detail["lop_units"] == 7
+    assert detail["closed"] is False and detail["business_line"] is None
 
     recommend = {"stage": "recommendation", "note": "Verified request", "status": "approved"}
     decide = {"stage": "decision", "note": "Final approval", "status": "approved"}

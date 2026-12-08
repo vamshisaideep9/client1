@@ -16,9 +16,12 @@ import { finance, message, type FinanceSchema, type Line } from "./finance-clien
 export type AttendanceBreakdown = FinanceSchema["AttendanceBreakdown"];
 
 /** Own month without ``userId``; another person's needs the department's payroll grant. */
-export function breakdownPath(line: Line, month: string, userId?: string): string {
-  const query = new URLSearchParams({ line, month: month.slice(0, 7) + "-01" });
+export function breakdownPath(line: Line | null, month: string, userId?: string, payslipId?: string): string {
+  const query = new URLSearchParams();
+  if (line) query.set("line", line);
+  query.set("month", month.slice(0, 7) + "-01");
   if (userId) query.set("user_id", userId);
+  if (payslipId) query.set("payslip_id", payslipId);
   return "/attendance-breakdown?" + query.toString();
 }
 
@@ -37,7 +40,7 @@ function dayLabel(day: string): string {
 
 function lossText(units: number | null | undefined): string {
   if (units == null) return "Not recorded";
-  if (!units) return "—";
+  if (!units) return "0 days";
   return `${days(units / 4)} day (${units} of 4 quarters)`;
 }
 
@@ -46,64 +49,28 @@ export function AttendanceBreakdownView({ breakdown }: { breakdown: AttendanceBr
   const b = breakdown;
   const employed = (b.days ?? []).filter((d) => d.employed);
   const components = b.components ?? [];
+  const changesRate = components.some((component) => (component.periods?.length ?? 0) > 1);
+  const archivedTotalsOnly = Boolean(b.payslip_id && !employed.length);
   return (
     <div className="space-y-4 text-sm">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-        <div>
-          <dt className="text-muted-foreground">Working days</dt>
-          <dd className="font-semibold">{b.working_days}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Payable days</dt>
-          <dd className="font-semibold">{b.payable_days}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Loss of pay</dt>
-          <dd className="font-semibold">{days(b.lop_days)} days</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Paid days</dt>
-          <dd className="font-semibold">{days(b.paid_days)}</dd>
-        </div>
-      </dl>
-      <p>
-        Paid amount = monthly amount × ({b.payable_days} payable days × 4 − {b.lop_units}{" "}
-        loss-of-pay quarters) ÷ ({b.working_days} working days × 4), rounded to the nearest paisa.
-        Sundays are outside the working days.
-      </p>
-      {b.issue && (
-        <p role="alert" className="text-destructive">
-          {b.issue}
-        </p>
-      )}
-      {components.length > 0 && (
-        <table className="w-full text-left">
-          <caption className="sr-only">Prorated salary components</caption>
-          <thead>
-            <tr>
-              <th scope="col">Component</th>
-              <th scope="col" className="text-right">
-                Monthly
-              </th>
-              <th scope="col" className="text-right">
-                Paid this month
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {components.map((c) => (
-              <tr key={c.key}>
-                <th scope="row" className="font-normal">
-                  {c.label}
-                </th>
-                <td className="text-right">{formatPaise(c.monthly_paise)}</td>
-                <td className="text-right">{formatPaise(c.paid_paise)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <div className="max-h-72 overflow-y-auto rounded-md border">
+      <p className="font-medium">{b.payslip_id ? `Issued payslip PAY-${b.payslip_id}` : b.closed ? "Closed attendance month" : "Provisional attendance month"}</p>
+      {Boolean(b.summary?.length) && <section aria-label="Monthly totals by attendance code" className="divide-y rounded-md border px-3">
+        {b.summary?.map((row) => (
+          <details key={row.code + row.label} className="py-2">
+            <summary className="cursor-pointer rounded-sm py-1 focus-visible:outline-ring">
+              <strong>{row.code}</strong> · {row.label} · {row.dates?.length ?? 0} dates · {days((row.lop_units ?? 0) / 4)} days LOP
+            </summary>
+            <div className="space-y-1 pb-1 pl-4 text-muted-foreground">
+              <p>{row.rule}</p>
+              <p>Monthly allowance: {row.allowance == null ? "No monthly quota" : row.allowance} · Used: {row.used ?? 0} {row.unit}
+                {row.allowance != null && <> · Remaining: {Math.max(0, row.allowance - (row.used ?? 0))}</>}
+              </p>
+              <p>Dates: {row.dates?.length ? row.dates.map(dayLabel).join(", ") : "0"}</p>
+            </div>
+          </details>
+        ))}
+      </section>}
+      {!archivedTotalsOnly && <div className="max-h-72 overflow-y-auto rounded-md border">
         <table className="w-full text-left">
           <caption className="sr-only">Attendance by day</caption>
           <thead className="sticky top-0 bg-background">
@@ -125,13 +92,78 @@ export function AttendanceBreakdownView({ breakdown }: { breakdown: AttendanceBr
                 <th scope="row" className="px-2 py-1 font-normal">
                   {dayLabel(d.day)}
                 </th>
-                <td className="px-2 py-1">{d.codes?.length ? d.codes.join(", ") : "—"}</td>
+                <td className="px-2 py-1">{d.codes?.length ? d.codes.join(", ") : "Not recorded"}
+                  {d.explanation && <small className="block text-muted-foreground">{d.explanation}</small>}</td>
                 <td className="px-2 py-1">{lossText(d.lop_units)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+        <div>
+          <dt className="text-muted-foreground">Working days</dt>
+          <dd className="font-semibold">{archivedTotalsOnly && !b.working_days ? "Not recorded" : b.working_days}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Payable days</dt>
+          <dd className="font-semibold">{archivedTotalsOnly && !b.working_days ? "Not recorded" : b.payable_days}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Loss of pay</dt>
+          <dd className="font-semibold">{days(b.lop_days)} days</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Paid days</dt>
+          <dd className="font-semibold">{archivedTotalsOnly && !b.working_days ? "Not recorded" : days(b.paid_days)}</dd>
+        </div>
+      </dl>
+      {!archivedTotalsOnly && (changesRate ? <p>
+        Each salary rate applies to its own dates. Add the amounts for those dates and round the
+        component total to the nearest paisa. Sundays are outside the working days.
+      </p> : <p>
+        Paid amount = monthly amount × ({b.payable_days} payable days × 4 − {b.lop_units}{" "}
+        loss-of-pay quarters) ÷ ({b.working_days} working days × 4), rounded to the nearest paisa.
+        Sundays are outside the working days.
+      </p>)}
+      {b.issue && (
+        <p role="alert" className="text-destructive">
+          {b.issue}
+        </p>
+      )}
+      {components.length > 0 && (
+        <table className="w-full text-left">
+          <caption className="sr-only">Prorated salary components</caption>
+          <thead>
+            <tr>
+              <th scope="col">Component</th>
+              {!archivedTotalsOnly && <th scope="col" className="text-right">
+                Monthly
+              </th>}
+              <th scope="col" className="text-right">
+                Paid this month
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {components.map((c) => (
+              <tr key={c.key}>
+                <th scope="row" className="font-normal">
+                  {c.label}
+                </th>
+                {!archivedTotalsOnly && <td className="text-right">{formatPaise(c.monthly_paise)}</td>}
+                <td className="text-right">{b.issue && !b.closed ? "Pending" : formatPaise(c.paid_paise)}
+                  {Boolean(c.periods?.length) && <small className="block text-muted-foreground">
+                    {c.periods?.map((period) =>
+                      `${dayLabel(period.start)}–${dayLabel(period.end)}: ${formatPaise(period.monthly_paise)} × ${days(period.paid_quarters / 4)} ÷ ${b.working_days}`
+                    ).join(" + ")}
+                  </small>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -144,14 +176,16 @@ export function AttendanceBreakdownDialog({
   line,
   month,
   userId,
+  payslipId,
   name,
   children = "View attendance calculation",
   triggerClassName = "h-auto p-0",
   triggerLabel,
 }: {
-  line: Line;
+  line: Line | null;
   month: string;
   userId?: string;
+  payslipId?: string;
   name?: string;
   /** Trigger content; the payslip uses its base salary label. */
   children?: React.ReactNode;
@@ -167,7 +201,7 @@ export function AttendanceBreakdownDialog({
     let live = true;
     setData(undefined);
     setError("");
-    finance<AttendanceBreakdown>(breakdownPath(line, month, userId))
+    finance<AttendanceBreakdown>(breakdownPath(line, month, userId, payslipId))
       .then((result) => {
         if (live) setData(result);
       })
@@ -177,7 +211,7 @@ export function AttendanceBreakdownDialog({
     return () => {
       live = false;
     };
-  }, [open, line, month, userId]);
+  }, [open, line, month, userId, payslipId]);
   const who = name ?? data?.name;
   const period = new Date(month.slice(0, 7) + "-01T00:00:00Z").toLocaleDateString("en-IN", {
     month: "long",
@@ -199,13 +233,13 @@ export function AttendanceBreakdownDialog({
           <ChevronRight aria-hidden className="size-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[min(64rem,calc(100vw-3rem))]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-3rem))]">
         <DialogHeader>
           <DialogTitle>Attendance calculation · {period}</DialogTitle>
           <DialogDescription>
             {who && <span className="block font-medium text-foreground">{who}</span>}
-            How attendance and loss of pay set this month&apos;s base salary and prorated
-            allowances.
+            {payslipId ? "The attendance and salary figures saved with this payslip." :
+              "How attendance and loss of pay set this month’s base salary and prorated allowances."}
           </DialogDescription>
         </DialogHeader>
         {error ? (

@@ -103,9 +103,11 @@ async function openPayslip(page: Page, baseURL: string) {
       json: new URL(route.request().url()).pathname.endsWith("/documents") ? [slip] : [],
     }),
   );
-  await page.route("**/api/v1/finance/attendance-breakdown**", (route) =>
-    route.fulfill({ json: breakdown }),
-  );
+  await page.route("**/api/v1/finance/attendance-breakdown**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill(params.get("payslip_id") === slip.id
+      ? { json: { ...breakdown, payslip_id: slip.id } } : { status: 404 });
+  });
   await page.goto("/dashboard/my-pay", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "View payslip" }).click();
   return page.getByRole("article", { name: "Payslip for November 2026" });

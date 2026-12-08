@@ -1,3 +1,4 @@
+import { issuedTime, receiptNumber } from "@/lib/receipt";
 import * as React from "react";
 import type { FinanceSchema, Line as BusinessLine } from "./finance-client";
 import { AttendanceBreakdownDialog } from "./attendance-breakdown";
@@ -279,6 +280,7 @@ export function Payslip({ doc }: { doc: Doc }) {
         <AttendanceBreakdownDialog
           line={doc.department as BusinessLine}
           month={doc.month}
+          payslipId={doc.id}
           triggerLabel={`${line.label}, view attendance calculation`}
           triggerClassName="h-auto min-h-0 justify-start whitespace-normal p-0 text-left text-sm font-normal underline print:hidden"
         >
@@ -404,9 +406,13 @@ export function Payslip({ doc }: { doc: Doc }) {
         </p>
       </section>
       <p className="break-all text-xs text-muted-foreground">
-        Reference {doc.reference}
-        {doc.related_payslip ? ` · Corrects payslip ${doc.related_payslip}` : ""}
+        Receipt number {receiptNumber(doc)} · Issued {issuedTime(doc.issued_at)}
+        {doc.related_payslip ? ` · Corrects payslip PAY-${doc.related_payslip}` : ""}
       </p>
+      {!basic && doc.month && <AttendanceBreakdownDialog
+        line={doc.department as BusinessLine} month={doc.month} payslipId={doc.id}
+        triggerClassName="h-auto p-0 print:hidden"
+      />}
       <footer className="space-y-1 border-t border-border pt-3 text-center text-xs">
         <p className="text-sm font-semibold">{SITE_NAME}</p>
         <p className="text-muted-foreground">
@@ -433,12 +439,12 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 /** Agent or Client receipt: Gross Income (A), TDS and GST (B), Net Income (A − B) (CS-034, round 4). */
 export function IncomeReceipt({ doc }: { doc: Doc }) {
-  const issued = doc.issued_at.slice(0, 10);
+  const issued = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(doc.issued_at));
   const gross = doc.gross_paise ?? doc.amount_paise;
   const deducted = doc.deductions_paise ?? 0;
   return (
     <article
-      aria-label={`Payment receipt ${dateLabel(issued)}`}
+      aria-label={`Payment receipt ${issued}`}
       className="pay-document mx-auto w-full max-w-[52rem] space-y-6 rounded-lg border bg-background p-4 text-foreground sm:p-8"
     >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
@@ -446,7 +452,7 @@ export function IncomeReceipt({ doc }: { doc: Doc }) {
           <h1 className="text-xl tracking-wide sm:text-2xl">
             <span className="font-bold">RECEIPT</span>{" "}
             <span className="font-light text-muted-foreground">
-              {dateLabel(issued).toUpperCase()}
+              {issued.toUpperCase()}
             </span>
           </h1>
           <p className="font-semibold">{SITE_NAME}</p>
@@ -466,6 +472,8 @@ export function IncomeReceipt({ doc }: { doc: Doc }) {
           {doc.recipient}
         </h2>
         <dl className="mt-2 grid grid-cols-2 gap-x-6 sm:grid-cols-4">
+          <ReceiptField label="Receipt number" value={receiptNumber(doc)} />
+          <ReceiptField label="Issued" value={issuedTime(doc.issued_at)} />
           <ReceiptField label="Payment For" value={CATEGORY_LABELS[doc.category] ?? doc.category} />
           <ReceiptField
             label="Department"

@@ -25,6 +25,7 @@ import { IncomeSplit } from "@/features/payments/income-split";
 import { formatPaise } from "@/lib/format";
 
 import { DEAL_TYPE_LABEL, humanizeStatus } from "./agent-earnings-filters";
+import { issuedTime } from "@/lib/receipt";
 import { formatDealAmount, formatWhen } from "./agent-history-format";
 
 const METHOD_LABEL: Record<string, string> = {
@@ -136,7 +137,7 @@ export function AgentTransactionSheet({
                   {formatPaise(data.amount_paise)}
                 </p>
                 <p className="text-sm text-text-secondary">
-                  {data.description} · {formatWhen(data.created_at)}
+                  {data.description} · {issuedTime(data.created_at)}
                 </p>
                 <IncomeSplit
                   className="mt-2"
@@ -148,7 +149,7 @@ export function AgentTransactionSheet({
                   net={data.amount_paise}
                 />
                 <dl className="mt-2 space-y-1 text-sm">
-                  <Row label="Transaction ID">
+                  <Row label="Receipt number">
                     <span className="break-all">TXN-{data.id}</span>
                   </Row>
                   <Row label="Source">{TRANSACTION_SOURCE[data.type]}</Row>
@@ -178,14 +179,14 @@ export function AgentTransactionSheet({
                     {payout.reference ? (
                       <Row label="Payment reference">{payout.reference}</Row>
                     ) : null}
-                    <Row label="Requested">{formatWhen(payout.requested_at)}</Row>
-                    <Row label="Approved">{formatWhen(payout.approved_at)}</Row>
+                    <Row label="Requested">{issuedTime(payout.requested_at)}</Row>
+                    <Row label="Approved">{issuedTime(payout.approved_at)}</Row>
                     {payout.issued_at ? (
-                      <Row label="Cheque issued">{formatWhen(payout.issued_at)}</Row>
+                      <Row label="Cheque issued">{issuedTime(payout.issued_at)}</Row>
                     ) : null}
-                    <Row label="Paid">{formatWhen(payout.paid_at)}</Row>
+                    <Row label="Paid">{issuedTime(payout.paid_at)}</Row>
                     {payout.reversed_at ? (
-                      <Row label="Reversed">{formatWhen(payout.reversed_at)}</Row>
+                      <Row label="Reversed">{issuedTime(payout.reversed_at)}</Row>
                     ) : null}
                     <Row label="Requested by">{actorLabel(payout.requested_by)}</Row>
                     <Row label="Approved by">

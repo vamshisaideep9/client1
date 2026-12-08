@@ -14,6 +14,7 @@ from app.models.audit_log import AuditAction
 from app.models.commission import Commission, CommissionPayoutItem
 from app.models.contest import Contest, ContestResult
 from app.models.fee_cashback import FeeCashback
+from app.models.notification import Notification, NotificationType
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem
 from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutType
 from app.models.referral import Referral
@@ -26,6 +27,7 @@ from app.schemas.payment_runs import (
     RunSummary,
 )
 from app.services import payments
+from app.services.attendance_breakdown import freeze_breakdown
 from app.services.audit_log import record
 from app.services.finance_access import finance_access, person_name
 from app.services.pay_documents import freeze_totals
@@ -502,6 +504,19 @@ async def change(db, run, actor, action, body: RunAction):
             for item in items:
                 if run.category == "salary":
                     await freeze_totals(db, item, run)
+                    await freeze_breakdown(db, actor, run, item)
+                    db.add(
+                        Notification(
+                            user_uuid=item.user_id,
+                            type=NotificationType.PAYROLL_UPDATED,
+                            title="Your payslip is ready",
+                            body=(
+                                f"Salary for {run.month:%B %Y} was approved for release. "
+                                f"Payslip PAY-{item.id}."
+                            ),
+                            href=f"/dashboard/my-pay?payslip={item.id}",
+                        )
+                    )
                     # Round 4: the advances this payslip pays and recovers settle
                     # with the approval, under each advance's row lock.
                     await settle_advances(db, run, item, actor)

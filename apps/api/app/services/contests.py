@@ -454,6 +454,7 @@ async def cancel_by_maker(
     actor_role: str,
 ) -> Contest:
     contest = await _owned_for_update(db, contest_id, actor_uuid, _MAKER_CANCELLABLE)
+    awaiting_review = contest.status == ContestStatus.PENDING_APPROVAL.value
     contest.status = ContestStatus.CANCELLED.value
     contest.checker_uuid = None
     contest.cancelled_by_uuid = actor_uuid
@@ -466,6 +467,14 @@ async def cancel_by_maker(
     )
     await db.commit()
     await db.refresh(contest)
+    if awaiting_review:
+        await notify_admins(
+            notification_type=NotificationType.CONTEST_UPDATED,
+            title="Contest review cancelled",
+            body=f"{contest.title} was cancelled by its organiser. Review is no longer required.",
+            href="/dashboard/contest-approvals",
+            exclude_user_uuid=actor_uuid,
+        )
     return contest
 
 

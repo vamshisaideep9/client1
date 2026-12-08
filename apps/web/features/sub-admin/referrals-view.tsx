@@ -242,7 +242,7 @@ export function ReferralsView() {
         key: "description",
         header: "Payout",
         render: (row) => (
-          <DataTablePrimaryCell title={row.description} subtitle={row.currency} />
+          <DataTablePrimaryCell title={row.description} subtitle={`${row.currency} / TXN-${row.id}`} />
         ),
       },
       {
@@ -445,7 +445,7 @@ export function ReferralsView() {
             <dl className="grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-2">
               <ReferralDetail label="Department" value={LINE_LABEL[viewPayout.business_line] ?? viewPayout.business_line} />
               <ReferralDetail label="Created" value={formatDate(viewPayout.created_at)} />
-              <ReferralDetail label="Reference" value={viewPayout.id} />
+              <ReferralDetail label="Receipt number" value={`TXN-${viewPayout.id}`} />
             </dl>
           </div> : null}
         </DialogContent>

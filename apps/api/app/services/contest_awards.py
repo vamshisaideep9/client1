@@ -221,6 +221,19 @@ async def finalize(
             # decide_winners never exceeds the cap; refuse rather than owe more.
             raise ContestBudgetExceeded("The prizes would exceed the budget cap.")
 
+        other_recipients = {row.recipient_user_uuid for row in rows if row.recipient_user_uuid} - {
+            row.recipient_user_uuid for row in winners
+        }
+        session.add_all(
+            Notification(
+                user_uuid=user_id,
+                type=NotificationType.CONTEST_UPDATED,
+                title="Contest results available",
+                body=f"The results for {contest.title} are final.",
+                href=f"/dashboard/contests?contest={contest.id}",
+            )
+            for user_id in other_recipients
+        )
         contest.status = ContestStatus.FINALIZED.value
         contest.finalized_by_uuid = actor_uuid
         contest.finalized_at = now
