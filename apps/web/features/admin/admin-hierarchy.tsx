@@ -14,6 +14,9 @@ type Grant = Schemas["Grant"];
 const root = "/api/v1/admin/hierarchy";
 const field = "rounded-md border border-border bg-background px-3 py-2 text-sm";
 const scopeNames = { platform: "Platform-wide", loans: "Loans", real_estate: "Real Estate" };
+function grantScopeLabel(grant: Grant) {
+  return grant.action.startsWith("staff.") ? "This Admin’s roster" : scopeNames[grant.scope];
+}
 const sameGrant = (a: Grant, b: Grant) => a.action === b.action && a.scope === b.scope;
 export const loadHierarchy = () => apiRequest<Hierarchy>(root);
 
@@ -37,13 +40,15 @@ function Permissions({
   const [busy, setBusy] = useState(false);
   const added = draft.filter((g) => !admin.grants.some((old) => sameGrant(old, g)));
   const removed = admin.grants.filter((g) => !draft.some((item) => sameGrant(item, g)));
+  const missingRosterView = draft.some((g) => ["staff.invite", "staff.suspend", "staff.restore"].includes(g.action)) &&
+    !draft.some((g) => g.action === "staff.view");
   const summary = (items: Grant[]) =>
     items
       .map(
         (g) =>
           (data.catalogue.find((c) => c.action === g.action)?.label ?? g.action) +
           " · " +
-          scopeNames[g.scope],
+          grantScopeLabel(g),
       )
       .join(", ");
   async function save() {
@@ -89,7 +94,7 @@ function Permissions({
                           )
                         }
                       />
-                      {scopeNames[grant.scope]}
+                      {grantScopeLabel(grant)}
                     </label>
                   );
                 })}
@@ -98,6 +103,7 @@ function Permissions({
           ))}
       </div>
       <div aria-live="polite" className="space-y-1 text-sm">
+        {missingRosterView && <p>Grant roster viewing to let this Admin invite, suspend or restore assigned Sub Admins.</p>}
         {added.length > 0 && <p>Grant {summary(added)}</p>}
         {removed.length > 0 && <p>Revoke {summary(removed)}</p>}
         {!admin.reviewed && !added.length && !removed.length && (
@@ -105,7 +111,7 @@ function Permissions({
         )}
       </div>
       <Button
-        disabled={busy || (admin.reviewed && !added.length && !removed.length)}
+        disabled={busy || missingRosterView || (admin.reviewed && !added.length && !removed.length)}
         onClick={() => void save()}
       >
         Save reviewed powers

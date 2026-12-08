@@ -19,7 +19,7 @@ from sqlalchemy import select, update
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
-from conftest import do_login, full_registration, unique_mobile
+from conftest import do_login, full_registration, legacy_staff_token, unique_mobile
 
 
 async def _seed_telecaller(business_line: str = "real_estate") -> tuple[str, str]:
@@ -146,8 +146,8 @@ def _telecaller_token(
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -472,7 +472,7 @@ async def test_admin_list_and_filter(client: AsyncClient) -> None:
     deal = await _create_deal(client, lead_id, property_id, headers)
 
     admin_uid = await _auth_user_uuid(await _mobile_for_lead(lead_id))
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     res = await client.get("/api/v1/admin/property-deals", headers=admin_headers)
     assert res.status_code == 200, res.text
@@ -508,7 +508,7 @@ async def test_admin_patch_overrides_any_telecallers_deal(client: AsyncClient) -
     deal = await _create_deal(client, lead_id, property_id, headers)
 
     admin_uid = await _auth_user_uuid(await _mobile_for_lead(lead_id))
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     res = await client.patch(
         f"/api/v1/admin/property-deals/{deal['id']}",
@@ -523,7 +523,7 @@ async def test_admin_patch_overrides_any_telecallers_deal(client: AsyncClient) -
 async def test_admin_patch_not_found(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["real_estate"])
     admin_uid = await _auth_user_uuid(mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     res = await client.patch(
         f"/api/v1/admin/property-deals/{uuid.uuid4()}",

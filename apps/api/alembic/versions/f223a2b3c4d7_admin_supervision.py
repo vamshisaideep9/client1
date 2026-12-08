@@ -14,7 +14,8 @@ ACTOR = """SELECT id FROM public.staff_profiles
     AND role='admin' AND scope='platform' AND status='active'"""
 MAIN = f"EXISTS ({ACTOR} AND is_primary_admin)"
 ROSTER_ACCESS = f"""EXISTS (SELECT 1 FROM public.admin_authorities a
-    WHERE a.staff_id IN ({ACTOR})
+    CROSS JOIN public.admin_hierarchy_rollout r
+    WHERE a.staff_id IN ({ACTOR}) AND (NOT a.legacy OR r.enforced)
     AND a.grants @> '[{{"action":"staff.view","scope":"platform"}}]'::jsonb)"""
 
 
@@ -115,6 +116,7 @@ def upgrade():
         LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
         BEGIN
             IF NEW.is_primary_admin THEN
+                DELETE FROM public.admin_authorities WHERE staff_id=NEW.id;
                 INSERT INTO public.sub_admin_supervision(staff_id,supervisor_id)
                 SELECT id,NEW.id FROM public.staff_profiles WHERE role='sub_admin'
                 ON CONFLICT DO NOTHING;

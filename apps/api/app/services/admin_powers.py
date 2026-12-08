@@ -120,7 +120,7 @@ register(
 register("commission_rates", "list_rates set_rate approve_rate reject_rate", PLATFORM)
 register(
     "contests",
-    "list_contests get_contest contest_standings cancel_contest recalculate_contest "
+    "list_contests get_contest update_contest contest_standings cancel_contest recalculate_contest "
     "finalize_contest request_prize_payout mark_prize_paid approve_contest reject_contest",
     PLATFORM,
 )
@@ -133,7 +133,12 @@ register(
 )
 register("banners", "list_banners get_banner approve reject remove", LINES)
 register("offers", "list_offers get_offer approve reject schedule activate remove", LINES)
-register("content", "list_content_blocks get_content_block publish archive", LINES)
+register(
+    "content",
+    "list_content_blocks get_content_block create_content_block update_content_block "
+    "publish archive",
+    LINES,
+)
 register("referrals", "list_referrals_admin create_referral_payout", LINES)
 register(
     "payment_runs",
@@ -184,6 +189,11 @@ PERSONAL = {
     "auth.delete_me",
     "push.subscribe",
     "push.unsubscribe",
+    "support_tickets.list_tickets",
+    "support_tickets.create_ticket",
+    "pincodes.get_pincode",
+    "pincodes.nearest_pincode",
+    "pincodes.list_districts",
     "contact_change.active",
     "contact_change.start",
     "contact_change.resend",

@@ -31,7 +31,7 @@ from app.models.property_deal import PropertyDeal, PropertyDealStatus
 from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User
 from app.services.contests import today_ist
-from conftest import unique_mobile
+from conftest import mark_pre_rollout_admin, unique_mobile
 
 
 def headers(token: str) -> dict[str, str]:
@@ -73,6 +73,9 @@ async def seed_staff(
         if created_at is not None:
             profile.created_at = created_at
         db.add(profile)
+        await db.flush()
+        if role == StaffRole.ADMIN:
+            await mark_pre_rollout_admin(db, profile.id)
         await db.commit()
         return user, profile
 

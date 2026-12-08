@@ -67,7 +67,9 @@ async def overview(db, user):
             .all()
         )
     roster = []
-    if main or any(g["action"] == "staff.view" for g in own):
+    if main or (
+        user.admin_grants is not None and any(g.action == "staff.view" for g in user.admin_grants)
+    ):
         roster = (
             (
                 await db.execute(
@@ -94,7 +96,7 @@ async def overview(db, user):
         admins=admins,
         roster=roster,
         catalogue=admin_powers.catalogue() if main else [],
-        powers=own,
+        powers=own if user.admin_grants is not None else [],
         enforced=await db.scalar(text("SELECT enforced FROM admin_hierarchy_rollout")),
     )
 
@@ -150,7 +152,8 @@ async def enforce(db, user):
     if await db.scalar(
         text("""SELECT EXISTS(SELECT 1 FROM admin_authorities a
         JOIN staff_profiles p ON p.id=a.staff_id JOIN auth_users u ON u.id=p.auth_user_uuid
-        WHERE a.legacy AND NOT a.reviewed AND u.status <> 'soft_deleted')""")
+        WHERE a.legacy AND NOT p.is_primary_admin AND NOT a.reviewed
+        AND u.status <> 'soft_deleted')""")
     ):
         raise HTTPException(409, "Review each existing Admin before activating permissions.")
     if not await db.scalar(text("SELECT enforced FROM admin_hierarchy_rollout")):
@@ -177,7 +180,7 @@ async def target_row(db, user, target, action):
         FROM sub_admin_supervision s JOIN staff_profiles p ON s.staff_id=p.id
         JOIN auth_users u ON u.id=p.auth_user_uuid
         WHERE s.staff_id=:target AND (:main OR s.supervisor_id=:actor)
-          AND u.status <> 'soft_deleted' FOR UPDATE OF s,p"""),
+          AND u.status <> 'soft_deleted' FOR UPDATE OF s,p,u"""),
                 {"target": target, "main": main, "actor": user.staff_profile_uuid},
             )
         )

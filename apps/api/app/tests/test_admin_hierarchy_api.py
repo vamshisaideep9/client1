@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core.security import create_access_token
 from app.models.profile import (
@@ -124,6 +124,10 @@ async def _additional_admin(client: AsyncClient) -> tuple[str, uuid.UUID, uuid.U
                 StaffProfile.role == StaffRole.ADMIN,
                 StaffProfile.status == ProfileStatus.ACTIVE,
                 StaffProfile.is_primary_admin.is_(False),
+                StaffProfile.scope == ProfileScope.PLATFORM,
+                StaffProfile.id.in_(
+                    text("SELECT staff_id FROM admin_authorities WHERE NOT legacy")
+                ),
             )
             .limit(1)
         )

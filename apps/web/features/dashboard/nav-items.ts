@@ -817,7 +817,7 @@ const ADMIN_PAGE_POWERS: Record<string, string[]> = {
 function scopedPathAllowed(pathname: string, context: DashboardAccessContext): boolean | undefined {
   if (context.role === "admin" && context.adminGrants != null) {
     const page = pathname.split("/")[2] ?? "";
-    const shared = ["", "settings", "users", "my-pay", "my-profile", "terms", "cookies", "privacy", "help-center", "get-started"];
+    const shared = ["", "settings", "users", "my-pay", "my-profile", "terms", "cookies", "privacy", "help-center", "get-started", "support"];
     if (shared.includes(page)) return true;
     const powers = ADMIN_PAGE_POWERS[page] ?? [];
     return context.adminGrants.some(({ action }) => powers.some(power =>

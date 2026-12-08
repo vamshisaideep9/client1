@@ -17,11 +17,10 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.models.profile import AgentProfile, ClientProfile, ProfileStatus
 from app.models.user import User, UserStatus
 from app.services.admin_notify import BroadcastAudience, broadcast, resolve_broadcast_recipients
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -37,8 +36,8 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -46,7 +45,7 @@ def _token(user_id: str, *, role: str = "admin", platform_scope: str = "true") -
 async def _make_admin(client: AsyncClient) -> tuple[str, str]:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _token(uid), uid
+    return await _token(uid), uid
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -87,7 +86,7 @@ async def _seed_client(business_line: str, *, auth_user_uuid: str | None = None)
 async def test_broadcast_requires_platform_admin(client: AsyncClient) -> None:
     _, client_mobile = await full_registration(client, lines=["loans"])
     client_uid = await _auth_user_id(client_mobile)
-    client_token = _token(client_uid, role="client", platform_scope="false")
+    client_token = await _token(client_uid, role="client", platform_scope="false")
 
     resp = await client.post(
         "/api/v1/notifications/broadcast",
@@ -99,7 +98,7 @@ async def test_broadcast_requires_platform_admin(client: AsyncClient) -> None:
     # Line-scoped sub_admin (platform_scope=false) must also be rejected —
     # broadcast reaches every matching user on the platform, stricter than
     # core.deps.require_admin's role-only check.
-    line_sub_admin_token = _token(client_uid, role="sub_admin", platform_scope="false")
+    line_sub_admin_token = await _token(client_uid, role="sub_admin", platform_scope="false")
     resp2 = await client.post(
         "/api/v1/notifications/broadcast",
         headers=_headers(line_sub_admin_token),

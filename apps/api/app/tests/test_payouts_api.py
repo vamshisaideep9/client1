@@ -20,13 +20,12 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.schemas.commissions import CommissionPayoutRequest
 from app.schemas.fee_cashbacks import FeeCashbackPayoutRequest
 from app.schemas.payments import PayoutReject
 from app.schemas.referrals import ReferralPayoutRequest
 from app.services import payments as payments_service
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_id(mobile: str) -> str:
@@ -40,14 +39,14 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _admin_token(
+async def _admin_token(
     user_id: str,
     *,
     role: str = "admin",
     platform_scope: str = "true",
     staff_features: list[str] | None = None,
 ) -> str:
-    return create_access_token(
+    return await legacy_staff_token(
         {
             "sub": user_id,
             "role": role,
@@ -67,7 +66,7 @@ async def _make_admin(
     """Register a throwaway account and return (admin_token, user_id) for it."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _admin_token(uid, role=role, staff_features=staff_features), uid
+    return await _admin_token(uid, role=role, staff_features=staff_features), uid
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -160,7 +159,7 @@ async def test_create_rejects_client(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_create_rejects_line_staff(client: AsyncClient) -> None:
     _, staff_uid = await _make_admin(client)
-    line_staff_token = _admin_token(staff_uid, role="sub_admin", platform_scope="false")
+    line_staff_token = await _admin_token(staff_uid, role="sub_admin", platform_scope="false")
     resp = await client.post(
         "/api/v1/payouts",
         headers=_headers(line_staff_token),
