@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 import { DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { listMyRelationshipManagers, type MyRelationshipManager } from "@/lib/client-relationships";
@@ -12,14 +13,7 @@ import { listMyRelationshipManagers, type MyRelationshipManager } from "@/lib/cl
  * after the home content so its arrival never shifts the page.
  */
 export function ClientRelationshipManagerCard({ line }: { line: MyRelationshipManager["business_line"] }) {
-  const [managers, setManagers] = React.useState<MyRelationshipManager[]>();
-  React.useEffect(() => {
-    let live = true;
-    void listMyRelationshipManagers().then((result) => {
-      if (live && result.ok) setManagers(result.data);
-    });
-    return () => { live = false; };
-  }, []);
+  const { data: managers } = useWorkspaceRead(listMyRelationshipManagers, [line]);
   const manager = managers?.find((item) => item.business_line === line);
   if (!manager) return null;
   return <DashboardPage className="mt-5 sm:mt-6"><RelationshipManagerCard manager={manager} /></DashboardPage>;

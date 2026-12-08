@@ -87,6 +87,7 @@ test("opening a notification reduces the badge, removes its preview and preserve
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Notifications, 2 unread" }).click();
   await page.getByRole("link", { name: /Update 1/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\/notifications$/, { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
   const popover = page.locator('[data-slot="popover-content"]');

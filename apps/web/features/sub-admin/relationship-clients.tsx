@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { parseAsString, useQueryState } from "nuqs";
 
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,8 @@ import {
   listRelationshipClients,
   recordStatusText,
   type RelationshipClient,
-  type RelationshipClientList,
   type RelationshipClientNote,
   type RelationshipClientRecord,
-  type RelationshipClientRecords,
 } from "@/lib/client-relationships";
 import { formatDate } from "@/lib/format";
 import { formatMobile } from "@/lib/phone";
@@ -41,28 +40,17 @@ export function RelationshipClients() {
   const [search, setSearch] = React.useState("");
   const [debounced, setDebounced] = React.useState("");
   const [page, setPage] = React.useState(0);
-  const [list, setList] = React.useState<RelationshipClientList>();
-  const [error, setError] = React.useState("");
-  const [attempt, setAttempt] = React.useState(0);
+  const { data: list, error, retry } = useWorkspaceRead(
+    () => listRelationshipClients({ search: debounced, offset: page * RELATIONSHIP_CLIENT_PAGE_SIZE }),
+    [debounced, page],
+  );
 
   React.useEffect(() => {
     const timer = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
   React.useEffect(() => setPage(0), [debounced]);
-  React.useEffect(() => {
-    let live = true;
-    setList(undefined);
-    setError("");
-    void listRelationshipClients({ search: debounced, offset: page * RELATIONSHIP_CLIENT_PAGE_SIZE }).then(
-      (result) => {
-        if (!live) return;
-        if (result.ok) setList(result.data);
-        else setError(result.error);
-      },
-    );
-    return () => { live = false; };
-  }, [debounced, page, attempt]);
+
 
   const writableLines = assignedLines(me?.subAdminAccess, "relationship_manager", "follow_up");
 
@@ -74,8 +62,8 @@ export function RelationshipClients() {
         <Input id="relationship-client-search" type="search" value={search} maxLength={100}
           placeholder="Name, customer code or mobile" onChange={(event) => setSearch(event.target.value)} />
       </div>
-      {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => setAttempt((value) => value + 1)}>Retry</Button></div>
-        : list === undefined ? <p role="status" className="text-sm">Loading Clients…</p>
+      {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button></div>
+        : list === null ? <p role="status" className="text-sm">Loading Clients…</p>
           : <>
             <RelationshipClientCards clients={list.clients} selectedId={clientId}
               empty={debounced ? "No assigned Client matches this search." : "No Clients are assigned to you."}
@@ -128,25 +116,16 @@ function ClientDetail({
   writableLines: readonly string[];
   onClose: () => void;
 }) {
-  const [detail, setDetail] = React.useState<RelationshipClientRecords>();
-  const [error, setError] = React.useState("");
-  const [attempt, setAttempt] = React.useState(0);
-  React.useEffect(() => {
-    let live = true;
-    void getRelationshipClientRecords(clientId).then((result) => {
-      if (!live) return;
-      if (result.ok) setDetail(result.data);
-      else setError(result.error);
-    });
-    return () => { live = false; };
-  }, [clientId, attempt]);
+  const { data: detail, error, retry } = useWorkspaceRead(
+    () => getRelationshipClientRecords(clientId), [clientId],
+  );
 
   if (error) {
     return <DashboardPanel title="Client">
       <div role="alert" className="space-y-2">
         <p className="text-sm text-destructive">{error}</p>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Button>
+          <Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button>
           <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
         </div>
       </div>
@@ -198,22 +177,15 @@ export function ClientRecordsTable({ name, records }: { name: string; records: R
 }
 
 function ClientNotes({ client, writable }: { client: RelationshipClient; writable: boolean }) {
-  const [items, setItems] = React.useState<RelationshipClientNote[]>();
-  const [error, setError] = React.useState("");
+  const { data: items, error: listError, retry } = useWorkspaceRead(
+    () => listRelationshipClientNotes(client.id), [client.id],
+  );
+  const [writeError, setError] = React.useState("");
+  const error = writeError || listError;
   const [note, setNote] = React.useState("");
   const [kind, setKind] = React.useState<RelationshipClientNote["kind"]>("follow_up");
   const [busy, setBusy] = React.useState(false);
-  const [attempt, setAttempt] = React.useState(0);
   const noteId = React.useId();
-  React.useEffect(() => {
-    let live = true;
-    void listRelationshipClientNotes(client.id).then((result) => {
-      if (!live) return;
-      if (result.ok) setItems(result.data);
-      else setError(result.error);
-    });
-    return () => { live = false; };
-  }, [client.id, attempt]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -221,7 +193,7 @@ function ClientNotes({ client, writable }: { client: RelationshipClient; writabl
     setError("");
     const result = await addRelationshipClientNote(client.id, { kind, note });
     if (result.ok) {
-      setItems((previous) => [result.data, ...(previous ?? [])].slice(0, 100));
+      await retry();
       setNote("");
     } else setError(result.error);
     setBusy(false);
@@ -236,10 +208,10 @@ function ClientNotes({ client, writable }: { client: RelationshipClient; writabl
         </select>
       </label>
       <label className="block text-sm" htmlFor={noteId}>Note</label>
-      <Textarea id={noteId} value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} required />
-      <Button type="submit" disabled={busy || items === undefined || !note.trim()}>{busy ? "Saving…" : "Save note"}</Button>
+      <Textarea id={noteId} value={note} disabled={busy} maxLength={1000} onChange={(event) => setNote(event.target.value)} required />
+      <Button type="submit" disabled={busy || !items || !note.trim()}>{busy ? "Saving…" : "Save note"}</Button>
     </form> : null}
-    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p>{items === undefined ? <Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Button> : null}</div> : null}
+    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p>{!items ? <Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button> : null}</div> : null}
     {!items && !error ? <p role="status" className="text-sm">Loading notes…</p> : null}
     {items?.length ? <ol className="divide-y divide-border">{items.map((item) => (
       <li className="py-3" key={item.id}>

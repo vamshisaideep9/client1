@@ -48,6 +48,7 @@ import { TeamPayrollPanel } from "./team-payroll";
 import { DEFAULT_TEAM_WORK_URL_STATE, TEAM_WORK_URL_SCHEMA, type TeamWorkUrlState } from "./team-work-filters";
 import { TeamWorkList } from "./team-work-list";
 import { useLoad } from "./use-load";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 /** A member's product specialty; on a Loans team it opens that product's dashboard. */
 function SpecialtyChip({ member }: { member: StaffTeam["members"][number] }) {
@@ -215,7 +216,7 @@ function TeamOverviewPanel({ team }: { team: StaffTeam }) {
   const [filters, setFilters] = React.useState<TeamAnalyticsFilters>({});
   const [hidden, reportHidden] = useHiddenFilters();
   const { context, sent } = useTeamAnalyticsRequest(team, filters, hidden);
-  const { state, retry } = useLoad(
+  const { state, retry } = useWorkspaceRead(
     () => getTeamOverview(team.id, range, sent),
     [team.id, range, sent],
   );

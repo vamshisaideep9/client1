@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,6 @@ import { formatDate } from "@/lib/format";
 import {
   ACCESS_LINES, addRelationshipActivity, assignedLines, listRelationshipActivity,
   listRelationshipAgents, listRelationshipLeads, type RelationshipActivity, type RelationshipAgent,
-  type RelationshipLead,
 } from "@/lib/sub-admin-access";
 
 import { RelationshipClients } from "./relationship-clients";
@@ -51,28 +51,17 @@ export function RelationshipsView() {
 
 function RelationshipAgents() {
   const { me } = useMe();
-  const [agents, setAgents] = React.useState<RelationshipAgent[]>();
-  const [selected, setSelected] = React.useState<RelationshipAgent>();
-  const [error, setError] = React.useState("");
-  const [attempt, setAttempt] = React.useState(0);
-  React.useEffect(() => {
-    let live = true;
-    void listRelationshipAgents().then((result) => {
-      if (live) {
-        if (result.ok) setAgents(result.data);
-        else setError(result.error);
-      }
-    });
-    return () => { live = false; };
-  }, [attempt]);
+  const { data: agents, error, retry } = useWorkspaceRead(listRelationshipAgents, []);
+  const [selectedId, setSelectedId] = React.useState<string>();
+  const selected = agents?.find(agent => agent.id === selectedId);
 
   return <>
     <DashboardPanel title="Assigned Agents">
-      {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Button></div>
-        : agents === undefined ? <p role="status" className="text-sm">Loading Agents…</p>
+      {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button></div>
+        : agents === null ? <p role="status" className="text-sm">Loading Agents…</p>
           : agents.length ? <ul className="grid gap-2 md:grid-cols-2">{agents.map((agent) => (
             <li key={agent.id}>
-              <button type="button" aria-pressed={selected?.id === agent.id} onClick={() => setSelected(agent)}
+              <button type="button" aria-pressed={selected?.id === agent.id} onClick={() => setSelectedId(agent.id)}
                 className="w-full rounded-lg border border-border p-3 text-left hover:bg-muted/50 aria-pressed:border-ring aria-pressed:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="block font-medium">{agent.name} · {agent.agent_code}</span>
                 <span className="block text-xs text-text-secondary">{ACCESS_LINES[agent.business_line]} · {agent.status} · {agent.submitted_leads ?? 0} submitted leads</span>
@@ -87,22 +76,14 @@ function RelationshipAgents() {
 }
 
 function Activity({ agent, writable }: { agent: RelationshipAgent; writable: boolean }) {
-  const [items, setItems] = React.useState<RelationshipActivity[]>();
-  const [error, setError] = React.useState("");
+  const { data: items, error: listError, retry } = useWorkspaceRead(
+    () => listRelationshipActivity(agent.id), [agent.id],
+  );
+  const [writeError, setError] = React.useState("");
+  const error = writeError || listError;
   const [note, setNote] = React.useState("");
   const [kind, setKind] = React.useState<RelationshipActivity["kind"]>("follow_up");
   const [busy, setBusy] = React.useState(false);
-  const [attempt, setAttempt] = React.useState(0);
-  React.useEffect(() => {
-    let live = true;
-    void listRelationshipActivity(agent.id).then((result) => {
-      if (live) {
-        if (result.ok) setItems(result.data);
-        else setError(result.error);
-      }
-    });
-    return () => { live = false; };
-  }, [agent.id, attempt]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -110,7 +91,7 @@ function Activity({ agent, writable }: { agent: RelationshipAgent; writable: boo
     setError("");
     const result = await addRelationshipActivity(agent.id, { kind, note });
     if (result.ok) {
-      setItems((previous) => [result.data, ...(previous ?? [])].slice(0, 100));
+      await retry();
       setNote("");
     } else setError(result.error);
     setBusy(false);
@@ -125,10 +106,10 @@ function Activity({ agent, writable }: { agent: RelationshipAgent; writable: boo
         </select>
       </label>
       <label className="block text-sm" htmlFor="relationship-note">Note</label>
-      <Textarea id="relationship-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} required />
-      <Button type="submit" disabled={busy || items === undefined || !note.trim()}>{busy ? "Saving…" : "Save activity"}</Button>
+      <Textarea id="relationship-note" value={note} disabled={busy} maxLength={1000} onChange={(event) => setNote(event.target.value)} required />
+      <Button type="submit" disabled={busy || !items || !note.trim()}>{busy ? "Saving…" : "Save activity"}</Button>
     </form> : null}
-    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p>{items === undefined ? <Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Button> : null}</div> : null}
+    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p>{!items ? <Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button> : null}</div> : null}
     {!items && !error ? <p role="status" className="text-sm">Loading activity…</p> : null}
     {items?.length ? <ol className="divide-y divide-border">{items.map((item) => (
       <li className="py-3" key={item.id}>
@@ -141,24 +122,14 @@ function Activity({ agent, writable }: { agent: RelationshipAgent; writable: boo
 
 /** The assigned Agent's leads, read-only: no client name or contact details. */
 function AgentLeads({ agent }: { agent: RelationshipAgent }) {
-  const [items, setItems] = React.useState<RelationshipLead[]>();
-  const [error, setError] = React.useState("");
-  const [attempt, setAttempt] = React.useState(0);
-  React.useEffect(() => {
-    let live = true;
-    void listRelationshipLeads(agent.id).then((result) => {
-      if (live) {
-        if (result.ok) setItems(result.data);
-        else setError(result.error);
-      }
-    });
-    return () => { live = false; };
-  }, [agent.id, attempt]);
+  const { data: items, error, retry } = useWorkspaceRead(
+    () => listRelationshipLeads(agent.id), [agent.id],
+  );
 
   return <DashboardPanel id="relationship-agent-leads" title={`Leads from ${agent.name}`}
     description="Read-only. Client names and contact details stay with the assigned staff.">
-    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => { setError(""); setItems(undefined); setAttempt((value) => value + 1); }}>Retry</Button></div>
-      : items === undefined ? <p role="status" className="text-sm">Loading leads…</p>
+    {error ? <div role="alert"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void retry()}>Retry</Button></div>
+      : items === null ? <p role="status" className="text-sm">Loading leads…</p>
         : items.length === 0 ? <p className="text-sm text-text-secondary">This Agent has not introduced any leads yet.</p>
           : <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm" aria-label={`Leads from ${agent.name}`}>

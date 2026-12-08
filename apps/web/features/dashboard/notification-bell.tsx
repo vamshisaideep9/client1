@@ -26,14 +26,15 @@ export function NotificationBell() {
     items,
     unreadCount: count,
     feedStatus: previewStatus,
-    loadNotifications,
+    observeFeed,
+    refreshNotifications,
     markAllRead,
     markRead,
   } = useNotifications();
 
-  const loadPreview = React.useCallback(async () => {
-    await loadNotifications();
-  }, [loadNotifications]);
+  React.useEffect(() => {
+    if (open) return observeFeed();
+  }, [open, observeFeed]);
 
   // The dropdown is an unread-only inbox: once every item is read, it empties
   // out instead of keeping stale rows around. The full snapshot (`items`) is
@@ -54,10 +55,7 @@ export function NotificationBell() {
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) void loadPreview();
-      }}
+      onOpenChange={setOpen}
     >
       <PopoverTrigger asChild>
         <button
@@ -120,7 +118,7 @@ export function NotificationBell() {
               type="button"
               className="mt-2 text-sm font-medium text-text-primary hover:underline"
               onClick={() => {
-                void loadNotifications(true);
+                void refreshNotifications();
               }}
             >
               Try again

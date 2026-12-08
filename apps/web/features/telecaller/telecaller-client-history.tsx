@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { History, Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,7 @@ import {
   WorkspaceDialogHeader,
 } from "@/features/dashboard/workspace-dialog";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import { getClientHistory, type TelecallerClientHistory } from "@/lib/telecaller-api";
+import { getClientHistory } from "@/lib/telecaller-api";
 
 import { CallLogList } from "./telecaller-call-log";
 import { STATUS_LABEL } from "./telecaller-lead-status";
@@ -23,11 +24,6 @@ import {
   type WorkspaceRequest,
 } from "./telecaller-requests";
 
-type LoadState =
-  | { status: "idle" | "loading" }
-  | { status: "ready"; data: TelecallerClientHistory }
-  | { status: "error"; error: string; code: number | null };
-
 /**
  * Client-wise call history: every journey this client has had on the line
  * with this Telecaller (an earlier closed lead, the current one), each with
@@ -35,23 +31,12 @@ type LoadState =
  */
 export function ClientHistoryButton({ leadId, name }: { leadId: string; name: string }) {
   const [open, setOpen] = React.useState(false);
-  const [state, setState] = React.useState<LoadState>({ status: "idle" });
-
-  const load = React.useCallback(async () => {
-    setState({ status: "loading" });
-    const res = await getClientHistory(leadId);
-    setState(
-      res.ok
-        ? { status: "ready", data: res.data }
-        : { status: "error", error: res.error, code: res.status },
-    );
-  }, [leadId]);
+  const { state, retry: load } = useWorkspaceRead(() => getClientHistory(leadId), [leadId], { enabled: open });
 
   const data = state.status === "ready" ? state.data : null;
 
   function onOpenChange(next: boolean) {
     setOpen(next);
-    if (next) void load();
   }
 
   return (

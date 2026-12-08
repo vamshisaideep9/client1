@@ -106,7 +106,7 @@ import {
   teamWorkFiltersActive,
   type TeamWorkFilters,
 } from "./team-work-filters";
-import { useLoad } from "./use-load";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 export const TASK_TYPE_LABEL: Record<string, string> = {
   document_collection: "Document collection",
@@ -499,15 +499,17 @@ function DetailDialog({
   target: Target | null;
   onClose: (reason?: "unavailable") => void;
 }) {
-  const leadLoad = useLoad<TeamLeadDetail>(
+  const leadLoad = useWorkspaceRead<TeamLeadDetail>(
     () =>
       target?.kind === "leads" ? getTeamLead(team.id, target.id) : Promise.resolve(NOT_LOADED),
     [team.id, target?.kind, target?.id],
+    { enabled: target?.kind === "leads" },
   );
-  const taskLoad = useLoad<TeamTaskDetail>(
+  const taskLoad = useWorkspaceRead<TeamTaskDetail>(
     () =>
       target?.kind === "tasks" ? getTeamTask(team.id, target.id) : Promise.resolve(NOT_LOADED),
     [team.id, target?.kind, target?.id],
+    { enabled: target?.kind === "tasks" },
   );
   const state = target?.kind === "tasks" ? taskLoad.state : leadLoad.state;
   const retry = target?.kind === "tasks" ? taskLoad.retry : leadLoad.retry;
@@ -896,7 +898,7 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
   const [view, updateView] = useUrlFilters(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE);
   const scope = view.scope;
   const filters: TeamWorkFilters = view;
-  const { state, retry } = useLoad<WorkData>(
+  const { state, retry } = useWorkspaceRead<WorkData>(
     () => (memberId ? getMemberWork(team.id, memberId, scope) : getTeamWork(team.id, scope)),
     [team.id, memberId, scope],
   );
