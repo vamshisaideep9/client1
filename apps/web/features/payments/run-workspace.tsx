@@ -74,7 +74,7 @@ export function RunWorkspace() {
       <DashboardPage>
         <DashboardHeader title="Payments" />
         <p>You need a Finance assignment to open this workspace.</p>
-        <Link href="/dashboard/my-pay">View my pay and payments</Link>
+        <Link href="/dashboard/my-pay">View Payroll</Link>
       </DashboardPage>
     );
   return (
@@ -267,7 +267,7 @@ function PaymentWorkspace({
           <div className="flex items-center gap-2">
             <ContextHelp label="Payments">
               Prepare salaries and other payment batches here. Payouts tracks each recipient’s
-              transfer. My pay and payments holds your personal documents.
+              transfer. Payroll holds your personal documents.
             </ContextHelp>
             <label className="flex items-center gap-2 text-sm">
               Department
@@ -381,7 +381,7 @@ function PaymentWorkspace({
               Track individual payouts
             </Link>
             <Link className="underline" href="/dashboard/my-pay">
-              My pay and payments
+              Payroll
             </Link>
           </div>
         </>

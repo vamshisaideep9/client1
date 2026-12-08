@@ -384,7 +384,7 @@ export function FinanceSetup({ line, salary }: { line: Line; salary: boolean }) 
         title="Beneficiary verification"
         action={
           <ContextHelp label="beneficiary verification">
-            A recipient submits their destination in Settings. Confirm the details against your
+            A recipient submits their destination in Payroll. Confirm the details against your
             approved records before the recipient can be included in a payment.
           </ContextHelp>
         }

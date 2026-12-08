@@ -151,6 +151,7 @@ async def test_statutory_details_are_encrypted_masked_and_audited_without_values
     path = f"{FINANCE}/employees/{tele.staff_profile_uuid}/statutory?line=loans"
     body = {
         "pan": " abcde1234f ",
+        "aadhaar_last_four": "0123",
         "uan": "100200300400",
         "pf_number": "dm/demo/0012345",
         "date_of_birth": "1990-05-17",
@@ -176,6 +177,7 @@ async def test_statutory_details_are_encrypted_masked_and_audited_without_values
     data = saved.json()
     assert "ABCDE1234F" not in saved.text and "pan" not in data
     assert data["pan_masked"] == "ABCDE****F"
+    assert data["aadhaar_last_four"] == "0123"
     assert (data["uan"], data["pf_number"]) == ("100200300400", "DM/DEMO/0012345")
     assert (data["gender"], data["gender_label"]) == ("female", "Female")
     assert data["date_of_birth"] == "1990-05-17" and data["work_location"] == "Demo City"
@@ -213,7 +215,17 @@ async def test_statutory_details_are_encrypted_masked_and_audited_without_values
             )
         ).all()
     assert [a.detail for a in audits] == [
-        {"fields": ["date_of_birth", "gender", "pan", "pf_number", "uan", "work_location"]},
+        {
+            "fields": [
+                "aadhaar_last_four",
+                "date_of_birth",
+                "gender",
+                "pan",
+                "pf_number",
+                "uan",
+                "work_location",
+            ]
+        },
         {"fields": ["work_location"]},
         {"fields": ["pan"]},
     ]
@@ -226,6 +238,17 @@ async def test_statutory_details_are_encrypted_masked_and_audited_without_values
     mine = await client.get(f"{FINANCE}/me/statutory", headers=headers(staff_token(tele)))
     assert mine.status_code == 200 and mine.json()["pan_masked"] == "ZYXWV****K"
     assert "ZYXWV9876K" not in mine.text
+    profile = await client.get(f"{FINANCE}/me/profile", headers=headers(staff_token(tele)))
+    assert profile.status_code == 200, profile.text
+    info = profile.json()
+    assert info["statutory"]["aadhaar_last_four"] == "0123"
+    assert info["statutory"]["pan_masked"] == "ZYXWV****K"
+    assert info["date_of_joining"] == month.isoformat()
+    assert info["departments"][0]["payment_hint"]
+    assert "ZYXWV9876K" not in profile.text
+    other = await client.get(f"{FINANCE}/me/profile", headers=headers(other_token))
+    assert other.status_code == 200
+    assert [d["department"] for d in other.json()["departments"]] == ["real_estate"]
     with pytest.raises(Exception, match="permission denied"):
         await as_role(
             "SELECT pan_encrypted FROM staff_statutory_profiles",

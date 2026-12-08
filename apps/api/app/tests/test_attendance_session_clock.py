@@ -146,9 +146,11 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     assert sum(row["lop_units"] for row in report.json()["days"]) == 6
 
     sunday = first + timedelta(days=6)
-    now = datetime.combine(sunday, time(9, 30), IST)
+    now = datetime.combine(sunday, time(9, 14, 59), IST)
+    assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 409
+    now += timedelta(seconds=1)
     assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 200
-    now = datetime.combine(sunday, time(18, 30), IST)
+    now = datetime.combine(sunday, time(18, 44, 59), IST)
     assert (await client.post(f"{BASE}/check-out", headers=employee)).status_code == 200
     monday = sunday + timedelta(days=1)
     response = await client.put(
@@ -183,6 +185,13 @@ async def test_session_clock_rollover_and_reviewed_attendance(
         },
     )
     assert submitted.status_code == 201, submitted.text
+    now = datetime.combine(missed, time(18, 45), IST)
+    assert (await client.post(f"{BASE}/check-out", headers=employee)).status_code == 409
+    idle_user, idle_staff = await seed_staff(StaffRole.EMPLOYEE, created_at=now)
+    idle = headers(
+        token_for(idle_user, "employee", business_line="loans", staff_profile=idle_staff)
+    )
+    assert (await client.post(f"{BASE}/check-in", headers=idle)).status_code == 409
     now = datetime.combine(missed, time(23, 59, 59), IST)
     await run_attendance_rollover(now)
     checked_in = await client.get(f"{BASE}/me", headers=employee)

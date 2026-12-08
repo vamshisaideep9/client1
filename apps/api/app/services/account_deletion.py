@@ -102,6 +102,8 @@ from app.models.profile import (
 )
 from app.models.property_media import PropertySubmissionMedia
 from app.models.property_submission import PropertySubmission, SubmissionStatus
+from app.models.staff_personal_details import StaffPersonalRecord
+from app.models.statutory_profile import StaffStatutoryProfile
 from app.models.support_ticket import SupportTicket
 from app.models.task import TaskFeedbackMedia
 from app.models.transaction import Transaction
@@ -456,6 +458,16 @@ async def delete_account(
             )
             staff_ids = select(StaffProfile.id).where(
                 StaffProfile.auth_user_uuid == target_auth_user_uuid
+            )
+            await session.execute(
+                delete(StaffPersonalRecord).where(
+                    StaffPersonalRecord.staff_profile_uuid.in_(staff_ids)
+                )
+            )
+            await session.execute(
+                update(StaffStatutoryProfile)
+                .where(StaffStatutoryProfile.staff_profile_uuid.in_(staff_ids))
+                .values(aadhaar_last_four=None)
             )
             await session.execute(
                 delete(SalaryStructure).where(SalaryStructure.staff_id.in_(staff_ids))

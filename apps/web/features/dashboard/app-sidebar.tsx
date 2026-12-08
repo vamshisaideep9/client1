@@ -30,6 +30,7 @@ import {
   getDashboardPathLine,
   getNavigationSections,
   type NavItem,
+  type NavSection,
 } from "./nav-items";
 
 function isActive(pathname: string, href: string): boolean {
@@ -154,59 +155,79 @@ export function AppSidebar({
           className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain py-1"
         >
           {sections.map((section, sectionIndex) => (
-            <div
-              key={section.key}
-              className={cn(sectionIndex > 0 && "mt-3 border-t border-dash-border pt-3")}
+            <SidebarSection
+              key={section.items.some((item) => isActive(pathname, item.href)) ? pathname : section.key}
+              section={section}
+              labeled={labeled}
+              separated={sectionIndex > 0}
             >
-              {labeled && section.label ? (
-                <p className="mb-2 px-3 text-xs font-medium text-dash-muted">
-                  {section.label}
-                </p>
-              ) : null}
-
-              <div className="flex flex-col gap-1.5">
-                {section.items.map((item) => {
-                  const active = isActive(pathname, item.href);
-                  // Explore expands to an inline accordion of product categories in the
-                  // labeled rail (hover to open; stays open on an Explore route). The
-                  // collapsed rail keeps it a plain icon link.
-                  if (labeled && item.key === "explore") {
-                    return (
-                      <SidebarExplore
-                        key={item.key}
-                        item={item}
-                        active={active}
-                        activeText={activeText}
-                        pathname={pathname}
-                        screenLine={screenLine}
-                        onNavigate={onNavigate}
-                      />
-                    );
-                  }
+              {section.items.map((item) => {
+                const active = isActive(pathname, item.href);
+                // Explore expands to an inline accordion of product categories in the
+                // labeled rail (hover to open; stays open on an Explore route). The
+                // collapsed rail keeps it a plain icon link.
+                if (labeled && item.key === "explore") {
                   return (
-                    <SidebarLink
+                    <SidebarExplore
                       key={item.key}
                       item={item}
                       active={active}
                       activeText={activeText}
-                      labeled={labeled}
+                      pathname={pathname}
+                      screenLine={screenLine}
                       onNavigate={onNavigate}
-                      badge={
-                        item.key === "bookmarks" && bookmarkCount > 0
-                          ? bookmarkCount
-                          : undefined
-                      }
                     />
                   );
-                })}
-              </div>
-            </div>
+                }
+                return (
+                  <SidebarLink
+                    key={item.key}
+                    item={item}
+                    active={active}
+                    activeText={activeText}
+                    labeled={labeled}
+                    onNavigate={onNavigate}
+                    badge={
+                      item.key === "bookmarks" && bookmarkCount > 0
+                        ? bookmarkCount
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </SidebarSection>
           ))}
         </div>
 
         <AccountMenu labeled={labeled} onNavigate={onNavigate} />
       </nav>
     </TooltipProvider>
+  );
+}
+
+function SidebarSection({ section, labeled, separated, children }: {
+  section: NavSection;
+  labeled: boolean;
+  separated: boolean;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = React.useState(true);
+  const id = React.useId();
+  const grouped = labeled && Boolean(section.label);
+  return (
+    <div className={cn(separated && "mt-3 border-t border-dash-border pt-3")}>
+      {grouped && (
+        <button type="button" aria-expanded={expanded} aria-controls={id}
+          className="mb-1 flex min-h-11 w-full items-center justify-between rounded-md px-3 text-xs font-medium text-dash-muted hover:bg-dash-rail-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={() => setExpanded((open) => !open)}>
+          {section.label}
+          <ChevronDown aria-hidden="true" className={cn("h-4 w-4", !expanded && "-rotate-90")} />
+        </button>
+      )}
+      <div id={id} hidden={grouped && !expanded}>
+        <div className="flex flex-col gap-1.5">{children}</div>
+      </div>
+    </div>
   );
 }
 

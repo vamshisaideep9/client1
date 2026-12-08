@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { PaymentDestination } from "@/features/settings/payment-destination";
+import { useMe } from "@/features/dashboard/me-provider";
 import { useAuth } from "@/components/auth/session-provider";
 import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
@@ -18,6 +19,7 @@ import { formatPaise } from "@/lib/format";
 type Doc = FinanceSchema["PayDocument"];
 export default function MyPayPage() {
   const { session } = useAuth();
+  const { me, status } = useMe();
   const [docs, setDocs] = React.useState<Doc[]>([]);
   const [selected, setSelected] = React.useState<Doc>();
   const [loading, setLoading] = React.useState(true);
@@ -43,7 +45,7 @@ export default function MyPayPage() {
       <DashboardPage>
         <div className="flex gap-2 print:hidden">
           <Button variant="outline" onClick={() => setSelected(undefined)}>
-            Back to my payments
+            Back to Payroll
           </Button>
           <Button onClick={() => window.print()}>Print or save PDF</Button>
         </div>
@@ -91,7 +93,7 @@ export default function MyPayPage() {
     );
   return (
     <DashboardPage>
-      <DashboardHeader title="My pay and payments" />
+      <DashboardHeader title="Payroll" />
       <DashboardPanel
         title="Payslips and payment receipts"
         action={
@@ -140,13 +142,16 @@ export default function MyPayPage() {
           </ul>
         )}
       </DashboardPanel>
-      {session && session.role !== "admin" && (
-        <Link
-          className="text-sm text-brand-link underline"
-          href="/dashboard/settings#payment-destination"
-        >
-          Manage payment destination in Settings
-        </Link>
+      {status === "ready" && me && session && session.role !== "admin" && (
+        <PaymentDestination
+          lines={
+            session.role === "client"
+              ? me.profiles.map((profile) => profile.businessLine)
+              : session.businessLine === "loans" || session.businessLine === "real_estate"
+                ? [session.businessLine]
+                : ["loans", "real_estate"]
+          }
+        />
       )}
     </DashboardPage>
   );

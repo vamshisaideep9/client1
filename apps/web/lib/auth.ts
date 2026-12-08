@@ -176,6 +176,12 @@ function readClaims(accessToken: string): Record<string, unknown> {
   }
 }
 
+/** UI state key for clearing personal forms when the signed-in person changes. */
+export function sessionSubject(accessToken: string): string | null {
+  const { sub } = readClaims(accessToken);
+  return typeof sub === "string" && sub ? sub : null;
+}
+
 function toAuthTokens(data: Schemas["AuthTokensResponse"]): AuthTokens {
   const claims = readClaims(data.access_token);
   const role = claims.role as UserRole;
