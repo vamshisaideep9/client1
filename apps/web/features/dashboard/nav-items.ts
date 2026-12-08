@@ -780,7 +780,7 @@ const ADMIN_PAGE_POWERS: Record<string, string[]> = {
   notifications: ["notifications.inbox"],
   "referral-rules": ["referral_bonus."],
   "website-content": ["website_content."],
-  analytics: ["reports.", "reporting.export_clients"],
+  analytics: ["reports.", "attendance.get_month_report"],
   operations: ["admin_operations."],
   payouts: ["payments."],
   finance: ["payment_runs.", "payments."],

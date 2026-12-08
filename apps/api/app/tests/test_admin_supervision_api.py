@@ -42,6 +42,9 @@ async def test_transfer_revokes_supervision_and_suspension_is_profile_scoped(cli
     roster = (await client.get(URL, headers=supervisor)).json()["roster"]
     assert all(p["supervisor_id"] == str(admin_id) for p in roster)
     assert str(staff_id) in [p["id"] for p in roster]
+    shared_invite = await client.post(path + "/invite", headers=supervisor)
+    assert shared_invite.status_code == 409
+    assert "shared account" in shared_invite.json()["detail"]
     async with database.AsyncSessionLocal() as db:
         await db.execute(text("SET LOCAL ROLE api_user"))
         await db.execute(

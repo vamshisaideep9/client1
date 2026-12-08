@@ -169,7 +169,18 @@ register(
     action="notifications.inbox",
 )
 
-# Personal account endpoints. The hierarchy API performs individual target checks.
+# Each listed hierarchy endpoint performs its own target or Main Admin check.
+HIERARCHY_ENDPOINTS = {
+    "admin_hierarchy.hierarchy",
+    "admin_hierarchy.grant_admin_powers",
+    "admin_hierarchy.transfer_sub_admin",
+    "admin_hierarchy.set_sub_admin_status",
+    "admin_hierarchy.invite_sub_admin",
+    "admin_hierarchy.enforce_permissions",
+    "admin_hierarchy.return_direct_reports",
+}
+
+# Personal account and shared reference endpoints.
 PERSONAL = {
     "payment_runs.documents",
     "payment_runs.my_salary_advances",
@@ -261,7 +272,7 @@ async def effective(db, user_id, staff_id):
 def authorize_route(request, grants):
     endpoint = request.scope.get("endpoint")
     key = f"{endpoint.__module__.rsplit('.', 1)[-1]}.{endpoint.__name__}" if endpoint else ""
-    if key.startswith("admin_hierarchy.") or key in PERSONAL:
+    if key in HIERARCHY_ENDPOINTS or key in PERSONAL:
         return
     action = ROUTES.get(key)
     if key == "payment_runs.act":

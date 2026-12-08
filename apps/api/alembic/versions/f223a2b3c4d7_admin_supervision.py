@@ -20,6 +20,7 @@ ROSTER_ACCESS = f"""EXISTS (SELECT 1 FROM public.admin_authorities a
 
 
 # Existing departmental records reached from Admin endpoints using api_user.
+# Protected payroll tables with no policies stay deny-all for this role.
 LINE_TABLES = (
     "agent_applications",
     "attendance_days",
@@ -44,11 +45,8 @@ LINE_TABLES = (
     "loan_documents",
     "loan_txn_history",
     "offers",
-    "payment_destinations",
-    "payment_runs",
     "payouts",
     "payroll_requests",
-    "person_gst_rates",
     "properties",
     "property_deals",
     "property_media",
@@ -57,14 +55,11 @@ LINE_TABLES = (
     "referral_bonus_config",
     "referrals",
     "salary_advances",
-    "salary_structures",
     "site_visits",
     "staff_team_members",
     "staff_teams",
     "task_feedback_media",
     "tasks",
-    "tds_overrides",
-    "tds_rates",
     "team_work_notes",
     "transactions",
     "vehicle_arrangements",

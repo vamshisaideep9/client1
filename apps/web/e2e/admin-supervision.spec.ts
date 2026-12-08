@@ -46,3 +46,25 @@ test("Main Admin reviews a departmental grant on a phone", async ({ page, contex
     grants: [{ action: "reports.view", scope: "loans" }],
   });
 });
+
+
+test("a Real Estate export grant exposes only its departmental export", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "admin", "real_estate", [{ action: "reports.export", scope: "real_estate" }]);
+  const reads: string[] = [];
+  page.on("request", req => {
+    const path = new URL(req.url()).pathname;
+    if (/\/reports\/(leads|loans|deals|agents)$/.test(path)) reads.push(path);
+  });
+  await page.route("**/reports/leads/export?**", route =>
+    route.fulfill({ contentType: "text/csv", body: "department,total\nreal_estate,0\n" }),
+  );
+  await page.goto("/dashboard/analytics");
+  await expect(page.getByRole("tab", { name: "Real Estate", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Loans", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Attendance", exact: true })).toHaveCount(0);
+  const download = page.waitForRequest(req => new URL(req.url()).pathname.endsWith("/reports/leads/export"));
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect(new URL((await download).url()).searchParams.get("business_line")).toBe("real_estate");
+  expect(reads).toEqual([]);
+});

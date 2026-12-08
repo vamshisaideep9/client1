@@ -317,7 +317,14 @@ async def change_status(db, user, target, body):
 
 
 async def invite(db, user, target):
-    row, _ = await target_row(db, user, target, "staff.invite")
+    row, main = await target_row(db, user, target, "staff.invite")
+    if not main and await db.scalar(
+        text("""SELECT EXISTS (SELECT 1 FROM client_profiles WHERE auth_user_uuid=:uid)
+            OR EXISTS (SELECT 1 FROM agent_profiles WHERE auth_user_uuid=:uid)
+            OR EXISTS (SELECT 1 FROM staff_profiles WHERE auth_user_uuid=:uid AND id<>:target)"""),
+        {"uid": row.auth_user_uuid, "target": target},
+    ):
+        raise HTTPException(409, "Main Admin must handle onboarding for a shared account.")
     try:
         link, token = await staff_invites.create_invite_link(
             db,

@@ -482,23 +482,7 @@ async def test_primary_admin_can_create_only_three_additional_admins(
     )
     assert overflow.status_code == 409
 
-    import app.db.session as session_mod
-
-    async with session_mod.AsyncSessionLocal() as db:
-        secondary_profile = await db.scalar(
-            select(StaffProfile).where(
-                StaffProfile.role == StaffRole.ADMIN,
-                StaffProfile.status == ProfileStatus.ACTIVE,
-                StaffProfile.is_primary_admin.is_(False),
-            )
-        )
-        secondary_user = await db.get(User, secondary_profile.auth_user_uuid)
-    secondary_token = _staff_token(
-        user_id=secondary_user.id,
-        profile_id=secondary_profile.id,
-        role="admin",
-        session_version=secondary_user.session_version,
-    )
+    secondary_token, _, _ = await _additional_admin(client)
     denied = await client.post(
         "/api/v1/admin/users/create",
         headers=_headers(secondary_token),

@@ -16,8 +16,8 @@ const NO_AGENTS: AgentOption[] = [];
 // whatever date range the report itself is currently filtered to) rather
 // than a bespoke lookup endpoint. The list is read once per department while
 // the Analytics page is open and shared by every tab.
-export function useAgentOptions(businessLine?: ReportBusinessLine) {
-  const { value, loading } = useCachedOptions<AgentOption[]>(`agent-options:${businessLine ?? "all"}`, async () => {
+export function useAgentOptions(businessLine?: ReportBusinessLine, enabled = true) {
+  const { value, loading } = useCachedOptions<AgentOption[]>(enabled ? `agent-options:${businessLine ?? "all"}` : null, async () => {
     const now = new Date();
     const from = new Date(now.getTime() - FIVE_YEARS_MS);
     const res = await getAgentsReport({
