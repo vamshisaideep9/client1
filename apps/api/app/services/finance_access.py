@@ -35,6 +35,10 @@ async def finance_access(
         .with_for_update(read=True, of=StaffProfile)
     )
     if staff and staff.role == "admin" and actor.platform_scope == "true":
+        if actor.admin_grants is not None:
+            from app.services.admin_powers import limit_line
+
+            limit_line(actor, actor.admin_action, line)
         return staff
     if staff and staff.role == "sub_admin" and not admin_only:
         access = read_access(

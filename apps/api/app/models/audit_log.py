@@ -56,6 +56,7 @@ class AuditAction(enum.StrEnum):
 
     AGENT_APPROVED = "agent_approved"
     AGENT_REJECTED = "agent_rejected"
+    ADMIN_SUPERVISION_CHANGED = "admin_supervision_changed"
     STAFF_CREATED = "staff_created"
     STAFF_SPECIALTY_UPDATED = "staff_specialty_updated"
     STAFF_FEATURE_GRANTED = "staff_feature_granted"

@@ -59,6 +59,7 @@ from app.schemas.reporting import (
 )
 from app.schemas.telecaller import PropertySubtypeLiteral
 from app.services import reporting
+from app.services.admin_powers import limit_line
 from app.services.csv_export import csv_cell as _csv_cell
 from app.services.csv_export import csv_chunks as _csv_chunks
 from app.services.staff_analytics import AMOUNT_LIMIT, MAX_FILTER_VALUES, filter_values
@@ -354,6 +355,7 @@ async def get_leads_report(
     db: AsyncSession = Depends(get_db),
 ) -> LeadsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_leads_report(
@@ -388,6 +390,7 @@ async def export_leads_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -418,6 +421,7 @@ async def export_leads_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -460,6 +464,7 @@ async def get_loans_report(
     db: AsyncSession = Depends(get_db),
 ) -> LoansReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_loans_report(
@@ -494,6 +499,7 @@ async def export_loans_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -524,6 +530,7 @@ async def export_loans_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -566,6 +573,7 @@ async def get_deals_report(
     db: AsyncSession = Depends(get_db),
 ) -> DealsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_deals_report(
@@ -600,6 +608,7 @@ async def export_deals_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -630,6 +639,7 @@ async def export_deals_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -664,6 +674,7 @@ async def list_report_telecallers(
 ) -> list[ReportTelecallerOption]:
     """Telecallers for the Analytics "Telecaller" filter (platform Admin only)."""
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     rows = await reporting.list_telecaller_options(db, business_line)
     return [ReportTelecallerOption(**row) for row in rows]
 
@@ -687,6 +698,7 @@ async def get_agents_report(
     db: AsyncSession = Depends(get_db),
 ) -> AgentsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary, team_summaries = await reporting.get_agents_report(
@@ -720,6 +732,7 @@ async def export_agents_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -747,6 +760,7 @@ async def export_agents_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,

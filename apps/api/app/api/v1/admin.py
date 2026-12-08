@@ -128,6 +128,7 @@ from app.services import agent_invites, client_relationships, contact_change, st
 from app.services.account_deletion import (
     AccountAlreadyDeleted,
     AccountNotFound,
+    AdminHasDirectReports,
     PrimaryAdminDeletionForbidden,
     delete_account,
 )
@@ -152,11 +153,13 @@ from app.services.admin import (
     operational_mobile_for,
     operational_roles_for,
     reject_agent_application,
+    require_nonstaff_account,
     set_operational_user_status,
     set_staff_feature,
     set_staff_specialty,
 )
 from app.services.admin_home import get_admin_home
+from app.services.admin_powers import limit_line
 from app.services.audit_log import AuditEntryView
 from app.services.audit_log import list_for_admin as list_audit_log
 from app.services.chat_inquiries import list_chat_inquiries
@@ -343,6 +346,8 @@ async def create_staff_user(
     current_user: CurrentUser = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> StaffCreateResponse:
+    if current_user.admin_grants is not None and payload.role != "sub_admin":
+        raise HTTPException(403, "This grant permits creating Sub Admins only.")
     try:
         profile, temp_password = await create_staff(
             db,
@@ -382,7 +387,7 @@ async def create_staff_user(
         staff_code=profile.staff_code,
         loan_specialty_id=profile.loan_specialty_id,
         auth_user_uuid=profile.auth_user_uuid,
-        temp_password=temp_password,
+        temp_password=temp_password if current_user.admin_grants is None else None,
     )
 
 
@@ -493,6 +498,14 @@ async def update_staff_feature(
     )
 
 
+async def _check_account_target(db, actor, target):
+    if actor.admin_grants is not None:
+        try:
+            await require_nonstaff_account(db, target)
+        except AdminUserNotFound as exc:
+            raise HTTPException(404, "Account not found.") from exc
+
+
 @router.get("/users/{auth_user_uuid}/contact-history", response_model=ContactHistoryResponse)
 async def contact_history(
     auth_user_uuid: UUID,
@@ -506,6 +519,7 @@ async def contact_history(
     so; the account holder cannot read it). Every read is audited.
     """
     response.headers["Cache-Control"] = "private, no-store"
+    await _check_account_target(db, current_user, auth_user_uuid)
     entries = await contact_change.history_for_admin(
         db,
         target_uuid=auth_user_uuid,
@@ -535,6 +549,7 @@ async def delete_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Use account settings to delete your own account.",
         )
+    await _check_account_target(db, current_user, auth_user_uuid)
     try:
         await delete_account(
             db,
@@ -556,6 +571,10 @@ async def delete_user(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This account has already been deleted.",
+        ) from exc
+    except AdminHasDirectReports as exc:
+        raise HTTPException(
+            409, "Transfer this Admin's Sub Admins before removing the account."
         ) from exc
     except PrimaryAdminDeletionForbidden as exc:
         raise HTTPException(
@@ -614,6 +633,7 @@ async def list_users(
         created_from=created_from,
         created_to=created_to,
         never_logged_in=never_logged_in,
+        exclude_staff=current_user.admin_grants is not None,
     )
     role_profiles = await role_profiles_for_users(db, [user.id for user, _, _ in users])
     managers = await client_relationships.managers_for_profiles(
@@ -757,6 +777,7 @@ async def update_user_status(
     current_user: CurrentUser = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserRead:
+    await _check_account_target(db, current_user, auth_user_uuid)
     try:
         user = await set_operational_user_status(
             db,
@@ -1123,6 +1144,7 @@ async def list_employees(
     current_user: CurrentUser = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdminEmployeeRead]:
+    business_line = limit_line(current_user, "admin.list_employees", business_line)
     rows = await list_active_employees(
         db, business_line, StaffRole(role) if role else StaffRole.EMPLOYEE
     )

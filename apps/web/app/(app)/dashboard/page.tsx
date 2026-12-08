@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { useAuth } from "@/components/auth/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserProvisioningView } from "@/features/admin/user-provisioning-view";
 import { AdminHome } from "@/features/admin/admin-home";
 import { AgentHome } from "@/features/agent/agent-home";
 import { ClientRelationshipManagerCard } from "@/features/dashboard/client-relationship-manager";
@@ -26,6 +27,10 @@ export default function DashboardPage() {
   const isClient = session?.role === "client";
 
   if (session?.role === "admin") {
+    if (status === "loading") return <Skeleton className="h-32" />;
+    if (me?.adminGrants && !me.adminGrants.some(g => g.action === "admin.home")) {
+      return <Suspense fallback={<Skeleton className="h-32" />}><UserProvisioningView /></Suspense>;
+    }
     return <AdminHome />;
   }
 

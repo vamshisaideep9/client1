@@ -137,6 +137,10 @@ class AccountAlreadyDeleted(Exception):
     """Raised when the target account is already SOFT_DELETED (idempotency guard)."""
 
 
+class AdminHasDirectReports(Exception):
+    """Transfer active reporting relationships before erasing the supervisor."""
+
+
 class PrimaryAdminDeletionForbidden(Exception):
     """Raised because the immutable Main Admin requires an explicit transfer flow."""
 
@@ -198,6 +202,14 @@ async def delete_account(
         )
     ):
         raise PrimaryAdminDeletionForbidden
+
+    admin_id = await db.scalar(
+        select(StaffProfile.id)
+        .where(StaffProfile.auth_user_uuid == target_auth_user_uuid, StaffProfile.role == "admin")
+        .with_for_update()
+    )
+    if admin_id and await db.scalar(select(func.admin_has_live_reports(admin_id))):
+        raise AdminHasDirectReports
 
     original_mobile = user.mobile
     # Run before mutating or flushing the auth row so the independently

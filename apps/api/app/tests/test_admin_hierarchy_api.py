@@ -163,6 +163,19 @@ async def _additional_admin(client: AsyncClient) -> tuple[str, uuid.UUID, uuid.U
     )
 
 
+async def _grant_powers(client, main, staff_id, grants):
+    url = "/api/v1/admin/hierarchy"
+    hierarchy = await client.get(url, headers=main)
+    assert hierarchy.status_code == 200, hierarchy.text
+    admin = next(a for a in hierarchy.json()["admins"] if a["id"] == str(staff_id))
+    saved = await client.put(
+        f"{url}/admins/{staff_id}/grants",
+        headers=main,
+        json={"expected_version": admin["version"], "grants": grants},
+    )
+    assert saved.status_code == 204, saved.text
+
+
 def _headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
@@ -170,7 +183,7 @@ def _headers(token: str) -> dict[str, str]:
 @pytest.mark.asyncio
 async def test_scoped_access_pending_activation_revoke_and_restore(client: AsyncClient) -> None:
     main_token, _, _ = await _primary_admin(client)
-    additional_token, _, _ = await _additional_admin(client)
+    additional_token, _, additional_id = await _additional_admin(client)
     main, additional = _headers(main_token), _headers(additional_token)
     payload = {
         "first_name": "Scoped",
@@ -186,6 +199,17 @@ async def test_scoped_access_pending_activation_revoke_and_restore(client: Async
         "actions": ["view", "prepare"],
     }
     create_url = "/api/v1/admin/users/create"
+    await _grant_powers(client, main, additional_id, [])
+    assert (await client.post(create_url, headers=additional, json=payload)).status_code == 403
+    await _grant_powers(
+        client,
+        main,
+        additional_id,
+        [
+            {"action": "staff.create", "scope": "platform"},
+            {"action": "staff.view", "scope": "platform"},
+        ],
+    )
     denied = await client.post(
         create_url, headers=additional, json={**payload, "sub_admin_grants": [media]}
     )
@@ -194,13 +218,14 @@ async def test_scoped_access_pending_activation_revoke_and_restore(client: Async
     assert created.status_code == 201, created.text
     user_id = uuid.UUID(created.json()["auth_user_uuid"])
 
-    pending = await client.get("/api/v1/admin/staff-access?pending_only=true", headers=additional)
+    pending = await client.get("/api/v1/admin/hierarchy", headers=additional)
     assert pending.status_code == 200, pending.text
     entry = next(
-        e for e in pending.json()["entries"] if e["staff_code"] == created.json()["staff_code"]
+        e for e in pending.json()["roster"] if e["staff_code"] == created.json()["staff_code"]
     )
-    assert entry["sub_admin_access"] == {"status": "pending", "grants": [], "version": 1}
-    staff_id = uuid.UUID(entry["staff_profile_uuid"])
+    assert entry["access_status"] == "pending"
+    assert entry["supervisor_id"] == str(additional_id)
+    staff_id = uuid.UUID(entry["id"])
     access_url = f"/api/v1/admin/staff-access/{staff_id}/dashboard"
 
     def reviewer(version: int) -> dict:
@@ -487,7 +512,7 @@ async def test_primary_admin_can_create_only_three_additional_admins(
         headers=_headers(secondary_token),
         json={"reason": "Main Admin lifecycle invariant"},
     )
-    assert protected.status_code == 409
+    assert protected.status_code == 403
 
 
 @pytest.mark.asyncio
@@ -605,6 +630,15 @@ async def test_additional_admin_payout_requires_a_different_admin(
     _, recipient_mobile = await full_registration(client, lines=["loans"])
     recipient_user_id = await _user_id(recipient_mobile)
 
+    await _grant_powers(
+        client,
+        _headers(primary_token),
+        _additional_profile_id,
+        [
+            {"action": "payments.create_payout", "scope": "loans"},
+            {"action": "payments.approve_payout", "scope": "loans"},
+        ],
+    )
     created = await client.post(
         "/api/v1/payouts",
         headers=_headers(additional_token),

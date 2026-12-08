@@ -71,6 +71,7 @@ export type ClientLineProfile = {
 };
 
 export type Me = {
+  adminGrants?: Schemas["Grant"][] | null;
   subAdminAccess?: Schemas["SubAdminAccess"] | null;
   roleProfiles?: Schemas["RoleProfileRead"][];
   firstName: string;
@@ -351,6 +352,7 @@ export async function login(
 
 function mapMe(d: Schemas["MeResponse"]): Me {
   return {
+    adminGrants: d.admin_grants ?? null,
     subAdminAccess: d.sub_admin_access ?? null,
     roleProfiles: d.role_profiles ?? [],
     firstName: d.first_name,

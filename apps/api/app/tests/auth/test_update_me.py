@@ -194,7 +194,9 @@ async def test_inconsistent_optional_profile_values_are_422(
 
 
 async def _role_token(mobile: str, role: str) -> dict[str, str]:
-    """A signed session for the same account under another role (claims only)."""
+    """Bind staff sessions to a live profile on the same account."""
+    from uuid import uuid4
+
     from sqlalchemy import text
 
     import app.db.session as _session_mod
@@ -202,12 +204,24 @@ async def _role_token(mobile: str, role: str) -> dict[str, str]:
 
     async with _session_mod.AsyncSessionLocal() as db:
         uid = await db.scalar(text("SELECT id FROM auth_users WHERE mobile = :m"), {"m": mobile})
+        staff_claims = {}
+        if role in {"admin", "sub_admin"}:
+            profile_id = uuid4()
+            await db.execute(
+                text("""INSERT INTO staff_profiles
+                    (id,auth_user_uuid,role,scope,staff_code,status,created_at,updated_at)
+                    VALUES (:id,:uid,:role,'platform',:code,'active',now(),now())"""),
+                {"id": profile_id, "uid": uid, "role": role, "code": f"EDIT-{profile_id.hex[:10]}"},
+            )
+            await db.commit()
+            staff_claims["staff_profile_uuid"] = str(profile_id)
     token = create_access_token(
         {
             "sub": str(uid),
             "role": role,
             "business_line": "loans",
-            "platform_scope": "true" if role == "admin" else "false",
+            "platform_scope": "true" if role in {"admin", "sub_admin"} else "false",
+            **staff_claims,
         }
     )
     return {"Authorization": f"Bearer {token}"}

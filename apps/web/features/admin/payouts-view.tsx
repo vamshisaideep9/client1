@@ -104,7 +104,10 @@ export function PayoutsView() {
   const canReview = session?.role === "admin";
   const { me } = useMe();
   const scoped = me?.subAdminAccess;
-  const prepareLines = scoped ? assignedLines(scoped, "account_manager", "prepare") : undefined;
+  const grants = me?.adminGrants;
+  const permitted = React.useCallback((action:string,line:string|null) =>
+    !grants || grants.some(g=>g.action==="payments."+action && g.scope===line), [grants]);
+  const prepareLines = grants ? (["loans","real_estate"] as const).filter(line=>permitted("create_payout",line)) : scoped ? assignedLines(scoped, "account_manager", "prepare") : undefined;
   const canPrepare = !prepareLines || prepareLines.length > 0;
   const {
     payouts,
@@ -364,13 +367,13 @@ export function PayoutsView() {
         header: "Action",
         align: "right",
         render: (payout) => {
-          const approvalAction = canReview && payout.status === "pending_approval";
+          const approvalAction = canReview && payout.status === "pending_approval" && (permitted("approve_payout",payout.business_line) || permitted("reject_payout",payout.business_line));
           const manualAction =
             canReview &&
             payout.provider === "manual" &&
-            (payout.status === "approved" ||
-              payout.status === "processing" ||
-              payout.status === "paid");
+            ((payout.status === "approved" && permitted("issue_manual_cheque",payout.business_line)) ||
+              (payout.status === "processing" && (permitted("clear_manual_cheque",payout.business_line) || permitted("fail_manual_cheque",payout.business_line))) ||
+              (payout.status === "paid" && permitted("reverse_manual_cheque",payout.business_line)));
           const viewCommission = canReview && payout.type === "commission" && !approvalAction;
           const coveredAction = viewCommission ? (
             <Button size="sm" variant="outline" onClick={() => openDecision(payout)}>
@@ -398,7 +401,7 @@ export function PayoutsView() {
         },
       },
     ],
-    [canReview],
+    [canReview,permitted],
   );
   const visibleColumns = canReview
     ? columns
@@ -587,6 +590,7 @@ export function PayoutsView() {
                     </Button>
                     <Button
                       variant="destructive"
+                      hidden={!permitted("reject_payout",active.business_line)}
                       onClick={() => void onReject(active)}
                       disabled={busy}
                     >
@@ -605,7 +609,7 @@ export function PayoutsView() {
                         Reject
                       </Button>
                     ) : null}
-                    {active.viewer_can_approve ? (
+                    {active.viewer_can_approve && permitted("approve_payout",active.business_line) ? (
                       <Button onClick={() => void onApprove(active)} disabled={busy || Boolean(commissionPayoutId && !covered?.ok)}>
                         {busy ? (
                           <Loader2 className="h-4 w-4 animate-spin" />

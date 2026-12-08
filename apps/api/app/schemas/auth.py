@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.core.security import REFERRAL_CODE_RE, normalize_referral_code
+from app.schemas.admin_hierarchy import Grant
 from app.schemas.pincodes import PincodePlaceRead, PincodeValue
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import SubAdminAccess
@@ -220,6 +221,7 @@ class ClientProfileSummary(BaseModel):
 
 
 class MeResponse(BaseModel):
+    admin_grants: list[Grant] | None = None
     sub_admin_access: SubAdminAccess | None = None
     role_profiles: list[RoleProfileRead] = Field(default_factory=list)
     first_name: str

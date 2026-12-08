@@ -120,6 +120,7 @@ export const FORM_SURFACE_REGISTRY = {
   "features/admin/sub-admin-grant-editor.tsx": "composite",
   "features/admin/support-tickets-view.tsx": "mutation",
   "features/admin/teams/teams-view.tsx": "mutation",
+  "features/admin/admin-hierarchy.tsx": "mutation",
   "features/admin/user-provisioning-view.tsx": "mutation",
   "features/admin/vehicle-arrangements-view.tsx": "mutation",
   "features/agent/agent-earnings-view.tsx": "filter",

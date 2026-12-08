@@ -103,7 +103,8 @@ export function AppSidebar({
         activeLine: screenLine,
         staffFeatures: session.staffFeatures,
         managesTeam,
-        subAdminAccess: me?.subAdminAccess,
+        adminGrants: me?.adminGrants,
+      subAdminAccess: me?.subAdminAccess,
         subAdminAccessLoading: meStatus !== "ready",
         websiteDraftAccess: token != null && token === websiteAccessToken,
       })

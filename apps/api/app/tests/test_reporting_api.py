@@ -19,6 +19,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
+from app.tests.test_admin_hierarchy_api import _primary_admin
 from conftest import full_registration, unique_mobile
 
 
@@ -30,12 +31,6 @@ async def _auth_user_uuid(mobile: str) -> str:
             await db.execute(text("SELECT id FROM auth_users WHERE mobile = :m"), {"m": mobile})
         ).fetchone()
         return str(row[0])
-
-
-def _admin_token(uid: str) -> str:
-    return create_access_token(
-        {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
-    )
 
 
 def _line_scoped_admin_token(uid: str) -> str:
@@ -77,9 +72,8 @@ def _employee_token(uid: str) -> str:
 
 
 async def _admin_headers(client: AsyncClient) -> dict[str, str]:
-    _, mobile = await full_registration(client)
-    uid = await _auth_user_uuid(mobile)
-    return {"Authorization": f"Bearer {_admin_token(uid)}"}
+    token, _, _ = await _primary_admin(client)
+    return {"Authorization": f"Bearer {token}"}
 
 
 async def _seed_lead(*, business_line: str, created_at: datetime) -> str:
@@ -640,9 +634,9 @@ async def test_export_clients_writes_audit_row(client: AsyncClient) -> None:
     import app.db.session as _session_mod
     from app.models.audit_log import AuditAction, AuditLog
 
-    _, admin_mobile = await full_registration(client)
-    admin_uid = await _auth_user_uuid(admin_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    token, admin_user_id, _ = await _primary_admin(client)
+    admin_uid = str(admin_user_id)
+    headers = {"Authorization": f"Bearer {token}"}
     await _seed_client_user()
 
     async with _session_mod.AsyncSessionLocal() as db:

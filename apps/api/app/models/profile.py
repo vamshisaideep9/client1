@@ -121,6 +121,9 @@ class StaffProfile(Base):
     status: Mapped[ProfileStatus] = mapped_column(
         profile_status_enum, nullable=False, default=ProfileStatus.ACTIVE
     )
+    staff_session_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
     # Payslip job title (CS-031). Written only by the payroll-scoped finance service.
     designation: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_by_auth_user_uuid: Mapped[uuid.UUID | None] = mapped_column(
