@@ -2,7 +2,7 @@
 
 Client feedback round 4. Each day shows at most one fixed code (``AttendanceCode``)
 and a badge for each type of approved leave on it. The fixed code follows one
-priority: CO, WOH, OD, nothing for an open login, SUN, H, AL, A, EE, LT, HD, P.
+priority: CO, WOH, OD, nothing for an open login, SUN, H, AL, A, EE, SD, LT, HD, P.
 AL (auto logout) is a working day with a login that the system closed at
 midnight; it stays an absence for leave, loss of pay and payroll, and is only
 distinguished here.
@@ -31,7 +31,8 @@ FIXED_CODES: dict[AttendanceCode, str] = {
     "P": "Present",
     "HD": "Half day",
     "LT": "Late login",
-    "EE": "Early exit",
+    "EE": "Approved early exit",
+    "SD": "Short day",
     "A": "Absent",
     "AL": "Auto logout",
     "H": "Holiday",
@@ -127,8 +128,10 @@ def status_code(day: Any) -> AttendanceCode | None:
         return "AL"
     if day.status == "absent":
         return "A"
-    if day.status == "short_day" or day.early_exit:
+    if "early_exit" in adjustments:
         return "EE"
+    if day.status == "short_day" or day.early_exit:
+        return "SD"
     if day.late:
         return "LT"
     if day.status == "half_day":

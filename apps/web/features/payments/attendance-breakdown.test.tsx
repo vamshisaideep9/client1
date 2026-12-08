@@ -13,6 +13,7 @@ import {
 const breakdown: AttendanceBreakdown = {
   month: "2026-11-01",
   business_line: "loans",
+  closed: true,
   name: "Demo Telecaller",
   staff_code: "DEMO-01",
   working_days: 25,
@@ -33,10 +34,10 @@ const breakdown: AttendanceBreakdown = {
     },
   ],
   days: [
-    { day: "2026-11-01", code: null, codes: [], status: "week_off", lop_units: 0, sunday: true, employed: true },
-    { day: "2026-11-02", code: "A", codes: ["A"], status: "absent", lop_units: 4, sunday: false, employed: true },
-    { day: "2026-11-03", code: "P", codes: ["P", "LT"], status: "present", lop_units: 1, sunday: false, employed: true },
-    { day: "2026-11-04", code: null, codes: [], status: "", lop_units: null, sunday: false, employed: false },
+    { day: "2026-11-01", code: null, codes: [], status: "week_off", lop_units: 0, sunday: true, employed: true, explanation: "" },
+    { day: "2026-11-02", code: "A", codes: ["A"], status: "absent", lop_units: 4, sunday: false, employed: true, explanation: "" },
+    { day: "2026-11-03", code: "P", codes: ["P", "LT"], status: "present", lop_units: 1, sunday: false, employed: true, explanation: "LT #6: 0.25 day added after daily cap" },
+    { day: "2026-11-04", code: null, codes: [], status: "", lop_units: null, sunday: false, employed: false, explanation: "" },
   ],
 };
 
@@ -48,6 +49,7 @@ describe("attendance calculation", () => {
     expect(breakdownPath("real_estate", "2026-11", "user-1")).toBe(
       "/attendance-breakdown?line=real_estate&month=2026-11-01&user_id=user-1",
     );
+    expect(breakdownPath("loans", "2026-11", undefined, "slip-1")).toContain("&payslip_id=slip-1");
   });
 
   it("shows the day counts, the proration formula and the paid components", () => {
@@ -78,6 +80,16 @@ describe("attendance calculation", () => {
     );
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("Resolve missing attendance");
+  });
+
+  it("shows only issued totals when a historical payslip has no saved daily detail", () => {
+    const markup = renderToStaticMarkup(<AttendanceBreakdownView breakdown={{
+      ...breakdown, payslip_id: "slip-1", days: [], issue: "Only the totals saved with this payslip are available.",
+    }} />);
+    expect(markup).toContain("Issued payslip PAY-slip-1");
+    expect(markup).toContain("Only the totals saved");
+    expect(markup).not.toContain("Paid amount =");
+    expect(markup).not.toContain("Attendance by day");
   });
 
   it("opens from a button and loads nothing until opened", () => {

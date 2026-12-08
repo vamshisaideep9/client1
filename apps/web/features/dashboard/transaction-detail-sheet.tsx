@@ -48,6 +48,7 @@ function Details({ data }: { data: TransactionDetail }) {
   const status = payment?.status ?? (data.amount_paise < 0 ? "reversed" : data.status);
   const steps = payment
     ? [
+        ["Ledger entry recorded", data.created_at],
         ["Requested", payment.requested_at],
         ["Approved", payment.approved_at],
         ["Cheque issued", payment.issued_at],
@@ -75,7 +76,7 @@ function Details({ data }: { data: TransactionDetail }) {
       </div>
       <dl className="grid gap-3 rounded-lg border border-border p-3 text-sm">
         <div>
-          <dt className="text-text-secondary">Transaction ID</dt>
+          <dt className="text-text-secondary">Receipt number</dt>
           <dd className="break-all font-medium">{data.display_id}</dd>
         </div>
         <div>

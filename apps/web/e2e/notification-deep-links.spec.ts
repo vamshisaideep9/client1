@@ -77,6 +77,7 @@ test("an Admin's lead notification opens that lead's details", async ({ page, ba
   await expect(page.locator("tbody tr")).toHaveCount(2, { timeout: 60_000 });
 
   await page.getByRole("button", { name: /^Notifications, 1 unread/ }).click();
+  await expect(page.getByRole("link", { name: /Lead needs a look/ })).toContainText(`Lead ID ${LEAD}`);
   await page.getByRole("link", { name: /Lead needs a look/ }).click();
 
   const dialog = page.getByRole("dialog", { name: "Correct lead details" });

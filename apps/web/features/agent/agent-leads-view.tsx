@@ -19,7 +19,7 @@ import {
   notAcceptedTabLabel,
 } from "@/features/dashboard/eligibility-ui";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
-import { compactChips, optionsFromLabels, selectFilterChip } from "@/features/dashboard/filter-options";
+import { compactChips, optionsFromLabels, textFilterChip, selectFilterChip } from "@/features/dashboard/filter-options";
 import { FilterSelect } from "@/features/dashboard/filter-select";
 import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ListEmptyState } from "@/features/dashboard/list-states";
@@ -37,6 +37,7 @@ import {
 } from "@/features/telecaller/lead-signal-filter-fields";
 import {
   DEFAULT_LEAD_PEOPLE_FILTERS,
+  EXPIRED_OPTIONS, RESUBMISSION_OPTIONS, REASSIGNED_OPTIONS,
   clearedLeadSignalFilters,
   leadHistoryFiltersActive,
   leadSignalActiveCount,
@@ -106,8 +107,17 @@ export function AgentLeadsView() {
 
   const patch = (next: Partial<AgentLeadFilters>) => updateView(next);
   const peopleActive = (filters.telecallerCodes.length > 0 ? 1 : 0) + (filters.officerCodes.length > 0 ? 1 : 0);
-  const moreActive = leadSignalActiveCount(filters, scope) + peopleActive;
+  const moreActive = leadSignalActiveCount(filters, scope) + peopleActive
+    + Number(filters.eligibility !== "all") + Number(filters.resubmission !== "all") + Number(filters.reassigned !== "all");
   const more = [
+    {
+      title: "Lead history",
+      content: <>
+        <FilterSelect label="Eligibility" value={filters.eligibility} options={ROW_ELIGIBILITY_OPTIONS}
+          onValueChange={(eligibility) => patch({ eligibility })} />
+        <LeadHistoryFilterFields filters={filters} onChange={patch} only={["resubmission", "reassigned"]} />
+      </>,
+    },
     ...leadSignalFilterGroups({ filters, onChange: patch, scope, options, lead: false }),
     leadPeopleFilterGroup({
       filters,
@@ -117,6 +127,11 @@ export function AgentLeadsView() {
     }),
   ];
   const chips = compactChips([
+    textFilterChip("search", "Search", filters.search, () => patch({ search: "" })),
+    selectFilterChip("status", "Status", filters.status, STATUS_OPTIONS, () => patch({ status: "all" })),
+    selectFilterChip("expired", "Expiry", filters.expired, EXPIRED_OPTIONS, () => patch({ expired: "all" })),
+    selectFilterChip("resubmission", "Resubmission", filters.resubmission, RESUBMISSION_OPTIONS, () => patch({ resubmission: "all" })),
+    selectFilterChip("reassigned", "Reassignment", filters.reassigned, REASSIGNED_OPTIONS, () => patch({ reassigned: "all" })),
     selectFilterChip("eligibility", "Eligibility", filters.eligibility, ROW_ELIGIBILITY_OPTIONS, () =>
       patch({ eligibility: "all" }),
     ),
@@ -189,21 +204,11 @@ export function AgentLeadsView() {
                 statusOptions={STATUS_OPTIONS}
                 showLine={false}
                 showDates={false}
-                extra={
-                  <div className="flex flex-wrap gap-2">
-                  <FilterSelect
-                    label="Eligibility"
-                    value={filters.eligibility}
-                    options={ROW_ELIGIBILITY_OPTIONS}
-                    onValueChange={(value) => patch({ eligibility: value })}
-                  />
-                  <LeadHistoryFilterFields filters={filters} onChange={patch} />
-                  </div>
-                }
+                extra={<LeadHistoryFilterFields filters={filters} onChange={patch} only={["expired"]} />}
                 hasExternalFilters={filters.eligibility !== "all" || leadHistoryFiltersActive(filters)}
                 more={more}
                 moreActiveCount={moreActive}
-                onClearMore={() => patch({ ...clearedLeadSignalFilters(filters), ...DEFAULT_LEAD_PEOPLE_FILTERS })}
+                onClearMore={() => patch({ ...clearedLeadSignalFilters(filters), ...DEFAULT_LEAD_PEOPLE_FILTERS, eligibility: "all", resubmission: "all", reassigned: "all" })}
                 chips={chips}
                 onClear={() => patch(DEFAULT_AGENT_LEAD_FILTERS)}
               />

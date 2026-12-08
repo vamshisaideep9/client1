@@ -485,7 +485,11 @@ async def delete_account(
                 item.source_key = f"delinked:{item.id}"
                 item.destination_version = None
                 item.snapshot = {
-                    **item.snapshot,
+                    **{
+                        key: value
+                        for key, value in item.snapshot.items()
+                        if key != "attendance_breakdown"
+                    },
                     "key": item.source_key,
                     "recipient_id": None,
                     "name": "Deleted account",

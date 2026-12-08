@@ -143,6 +143,25 @@ class AttendanceBreakdownDay(BaseModel):
     lop_units: int | None = None
     sunday: bool = False
     employed: bool = True
+    explanation: str = ""
+
+
+class AttendanceCodeSummary(BaseModel):
+    code: str
+    label: str
+    rule: str
+    dates: list[date] = Field(default_factory=list)
+    allowance: float | None = None
+    used: float = 0
+    unit: Literal["days", "occurrences"] = "occurrences"
+    lop_units: int = 0
+
+
+class AttendanceRatePeriod(BaseModel):
+    start: date
+    end: date
+    monthly_paise: int
+    paid_quarters: int
 
 
 class AttendanceBreakdownComponent(BaseModel):
@@ -150,6 +169,7 @@ class AttendanceBreakdownComponent(BaseModel):
     label: str
     monthly_paise: int
     paid_paise: int
+    periods: list[AttendanceRatePeriod] = Field(default_factory=list)
 
 
 class AttendanceBreakdown(BaseModel):
@@ -160,7 +180,8 @@ class AttendanceBreakdown(BaseModel):
     """
 
     month: date
-    business_line: AccessLine
+    payslip_id: UUID | None = None
+    business_line: AccessLine | None
     name: str
     staff_code: str
     working_days: int
@@ -173,3 +194,5 @@ class AttendanceBreakdown(BaseModel):
     components: list[AttendanceBreakdownComponent] = Field(default_factory=list)
     days: list[AttendanceBreakdownDay] = Field(default_factory=list)
     issue: str = ""
+    closed: bool = False
+    summary: list[AttendanceCodeSummary] = Field(default_factory=list)

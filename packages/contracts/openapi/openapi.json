@@ -7337,12 +7337,24 @@
         "description": "How attendance produced the prorated base salary and allowances for a month.\n\nPaid = monthly \u00d7 (4 \u00d7 payable days \u2212 unpaid quarter-days) \u00f7 (4 \u00d7 working days),\nrounded half up, per structure in force on each day.",
         "properties": {
           "business_line": {
-            "enum": [
-              "loans",
-              "real_estate"
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Business Line",
-            "type": "string"
+            "title": "Business Line"
+          },
+          "closed": {
+            "default": false,
+            "title": "Closed",
+            "type": "boolean"
           },
           "components": {
             "items": {
@@ -7412,9 +7424,28 @@
             "title": "Payable Days",
             "type": "integer"
           },
+          "payslip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payslip Id"
+          },
           "staff_code": {
             "title": "Staff Code",
             "type": "string"
+          },
+          "summary": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCodeSummary"
+            },
+            "title": "Summary",
+            "type": "array"
           },
           "working_days": {
             "title": "Working Days",
@@ -7452,6 +7483,13 @@
           "paid_paise": {
             "title": "Paid Paise",
             "type": "integer"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRatePeriod"
+            },
+            "title": "Periods",
+            "type": "array"
           }
         },
         "required": [
@@ -7493,6 +7531,11 @@
             "title": "Employed",
             "type": "boolean"
           },
+          "explanation": {
+            "default": "",
+            "title": "Explanation",
+            "type": "string"
+          },
           "lop_units": {
             "anyOf": [
               {
@@ -7529,6 +7572,7 @@
               "HD",
               "LT",
               "EE",
+              "SD",
               "A",
               "AL",
               "H",
@@ -7550,6 +7594,67 @@
           "label"
         ],
         "title": "AttendanceCodeRead",
+        "type": "object"
+      },
+      "AttendanceCodeSummary": {
+        "properties": {
+          "allowance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lop_units": {
+            "default": 0,
+            "title": "Lop Units",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "unit": {
+            "default": "occurrences",
+            "enum": [
+              "days",
+              "occurrences"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "default": 0,
+            "title": "Used",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "rule"
+        ],
+        "title": "AttendanceCodeSummary",
         "type": "object"
       },
       "AttendanceCodesRead": {
@@ -8742,6 +8847,36 @@
           "scheduled"
         ],
         "title": "AttendancePolicyState",
+        "type": "object"
+      },
+      "AttendanceRatePeriod": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "monthly_paise": {
+            "title": "Monthly Paise",
+            "type": "integer"
+          },
+          "paid_quarters": {
+            "title": "Paid Quarters",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "monthly_paise",
+          "paid_quarters"
+        ],
+        "title": "AttendanceRatePeriod",
         "type": "object"
       },
       "AttendanceRequestRead": {
@@ -20805,6 +20940,21 @@
             "title": "Leave Types",
             "type": "array"
           },
+          "payroll_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payroll Line"
+          },
           "policy": {
             "anyOf": [
               {
@@ -21729,6 +21879,7 @@
           "contest_updated",
           "attendance_request_updated",
           "contest_won",
+          "transaction_updated",
           "payroll_updated",
           "commission_rate_submitted",
           "commission_rate_reviewed"
@@ -22690,6 +22841,11 @@
           "pf_number": {
             "default": "",
             "title": "Pf Number",
+            "type": "string"
+          },
+          "receipt_number": {
+            "default": "",
+            "title": "Receipt Number",
             "type": "string"
           },
           "recipient": {
@@ -56260,25 +56416,32 @@
         "parameters": [
           {
             "in": "query",
-            "name": "line",
-            "required": true,
-            "schema": {
-              "enum": [
-                "loans",
-                "real_estate"
-              ],
-              "title": "Line",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
             "name": "month",
             "required": true,
             "schema": {
               "format": "date",
               "title": "Month",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
             }
           },
           {
@@ -56296,6 +56459,23 @@
                 }
               ],
               "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payslip_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payslip Id"
             }
           }
         ],

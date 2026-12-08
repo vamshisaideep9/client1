@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AttendanceBreakdownDialog } from "@/features/payments/attendance-breakdown";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -182,6 +183,9 @@ export function StaffAttendanceView() {
                 </div>
               </div>
               <p className="mb-3 text-sm text-text-secondary">
+                {payload.policy && <span className="mb-2 block">
+                  <AttendanceBreakdownDialog line={payload.payroll_line ?? null} month={month} />
+                </span>}
                 {duration(payload.days.reduce((total, day) => total + day.worked_minutes, 0))} worked ·{" "}
                 {payload.days.filter((day) => day.late).length} late ·{" "}
                 {payload.days.reduce((total, day) => total + day.leave_units, 0) / 2} leave days

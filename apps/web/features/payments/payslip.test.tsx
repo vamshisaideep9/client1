@@ -19,6 +19,7 @@ const full: Doc = {
   amount_paise: 11_908_950,
   status: "paid",
   issued_at: "2026-12-02T09:00:00Z",
+  receipt_number: "",
   reference: "demo-reference",
   destination: "DEMO ****1777",
   method: "bank_account",
@@ -199,6 +200,12 @@ describe("Payslip", () => {
     expect(markup).not.toContain(">GST<");
     expect(markup).toContain('scope="rowgroup"');
     expect(markup).toContain('scope="col"');
+  });
+
+  it("prints a stable receipt number and the issue time in India", () => {
+    const html = renderToStaticMarkup(<Payslip doc={{ ...full, issued_at: "2026-12-01T20:00:00Z" }} />);
+    expect(html).toContain(`PAY-${full.id}`);
+    expect(html).toMatch(/2 Dec 2026.*1:30.*IST/i);
   });
 
   it("totals the tables and states the net salary in figures and words", () => {

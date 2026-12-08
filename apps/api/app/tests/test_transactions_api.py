@@ -117,6 +117,24 @@ async def test_search_metrics_and_detail_stay_owner_scoped(client: AsyncClient) 
     assert first.json()["total"] == second.json()["total"] == 2
     assert first.json()["paid_amount_paise"] == 300_000
     assert first.json()["referral_count"] == 2
+    # A replay that writes the same status and a rolled-back transition produce no new notice.
+    from sqlalchemy import text
+
+    from app.db import session as database
+
+    async with database.AsyncSessionLocal() as db:
+        params = {"txn": next(iter(ids))}
+        await db.execute(text("UPDATE transactions SET status=status WHERE id=:txn"), params)
+        await db.commit()
+        await db.execute(text("UPDATE transactions SET status='failed' WHERE id=:txn"), params)
+        await db.rollback()
+    feed = (await client.get("/api/v1/notifications", headers=headers)).json()["notifications"]
+    receipts = [row for row in feed if row["type"] == "transaction_updated"]
+    assert {row["href"] for row in receipts} == {
+        f"/dashboard/transactions?transaction={txn_id}" for txn_id in ids
+    }
+    assert len(receipts) == len(ids)
+    assert all(f"TXN-{row['href'].split('=')[-1]}" in row["body"] for row in receipts)
     own_id = next(iter(ids))
     own = await client.get(f"/api/v1/transactions/{own_id}", headers=headers)
     assert own.status_code == 200

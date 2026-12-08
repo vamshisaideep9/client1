@@ -473,9 +473,10 @@ async def my_statutory_profile(actor: CurrentUser = USER, db: AsyncSession = DB)
 
 @router.get("/attendance-breakdown", response_model=AttendanceBreakdown)
 async def payroll_attendance_breakdown(
-    line: AccessLine,
     month: date,
+    line: AccessLine | None = None,
     user_id: UUID | None = None,
+    payslip_id: UUID | None = None,
     actor: CurrentUser = USER,
     db: AsyncSession = DB,
 ):
@@ -484,4 +485,8 @@ async def payroll_attendance_breakdown(
     Omit ``user_id`` for your own month. Another person's month needs the
     department's payroll grant (or platform Admin); otherwise the answer is 404.
     """
+    if payslip_id is not None:
+        return await attendance_breakdown.issued_breakdown(
+            db, actor, line, month, user_id, payslip_id
+        )
     return await attendance_breakdown.breakdown(db, actor, line, month, user_id)

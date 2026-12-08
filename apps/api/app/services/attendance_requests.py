@@ -33,6 +33,14 @@ from app.services import attendance as clock
 from app.services import attendance_adjustments, attendance_certificates, attendance_leave_policy
 
 
+async def request_subject(db, request: AttendanceRequest, profile: StaffProfile) -> str:
+    user = await db.get(User, profile.auth_user_uuid)
+    name = " ".join(filter(None, (user.first_name, user.last_name))) if user else ""
+    kind = (request.adjustment_type or request.leave_type or request.kind).replace("_", " ")
+    identity = f"{name} ({profile.staff_code})" if name else profile.staff_code
+    return f"{identity}, {kind} for {request.start_day:%d %b %Y}"
+
+
 def notify(db: AsyncSession, recipients: set[UUID], title: str, message: str, href: str) -> None:
     db.add_all(
         Notification(
@@ -268,7 +276,7 @@ async def submit(
                 db, profile, business_line=request.business_line, include_direct=request.two_stage
             ),
             "Attendance request submitted",
-            "A staff request is ready for review.",
+            f"{await request_subject(db, request, profile)} awaits review.",
             "/dashboard/attendance-management",
         )
         await db.commit()
@@ -672,7 +680,7 @@ async def _check_two_stage(
             db,
             (await _admins(db)) - {actor.id},
             "Attendance recommendation ready",
-            "An attendance request is ready for a final decision.",
+            f"{await request_subject(db, request, target)} awaits a final decision.",
             "/dashboard/attendance-management",
         )
         return True
@@ -753,6 +761,7 @@ async def _decision(
                 return request
             if before == "cancelled" and status != "approved":
                 raise clock.AttendanceError("Only approval can reopen a cancelled request.")
+        losses_before = await clock.month_losses(db, target.id, request.start_day, request.end_day)
         if before == "approved" and status != "approved":
             if request.kind == "leave":
                 await _undo_leave(db, request, today)
@@ -797,8 +806,11 @@ async def _decision(
             db,
             recipients,
             "Attendance request updated",
-            f"An attendance request was {status}.",
+            f"{await request_subject(db, request, target)} was {status}.",
             "/dashboard/attendance-management" if values is None else "/dashboard/attendance",
+        )
+        await clock.notify_loss_changes(
+            db, target, request.start_day, request.end_day, losses_before
         )
         await db.commit()
         return request

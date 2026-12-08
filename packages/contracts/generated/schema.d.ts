@@ -9998,11 +9998,13 @@ export interface components {
          *     rounded half up, per structure in force on each day.
          */
         AttendanceBreakdown: {
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
             /**
-             * Business Line
-             * @enum {string}
+             * Closed
+             * @default false
              */
-            business_line: "loans" | "real_estate";
+            closed: boolean;
             /** Components */
             components?: components["schemas"]["AttendanceBreakdownComponent"][];
             /** Days */
@@ -10031,8 +10033,12 @@ export interface components {
             paid_days: number;
             /** Payable Days */
             payable_days: number;
+            /** Payslip Id */
+            payslip_id?: string | null;
             /** Staff Code */
             staff_code: string;
+            /** Summary */
+            summary?: components["schemas"]["AttendanceCodeSummary"][];
             /** Working Days */
             working_days: number;
         };
@@ -10046,6 +10052,8 @@ export interface components {
             monthly_paise: number;
             /** Paid Paise */
             paid_paise: number;
+            /** Periods */
+            periods?: components["schemas"]["AttendanceRatePeriod"][];
         };
         /** AttendanceBreakdownDay */
         AttendanceBreakdownDay: {
@@ -10063,6 +10071,11 @@ export interface components {
              * @default true
              */
             employed: boolean;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
             /** Lop Units */
             lop_units?: number | null;
             /**
@@ -10082,9 +10095,38 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "P" | "HD" | "LT" | "EE" | "A" | "AL" | "H" | "SUN" | "OD" | "WOH" | "CO";
+            code: "P" | "HD" | "LT" | "EE" | "SD" | "A" | "AL" | "H" | "SUN" | "OD" | "WOH" | "CO";
             /** Label */
             label: string;
+        };
+        /** AttendanceCodeSummary */
+        AttendanceCodeSummary: {
+            /** Allowance */
+            allowance?: number | null;
+            /** Code */
+            code: string;
+            /** Dates */
+            dates?: string[];
+            /** Label */
+            label: string;
+            /**
+             * Lop Units
+             * @default 0
+             */
+            lop_units: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Unit
+             * @default occurrences
+             * @enum {string}
+             */
+            unit: "days" | "occurrences";
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
         };
         /**
          * AttendanceCodesRead
@@ -10515,6 +10557,23 @@ export interface components {
              */
             can_configure_leave_rules: boolean;
             scheduled: components["schemas"]["AttendancePolicyRead"] | null;
+        };
+        /** AttendanceRatePeriod */
+        AttendanceRatePeriod: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Monthly Paise */
+            monthly_paise: number;
+            /** Paid Quarters */
+            paid_quarters: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
         };
         /** AttendanceRequestRead */
         AttendanceRequestRead: {
@@ -14646,6 +14705,8 @@ export interface components {
             holidays: components["schemas"]["AttendanceHolidayRead"][];
             /** Leave Types */
             leave_types?: components["schemas"]["AttendanceLeaveTypeRead"][];
+            /** Payroll Line */
+            payroll_line?: ("loans" | "real_estate") | null;
             policy: components["schemas"]["AttendancePolicyRead"] | null;
             /** Requests */
             requests: components["schemas"]["AttendanceRequestRead"][];
@@ -14914,7 +14975,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed";
+        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed";
         /** OfferCreate */
         OfferCreate: {
             audience_rules?: components["schemas"]["AudienceRules"];
@@ -15222,6 +15283,11 @@ export interface components {
              * @default
              */
             pf_number: string;
+            /**
+             * Receipt Number
+             * @default
+             */
+            receipt_number: string;
             /** Recipient */
             recipient: string;
             /** Reference */
@@ -29503,9 +29569,10 @@ export interface operations {
     payroll_attendance_breakdown_api_v1_finance_attendance_breakdown_get: {
         parameters: {
             query: {
-                line: "loans" | "real_estate";
                 month: string;
+                line?: ("loans" | "real_estate") | null;
                 user_id?: string | null;
+                payslip_id?: string | null;
             };
             header?: never;
             path?: never;

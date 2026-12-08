@@ -211,6 +211,7 @@ async def personal(
         if policy.session_clock:
             leave_types.append(leave_type_read(LOP_LEAVE_TYPE))
     return MyAttendanceRead(
+        payroll_line=employment.business_line if employment and personal_attendance else None,
         leave_types=leave_types,
         comp_off_days=await _comp_off_days(db, staff_id, days),
         policy=policy if personal_attendance else None,

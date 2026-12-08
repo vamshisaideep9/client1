@@ -146,6 +146,7 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
     await dispatch_payment_runs()
     async with database.AsyncSessionLocal() as db:
         (slip,) = await personal_documents(db, person)
+        assert slip.receipt_number == f"PAY-{slip.id}"
         assert slip.amount_paise == base + 4000 and slip.status == "initiated"
         assert not await personal_documents(db, manager)
         assert slip.ytd_earnings == base + 5000 and slip.ytd_deductions == 1000
@@ -166,6 +167,7 @@ async def test_salary_approval_failure_retry_settlement_and_document_privacy(mon
         assert {x.kind for x in docs} == {"payslip", "receipt"}
         assert all(x.amount_paise == base + 4000 and x.status == "paid" for x in docs)
         receipt = next(x for x in docs if x.kind == "receipt")
+        assert receipt.receipt_number.startswith("TXN-")
         assert receipt.related_payslip == original_id
     async with database.AsyncSessionLocal() as db, db.begin():
         adjustment = await runs.claim(

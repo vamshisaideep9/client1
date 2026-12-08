@@ -38,7 +38,7 @@ import app.db.session as db_session
 from app.core.config import settings
 from app.core.navigation import notification_path_or_none
 from app.models.audit_log import AuditAction
-from app.models.notification import Notification, NotificationType
+from app.models.notification import PRIVATE_PREVIEW_TYPES, Notification, NotificationType
 from app.models.profile import (
     AgentProfile,
     ClientProfile,
@@ -158,7 +158,12 @@ async def notify_admins(
             if push._is_live():
                 for admin_uuid in admin_uuids:
                     await push.send_to_user(
-                        session, user_uuid=admin_uuid, title=title, body=body, href=href
+                        session,
+                        user_uuid=admin_uuid,
+                        title=title,
+                        body=body,
+                        href=href,
+                        private_preview=notification_type in PRIVATE_PREVIEW_TYPES,
                     )
             await _send_verified_notification_emails(
                 session,

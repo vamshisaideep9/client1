@@ -10,6 +10,7 @@ import {
 const FAMILIES: Record<string, string> = {
   red: "red", rose: "red",
   orange: "orange", amber: "orange",
+  brown: "brown",
   yellow: "yellow",
   lime: "lime",
   green: "green", emerald: "green",
@@ -23,6 +24,7 @@ const FAMILIES: Record<string, string> = {
 
 /** sRGB values of the Tailwind shades the chips use (palette reference values). */
 const SHADES: Record<string, Record<number, string>> = {
+  brown: { 100: "#efe4d8", 900: "#523829", 950: "#38251a" },
   red: { 100: "#fee2e2", 900: "#7f1d1d", 950: "#450a0a" },
   orange: { 100: "#ffedd5", 900: "#7c2d12", 950: "#431407" },
   yellow: { 100: "#fef9c3", 900: "#713f12", 950: "#422006" },
@@ -37,7 +39,7 @@ const SHADES: Record<string, Record<number, string>> = {
   sky: { 200: "#bae6fd", 900: "#0c4a6e" },
   emerald: { 200: "#a7f3d0", 900: "#064e3b" },
   rose: { 200: "#fecdd3", 900: "#881337" },
-  amber: { 200: "#fde68a", 900: "#78350f" },
+  amber: { 100: "#fef3c7", 950: "#451a03", 200: "#fde68a", 900: "#78350f" },
   purple: { 200: "#e9d5ff", 900: "#581c87" },
   cyan: { 200: "#a5f3fc", 900: "#164e63" },
   pink: { 200: "#fbcfe8", 900: "#831843" },
@@ -110,15 +112,15 @@ describe("attendance code colours", () => {
 });
 
 describe("attendance legend", () => {
-  it("explains the round 4 codes and drops the short-day code", () => {
+  it("explains the round 4 codes and includes the short-day code", () => {
     const legend = attendanceLegend([]);
     const labels = Object.fromEntries(legend.map(({ code, label }) => [code, label]));
     expect(labels).toMatchObject({
-      CO: "Comp-off", EE: "Early exit", AL: "Auto logout", A: "Absent", WOH: "Work on holiday",
+      CO: "Comp-off", EE: "Approved early exit", AL: "Auto logout", A: "Absent", WOH: "Work on holiday",
       CL: "Casual leave", SL: "Sick leave",
     });
-    expect(labels.SD).toBeUndefined();
-    expect(legend.map(({ code }) => code).slice(0, 11)).toEqual(["P", "HD", "LT", "EE", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]);
+    expect(labels.SD).toBe("Short day");
+    expect(legend.map(({ code }) => code).slice(0, 12)).toEqual(["P", "HD", "LT", "EE", "SD", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]);
     expect(ADJUSTMENT_LABELS.comp_off).toBe("Comp-off");
   });
 
@@ -128,7 +130,7 @@ describe("attendance legend", () => {
       [{ code: "LOP", label: "Loss of pay" }, { code: "ANN", label: "Annual leave" }, { code: "CL", label: "Casual leave" }],
     );
     const codes = legend.map(({ code }) => code);
-    expect(codes.slice(11)).toEqual(["CL", "SL", "LOP", "ANN", "MAT"]);
+    expect(codes.slice(12)).toEqual(["CL", "SL", "LOP", "ANN", "MAT"]);
   });
 });
 
@@ -142,7 +144,7 @@ describe("day codes", () => {
   it("falls back to the server's priority for an older response", () => {
     expect(fallbackCode(day({ status: "absent", check_out: null, system_check_out: "2026-11-03T18:30:00Z" }))).toBe("AL");
     expect(fallbackCode(day({ status: "absent", check_in: null, check_out: null }))).toBe("A");
-    expect(fallbackCode(day({ status: "short_day" }))).toBe("EE");
+    expect(fallbackCode(day({ status: "short_day" }))).toBe("SD");
     expect(fallbackCode(day({ adjustments: ["holiday_work", "comp_off"], calendar_status: "holiday" }))).toBe("CO");
     expect(fallbackCode(day({ status: "checked_in" }))).toBeNull();
     expect(dayCodes(day({ status: "on_leave", leave_codes: ["CL"] }))).toEqual(["CL"]);

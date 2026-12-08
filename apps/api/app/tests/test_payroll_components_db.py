@@ -23,8 +23,8 @@ from app.models.profile import StaffRole, SubAdminAccessProfile
 from app.models.salary_advance import SalaryAdvance, SalaryAdvanceRecovery
 from app.models.statutory_profile import StaffStatutoryProfile
 from app.schemas.payment_runs import RunAction, RunPeriod, RunSelection
+from app.services import attendance_breakdown, salary_advances
 from app.services import payment_runs as runs
-from app.services import salary_advances
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
 from app.services.payroll_calculation import calculate_month, rate_amount, working_days
@@ -472,6 +472,45 @@ async def test_advance_is_paid_recovered_once_and_explained(client, monkeypatch)
     for token in (officer_token, other_token):
         hidden = await client.get(month_query + f"&user_id={tele.id}", headers=headers(token))
         assert hidden.status_code == 404
+
+    issued_query = f"{month_query}&payslip_id={slip.id}"
+    issued = await client.get(issued_query, headers=headers(tele_token))
+    assert issued.status_code == 200, issued.text
+    assert issued.json() == {**explained, "payslip_id": str(slip.id)}
+    denied = await client.get(issued_query, headers=headers(officer_token))
+    assert denied.status_code == 404
+    wrong_line = await client.get(
+        issued_query.replace("line=loans", "line=real_estate"), headers=headers(tele_token)
+    )
+    assert wrong_line.status_code == 404
+
+    # Compare a changed attendance source with the issued and legacy payslips.
+    # This session rolls back its synthetic changes at exit.
+    async with database.AsyncSessionLocal() as db:
+        day = await db.get(AttendanceDay, (tele.staff_profile_uuid, monday))
+        day.lop_units = 2
+        await db.flush()
+        current_month = await attendance_breakdown.breakdown(db, tele, "loans", paid)
+        frozen = await attendance_breakdown.issued_breakdown(db, tele, "loans", paid, None, slip.id)
+        assert current_month.lop_units == 3 and frozen.lop_units == 5
+        assert [d.lop_units for d in frozen.days if d.day == monday] == [4]
+        assert {c.key: c.paid_paise for c in frozen.components} == item.fixed
+        assert {c.key: c.paid_paise for c in current_month.components} != item.fixed
+        legacy = await db.get(PaymentRunItem, slip.id)
+        legacy.snapshot = {
+            key: val for key, val in legacy.snapshot.items() if key != "attendance_breakdown"
+        }
+        historical = await attendance_breakdown.issued_breakdown(
+            db, tele, "loans", paid, None, slip.id
+        )
+        assert not historical.days and historical.lop_units == 5
+        assert "Only the totals saved" in historical.issue
+        legacy.snapshot = {**legacy.snapshot, "fixed": {}, "corrects_payslip": str(slip.id)}
+        correction = await attendance_breakdown.issued_breakdown(
+            db, tele, "loans", paid, None, slip.id
+        )
+        assert not correction.components and not correction.days
+        assert "Supplemental correction" in correction.issue
 
     # Month 2: one installment, the same on regeneration, settled once at approval.
     await close_month(due)

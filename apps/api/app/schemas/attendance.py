@@ -34,7 +34,7 @@ AttendanceLeaveCode = Literal["CL", "SL"]
 # The fixed day codes, in legend order (client feedback round 4). A day shows
 # at most one of these; approved leave adds its own badge (CL, SL, LOP, ...).
 # AL is a working day closed by the system at midnight: still an absence.
-AttendanceCode = Literal["P", "HD", "LT", "EE", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]
+AttendanceCode = Literal["P", "HD", "LT", "EE", "SD", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]
 # Reserved unpaid leave type: never quota-checked, always a loss of pay.
 LOP_LEAVE_TYPE = "lop"
 
@@ -357,6 +357,7 @@ class AttendanceCodesRead(BaseModel):
 
 
 class MyAttendanceRead(BaseModel):
+    payroll_line: AttendanceLine | None = None
     employment_start: date | None = None
     employment_end: date | None = None
     policy: AttendancePolicyRead | None

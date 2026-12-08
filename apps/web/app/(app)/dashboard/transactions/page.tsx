@@ -14,6 +14,7 @@ import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { DashboardHeader, DashboardPage, DashboardPanel, MetricCard, MetricGrid } from "@/features/dashboard/dashboard-ui";
 import { DASHBOARD_PAGE_SIZE, ListPagination, clampPaginationPage } from "@/features/dashboard/list-pagination";
 import { TransactionDetailSheet, TRANSACTION_SOURCE } from "@/features/dashboard/transaction-detail-sheet";
+import { issuedTime } from "@/lib/receipt";
 import { formatPaise } from "@/lib/format";
 import { rupeesToPaise } from "@/lib/payout-form";
 import {
@@ -47,13 +48,6 @@ const STATUS_LABEL: Record<TransactionStatus, string> = {
   failed: "Failed",
 };
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? "-"
-    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-}
-
 type Status = "loading" | "ready" | "error";
 
 function amountBound(value: string) {
@@ -77,6 +71,10 @@ export default function TransactionsPage() {
   const { session } = useAuth();
   const isAgent = session?.role === "agent";
   const [openTransactionId, setOpenTransactionId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("transaction");
+    if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) setOpenTransactionId(id);
+  }, []);
   const detailTrigger = React.useRef<HTMLButtonElement | null>(null);
   const min = amountBound(minRupees);
   const max = amountBound(maxRupees);
@@ -239,12 +237,13 @@ export default function TransactionsPage() {
                             className="min-h-11 text-left font-medium text-text-primary underline-offset-2 hover:text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                               {t.description}
+                              <span className="block break-all text-xs text-muted-foreground">Receipt TXN-{t.id}</span>
                               <span className="sr-only">, view payment details</span>
                           </button>
                         </div>
                       </td>
                       <td className="hidden px-5 py-4 text-text-secondary sm:table-cell">
-                        {formatDate(t.createdAt)}
+                        {issuedTime(t.createdAt)}
                       </td>
                       <td
                         className={cn(

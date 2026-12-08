@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import uuid
@@ -114,9 +115,10 @@ AUTO_CLOSED = {"check_in": LOGIN, "original_check_in": LOGIN, "system_check_out"
         ({"status": "on_leave", "leave_units": 1, **AUTO_CLOSED}, "AL"),
         ({"status": "absent"}, "A"),
         ({"status": "absent", "check_in": LOGIN, "check_out": CLOSED}, "A"),
-        ({"status": "short_day", "check_in": LOGIN, "check_out": CLOSED}, "EE"),
+        ({"status": "short_day", "check_in": LOGIN, "check_out": CLOSED}, "SD"),
         # Early exit wins over a late login.
-        ({"status": "half_day", "early_exit": True, "late": True}, "EE"),
+        ({"status": "half_day", "early_exit": True, "late": True}, "SD"),
+        ({"status": "present", "early_exit": True, "adjustments": ["early_exit"]}, "EE"),
         ({"status": "present", "late": True}, "LT"),
         ({"status": "half_day", "late": True}, "LT"),
         ({"status": "half_day"}, "HD"),
@@ -144,9 +146,22 @@ def test_codes_add_leave_badges_after_the_fixed_code() -> None:
 
 
 def test_fixed_codes_are_unique_and_in_legend_order() -> None:
-    assert list(FIXED_CODES) == ["P", "HD", "LT", "EE", "A", "AL", "H", "SUN", "OD", "WOH", "CO"]
+    assert list(FIXED_CODES) == [
+        "P",
+        "HD",
+        "LT",
+        "EE",
+        "SD",
+        "A",
+        "AL",
+        "H",
+        "SUN",
+        "OD",
+        "WOH",
+        "CO",
+    ]
     assert FIXED_CODES["CO"] == "Comp-off"
-    assert FIXED_CODES["EE"] == "Early exit"
+    assert FIXED_CODES["EE"] == "Approved early exit"
     assert FIXED_CODES["AL"] == "Auto logout"
 
 
@@ -421,7 +436,7 @@ async def test_auto_logout_codes_filters_and_export(client, clock_at, attendance
     assert [days[str(day)]["code"] for day in (tuesday, wednesday, thursday, friday)] == [
         "P",
         "LT",
-        "EE",
+        "SD",
         "HD",
     ]
     assert (days[str(saturday)]["code"], days[str(saturday)]["codes"]) == ("SL", ["SL"])
@@ -431,7 +446,8 @@ async def test_auto_logout_codes_filters_and_export(client, clock_at, attendance
         (["AL"], True),
         (["al"], True),
         (["A"], False),
-        (["EE"], True),
+        (["SD"], True),
+        (["EE"], False),
         (["SL"], True),
         (["CO", "WOH"], False),
         (["SUN", "LT"], True),
@@ -511,6 +527,67 @@ async def test_auto_logout_codes_filters_and_export(client, clock_at, attendance
     (loans,) = [line for line in report.json()["totals"] if line["business_line"] == "loans"]
     assert loans["auto_logouts"] >= 1
     assert loans["absences"] >= 2
+
+
+@pytest.mark.asyncio
+async def test_only_one_early_exit_approval_credits_the_month(client, clock_at, attendance_world):
+    clock_at["value"] = datetime(2035, 1, 1, 9, tzinfo=IST)
+    admin, _ = await admin_token()
+    checker, _ = await admin_token()
+    first = await _session_policy(client, admin, attendance_world)
+    monday = first + timedelta(days=(7 - first.weekday()) % 7)
+    _, employee = await _staff(attendance_world, clock_at["value"])
+    requests = []
+    for i in range(3):
+        day = monday + timedelta(days=i)
+        punched = await _punch(client, employee, day, time(9, 50), time(16))
+        assert punched["status"] == "short_day" and punched["code"] == "SD"
+        assert punched["lop_units"] == 2
+        response = await client.post(
+            f"{BASE}/regularizations",
+            headers=employee,
+            json={
+                "day": str(day),
+                "adjustment_type": "early_exit",
+                "reason": "Personal appointment",
+            },
+        )
+        assert response.status_code == 201, response.text
+        requests.append(response.json()["id"])
+    denied = await _decide(client, requests.pop(), admin, checker, status="rejected")
+    assert denied.status_code == 200, denied.text
+    for request_id in requests:
+        response = await client.post(
+            f"{BASE}/requests/{request_id}/decision",
+            headers=headers(admin),
+            json={"stage": "recommendation", "status": "approved", "expected_decisions": 0},
+        )
+        assert response.status_code == 200, response.text
+    decisions = await asyncio.gather(
+        *[
+            client.post(
+                f"{BASE}/requests/{request_id}/decision",
+                headers=headers(checker),
+                json={"stage": "decision", "status": "approved", "expected_decisions": 1},
+            )
+            for request_id in requests
+        ]
+    )
+    assert sorted(response.status_code for response in decisions) == [200, 409]
+    calculation = await client.get(
+        "/api/v1/finance/attendance-breakdown",
+        headers=employee,
+        params={"month": str(monday.replace(day=1))},
+    )
+    assert calculation.status_code == 200, calculation.text
+    totals = {entry["code"]: entry for entry in calculation.json()["summary"]}
+    assert (totals["EE"]["used"], totals["SD"]["used"], totals["LT"]["used"]) == (1, 2, 3)
+    assert totals["SD"]["lop_units"] == calculation.json()["lop_units"] == 4
+    assert totals["EE"]["lop_units"] == totals["LT"]["lop_units"] == 0
+    days = [entry for entry in calculation.json()["days"] if entry["status"]]
+    assert all("LT" in entry["codes"] for entry in days)
+    assert sorted(entry["lop_units"] for entry in days) == [0, 2, 2]
+    assert "rejected" in days[-1]["explanation"]
 
 
 @pytest.mark.asyncio

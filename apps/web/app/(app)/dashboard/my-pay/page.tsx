@@ -1,4 +1,6 @@
 "use client";
+
+import { issuedTime, receiptNumber } from "@/lib/receipt";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PaymentDestination } from "@/features/settings/payment-destination";
@@ -28,7 +30,11 @@ export default function MyPayPage() {
     let active = true;
     finance<Doc[]>("/me/documents")
       .then((rows) => {
-        if (active) setDocs(rows);
+        if (active) {
+          setDocs(rows);
+          const id = new URLSearchParams(window.location.search).get("payslip");
+          setSelected(rows.find(d => d.kind === "payslip" && d.id === id));
+        }
       })
       .catch((error) => {
         if (active) setFeedback(message(error));
@@ -64,6 +70,10 @@ export default function MyPayPage() {
             </header>
             <dl className="grid gap-2">
               <div>
+                <dt>Receipt number</dt>
+                <dd className="break-all">{receiptNumber(selected)}</dd>
+              </div>
+              <div>
                 <dt>Payment category</dt>
                 <dd>{categories[selected.category as Category]}</dd>
               </div>
@@ -73,7 +83,7 @@ export default function MyPayPage() {
               </div>
               <div>
                 <dt>Issued</dt>
-                <dd>{new Date(selected.issued_at).toLocaleDateString("en-IN")}</dd>
+                <dd>{issuedTime(selected.issued_at)}</dd>
               </div>
             </dl>
             <p className="text-lg font-semibold">
@@ -130,8 +140,11 @@ export default function MyPayPage() {
                     {formatPaise(d.amount_paise)}
                   </strong>
                   <p>
-                    {d.month?.slice(0, 7) ?? new Date(d.issued_at).toLocaleDateString("en-IN")} ·{" "}
+                    {d.month && <>{d.month.slice(0, 7)} / </>}
                     {d.status.replaceAll("_", " ")}
+                  </p>
+                  <p className="break-all text-xs text-muted-foreground">
+                    {receiptNumber(d)} · Issued {issuedTime(d.issued_at)}
                   </p>
                 </div>
                 <Button variant="outline" onClick={() => setSelected(d)}>

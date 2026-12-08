@@ -22,6 +22,7 @@ from app.models.attendance import (
     AttendanceRequest,
 )
 from app.models.audit_log import AuditAction
+from app.models.notification import Notification, NotificationType
 from app.models.profile import (
     ProfileScope,
     ProfileStatus,
@@ -566,6 +567,12 @@ def apply_clock_result(row: AttendanceDay, policy: AttendancePolicy) -> None:
             covered = min(2, covered + row.leave_units)
         row.uncovered_units = (2 - covered) * 2 if row.calendar_status == "absent" else 0
         row.status = ("short_day", "half_day", "present")[covered]
+        if (
+            row.early_exit
+            and "early_exit" not in row.adjustments
+            and "on_duty" not in row.adjustments
+        ):
+            row.status = "short_day"
         return
     row.worked_minutes = max(0, int((row.check_out - row.check_in).total_seconds() // 60))
     row.late = row.check_in > shift_start(row.day, policy) + timedelta(minutes=policy.grace_minutes)
@@ -653,6 +660,43 @@ async def open_day(db: AsyncSession, staff_id: UUID) -> AttendanceDay | None:
     )
 
 
+async def month_losses(db: AsyncSession, staff_id: UUID, first: date, last: date) -> dict:
+    """Capture the affected calendar months while the staff row is locked."""
+    through = (last.replace(day=28) + timedelta(days=4)).replace(day=1)
+    rows = await db.execute(
+        select(AttendanceDay.day, AttendanceDay.lop_units).where(
+            AttendanceDay.staff_profile_id == staff_id,
+            AttendanceDay.day >= first.replace(day=1),
+            AttendanceDay.day < through,
+        )
+    )
+    return dict(rows.all())
+
+
+async def notify_loss_changes(db, profile, first, last, before):
+    await db.flush()
+    after = await month_losses(db, profile.id, first, last)
+    for day in sorted(before.keys() | after.keys()):
+        previous, current = before.get(day), after.get(day)
+        if (previous or 0) == (current or 0):
+            continue
+        impact = (
+            f"{current / 4:g} days of loss of pay" if current is not None else "calculation pending"
+        )
+        db.add(
+            Notification(
+                user_uuid=profile.auth_user_uuid,
+                type=NotificationType.ATTENDANCE_REQUEST_UPDATED,
+                title="Attendance pay impact changed",
+                body=(
+                    f"{profile.staff_code} · {day:%d %b %Y} · {impact}. "
+                    "Open your attendance calculation for the daily breakdown."
+                ),
+                href="/dashboard/attendance",
+            )
+        )
+
+
 def new_day(
     staff_id: UUID,
     day: date,
@@ -690,6 +734,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
         active = await open_day(db, profile.id)
         if active is not None:
             policy = await db.get(AttendancePolicy, active.policy_version)
+            before = await month_losses(db, profile.id, active.day, active.day)
             if now < midnight_after(active.day):
                 if checking_in:
                     return active
@@ -698,6 +743,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
                 apply_clock_result(active, policy)
                 if policy.session_clock:
                     await recalculate_late_penalties(db, profile.id, active.day)
+                    await notify_loss_changes(db, profile, active.day, active.day, before)
                 await audit(
                     db, actor, "check_out", entity_id=profile.id, detail={"day": str(active.day)}
                 )
@@ -706,6 +752,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
             await close_expired_day(db, active, policy)
             if policy.session_clock:
                 await recalculate_late_penalties(db, profile.id, active.day)
+                await notify_loss_changes(db, profile, active.day, active.day, before)
             await db.flush()
 
         row = await db.get(AttendanceDay, (profile.id, day))

@@ -61,13 +61,29 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await expect(page.getByText(/Admin setup is pending/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Login", exact: true })).toHaveCount(0);
   configured = true;
+  await page.route("**/api/v1/finance/attendance-breakdown?**", async (route) => {
+    expect(new URL(route.request().url()).searchParams.get("month")).toBe("2026-10-01");
+    return route.fulfill({ json: {
+      month: "2026-10-01", business_line: null, name: "Demo Employee", staff_code: "DEMO",
+      working_days: 27, payable_days: 27, lop_units: 0, lop_days: 0, paid_days: 27, closed: false,
+      summary: [{ code: "LT", label: "Late login", used: 0, unit: "occurrences", allowance: 3,
+        rule: "First three unwaived late logins are free.", dates: [], lop_units: 0 }],
+      components: [], days: [], issue: "Payroll enrolment is pending.",
+    } });
+  });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByTitle("Casual leave")).toHaveText("CLCasual leave");
   await expect(page.getByTitle("Sick leave")).toHaveText("SLSick leave");
   await expect(page.getByTitle("Absent")).toHaveText("AAbsent");
   const legend = page.getByRole("region", { name: "Legend" });
-  await expect(legend.getByText("Early exit", { exact: true })).toBeVisible();
-  await expect(legend.getByText("Short day", { exact: true })).toHaveCount(0);
+  await expect(legend.getByText("Approved early exit", { exact: true })).toBeVisible();
+  await expect(legend.getByText("Short day", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View attendance calculation" }).click();
+  const calculation = page.getByRole("dialog", { name: /Attendance calculation/ });
+  await calculation.locator("summary").filter({ hasText: "Late login" }).click();
+  await expect(calculation.getByText(/Monthly allowance: 3/)).toContainText("Remaining: 3");
+  await page.keyboard.press("Escape");
+  await expect(calculation).toBeHidden();
   expect(await legend.evaluate((node) => Boolean(node.compareDocumentPosition(document.querySelector('[aria-label="Attendance calendar"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   const details = page.getByText("Daily attendance details", { exact: true });
   const history = page.getByRole("list", { name: "Daily attendance history", includeHidden: true });
