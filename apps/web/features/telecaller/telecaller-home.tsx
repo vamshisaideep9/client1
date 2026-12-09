@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import Link from "next/link";
-import { Bell } from "lucide-react";
 
 import { DashboardPageSkeleton } from "@/features/dashboard/dashboard-page-skeleton";
 import { FetchError } from "@/features/dashboard/fetch-error";
@@ -20,8 +20,9 @@ import { AttendanceTodayCard } from "@/features/attendance/staff-attendance-view
 import { useLine } from "@/features/dashboard/line-provider";
 import { useMe } from "@/features/dashboard/me-provider";
 import { ProductWorkPanels, SpecialtyChip } from "@/features/dashboard/product-work-panels";
-import { getNotifications, type AppNotification } from "@/lib/notifications";
-import { getTelecallerHome, type TelecallerHome as TelecallerHomeData } from "@/lib/telecaller-api";
+import { NotificationPreviewList } from "@/features/dashboard/notification-preview-list";
+import { useNotifications } from "@/features/dashboard/notifications-provider";
+import { getTelecallerHome } from "@/lib/telecaller-api";
 
 import { formatAppliedAt } from "./telecaller-requests";
 
@@ -41,8 +42,6 @@ function formatDateTime(iso: string): string {
     : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
-type Status = "loading" | "ready" | "error";
-
 /** "Hi, Asha" once the profile is known; "Hi there" until then or without a name. */
 export function greeting(firstName: string | null | undefined): string {
   const name = firstName?.trim();
@@ -55,40 +54,10 @@ export function greeting(firstName: string | null | undefined): string {
 export function TelecallerHome() {
   const { activeLine } = useLine();
   const { me } = useMe();
-  const [home, setHome] = React.useState<TelecallerHomeData | null>(null);
-  const [notifications, setNotifications] = React.useState<AppNotification[]>([]);
-  const [status, setStatus] = React.useState<Status>("loading");
-  const [error, setError] = React.useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setErrorStatus(null);
-    setReloadKey((k) => k + 1);
-  }, []);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const [homeRes, notifRes] = await Promise.all([getTelecallerHome(), getNotifications()]);
-      if (!active) return;
-      if (!homeRes.ok) {
-        setError(homeRes.error);
-        setErrorStatus(homeRes.status);
-        setStatus("error");
-        return;
-      }
-      setHome(homeRes.data);
-      setNotifications(notifRes.ok ? notifRes.data.slice(0, 3) : []);
-      setStatus("ready");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [activeLine, reloadKey]);
+  const { items, observeFeed } = useNotifications();
+  React.useEffect(observeFeed, [observeFeed]);
+  const notifications = items.slice(0, 3);
+  const { data: home, status, error, errorStatus, retry } = useWorkspaceRead(getTelecallerHome, [activeLine]);
 
   if (status === "loading") {
     return <DashboardPageSkeleton overview />;
@@ -231,17 +200,7 @@ export function TelecallerHome() {
         {notifications.length === 0 ? (
           <p className="text-sm text-text-secondary">No notifications yet.</p>
         ) : (
-          <ul className="space-y-3">
-            {notifications.map((n) => (
-              <li key={n.id} className="flex items-start gap-2 text-sm">
-                <Bell className="mt-0.5 h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-                <div>
-                  <p className="font-medium text-text-primary">{n.title}</p>
-                  <p className="text-text-secondary">{n.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <NotificationPreviewList notifications={notifications} />
         )}
       </DashboardPanel>
     </DashboardPage>

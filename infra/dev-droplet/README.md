@@ -193,6 +193,19 @@ password at first login:
 infra/dev-droplet/dc.sh exec api uv run python -m app.scripts.seed_admin +91XXXXXXXXXX admin@example.com
 ```
 
+For the manual ten-client rehearsal on the existing dev database, follow the
+[shared droplet procedure](../../docs/demo-data.md#use-the-existing-database-on-devdhanadharacom).
+Run the read-only readiness check before registering anyone.
+
+```bash
+infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -m app.scripts.manual_walkthrough --hosted-dev --readiness
+```
+
+After you activate the 15 named staff, repeat the command without `--readiness`
+to prepare November attendance, then with `--check` to verify all 450 dates.
+You perform the cases and payments in the app. Coordinate the database-wide
+November close with the owners of existing dev payroll.
+
 Optionally load the synthetic demo dataset (`docs/demo-data.md`). Its accounts
 use published passwords, so only do this while the allowlist is enforced:
 
@@ -246,13 +259,12 @@ infra/dev-droplet/dc.sh up -d --build web
 signatures). Then `rm .env` and repeat step 4 onward. Re-copy Caddy's
 environment file in step 5 if a host value changed.
 
-## Payout test mode
+## Payouts
 
-Payouts run in mock mode here (no Razorpay keys), and `compose.droplet.yml`
-sets `PAYOUT_GATEWAY_SIMULATOR=true`. Approving a UPI or bank payout therefore
-stops at "Initiated" and opens a "Razorpay test payout" dialog where an Admin
-picks what the gateway reports (success, failure, bank rejection, or later a
-reversal). No real money moves. The API refuses the flag outside
-`ENV=development`, and it does nothing once real Razorpay keys are set. The
-flag is an environment change, so apply it with
-`infra/dev-droplet/dc.sh up -d api scheduler` (recreate), not `restart`.
+Payouts run in mock mode here (no Razorpay keys): an approved UPI or bank
+payout is settled locally with no external call and no money moved. There is
+no gateway test mode. Payment training data comes from
+`app.scripts.seed_payment_scenarios` (see `docs/demo-data.md`). The API ignores
+the removed payout test-mode variable if a running container still has it;
+recreate the API and scheduler (`infra/dev-droplet/dc.sh up -d api scheduler`)
+to drop it.

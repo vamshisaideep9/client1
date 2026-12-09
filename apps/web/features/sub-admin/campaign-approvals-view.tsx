@@ -36,7 +36,7 @@ export function CampaignApprovalsView({
     <DashboardPage>
       <DashboardHeader
         title="Campaign approvals"
-        description="Review the complete customer-facing composition, then approve, request changes, or remove it. Campaign fields stay read-only."
+        description="Review campaign details and artwork. Edit pending banners, approve campaigns, or request changes."
         actions={
           <span
             className={

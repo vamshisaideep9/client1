@@ -14,7 +14,7 @@ from app.models.audit_log import AuditAction, AuditLog
 from app.models.lead import Lead, LeadStatus
 from app.models.profile import ClientProfile
 from app.models.user import User
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -62,8 +62,8 @@ def _agent_token(user_uuid: str, profile_uuid: str) -> str:
     )
 
 
-def _admin_token(user_uuid: str) -> str:
-    return create_access_token(
+async def _admin_token(user_uuid: str) -> str:
+    return await legacy_staff_token(
         {"sub": user_uuid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -397,7 +397,7 @@ async def test_admin_lead_details_list_what_the_client_applied_for(client: Async
 
     admin_view = await client.get(
         f"/api/v1/admin/leads/{lead_id}/details",
-        headers={"Authorization": f"Bearer {_admin_token(user_uuid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(user_uuid)}"},
     )
     assert admin_view.status_code == 200, admin_view.text
     [request] = admin_view.json()["requests"]
@@ -420,14 +420,14 @@ async def test_admin_correction_is_audited_without_values(client: AsyncClient) -
     blank_reason = await client.patch(
         f"/api/v1/admin/leads/{lead_id}/details",
         json={"name": "Admin Corrected", "reason": "   "},
-        headers={"Authorization": f"Bearer {_admin_token(user_uuid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(user_uuid)}"},
     )
     assert blank_reason.status_code == 422
 
     corrected = await client.patch(
         f"/api/v1/admin/leads/{lead_id}/details",
         json={"name": "Admin Corrected", "reason": "Verified correction request"},
-        headers={"Authorization": f"Bearer {_admin_token(user_uuid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(user_uuid)}"},
     )
     assert corrected.status_code == 200, corrected.text
     assert corrected.headers["cache-control"] == "private, no-store"

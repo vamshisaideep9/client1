@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceMediaRead } from "@/lib/use-workspace-media-read";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 import {
   deleteLoanDocument,
@@ -12,59 +14,21 @@ import {
 import { validateLoanMediaFile } from "@/lib/loan-media";
 import { getLoanApplications, type LoanApplication } from "@/lib/loans";
 
-type Status = "loading" | "ready" | "error";
-
 function findActiveApplication(applications: LoanApplication[]): LoanApplication | null {
   return applications.find((a) => a.status !== "closed" && a.status !== "rejected") ?? null;
 }
 
-// Mirrors features/employee/use-employee-task-documents.ts's shape, extended
-// with a second parallel fetch (the client's applications, to find the one
-// active application new uploads attach to — see documents-view.tsx).
 export function useLoanDocuments() {
-  const [documents, setDocuments] = React.useState<LoanDocument[]>([]);
-  const [applications, setApplications] = React.useState<LoanApplication[]>([]);
-  const [activeApplication, setActiveApplication] = React.useState<LoanApplication | null>(null);
-  const [status, setStatus] = React.useState<Status>("loading");
-  const [error, setError] = React.useState<string | null>(null);
+  const docs = useWorkspaceMediaRead(listOwnLoanDocuments);
+  const apps = useWorkspaceRead(getLoanApplications, []);
+  const documents = docs.data ?? [];
+  const applications = apps.data ?? [];
+  const activeApplication = findActiveApplication(applications);
+  const error = docs.error ?? apps.error;
+  const status = error ? "error" : docs.status === "ready" && apps.status === "ready" ? "ready" : "loading";
+  const retry = () => Promise.all([docs.retry(), apps.retry()]);
   const [uploading, setUploading] = React.useState(false);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const [docsRes, appsRes] = await Promise.all([
-        listOwnLoanDocuments(),
-        getLoanApplications(),
-      ]);
-      if (!active) return;
-      if (!docsRes.ok) {
-        setError(docsRes.error);
-        setStatus("error");
-        return;
-      }
-      if (!appsRes.ok) {
-        setError(appsRes.error);
-        setStatus("error");
-        return;
-      }
-      setDocuments(docsRes.data);
-      setApplications(appsRes.data);
-      setActiveApplication(findActiveApplication(appsRes.data));
-      setStatus("ready");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setReloadKey((k) => k + 1);
-  }, []);
 
   async function uploadDocument(
     file: File,

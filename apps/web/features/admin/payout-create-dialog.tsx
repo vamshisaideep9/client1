@@ -185,7 +185,7 @@ export function PayoutCreateDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="payout-business-line">Business line<RequiredIndicator /></Label>
+              <Label htmlFor="payout-business-line">Department<RequiredIndicator /></Label>
               <Select
                 value={form.businessLine || undefined}
                 onValueChange={(v) =>
@@ -193,7 +193,7 @@ export function PayoutCreateDialog({
                 }
               >
                 <SelectTrigger id="payout-business-line" aria-required="true" aria-invalid={Boolean(errors.businessLine)} aria-describedby={errors.businessLine ? "payout-business-line-error" : undefined}>
-                  <SelectValue placeholder="Choose a business line" />
+                  <SelectValue placeholder="Choose a department" />
                 </SelectTrigger>
                 <SelectContent>
                   {BUSINESS_LINE_OPTIONS.filter((option) => !allowedLines || allowedLines.includes(option.value)).map((o) => (
