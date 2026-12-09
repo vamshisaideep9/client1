@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 
@@ -24,8 +25,8 @@ import { AttendanceTodayCard } from "@/features/attendance/staff-attendance-view
 import { useLine } from "@/features/dashboard/line-provider";
 import { ProductWorkPanels, SpecialtyChip } from "@/features/dashboard/product-work-panels";
 import { NotificationPreviewList } from "@/features/dashboard/notification-preview-list";
-import { getNotifications, type AppNotification } from "@/lib/notifications";
-import { getEmployeeHome, type EmployeeHome as EmployeeHomeData } from "@/lib/employee-api";
+import { useNotifications } from "@/features/dashboard/notifications-provider";
+import { getEmployeeHome } from "@/lib/employee-api";
 
 const TYPE_LABEL: Record<string, string> = {
   document_collection: "Document collection",
@@ -49,46 +50,14 @@ function formatDateTime(iso: string | null | undefined): string {
     : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
-type Status = "loading" | "ready" | "error";
-
 // Employee landing page: today's tasks, counts by type/status, an overdue flag,
 // and a notifications preview. Mirrors TelecallerHome's minimal-landing posture.
 export function EmployeeHome() {
   const { activeLine } = useLine();
-  const [home, setHome] = React.useState<EmployeeHomeData | null>(null);
-  const [notifications, setNotifications] = React.useState<AppNotification[]>([]);
-  const [status, setStatus] = React.useState<Status>("loading");
-  const [error, setError] = React.useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setErrorStatus(null);
-    setReloadKey((k) => k + 1);
-  }, []);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const [homeRes, notifRes] = await Promise.all([getEmployeeHome(), getNotifications()]);
-      if (!active) return;
-      if (!homeRes.ok) {
-        setError(homeRes.error);
-        setErrorStatus(homeRes.status);
-        setStatus("error");
-        return;
-      }
-      setHome(homeRes.data);
-      setNotifications(notifRes.ok ? notifRes.data.slice(0, 3) : []);
-      setStatus("ready");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [activeLine, reloadKey]);
+  const { items, observeFeed } = useNotifications();
+  React.useEffect(observeFeed, [observeFeed]);
+  const notifications = items.slice(0, 3);
+  const { data: home, status, error, errorStatus, retry } = useWorkspaceRead(getEmployeeHome, [activeLine]);
 
   if (status === "loading") {
     return <DashboardPageSkeleton overview />;

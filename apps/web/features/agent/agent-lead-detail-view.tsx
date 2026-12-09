@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDraftText } from "@/lib/use-draft-text";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -38,18 +39,18 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
   // The list view it was opened from (filters, tab, page), validated.
   const backHref = useBackHref("/dashboard/leads");
   const { lead, status, error, errorStatus, retry, update, resubmit } = useAgentLeadDetail(leadId);
-  const [notes, setNotes] = React.useState("");
-  const [email, setEmail] = React.useState("");
+  const requirement = lead?.requirement as Record<string, unknown> | null;
+  const [notes, setNotes, resetNotes] = useDraftText(leadId, typeof requirement?.notes === "string" ? requirement.notes : "");
+  const [email, setEmail, resetEmail] = useDraftText(leadId, typeof requirement?.email === "string" ? requirement.email : "");
   const [saving, setSaving] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const editable = lead?.editable ?? false;
 
   React.useEffect(() => {
-    const requirement = lead?.requirement as Record<string, unknown> | null;
-    setNotes(typeof requirement?.notes === "string" ? requirement.notes : "");
-    setEmail(typeof requirement?.email === "string" ? requirement.email : "");
-  }, [lead]);
+    resetNotes();
+    resetEmail();
+  }, [leadId, resetNotes, resetEmail]);
 
   React.useEffect(() => {
     return () => {
@@ -65,6 +66,8 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
     const res = await update(payload);
     setSaving(false);
     if (res.ok) {
+      resetNotes();
+      resetEmail();
       toast.success("Updated");
     } else {
       toast.error("Couldn't update this lead", { description: (res as { error?: string }).error });
@@ -200,7 +203,7 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
           <form className="space-y-3" onSubmit={(e) => void onSave(e)}>
             <div>
               <Label htmlFor="lead-email">Email (optional)</Label>
-              <Input id="lead-email" type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+              <Input id="lead-email" type="email" value={email} disabled={saving} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="notes">What are they looking for?</Label>
@@ -209,6 +212,7 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
                 rows={3}
                 maxLength={1000}
                 value={notes}
+                disabled={saving}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>

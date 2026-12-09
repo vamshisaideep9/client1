@@ -334,6 +334,7 @@ async def submit_banner(
         offer_id=banner.offer_id,
         property_id=banner.property_id,
         allow_legacy=banner.template_id is None and banner.category_key is None,
+        has_media_asset=banner.media_asset_id is not None,
     )
     try:
         rules = AudienceRules.model_validate(banner.audience_rules)
@@ -360,7 +361,11 @@ async def submit_banner(
 
 
 async def approve_banner(
-    banner_id: UUID, reviewer_uuid: UUID, *, permitted_lines: set[str] | None = None
+    banner_id: UUID,
+    reviewer_uuid: UUID,
+    *,
+    permitted_lines: set[str] | None = None,
+    expected_version: int | None = None,
 ) -> Banner | None:
     async with AsyncSessionLocal() as session:
         # FOR UPDATE: serialize concurrent approvals so a second reviewer sees
@@ -374,6 +379,8 @@ async def approve_banner(
             return None
         if banner.status != BannerStatus.PENDING_APPROVAL:
             raise BannerAlreadyReviewed
+        if expected_version is not None and banner.version != expected_version:
+            raise BannerChanged
         await validate_banner_configuration(
             session,
             placement=banner.placement,
@@ -382,6 +389,7 @@ async def approve_banner(
             offer_id=banner.offer_id,
             property_id=banner.property_id,
             allow_legacy=banner.template_id is None and banner.category_key is None,
+            has_media_asset=banner.media_asset_id is not None,
         )
         try:
             rules = AudienceRules.model_validate(banner.audience_rules)

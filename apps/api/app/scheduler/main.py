@@ -30,11 +30,11 @@ from app.jobs.backfill_client_relationship_managers import (
 )
 from app.jobs.backfill_customer_codes import backfill_customer_codes
 from app.jobs.backfill_referral_codes import backfill_referral_codes
-from app.jobs.cms_activation import cms_activation
 from app.jobs.contest_lifecycle import contest_lifecycle
 from app.jobs.dispatch_payment_runs import dispatch_payment_runs
 from app.jobs.expire_agent_leads import expire_agent_leads
 from app.jobs.managed_media import process_pending_media, purge_expired_private_media
+from app.jobs.media_clock import run_media_clock
 from app.jobs.payroll_autodraft import payroll_autodraft
 from app.jobs.purge_agent_application_orphans import purge_agent_application_orphans
 from app.jobs.purge_agent_cheque_orphans import purge_agent_cheque_orphans
@@ -320,17 +320,6 @@ def build_scheduler() -> AsyncIOScheduler:
         replace_existing=True,
     )
     add_operational_job(
-        cms_activation,
-        trigger="interval",
-        minutes=5,  # bounds worst-case publish latency: 5 min here + the
-        # homepage's 60s ISR window puts a banner live within ~6 min of its
-        # starts_at. Cost is 4 indexed UPDATEs matching 0 rows most ticks.
-        id="cms_activation",
-        max_instances=1,
-        coalesce=True,
-        replace_existing=True,
-    )
-    add_operational_job(
         attendance_rollover,
         trigger="cron",
         minute="*/5",
@@ -417,7 +406,7 @@ async def main() -> None:
     logger.info("scheduler.startup env=%s jobs=%d", settings.ENV, len(scheduler.get_jobs()))
     try:
         # Keep the event loop alive; APScheduler runs jobs in the background.
-        await asyncio.Event().wait()
+        await run_media_clock()
     finally:
         scheduler.shutdown(wait=False)
         logger.info("scheduler.shutdown")

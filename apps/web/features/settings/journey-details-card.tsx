@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
+import { useDraftText } from "@/lib/use-draft-text";
 import { FilePenLine, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -39,37 +41,21 @@ function OwnerBadge({ owner }: { owner?: string }) {
 
 export function JourneyDetailsCard() {
   const { activeLine } = useLine();
-  const [details, setDetails] = React.useState<LeadDetails | null>(null);
-  const [name, setName] = React.useState("");
-  const [notes, setNotes] = React.useState("");
-  const [loading, setLoading] = React.useState(true);
+  const { data: details, error, status, retry: load } = useWorkspaceRead(
+    () => getClientLeadDetails(activeLine), [activeLine],
+  );
+  const [name, setName, resetName] = useDraftText(details?.id, details?.name ?? "");
+  const [notes, setNotes, resetNotes] = useDraftText(details?.id, details ? notesFrom(details) : "");
   const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const requestId = React.useRef(0);
-
-  const load = React.useCallback(async () => {
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setSaving(false);
-    setError(null);
-    const result = await getClientLeadDetails(activeLine);
-    if (currentRequest !== requestId.current) return;
-    setLoading(false);
-    if (!result.ok) {
-      setDetails(null);
-      setError(result.error);
-      return;
-    }
-    setDetails(result.data);
-    setName(result.data.name ?? "");
-    setNotes(notesFrom(result.data));
-  }, [activeLine]);
-
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    setSaving(false);
+    resetName();
+    resetNotes();
+    return () => { requestId.current += 1; };
+  }, [activeLine, resetName, resetNotes]);
 
-  if (loading) return <Skeleton className="h-72 rounded-xl" />;
+  if (status === "loading") return <Skeleton className="h-72 rounded-xl" />;
 
   if (error || !details) {
     return (
@@ -104,15 +90,17 @@ export function JourneyDetailsCard() {
     setSaving(true);
     const result = await updateClientLeadDetails(activeLine, payload);
     if (currentRequest !== requestId.current) return;
-    setSaving(false);
     if (!result.ok) {
+      setSaving(false);
       toast.error("Could not update journey details", { description: result.error });
       if (result.status === 403 || result.status === 409) void load();
       return;
     }
-    setDetails(result.data);
-    setName(result.data.name ?? "");
-    setNotes(notesFrom(result.data));
+    await load();
+    if (currentRequest !== requestId.current) return;
+    resetName();
+    resetNotes();
+    setSaving(false);
     toast.success("Journey details updated");
   }
 
@@ -136,7 +124,7 @@ export function JourneyDetailsCard() {
         </div>
         <Input
           id="journey-name"
-          value={name}
+          value={canEditName ? name : details.name ?? ""}
           onChange={(event) => setName(event.target.value)}
           disabled={!canEditName || saving}
           maxLength={100}
@@ -151,7 +139,7 @@ export function JourneyDetailsCard() {
         </div>
         <Textarea
           id="journey-notes"
-          value={notes}
+          value={canEditNotes ? notes : notesFrom(details)}
           onChange={(event) => setNotes(event.target.value)}
           disabled={!canEditNotes || saving}
           maxLength={1000}

@@ -2,6 +2,9 @@
 
 import * as React from "react";
 
+import { useAuth } from "@/components/auth/session-provider";
+import { sessionSubject } from "@/lib/auth";
+import { observeWorkspaceUpdates } from "@/lib/workspace-updates";
 import {
   getNotifications,
   getUnreadCount,
@@ -21,7 +24,7 @@ type NotificationsContextValue = NotificationSnapshot & {
   feedStatus: FeedStatus;
   feedError: string | null;
   feedErrorStatus: number | null;
-  loadNotifications: (force?: boolean) => Promise<void>;
+  observeFeed: () => () => void;
   refreshNotifications: () => Promise<void>;
   markRead: (id: string) => Promise<boolean>;
   markAllRead: () => Promise<boolean>;
@@ -32,129 +35,139 @@ const NotificationsContext = React.createContext<NotificationsContextValue | nul
 const EMPTY_SNAPSHOT: NotificationSnapshot = { items: [], unreadCount: 0 };
 
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
+  const { session } = useAuth();
+  const subject = session && sessionSubject(session.accessToken);
+  return <RecipientNotifications key={subject}>{children}</RecipientNotifications>;
+}
+
+function RecipientNotifications({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = React.useState<NotificationSnapshot>(EMPTY_SNAPSHOT);
-  const snapshotRef = React.useRef(snapshot);
+  // Keep confirmed server state separate from outstanding read actions. A failed
+  // request removes only its own optimistic change, even when "read all" overlaps it.
+  const confirmed = React.useRef(EMPTY_SNAPSHOT);
+  const pending = React.useRef(new Map<string, string>());
+  const pendingAll = React.useRef<string | null>(null);
   const [feedStatus, setFeedStatus] = React.useState<FeedStatus>("idle");
-  const feedStatusRef = React.useRef<FeedStatus>("idle");
-  const unreadCountRequestRef = React.useRef(0);
-  const pendingReads = React.useRef(new Set<string>());
   const [feedError, setFeedError] = React.useState<string | null>(null);
   const [feedErrorStatus, setFeedErrorStatus] = React.useState<number | null>(null);
+  const hasFeed = React.useRef(false);
+  const observers = React.useRef(0);
+  const generation = React.useRef(0);
+  const fetching = React.useRef(false);
+  const startedFeed = React.useRef(false);
+  const active = React.useRef(true);
 
-  const updateSnapshot = React.useCallback((next: NotificationSnapshot) => {
-    snapshotRef.current = next;
-    setSnapshot(next);
-  }, []);
-
-  const updateFeedStatus = React.useCallback((next: FeedStatus) => {
-    feedStatusRef.current = next;
-    setFeedStatus(next);
-  }, []);
-
-  const refreshUnreadCount = React.useCallback(async () => {
-    const requestId = ++unreadCountRequestRef.current;
-    const result = await getUnreadCount();
-    if (result.ok && requestId === unreadCountRequestRef.current) {
-      updateSnapshot({ ...snapshotRef.current, unreadCount: result.data });
+  const publish = React.useCallback(() => {
+    let visible = confirmed.current;
+    if (pendingAll.current) {
+      visible = markAllNotificationsReadInSnapshot(visible, pendingAll.current);
+    } else {
+      for (const [id, at] of pending.current) {
+        visible = markNotificationReadInSnapshot(visible, id, at);
+      }
     }
-  }, [updateSnapshot]);
+    setSnapshot(visible);
+  }, []);
 
-  React.useEffect(() => {
-    void refreshUnreadCount();
-  }, [refreshUnreadCount]);
-
-  const loadNotifications = React.useCallback(
-    async (force = false) => {
-      if (!force && (feedStatusRef.current === "loading" || feedStatusRef.current === "ready")) return;
-
-      updateFeedStatus("loading");
-      setFeedError(null);
-      setFeedErrorStatus(null);
-      const unreadCountRequestId = ++unreadCountRequestRef.current;
-      const [notifications, unreadCount] = await Promise.all([getNotifications(), getUnreadCount()]);
-
-      if (!notifications.ok) {
-        setFeedError(notifications.error);
-        setFeedErrorStatus(notifications.status);
-        updateFeedStatus("error");
+  const refreshNotifications = React.useCallback(async function refresh() {
+    if (!active.current || fetching.current || pending.current.size || pendingAll.current) return;
+    const needsFeed = observers.current > 0;
+    const version = generation.current;
+    fetching.current = true;
+    if (needsFeed && !startedFeed.current) {
+      startedFeed.current = true;
+      setFeedStatus("loading");
+    }
+    try {
+      const [count, feed] = await Promise.all([
+        getUnreadCount(),
+        needsFeed ? getNotifications() : null,
+      ]);
+      if (version !== generation.current || !active.current) return;
+      const denied = [count, feed].find(result => result && !result.ok &&
+        (result.status === 401 || result.status === 403));
+      if (denied && !denied.ok) {
+        confirmed.current = EMPTY_SNAPSHOT;
+        hasFeed.current = false;
+        setFeedStatus("error");
+        setFeedError(denied.error);
+        setFeedErrorStatus(denied.status);
+        publish();
         return;
       }
-
-      updateSnapshot(replaceNotificationItems(snapshotRef.current, notifications.data));
-      if (unreadCount.ok && unreadCountRequestId === unreadCountRequestRef.current) {
-        updateSnapshot({ ...snapshotRef.current, unreadCount: unreadCount.data });
+      let next = confirmed.current;
+      if (count.ok && count.data !== next.unreadCount) next = { ...next, unreadCount: count.data };
+      if (feed?.ok) {
+        next = replaceNotificationItems(next, feed.data);
+        hasFeed.current = true;
+        setFeedStatus("ready");
+        setFeedError(null);
+        setFeedErrorStatus(null);
+      } else if (feed && !hasFeed.current) {
+        setFeedStatus("error");
+        setFeedError(feed.error);
+        setFeedErrorStatus(feed.status);
       }
-      updateFeedStatus("ready");
-    },
-    [updateFeedStatus, updateSnapshot],
-  );
-
-  // Background refresh: keeps an already-loaded feed on screen (no loading
-  // state, no error state) and only swaps in the fresh rows on success.
-  const refreshNotifications = React.useCallback(async () => {
-    if (feedStatusRef.current !== "ready") {
-      await loadNotifications(true);
-      return;
-    }
-    const unreadCountRequestId = ++unreadCountRequestRef.current;
-    const [notifications, unreadCount] = await Promise.all([getNotifications(), getUnreadCount()]);
-    if (!notifications.ok || pendingReads.current.size > 0) return;
-    updateSnapshot(replaceNotificationItems(snapshotRef.current, notifications.data));
-    if (unreadCount.ok && unreadCountRequestId === unreadCountRequestRef.current) {
-      updateSnapshot({ ...snapshotRef.current, unreadCount: unreadCount.data });
-    }
-  }, [loadNotifications, updateSnapshot]);
-
-  const markRead = React.useCallback(
-    async (id: string) => {
-      const before = snapshotRef.current;
-      const original = before.items.find((item) => item.id === id);
-      if (pendingReads.current.has(id) || original?.readAt) return true;
-      pendingReads.current.add(id);
-      unreadCountRequestRef.current += 1;
-      const optimistic = markNotificationReadInSnapshot(before, id, new Date().toISOString());
-      updateSnapshot(optimistic);
-
-      const result = await markNotificationRead(id);
-      pendingReads.current.delete(id);
-      if (!result.ok) {
-        // Restore only this row: another notification may have been opened
-        // successfully while this request was in flight.
-        const current = snapshotRef.current;
-        updateSnapshot({
-          items: current.items.map((item) => item.id === id && original ? original : item),
-          unreadCount: current.unreadCount + (original?.readAt === null ? 1 : 0),
-        });
-        if (pendingReads.current.size === 0) await refreshUnreadCount();
-        return false;
+      if (next !== confirmed.current) {
+        confirmed.current = next;
+        publish();
       }
+    } finally {
+      fetching.current = false;
+      // A preview may have opened during a count-only check, or a pending
+      // write may have invalidated the response while this request was running.
+      if ((!needsFeed && observers.current > 0) || version !== generation.current) void refresh();
+    }
+  }, [publish]);
 
-      updateSnapshot(
-        replaceNotificationItems(snapshotRef.current, snapshotRef.current.items.map((item) =>
-          item.id === id ? result.data : item,
-        )),
-      );
-      if (pendingReads.current.size === 0) await refreshUnreadCount();
-      return true;
-    },
-    [refreshUnreadCount, updateSnapshot],
-  );
+  React.useEffect(() => {
+    active.current = true;
+    void refreshNotifications();
+    const stop = observeWorkspaceUpdates("notifications", refreshNotifications);
+    return () => {
+      active.current = false;
+      stop();
+    };
+  }, [refreshNotifications]);
+
+  const observeFeed = React.useCallback(() => {
+    observers.current++;
+    void refreshNotifications();
+    return () => { observers.current--; };
+  }, [refreshNotifications]);
+
+  const markRead = React.useCallback(async (id: string) => {
+    if (pending.current.has(id) || pendingAll.current ||
+        confirmed.current.items.find(item => item.id === id)?.readAt) return true;
+    generation.current++;
+    pending.current.set(id, new Date().toISOString());
+    publish();
+    const result = await markNotificationRead(id);
+    pending.current.delete(id);
+    if (!active.current) return result.ok;
+    if (result.ok) {
+      const next = markNotificationReadInSnapshot(confirmed.current, id, result.data.readAt ?? new Date().toISOString());
+      confirmed.current = { ...next, items: next.items.map(item => item.id === id ? result.data : item) };
+    }
+    publish();
+    void refreshNotifications();
+    return result.ok;
+  }, [publish, refreshNotifications]);
 
   const markAllRead = React.useCallback(async () => {
-    const before = snapshotRef.current;
-    unreadCountRequestRef.current += 1;
-    updateSnapshot(markAllNotificationsReadInSnapshot(before, new Date().toISOString()));
-
+    if (pendingAll.current) return true;
+    generation.current++;
+    const at = new Date().toISOString();
+    pendingAll.current = at;
+    publish();
     const result = await markAllNotificationsRead();
-    if (!result.ok) {
-      updateSnapshot(before);
-      await refreshUnreadCount();
-      return false;
-    }
-
-    await refreshUnreadCount();
-    return true;
-  }, [refreshUnreadCount, updateSnapshot]);
+    pendingAll.current = null;
+    if (!active.current) return result.ok;
+    if (result.ok) confirmed.current = markAllNotificationsReadInSnapshot(confirmed.current, at);
+    publish();
+    void refreshNotifications();
+    return result.ok;
+  }, [publish, refreshNotifications]);
 
   const value = React.useMemo<NotificationsContextValue>(
     () => ({
@@ -162,7 +175,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       feedStatus,
       feedError,
       feedErrorStatus,
-      loadNotifications,
+      observeFeed,
       refreshNotifications,
       markRead,
       markAllRead,
@@ -171,7 +184,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       feedError,
       feedErrorStatus,
       feedStatus,
-      loadNotifications,
+      observeFeed,
       markAllRead,
       markRead,
       refreshNotifications,

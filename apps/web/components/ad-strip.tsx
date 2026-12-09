@@ -58,7 +58,7 @@ export function AdStrip({
   const hasVideo = Boolean(banner.youtubeId || banner.videoUrl);
 
   return (
-    <section
+    <section data-scheduled-media
       aria-label="Sponsored"
       data-layout="ad-strip"
       data-presentation="static-sponsor-card"

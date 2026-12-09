@@ -3531,6 +3531,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/banners/{banner_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Pending */
+        patch: operations["edit_pending_api_v1_banners__banner_id__review_patch"];
+        trace?: never;
+    };
     "/api/v1/banners/{banner_id}/submit": {
         parameters: {
             query?: never;
@@ -6321,6 +6338,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/properties/{property_id}/media-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Property Media Schedule */
+        get: operations["property_media_schedule_api_v1_properties__property_id__media_schedule_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/media-schedule/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Property Media Schedule */
+        put: operations["set_property_media_schedule_api_v1_properties__property_id__media_schedule__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/properties/{property_id}/status": {
         parameters: {
             query?: never;
@@ -6645,6 +6696,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/media-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Media Events */
+        get: operations["media_events_api_v1_public_media_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/properties": {
         parameters: {
             query?: never;
@@ -6722,6 +6790,23 @@ export interface paths {
         };
         /** Public Articles */
         get: operations["public_articles_api_v1_public_website_content_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/website-content/media/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published Website Media */
+        get: operations["published_website_media_api_v1_public_website_content_media__key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7567,6 +7652,23 @@ export interface paths {
         get?: never;
         /** Update Editor */
         put: operations["update_editor_api_v1_website_content_editors__profile_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-content/media-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Website Media Options */
+        get: operations["website_media_options_api_v1_website_content_media_options_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -10979,6 +11081,8 @@ export interface components {
             cta_label: string | null;
             /** Deep Link */
             deep_link: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -11001,6 +11105,8 @@ export interface components {
             discount_type: string;
             /** Discount Value */
             discount_value: string;
+            /** Ends At */
+            ends_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -11223,6 +11329,8 @@ export interface components {
              * Format: uuid
              */
             created_by_uuid: string;
+            /** Creator Name */
+            creator_name?: string | null;
             /** Cta Label */
             cta_label: string | null;
             /** Deep Link */
@@ -11260,6 +11368,8 @@ export interface components {
             /** Starts At */
             starts_at: string | null;
             status: components["schemas"]["BannerStatus"];
+            /** Submitted At */
+            submitted_at?: string | null;
             /** Subtitle */
             subtitle: string | null;
             /** Template Id */
@@ -14670,6 +14780,8 @@ export interface components {
         MeResponse: {
             /** Admin Grants */
             admin_grants?: components["schemas"]["Grant"][] | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
             /** Email */
             email: string | null;
             /**
@@ -14695,6 +14807,8 @@ export interface components {
             last_name: string;
             /** Location */
             location: string | null;
+            /** Marital Status */
+            marital_status?: ("single" | "married" | "divorced" | "widowed") | null;
             /** Mobile */
             mobile: string;
             /** Occupation */
@@ -14713,6 +14827,8 @@ export interface components {
          * @description Client edit of their own profile. mobile is immutable (account identity).
          */
         MeUpdateRequest: {
+            /** Date Of Birth */
+            date_of_birth?: string | null;
             /** Email */
             email?: string | null;
             /** First Name */
@@ -14731,10 +14847,19 @@ export interface components {
             last_name: string;
             /** Location */
             location?: string | null;
+            /** Marital Status */
+            marital_status?: ("single" | "married" | "divorced" | "widowed") | null;
             /** Occupation */
             occupation?: string | null;
             /** Pincode */
             pincode?: string | null;
+        };
+        /** MediaWindow */
+        MediaWindow: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -15247,6 +15372,8 @@ export interface components {
              * Format: uuid
              */
             created_by_uuid: string;
+            /** Creator Name */
+            creator_name?: string | null;
             /** Description */
             description: string | null;
             /** Discount Type */
@@ -15287,6 +15414,8 @@ export interface components {
             /** Starts At */
             starts_at: string | null;
             status: components["schemas"]["OfferStatus"];
+            /** Submitted At */
+            submitted_at?: string | null;
             /** Terms Summary */
             terms_summary: string | null;
             /** Terms Url */
@@ -15878,6 +16007,40 @@ export interface components {
             submitted_at: string;
             /** Title */
             title: string;
+        };
+        /** PendingBannerUpdate */
+        PendingBannerUpdate: {
+            audience_rules?: components["schemas"]["AudienceRules"] | null;
+            /** Cta Label */
+            cta_label?: string | null;
+            /** Deep Link */
+            deep_link?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Image Key */
+            image_key?: string | null;
+            /** Media Asset Id */
+            media_asset_id?: string | null;
+            /** Offer Id */
+            offer_id?: string | null;
+            /** Priority */
+            priority?: number | null;
+            /** Property Id */
+            property_id?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Template Id */
+            template_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Video Media Asset Id */
+            video_media_asset_id?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
         };
         /** PersonalizationPreferenceRead */
         PersonalizationPreferenceRead: {
@@ -16527,6 +16690,8 @@ export interface components {
         PropertyMediaRead: {
             /** Content Type */
             content_type: string;
+            /** Ends At */
+            ends_at?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -16534,6 +16699,25 @@ export interface components {
             kind: "image" | "panorama";
             /** Url */
             url: string;
+        };
+        /** PropertyMediaSchedule */
+        PropertyMediaSchedule: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Starts At */
+            starts_at?: string | null;
+        };
+        /** PropertyMediaScheduleWrite */
+        PropertyMediaScheduleWrite: {
+            /** Ends At */
+            ends_at?: string | null;
+            expected: components["schemas"]["MediaWindow"];
+            /** Starts At */
+            starts_at?: string | null;
         };
         /** PropertyMediaUploadRequest */
         PropertyMediaUploadRequest: {
@@ -16576,6 +16760,13 @@ export interface components {
             /** City */
             city: string;
             construction_status: components["schemas"]["ConstructionStatus"] | null;
+            /** Cover Ends At */
+            cover_ends_at?: string | null;
+            /**
+             * Cover Visible
+             * @default true
+             */
+            cover_visible: boolean;
             /**
              * Created At
              * Format: date-time
@@ -16783,7 +16974,7 @@ export interface components {
          *       de-facto access control.
          *     - created_by_uuid / approved_by_uuid: staff identities, never public.
          *     - review_note: candid reviewer-to-author feedback.
-         *     - starts_at / ends_at: the endpoint has already applied the window
+         *     - starts_at: future inventory is withheld. ends_at allows local expiry
          *       (services/public_catalog.py); republishing it lets a client
          *       second-guess the server and discloses unlaunched campaign timing.
          *     - created_at / updated_at: internal metadata, no display use.
@@ -16814,6 +17005,8 @@ export interface components {
             cta_label: string | null;
             /** Deep Link */
             deep_link: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -16984,6 +17177,13 @@ export interface components {
             /** City */
             city: string;
             construction_status: components["schemas"]["ConstructionStatus"] | null;
+            /** Cover Ends At */
+            cover_ends_at?: string | null;
+            /**
+             * Cover Visible
+             * @default true
+             */
+            cover_visible: boolean;
             /** Developer Name */
             developer_name?: string | null;
             furnishing: components["schemas"]["Furnishing"] | null;
@@ -17054,6 +17254,13 @@ export interface components {
             /** Catalog Type Code */
             catalog_type_code?: string | null;
             category: components["schemas"]["PropertyCategory"];
+            /** Cover Ends At */
+            cover_ends_at?: string | null;
+            /**
+             * Cover Visible
+             * @default true
+             */
+            cover_visible: boolean;
             /** Developer Name */
             developer_name?: string | null;
             /**
@@ -20859,6 +21066,18 @@ export interface components {
             /** Can Publish */
             can_publish: boolean;
         };
+        /** WebsiteAssetOption */
+        WebsiteAssetOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Title */
+            title: string;
+        };
         /** WebsiteContent */
         WebsiteContent: {
             /**
@@ -20872,6 +21091,8 @@ export interface components {
             form_copy?: {
                 [key: string]: string;
             };
+            /** Media */
+            media?: components["schemas"]["WebsiteMedia"][];
             /** Sections */
             sections?: components["schemas"]["WebsiteEntry"][];
             /**
@@ -20936,6 +21157,35 @@ export interface components {
         WebsiteGrantWrite: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** WebsiteMedia */
+        WebsiteMedia: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Label */
+            label: string;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Youtube Id */
+            youtube_id?: string | null;
+        };
+        /** WebsiteMediaRead */
+        WebsiteMediaRead: {
+            /** Ends At */
+            ends_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video" | "youtube";
+            /** Label */
+            label: string;
+            /** Position */
+            position: number;
+            /** Source */
+            source: string;
         };
         /** WebsitePublishWrite */
         WebsitePublishWrite: {
@@ -27885,7 +28135,9 @@ export interface operations {
     };
     approve_api_v1_banners__banner_id__approve_post: {
         parameters: {
-            query?: never;
+            query: {
+                expected_version: number;
+            };
             header?: never;
             path: {
                 banner_id: string;
@@ -28028,6 +28280,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_pending_api_v1_banners__banner_id__review_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingBannerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33858,6 +34145,71 @@ export interface operations {
             };
         };
     };
+    property_media_schedule_api_v1_properties__property_id__media_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyMediaSchedule"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_property_media_schedule_api_v1_properties__property_id__media_schedule__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyMediaScheduleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_property_status_api_v1_properties__property_id__status_patch: {
         parameters: {
             query?: never;
@@ -34525,6 +34877,24 @@ export interface operations {
             };
         };
     };
+    media_events_api_v1_public_media_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_properties_public_api_v1_public_properties_get: {
         parameters: {
             query?: never;
@@ -34651,6 +35021,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicWebsiteContent"][];
+                };
+            };
+        };
+    };
+    published_website_media_api_v1_public_website_content_media__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteMediaRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -36236,6 +36637,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_media_options_api_v1_website_content_media_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteAssetOption"][];
                 };
             };
         };

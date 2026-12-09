@@ -150,6 +150,7 @@ export function HeroCarousel({
             const hasVideo = Boolean(banner.youtubeId || banner.videoUrl);
             return (
               <CarouselItem
+                data-scheduled-media
                 key={banner.id}
                 aria-hidden={!isSelected}
                 inert={!isSelected || undefined}
@@ -185,7 +186,8 @@ export function HeroCarousel({
                       poster={banner.image}
                       title={banner.title}
                       active={isSelected && interactive}
-                      cta={interactive ? banner.cta : undefined}
+                      cta={banner.cta}
+                      preview={!interactive}
                       onEnded={() => {
                         if (interactive && api?.selectedScrollSnap() === i && banners.length > 1) {
                           // Keep keyboard focus in the carousel when its player becomes inert.

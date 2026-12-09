@@ -55,6 +55,12 @@ register(
     PLATFORM,
 )
 register("properties", "list_properties get_property update_property_status", ("real_estate",))
+register(
+    "properties",
+    "property_media_schedule set_property_media_schedule",
+    ("real_estate",),
+    action="properties.update_property_status",
+)
 register("property_catalog_types", "managed_types add_type update_type", ("real_estate",))
 register(
     "property_submissions",
@@ -132,6 +138,7 @@ register(
     LINES,
 )
 register("banners", "list_banners get_banner approve reject remove", LINES)
+register("banners", "edit_pending", LINES, action="banners.approve")
 register("offers", "list_offers get_offer approve reject schedule activate remove", LINES)
 register(
     "content",
@@ -161,6 +168,7 @@ register(
     "list_configs get_config create_config update_config delete_config payout_activity",
     LINES,
 )
+register("website_content", "website_media_options", PLATFORM, action="website_content.document")
 register("website_content", "documents document revisions update_document", PLATFORM)
 register(
     "notifications",

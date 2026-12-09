@@ -258,10 +258,80 @@ async def test_sub_admin_cannot_approve_own_banner(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     res = await client.post(
-        f"/api/v1/banners/{banner_id}/approve",
+        f"/api/v1/banners/{banner_id}/approve?expected_version=2",
         headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_review_edit_preserves_request_and_conflicts_with_stale_approval(
+    client: AsyncClient,
+) -> None:
+    _, mobile = await full_registration(client, lines=["loans"])
+    uid = await _auth_user_uuid(mobile)
+    headers = {"Authorization": f"Bearer {await main_admin_token()}"}
+    banner_id = await _banner_in_status(client, uid, "pending_approval")
+    url = f"/api/v1/banners/{banner_id}"
+    try:
+        before = (await client.get(url, headers=headers)).json()
+        assert before["submitted_at"] and before["creator_name"]
+        version = before["version"]
+        change = {"expected_version": version, "title": "Reviewed artwork"}
+        forbidden = await client.patch(
+            f"{url}/review",
+            json=change,
+            headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
+        )
+        assert forbidden.status_code == 403
+        edited = await client.patch(f"{url}/review", json=change, headers=headers)
+        assert edited.status_code == 200, edited.text
+        saved = edited.json()
+        assert saved["title"] == change["title"]
+        assert saved["created_by_uuid"] == uid
+        assert saved["submitted_at"] == before["submitted_at"]
+        assert saved["status"] == "pending_approval"
+        assert (
+            await client.patch(f"{url}/review", json=change, headers=headers)
+        ).status_code == 409
+        stale = await client.post(
+            f"{url}/approve", params={"expected_version": version}, headers=headers
+        )
+        assert stale.status_code == 409
+        approved = await client.post(
+            f"{url}/approve", params={"expected_version": saved["version"]}, headers=headers
+        )
+        assert approved.status_code == 200, approved.text
+        assert (
+            await client.patch(f"{url}/review", json=change, headers=headers)
+        ).status_code == 409
+    finally:
+        await _delete_banners(banner_id)
+
+
+@pytest.mark.asyncio
+async def test_pending_edits_require_the_matching_approval_department(client: AsyncClient) -> None:
+    from app.tests.test_admin_hierarchy_api import _additional_admin, _grant_powers, _headers
+
+    _, mobile = await full_registration(client, lines=["loans"])
+    author = await _auth_user_uuid(mobile)
+    token, _, staff_id = await _additional_admin(client)
+    admin = _headers(token)
+    main = _headers(await main_admin_token())
+    await _grant_powers(client, main, staff_id, [{"action": "banners.approve", "scope": "loans"}])
+    for line in ("loans", "real_estate", "both"):
+        banner_id = await _banner_in_status(
+            client, author, "pending_approval", payload={**_PAYLOAD, "business_line": line}
+        )
+        try:
+            res = await client.patch(
+                f"/api/v1/banners/{banner_id}/review",
+                headers=admin,
+                json={"title": "Department reviewed", "expected_version": 2},
+            )
+            assert res.status_code == (200 if line == "loans" else 404), res.text
+        finally:
+            await _delete_banners(banner_id)
 
 
 @pytest.mark.asyncio
@@ -280,7 +350,7 @@ async def test_admin_approve(client: AsyncClient) -> None:
     )
     try:
         res = await client.post(
-            f"/api/v1/banners/{banner_id}/approve",
+            f"/api/v1/banners/{banner_id}/approve?expected_version=2",
             headers={"Authorization": f"Bearer {await main_admin_token()}"},
         )
         assert res.status_code == 200, res.text
@@ -351,7 +421,7 @@ async def test_submit_an_already_approved_banner_conflicts(client: AsyncClient) 
     sub_admin_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
     await client.post(
-        f"/api/v1/banners/{banner_id}/approve",
+        f"/api/v1/banners/{banner_id}/approve?expected_version=2",
         headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     res = await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_admin_headers)
@@ -373,8 +443,10 @@ async def test_double_approve_conflicts(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     headers = {"Authorization": f"Bearer {await main_admin_token()}"}
-    await client.post(f"/api/v1/banners/{banner_id}/approve", headers=headers)
-    second = await client.post(f"/api/v1/banners/{banner_id}/approve", headers=headers)
+    await client.post(f"/api/v1/banners/{banner_id}/approve?expected_version=2", headers=headers)
+    second = await client.post(
+        f"/api/v1/banners/{banner_id}/approve?expected_version=2", headers=headers
+    )
     assert second.status_code == 409
 
 
@@ -461,7 +533,7 @@ async def test_edit_while_pending_approval_conflicts(client: AsyncClient) -> Non
 @pytest.mark.asyncio
 async def test_approve_missing_is_404(client: AsyncClient) -> None:
     res = await client.post(
-        "/api/v1/banners/00000000-0000-0000-0000-000000000000/approve",
+        "/api/v1/banners/00000000-0000-0000-0000-000000000000/approve?expected_version=2",
         headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert res.status_code == 404
@@ -735,7 +807,9 @@ async def test_property_campaign_requires_active_category_match_and_copies_to_re
             await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_headers)
         ).status_code == 200
         assert (
-            await client.post(f"/api/v1/banners/{banner_id}/approve", headers=admin_headers)
+            await client.post(
+                f"/api/v1/banners/{banner_id}/approve?expected_version=2", headers=admin_headers
+            )
         ).status_code == 200
         replacement = await client.post(
             f"/api/v1/banners/{banner_id}/replacement", headers=sub_headers
@@ -783,7 +857,9 @@ async def test_reviewed_campaign_replacement_archive_and_draft_delete(client: As
     try:
         submitted = await client.post(f"/api/v1/banners/{banner_id}/submit", headers=sub_headers)
         assert submitted.status_code == 200
-        approved = await client.post(f"/api/v1/banners/{banner_id}/approve", headers=admin_headers)
+        approved = await client.post(
+            f"/api/v1/banners/{banner_id}/approve?expected_version=2", headers=admin_headers
+        )
         assert approved.status_code == 200
         assert approved.json()["status"] == "approved"
 
@@ -1054,7 +1130,9 @@ async def _banner_in_status(
         )
         assert rejected.status_code == 200, rejected.text
         return banner_id
-    approved = await client.post(f"/api/v1/banners/{banner_id}/approve", headers=admin_headers)
+    approved = await client.post(
+        f"/api/v1/banners/{banner_id}/approve?expected_version=2", headers=admin_headers
+    )
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == target, approved.json()["status"]
     return banner_id
@@ -1258,7 +1336,7 @@ async def test_approval_respects_the_live_slot_and_replacements(client: AsyncCli
         competitor_id = await _banner_in_status(client, uid, "pending_approval", payload=payload)
         banner_ids.append(competitor_id)
         competitor = await client.post(
-            f"/api/v1/banners/{competitor_id}/approve", headers=admin_headers
+            f"/api/v1/banners/{competitor_id}/approve?expected_version=2", headers=admin_headers
         )
         assert competitor.status_code == 200, competitor.text
         assert competitor.json()["status"] == "approved"
@@ -1273,7 +1351,7 @@ async def test_approval_respects_the_live_slot_and_replacements(client: AsyncCli
             await client.post(f"/api/v1/banners/{replacement_id}/submit", headers=sub_headers)
         ).status_code == 200
         swapped = await client.post(
-            f"/api/v1/banners/{replacement_id}/approve", headers=admin_headers
+            f"/api/v1/banners/{replacement_id}/approve?expected_version=2", headers=admin_headers
         )
         assert swapped.status_code == 200, swapped.text
         assert swapped.json()["status"] == "live"
@@ -1351,7 +1429,7 @@ async def test_approval_stays_approved_when_activation_loses_a_slot_race(
         banner_ids.append(pending_id)
         monkeypatch.setattr(banners_service, "activate_banner_if_due", _write_without_slot_check)
         approved = await client.post(
-            f"/api/v1/banners/{pending_id}/approve",
+            f"/api/v1/banners/{pending_id}/approve?expected_version=2",
             headers={"Authorization": f"Bearer {await main_admin_token()}"},
         )
         assert approved.status_code == 200, approved.text

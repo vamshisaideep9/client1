@@ -7,9 +7,10 @@ Business routers are mounted under app/api/v1 as features land.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import redis.asyncio as aioredis
 from fastapi import Depends, FastAPI
@@ -46,6 +47,8 @@ from app.api.v1.fee_cashbacks import router as fee_cashbacks_router
 from app.api.v1.leads import router as leads_router
 from app.api.v1.loans import router as loans_router
 from app.api.v1.manager import router as manager_router
+from app.api.v1.media_events import PublicationEvents
+from app.api.v1.media_events import router as media_events_router
 from app.api.v1.mobile_change import admin_router as mobile_change_admin_router
 from app.api.v1.mobile_change import router as mobile_change_router
 from app.api.v1.my_contests import router as my_contests_router
@@ -106,10 +109,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "the forwarded client IP."
         )
     app.state.redis = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+    app.state.publication_events = PublicationEvents()
+    listener = asyncio.create_task(app.state.publication_events.listen(app.state.redis))
     logger.info("api.startup env=%s", settings.ENV)
     try:
         yield
     finally:
+        listener.cancel()
+        with suppress(asyncio.CancelledError):
+            await listener
         await app.state.redis.aclose()
         await engine.dispose()
         logger.info("api.shutdown")
@@ -164,6 +172,7 @@ app.include_router(agent_invites_router, prefix="/api/v1/agent-invites", tags=["
 app.include_router(
     agent_applications_router, prefix="/api/v1/agent-applications", tags=["agent-applications"]
 )
+app.include_router(media_events_router, prefix="/api/v1/public", tags=["public"])
 app.include_router(public_catalog_router, prefix="/api/v1/public", tags=["public"])
 app.include_router(loans_router, prefix="/api/v1/loans", tags=["loans"])
 app.include_router(

@@ -1,4 +1,6 @@
 "use client";
+
+import { instantFromIST, timeInputIST } from "@/lib/media-time";
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
@@ -59,6 +61,7 @@ import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge"
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
 import {
   approveBanner,
+  editPendingBanner,
   archiveBanner,
   createBannerReplacement,
   deleteBanner,
@@ -78,7 +81,7 @@ import {
 } from "@/lib/banner-properties";
 import { getAdminProperties, type AdminProperty } from "@/lib/properties-api";
 import { revalidatePublicBanners } from "@/app/actions/revalidate-public-banners";
-import { BANNER_DESTINATION_ERROR, isSafeBannerHref } from "@/lib/banner-cta";
+import { BANNER_DESTINATION_ERROR, isSafeBannerHref, youtubeIdFromLink } from "@/lib/banner-cta";
 import { DESTINATION_HINT, DestinationInput } from "./destination-input";
 
 import { audienceSummary } from "./audience-rule-fields";
@@ -94,6 +97,7 @@ import {
   CmsWorkspaceLayout,
   CMS_WORKSPACE_DIALOG_CLASS,
 } from "./cms-workspace";
+import { CampaignReviewDetails } from "./campaign-review-details";
 import { refreshedSelection } from "./queue-refresh";
 import { useBannerQueue } from "./use-banner-queue";
 import { PropertyCampaignSelect } from "./property-campaign-select";
@@ -132,14 +136,11 @@ type Draft = {
   priority: string;
   startsAt: string;
   endsAt: string;
+  youtubeUrl: string;
+  videoAssetId: string;
+  videoUrl: string;
 };
 
-function localDateTime(value: string | null): string {
-  if (!value) return "";
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
 
 function toDraft(banner: Banner): Draft {
   return {
@@ -149,10 +150,13 @@ function toDraft(banner: Banner): Draft {
     deepLink: banner.deep_link ?? "",
     templateId: banner.template_id ?? "",
     propertyId: banner.property_id ?? "",
-    mediaAssetId: banner.media_asset_id ?? "",
+    mediaAssetId: banner.template_id ? "" : banner.media_asset_id ?? "",
     priority: String(banner.priority),
-    startsAt: localDateTime(banner.starts_at),
-    endsAt: localDateTime(banner.ends_at),
+    startsAt: timeInputIST(banner.starts_at),
+    endsAt: timeInputIST(banner.ends_at),
+    youtubeUrl: banner.youtube_video_id ? `https://www.youtube.com/watch?v=${banner.youtube_video_id}` : "",
+    videoAssetId: banner.video_media_asset_id ?? "",
+    videoUrl: banner.video_url ?? "",
   };
 }
 
@@ -186,6 +190,7 @@ export function BannersView({
   const [fieldErrors, setFieldErrors] = React.useState<
     FieldErrors<keyof Draft | "reviewNote" | "schedule">
   >({});
+  const [editingPending, setEditingPending] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createDirty, setCreateDirty] = React.useState(false);
@@ -207,19 +212,25 @@ export function BannersView({
   const filtered = React.useMemo(() => filterBanners(items, filters), [filters, items]);
   const bannersPage = useFilteredPage(filtered, filters);
   const canEditActive = active && !isAdmin && (!editLines || canActOnLine(editLines, active.business_line));
-  const canEdit = Boolean(canEditActive && active && EDITABLE.has(active.status));
+  const approvalScopes = me?.adminGrants?.filter(grant => grant.action === "banners.approve").map(grant => grant.scope);
+  const canEditPending = Boolean(isAdmin && me && active?.status === "pending_approval" && (
+    !approvalScopes || approvalScopes.includes("platform") ||
+    (active.business_line === "both" ? approvalScopes.includes("loans") && approvalScopes.includes("real_estate")
+      : approvalScopes.some(scope => scope === active.business_line))
+  ));
+  const canEdit = Boolean((canEditPending && editingPending) || (canEditActive && active && EDITABLE.has(active.status)));
   const dirty = Boolean(canEdit && active && draft && JSON.stringify(draft) !== JSON.stringify(toDraft(active)));
 
   // A background refresh can bring a newer copy of the open banner (approved,
   // now live, edited by a teammate). Adopt it only when nothing local would be
   // lost: no unsaved edits, no action in flight, no review note being written.
   React.useEffect(() => {
-    const next = refreshedSelection(active, items, dirty || busy || reviewAction !== null);
+    const next = refreshedSelection(active, items, dirty || busy || isAdmin || reviewAction !== null);
     if (!next || next === active) return;
     setActive(next);
     setDraft(toDraft(next));
     setDraftMediaUrl(next.image_url ?? null);
-  }, [active, busy, dirty, items, reviewAction]);
+  }, [active, busy, dirty, isAdmin, items, reviewAction]);
 
   const columns = React.useMemo<readonly DataColumn<Banner>[]>(
     () => [
@@ -334,6 +345,7 @@ export function BannersView({
   }
 
   function openBanner(banner: Banner) {
+    setEditingPending(false);
     setActive(banner);
     setDraft(toDraft(banner));
     setDraftMediaUrl(banner.image_url ?? null);
@@ -345,6 +357,8 @@ export function BannersView({
   async function save(banner: Banner) {
     if (!draft) return;
     const errors: FieldErrors<keyof Draft | "reviewNote" | "schedule"> = {
+      youtubeUrl: draft.youtubeUrl.trim() && !youtubeIdFromLink(draft.youtubeUrl)
+        ? "Enter a valid YouTube video link." : undefined,
       title: requiredTextError(draft.title, "Title", 500),
       subtitle: optionalTextError(draft.subtitle, "Subtitle", 300),
       ctaLabel: optionalTextError(draft.ctaLabel, "Button label", 40),
@@ -365,9 +379,9 @@ export function BannersView({
           : undefined,
     };
     if (
-      (draft.startsAt && Number.isNaN(new Date(draft.startsAt).getTime())) ||
-      (draft.endsAt && Number.isNaN(new Date(draft.endsAt).getTime())) ||
-      (draft.startsAt && draft.endsAt && new Date(draft.endsAt) <= new Date(draft.startsAt))
+      (draft.startsAt && Number.isNaN(new Date(draft.startsAt + "+05:30").getTime())) ||
+      (draft.endsAt && Number.isNaN(new Date(draft.endsAt + "+05:30").getTime())) ||
+      (draft.startsAt && draft.endsAt && new Date(draft.endsAt + "+05:30") <= new Date(draft.startsAt + "+05:30"))
     ) {
       errors.schedule = "The archive time must be a valid date after the go-live time.";
     }
@@ -382,7 +396,8 @@ export function BannersView({
       return;
     }
     setBusy(true);
-    const result = await updateBanner(banner.id, {
+    const update = isAdmin ? editPendingBanner : updateBanner;
+    const result = await update(banner.id, {
       expected_version: banner.version,
       title: draft.title.trim(),
       subtitle: draft.subtitle.trim() || null,
@@ -390,11 +405,13 @@ export function BannersView({
       deep_link: draft.propertyId ? null : draft.deepLink.trim() || null,
       template_id: banner.placement === "dashboard" ? null : draft.templateId || null,
       media_asset_id: draft.mediaAssetId || null,
-      offer_id: null,
-      property_id: categoryAllowsProperty && draft.propertyId ? draft.propertyId : null,
+      property_id: draft.propertyId || null,
+      ...(draft.youtubeUrl !== toDraft(banner).youtubeUrl ? { youtube_url: draft.youtubeUrl.trim() } : {}),
+      ...(draft.videoAssetId !== (banner.video_media_asset_id ?? "")
+        ? { video_media_asset_id: draft.videoAssetId || null } : {}),
       priority: Number(draft.priority) || 0,
-      starts_at: draft.startsAt ? new Date(draft.startsAt).toISOString() : null,
-      ends_at: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+      starts_at: instantFromIST(draft.startsAt),
+      ends_at: instantFromIST(draft.endsAt),
     });
     setBusy(false);
     if (!result.ok) {
@@ -410,8 +427,13 @@ export function BannersView({
         ends_at: "schedule",
       });
       if (Object.keys(serverErrors).length > 0) setFieldErrors(serverErrors);
+      if (result.status === 409) {
+        discardWorkspace();
+        void reload();
+      }
       return void toast.error("Could not update banner", { description: result.error });
     }
+    setEditingPending(false);
     toast.success("Banner updated");
     setActive(result.data);
     setDraft(toDraft(result.data));
@@ -463,11 +485,17 @@ export function BannersView({
 
   async function approve(banner: Banner) {
     setBusy(true);
-    const result = await approveBanner(banner.id);
+    const result = await approveBanner(banner.id, banner.version);
     setBusy(false);
-    if (!result.ok) return void toast.error("Could not approve banner", { description: result.error });
+    if (!result.ok) {
+      if (result.status === 409) {
+        discardWorkspace();
+        void reload();
+      }
+      return void toast.error("Could not approve banner", { description: result.error });
+    }
     if (result.data.status === "live") {
-      toast.success("Banner approved and live", { description: "Visitors see it on their next page load." });
+      toast.success("Banner approved and live", { description: "Eligible placements show this banner automatically." });
     } else {
       toast.success("Banner approved", {
         description: "It goes live when its start time arrives and its slot is free.",
@@ -649,6 +677,7 @@ export function BannersView({
                 previewFirst={isAdmin}
                 editor={
                   <div className="space-y-5">
+                    {isAdmin && <CampaignReviewDetails campaign={active} />}
                     <section className="space-y-4 rounded-xl border border-border p-4">
                       <div>
                         <Label htmlFor="banner-title">Title <RequiredIndicator /></Label>
@@ -735,6 +764,25 @@ export function BannersView({
                           </p>
                         </div>
                       )}
+                      {canEdit && active.placement !== "dashboard" ? (
+                        <div className="space-y-3">
+                          <Label htmlFor="review-youtube">YouTube link</Label>
+                          <Input id="review-youtube" type="url" value={draft.youtubeUrl} maxLength={300}
+                            aria-invalid={Boolean(fieldErrors.youtubeUrl)} aria-describedby="review-video-error"
+                            onChange={event => {
+                              const youtubeUrl = event.target.value;
+                              setDraft({ ...draft, youtubeUrl, ...(youtubeUrl.trim() ? { videoAssetId: "", videoUrl: "" } : {}) });
+                              setFieldErrors(current => ({ ...current, youtubeUrl: undefined }));
+                            }} />
+                          <FieldError id="review-video-error">{fieldErrors.youtubeUrl}</FieldError>
+                          {!draft.youtubeUrl.trim() && <CampaignMediaPicker
+                            usageTypes={["banner_video"]}
+                            businessLine={active.business_line as "loans" | "real_estate" | "both"}
+                            value={draft.videoAssetId} label="Uploaded video"
+                            onChange={(id, asset) => setDraft({ ...draft, videoAssetId: id, videoUrl: asset?.image_url ?? "" })}
+                          />}
+                        </div>
+                      ) : null}
                       {categoryAllowsProperty ? (
                         <div>
                           <Label htmlFor="edit-property">Advertised property (optional)</Label>
@@ -757,12 +805,12 @@ export function BannersView({
                           <FieldError id="banner-edit-priority-error">{fieldErrors.priority}</FieldError>
                         </div>
                         <div>
-                          <Label htmlFor="banner-start">Goes live at</Label>
-                          <Input id="banner-start" type="datetime-local" value={draft.startsAt} disabled={!canEdit} onChange={(event) => { setDraft({ ...draft, startsAt: event.target.value }); setFieldErrors((current) => ({ ...current, schedule: undefined })); }} aria-invalid={Boolean(fieldErrors.schedule)} aria-describedby={fieldErrors.schedule ? "banner-edit-schedule-error" : undefined} />
+                          <Label htmlFor="banner-start">Goes live at (IST)</Label>
+                          <Input id="banner-start" type="datetime-local" step="1" value={draft.startsAt} disabled={!canEdit} onChange={(event) => { setDraft({ ...draft, startsAt: event.target.value }); setFieldErrors((current) => ({ ...current, schedule: undefined })); }} aria-invalid={Boolean(fieldErrors.schedule)} aria-describedby={fieldErrors.schedule ? "banner-edit-schedule-error" : undefined} />
                         </div>
                         <div>
-                          <Label htmlFor="banner-end">Archives at</Label>
-                          <Input id="banner-end" type="datetime-local" value={draft.endsAt} disabled={!canEdit} onChange={(event) => { setDraft({ ...draft, endsAt: event.target.value }); setFieldErrors((current) => ({ ...current, schedule: undefined })); }} aria-invalid={Boolean(fieldErrors.schedule)} aria-describedby={fieldErrors.schedule ? "banner-edit-schedule-error" : undefined} />
+                          <Label htmlFor="banner-end">Archives at (IST)</Label>
+                          <Input id="banner-end" type="datetime-local" step="1" value={draft.endsAt} disabled={!canEdit} onChange={(event) => { setDraft({ ...draft, endsAt: event.target.value }); setFieldErrors((current) => ({ ...current, schedule: undefined })); }} aria-invalid={Boolean(fieldErrors.schedule)} aria-describedby={fieldErrors.schedule ? "banner-edit-schedule-error" : undefined} />
                         </div>
                       </div>
                       <FieldError id="banner-edit-schedule-error">{fieldErrors.schedule}</FieldError>
@@ -774,8 +822,12 @@ export function BannersView({
                         <Button variant="ghost" disabled={busy} onClick={() => { setReviewAction(null); setNote(""); setFieldErrors((current) => ({ ...current, reviewNote: undefined })); }}>Back</Button>
                         <Button variant={reviewAction === "remove" ? "destructive" : "default"} disabled={busy} onClick={() => void (reviewAction === "remove" ? removeReviewed(active) : reject(active))}>{reviewAction === "remove" ? <Trash2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{reviewAction === "remove" ? "Confirm removal" : "Send change request"}</Button>
                       </> : isAdmin && active.status === "pending_approval" ? <>
-                        <Button variant="outline" disabled={busy} onClick={() => setReviewAction("changes")}>Request changes</Button>
-                        <Button disabled={busy} onClick={() => void approve(active)}><CheckCircle2 className="h-4 w-4" />Approve</Button>
+                        {canEditPending && (editingPending ? <>
+                          <Button variant="outline" disabled={busy} onClick={() => openBanner(active)}>Cancel edits</Button>
+                          <Button disabled={busy || !dirty} onClick={() => void save(active)}>Save changes</Button>
+                        </> : <Button variant="outline" disabled={busy} onClick={() => setEditingPending(true)}>Edit banner</Button>)}
+                        <Button variant="outline" disabled={busy || editingPending} onClick={() => setReviewAction("changes")}>Request changes</Button>
+                        <Button disabled={busy || editingPending || !canEditPending} onClick={() => void approve(active)}><CheckCircle2 className="h-4 w-4" />Approve</Button>
                       </> : canEditActive && EDITABLE.has(active.status) ? (
                         <>
                           <Button variant="destructive" disabled={busy} onClick={() => void deleteBeforeLive(active)}><Trash2 className="h-4 w-4" />{active.status === "draft" ? "Delete draft" : "Delete"}</Button>
@@ -789,7 +841,7 @@ export function BannersView({
                           {REPLACEABLE.has(active.status) ? <Button disabled={busy} onClick={() => void replace(active)}><CopyPlus className="h-4 w-4" />Create replacement</Button> : null}
                         </>
                       ) : null}
-                      {isAdmin && !reviewAction ? <Button variant="destructive" disabled={busy} onClick={() => setReviewAction("remove")}><Trash2 className="h-4 w-4" />Remove</Button> : null}
+                      {isAdmin && !editingPending && !reviewAction ? <Button variant="destructive" disabled={busy} onClick={() => setReviewAction("remove")}><Trash2 className="h-4 w-4" />Remove</Button> : null}
                       {!access && !isAdmin && ARCHIVABLE.has(active.status) ? (
                         <Button variant="outline" disabled={busy} onClick={() => void archive(active)}><Archive className="h-4 w-4" />Archive</Button>
                       ) : null}
@@ -814,7 +866,8 @@ export function BannersView({
                           propertyCampaignImage(selectedProperty, selectedTemplate) ??
                           selectedTemplate?.image_url ?? draftMediaUrl ?? active.image_url,
                         rera_verified: selectedProperty?.rera_verification_status === "verified",
-                        youtube_video_id: active.youtube_video_id ?? null,
+                        youtube_video_id: youtubeIdFromLink(draft.youtubeUrl),
+                        video_url: draft.videoUrl || null,
                       }}
                     />
                   </CmsPreviewFrame>

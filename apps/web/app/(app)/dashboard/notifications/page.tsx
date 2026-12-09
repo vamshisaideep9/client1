@@ -32,7 +32,8 @@ export default function NotificationsPage() {
     feedStatus: status,
     feedError: error,
     feedErrorStatus: errorStatus,
-    loadNotifications,
+    observeFeed,
+    refreshNotifications,
     markRead,
     markAllRead,
   } = useNotifications();
@@ -44,12 +45,10 @@ export default function NotificationsPage() {
   const [dateTo, setDateTo] = React.useState("");
 
   const retry = React.useCallback(() => {
-    void loadNotifications(true);
-  }, [loadNotifications]);
+    void refreshNotifications();
+  }, [refreshNotifications]);
 
-  React.useEffect(() => {
-    void loadNotifications(true);
-  }, [loadNotifications]);
+  React.useEffect(observeFeed, [observeFeed]);
 
   const filteredItems = React.useMemo(
     () =>

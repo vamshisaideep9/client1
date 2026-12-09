@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -54,7 +55,8 @@ function ApplyPageContent() {
   const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [products, setProducts] = React.useState<FinancialProduct[]>([]);
-  const [activeApplication, setActiveApplication] = React.useState<LoanApplication | null>(null);
+  const applications = useWorkspaceRead(getLoanApplications, []);
+  const activeApplication = applications.data && findActiveApplication(applications.data);
   const [productId, setProductId] = React.useState("");
   const [providerOfferId, setProviderOfferId] = React.useState<string | undefined>();
   const [answers, setAnswers] = React.useState<ProductAnswers>({});
@@ -77,7 +79,7 @@ function ApplyPageContent() {
   React.useEffect(() => {
     let active = true;
     const run = async () => {
-      const [typesRes, appsRes] = await Promise.all([getLoanTypes(), getLoanApplications()]);
+      const typesRes = await getLoanTypes();
       if (!active) return;
       if (!typesRes.ok) {
         setError(typesRes.error);
@@ -96,7 +98,6 @@ function ApplyPageContent() {
         }
         preselectionApplied.current = true;
       }
-      setActiveApplication(appsRes.ok ? findActiveApplication(appsRes.data) : null);
       setStatus("ready");
     };
     void run();
@@ -175,13 +176,17 @@ function ApplyPageContent() {
     router.push(`/dashboard/loans/${result.data.id}`);
   }
 
-  if (status === "loading" || meStatus === "loading") {
+  if (status === "loading" || meStatus === "loading" || (selectedProduct?.category === "loan" && applications.status === "loading")) {
     return (
       <DashboardPage>
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-72 rounded-xl" />
       </DashboardPage>
     );
+  }
+
+  if (selectedProduct?.category === "loan" && applications.status === "error") {
+    return <DashboardPage><FetchError status={applications.errorStatus} message={applications.error} onRetry={applications.retry} /></DashboardPage>;
   }
 
   if (status === "error") {

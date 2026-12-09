@@ -39,6 +39,7 @@ export function BannerVideo({
   active = true,
   onEnded,
   cta,
+  preview = false,
   className,
 }: {
   youtubeId?: string;
@@ -48,6 +49,7 @@ export function BannerVideo({
   active?: boolean;
   onEnded?: () => void;
   cta?: HeroBanner["cta"];
+  preview?: boolean;
   className?: string;
 }) {
   const [youtubeStarted, setYoutubeStarted] = React.useState(false);
@@ -104,15 +106,11 @@ export function BannerVideo({
     if (!active) setYoutubeStarted(false);
   }, [active]);
 
-  const campaignLink = cta && (
-    <BannerCtaLink
-      cta={{ href: cta.href, external: Boolean(cta.external) }}
-      className="absolute left-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white/90 text-brand-navy focus-visible:ring-2"
-    >
-      <ArrowUpRight aria-hidden className="size-5" />
-      <span className="sr-only">{cta.label}</span>
-    </BannerCtaLink>
-  );
+  const linkStyle = "absolute left-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white/90 text-brand-navy focus-visible:ring-2";
+  const linkLabel = cta && <><ArrowUpRight aria-hidden className="size-5" /><span className="sr-only">{cta.label}</span></>;
+  const campaignLink = cta && (preview
+    ? <span className={linkStyle} title={cta.label}>{linkLabel}</span>
+    : <BannerCtaLink cta={{ href: cta.href, external: Boolean(cta.external) }} className={linkStyle}>{linkLabel}</BannerCtaLink>);
 
   if (youtubeId && YOUTUBE_ID_RE.test(youtubeId)) {
     const thumbnail = `${YOUTUBE_THUMBNAIL_ORIGIN}/vi/${youtubeId}/hqdefault.jpg`;

@@ -29,6 +29,7 @@ import {
 import { TeamAnalyticsFilterBar, useHiddenFilters, useTeamAnalyticsRequest } from "./team-analytics-filter-bar";
 import { TeamWorkList } from "./team-work-list";
 import { useLoad } from "./use-load";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { RoleBadge } from "@/features/dashboard/role-badge";
 
 function MemberAnalytics({ team, memberId }: { team: StaffTeam; memberId: string }) {
@@ -38,7 +39,7 @@ function MemberAnalytics({ team, memberId }: { team: StaffTeam; memberId: string
   const [filters, setFilters] = React.useState<TeamAnalyticsFilters>({});
   const [hidden, reportHidden] = useHiddenFilters();
   const { context, sent } = useTeamAnalyticsRequest(team, filters, hidden);
-  const { state, retry } = useLoad(
+  const { state, retry } = useWorkspaceRead(
     () => getMemberAnalytics(team.id, memberId, range, sent),
     [team.id, memberId, range, sent],
   );

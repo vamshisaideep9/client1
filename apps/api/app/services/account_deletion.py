@@ -228,6 +228,8 @@ async def delete_account(
     user.income_source = None
     user.income_amount_minor = None
     user.income_period = None
+    user.date_of_birth = None
+    user.marital_status = None
     user.occupation = None
     user.location = None
     user.pincode = None
