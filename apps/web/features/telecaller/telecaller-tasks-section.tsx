@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { LongNoteField } from "@/features/dashboard/long-note-field";
-import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import type { ApiResponse } from "@/lib/api/client";
 import { apiIssuesToFieldErrors, focusFirstInvalidField } from "@/lib/form-validation";
 import type { Task, TaskCreate } from "@/lib/telecaller-api";
@@ -44,11 +44,14 @@ export function TelecallerTasksSection({
   tasks,
   readOnly = false,
   onRaiseTask,
+  headingLevel = 2,
 }: {
   tasks: Task[];
-  /** The lead is closed: list its tasks, raise no new one. */
+  /** The lead is closed (or a manager is viewing): list its tasks, raise no new one. */
   readOnly?: boolean;
-  onRaiseTask: (payload: TaskCreate) => Promise<ApiResponse<unknown>>;
+  /** Needed unless read-only. */
+  onRaiseTask?: (payload: TaskCreate) => Promise<ApiResponse<unknown>>;
+  headingLevel?: PanelHeadingLevel;
 }) {
   const [notes, setNotes] = React.useState("");
   const [notesError, setNotesError] = React.useState<string>();
@@ -59,6 +62,7 @@ export function TelecallerTasksSection({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!onRaiseTask) return;
     const validation = validateFieldTask({ notes, dueAt });
     setNotesError(validation.notes);
     setDueAtError(validation.dueAt);
@@ -99,6 +103,7 @@ export function TelecallerTasksSection({
 
   return (
     <DashboardPanel
+      headingLevel={headingLevel}
       title="Field tasks"
       description={
         readOnly
@@ -106,7 +111,7 @@ export function TelecallerTasksSection({
           : "Raise a document-collection visit for automatic Officer assignment."
       }
     >
-      {readOnly ? null : (
+      {readOnly || !onRaiseTask ? null : (
         <form ref={formRef} className="space-y-4" noValidate onSubmit={(e) => void onSubmit(e)}>
           <div>
             <Label htmlFor="task-notes">What&apos;s needed<RequiredIndicator /></Label>
@@ -151,7 +156,7 @@ export function TelecallerTasksSection({
         </form>
       )}
 
-      <div className={readOnly ? undefined : "mt-5"}>
+      <div className={readOnly || !onRaiseTask ? undefined : "mt-5"}>
         {tasks.length === 0 ? (
           <p className="text-sm text-text-secondary">No field tasks raised yet.</p>
         ) : (

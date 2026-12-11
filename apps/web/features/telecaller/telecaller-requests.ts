@@ -52,8 +52,16 @@ export function statusLabel(status: string): string {
   return toTitleCase(status);
 }
 
+/** The request lists a lead detail carries (the Telecaller's, or a Team Manager's read-only copy). */
+export type LeadRequestLists = Partial<
+  Pick<
+    TelecallerLeadDetail,
+    "loan_applications" | "financial_enquiries" | "property_enquiries" | "site_visits" | "property_deals"
+  >
+>;
+
 /** Every request on the lead, newest first, with whether it is finished. */
-export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceRequest[] {
+export function buildWorkspaceRequests(lead: LeadRequestLists): WorkspaceRequest[] {
   const items: WorkspaceRequest[] = [];
   const push = (
     kind: RequestKind,

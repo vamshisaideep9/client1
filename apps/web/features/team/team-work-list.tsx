@@ -65,7 +65,6 @@ import {
   type LeadSignalOptions,
   type LeadSignalScope,
 } from "@/features/telecaller/lead-signal-filters";
-import { CallLogList } from "@/features/telecaller/telecaller-call-log";
 import {
   DISPOSITION_LABEL,
   STATUS_LABEL,
@@ -74,7 +73,6 @@ import {
   leadStatusControls,
 } from "@/features/telecaller/telecaller-lead-status";
 import { LeadClosedNotice } from "@/features/dashboard/lead-closed-notice";
-import { formatDate } from "@/lib/format";
 import {
   addTeamNote,
   getMemberWork,
@@ -96,6 +94,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { ManagerNotesList } from "./manager-notes-panel";
+import { TeamLeadApplications, TeamLeadCallStatus } from "./team-lead-applications";
 import {
   DEFAULT_TEAM_WORK_FILTERS,
   DEFAULT_TEAM_WORK_URL_STATE,
@@ -549,7 +548,14 @@ function DetailDialog({
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent preventOutsideClose className="max-h-[85vh] max-w-lg overflow-y-auto">
+      <DialogContent
+        preventOutsideClose
+        className={cn(
+          "max-h-[85vh] overflow-y-auto",
+          // A lead shows the full applications and call history: wider.
+          target?.kind === "leads" ? "sm:max-w-3xl" : "max-w-lg",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{target?.label}</DialogTitle>
           {lead ? <LeadRefBadge value={lead.lead.lead_ref} /> : null}
@@ -565,21 +571,8 @@ function DetailDialog({
           {lead || task ? (
             <>
               {leadClosed ? <LeadClosedNotice /> : null}
-              {lead && lead.lead.requests.length > 0 ? (
-                <section aria-label="Applications">
-                  <h3 className="text-sm font-medium text-text-primary">Applications</h3>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {lead.lead.requests.map((request) => (
-                      <li key={request.id} className="flex justify-between gap-3">
-                        <span className="min-w-0 truncate">{request.title}</span>
-                        <span className="shrink-0 text-text-secondary">
-                          {request.status} · {formatDate(request.applied_at)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
+              {lead ? <TeamLeadApplications lead={lead} /> : null}
+              {lead ? <TeamLeadCallStatus lead={lead} /> : null}
               {task?.task.notes ? (
                 <section aria-label="Officer notes">
                   <h3 className="text-sm font-medium text-text-primary">Officer notes</h3>
@@ -593,12 +586,6 @@ function DetailDialog({
                   <NoteForm teamId={team.id} target={target} onAdded={retry} />
                 ) : null}
               </section>
-              {lead ? (
-                <section aria-label="Call log">
-                  <h3 className="mb-3 text-sm font-medium text-text-primary">Call log</h3>
-                  <CallLogList activities={lead.activities} requests={[]} />
-                </section>
-              ) : null}
             </>
           ) : state.status === "error" && target ? (
             <FetchError status={state.code} message={state.error} onRetry={retry} />

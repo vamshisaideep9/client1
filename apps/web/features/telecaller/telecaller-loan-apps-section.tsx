@@ -1,12 +1,12 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import { RecordRefText } from "@/features/dashboard/record-ref";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import type { ApiResponse } from "@/lib/api/client";
-import { formatINR } from "@/lib/format";
+import { formatDate as formatDay, formatINR } from "@/lib/format";
 import type {
   LoanApplicationProgressUpdate,
   LoanTxnCreate,
@@ -37,6 +37,52 @@ function formatDate(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime())
     ? "—"
     : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+const FEE_OUTCOME_LABEL: Record<string, string> = {
+  waived: "Fee waived",
+  cashback: "Fee cashback",
+  none: "No fee benefit",
+};
+
+function money(value: string | number | null | undefined): string {
+  return value != null && value !== "" ? formatINR(Number(value)) : "—";
+}
+
+/** Recorded lending terms, read-only (a manager's view of the application). */
+function ApplicationTerms({ application }: { application: TelecallerLoanApplication }) {
+  const rows: { label: string; value: string }[] = [
+    { label: "Approved amount", value: money(application.amount_sanctioned) },
+    {
+      label: "Interest rate",
+      value: application.interest_rate != null ? `${Number(application.interest_rate)}%` : "—",
+    },
+    { label: "Processing fee", value: money(application.processing_fee) },
+    {
+      label: "Fee outcome",
+      value: application.fee_outcome ? (FEE_OUTCOME_LABEL[application.fee_outcome] ?? "—") : "—",
+    },
+    { label: "Opened", value: formatDay(application.opened_at) },
+    { label: "Closed", value: application.closed_at ? formatDay(application.closed_at) : "—" },
+  ];
+  return (
+    <div className="space-y-3">
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        {rows.map((row) => (
+          <div key={row.label} className="min-w-0">
+            <dt className="text-xs text-text-secondary">{row.label}</dt>
+            <dd className="mt-0.5 tabular-nums text-text-primary">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {application.status_reason ? (
+        <p className="whitespace-pre-line break-words text-sm text-text-secondary">
+          <span className="font-medium text-text-primary">Reason: </span>
+          {application.status_reason}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function TransactionHistory({ application }: { application: TelecallerLoanApplication }) {
@@ -110,19 +156,31 @@ export function TelecallerLoanAppsSection({
   readOnly = false,
   onAddTxn,
   onUpdateApp,
+  description,
+  showTerms = false,
+  headingLevel = 2,
 }: {
   applications: TelecallerLoanApplication[];
-  /** The lead is closed: show the record, offer no progress or new entries. */
+  /** The lead is closed (or a manager is viewing): show the record, offer no progress or new entries. */
   readOnly?: boolean;
-  onAddTxn: (applicationId: string, payload: LoanTxnCreate) => Promise<ApiResponse<unknown>>;
-  onUpdateApp: (
+  /** Needed unless read-only. */
+  onAddTxn?: (applicationId: string, payload: LoanTxnCreate) => Promise<ApiResponse<unknown>>;
+  /** Needed unless read-only. */
+  onUpdateApp?: (
     applicationId: string,
     payload: LoanApplicationProgressUpdate,
   ) => Promise<ApiResponse<unknown>>;
+  /** Replaces the panel description (a manager's read-only view). */
+  description?: string;
+  /** Show the recorded lending terms as read-only values. */
+  showTerms?: boolean;
+  headingLevel?: PanelHeadingLevel;
 }) {
+  const Sub = `h${headingLevel + 1}` as "h3" | "h4" | "h5";
   if (applications.length === 0) {
     return (
       <DashboardPanel
+        headingLevel={headingLevel}
         title="Loan application"
         description="Application details and financial progress will appear here."
       >
@@ -133,11 +191,13 @@ export function TelecallerLoanAppsSection({
 
   return (
     <DashboardPanel
+      headingLevel={headingLevel}
       title={applications.length === 1 ? "Loan application" : "Loan applications"}
       description={
-        readOnly
+        description ??
+        (readOnly
           ? "Application details and transaction history. This lead is closed."
-          : "Review the application, update its progress, and record complete transaction history."
+          : "Review the application, update its progress, and record complete transaction history.")
       }
     >
       <div className="space-y-6">
@@ -145,7 +205,7 @@ export function TelecallerLoanAppsSection({
           <article key={application.id} className="overflow-hidden rounded-xl border border-border">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3.5 sm:px-5">
               <div>
-                <h3 className="font-semibold text-text-primary">{application.loan_type_name}</h3>
+                <Sub className="font-semibold text-text-primary">{application.loan_type_name}</Sub>
                 <RecordRefText value={application.application_ref} className="block" />
                 <p className="mt-0.5 text-sm text-text-secondary">
                   {application.bank_name ?? "Bank not assigned"}
@@ -177,12 +237,21 @@ export function TelecallerLoanAppsSection({
                 </details>
               ) : null}
 
-              {readOnly ? null : (
+              {showTerms ? (
+                <section aria-labelledby={`terms-heading-${application.id}`} className="space-y-3">
+                  <Sub id={`terms-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
+                    Terms
+                  </Sub>
+                  <ApplicationTerms application={application} />
+                </section>
+              ) : null}
+
+              {readOnly || !onUpdateApp ? null : (
                 <section aria-labelledby={`progress-heading-${application.id}`} className="space-y-3">
                   <div>
-                    <h3 id={`progress-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
+                    <Sub id={`progress-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
                       Application progress
-                    </h3>
+                    </Sub>
                     <p className="mt-0.5 text-xs leading-5 text-text-secondary">
                       Move the application forward or record approved lending terms.
                     </p>
@@ -208,14 +277,14 @@ export function TelecallerLoanAppsSection({
               <section aria-labelledby={`history-heading-${application.id}`} className="space-y-3 border-t border-border pt-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h3 id={`history-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
+                    <Sub id={`history-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
                       Transaction history
-                    </h3>
+                    </Sub>
                     <p className="mt-0.5 text-xs leading-5 text-text-secondary">
                       Immutable snapshots entered by the assigned Telecaller.
                     </p>
                   </div>
-                  {readOnly ? null : (
+                  {readOnly || !onAddTxn ? null : (
                     <AddTxnDialog
                       applicationId={application.id}
                       loanTypeName={application.loan_type_name}
