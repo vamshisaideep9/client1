@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { JobHierarchyPanel } from "@/features/dashboard/job-hierarchy";
 import {
   DashboardHeader,
   DashboardPage,
@@ -254,6 +255,7 @@ export function UserProvisioningView() {
 
       {hierarchy && <AdminHierarchy data={hierarchy} reload={refreshHierarchy} />}
       {hierarchyError && <p role="alert">{hierarchyError} <Button variant="outline" onClick={() => void refreshHierarchy()}>Retry supervision</Button></p>}
+      <JobHierarchyPanel title="Your position" description="Who you report to and who reports to you, with their IDs." />
       {!managed && <MetricGrid>
         <MetricCard
           label="Provisionable roles"

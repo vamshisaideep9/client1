@@ -17812,6 +17812,159 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HierarchyAgent": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "title": "HierarchyAgent",
+        "type": "object"
+      },
+      "HierarchyDepartment": {
+        "description": "``department`` is null for a platform-wide position (Admins).",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyAgent"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "chain": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyLevel"
+            },
+            "title": "Chain",
+            "type": "array"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "department",
+          "team",
+          "chain",
+          "teams",
+          "agents"
+        ],
+        "title": "HierarchyDepartment",
+        "type": "object"
+      },
+      "HierarchyLevel": {
+        "description": "One person above the caller, e.g. \"Team Manager\" or \"Main Admin\".",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role_label",
+          "code",
+          "relation"
+        ],
+        "title": "HierarchyLevel",
+        "type": "object"
+      },
+      "HierarchyPerson": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role_label",
+          "code"
+        ],
+        "title": "HierarchyPerson",
+        "type": "object"
+      },
       "HierarchyRead": {
         "properties": {
           "admins": {
@@ -17871,6 +18024,88 @@
           "enforced"
         ],
         "title": "HierarchyRead",
+        "type": "object"
+      },
+      "HierarchySubAdmin": {
+        "properties": {
+          "assignments": {
+            "items": {
+              "enum": [
+                "team_manager",
+                "media_sub_admin",
+                "account_manager",
+                "relationship_manager"
+              ],
+              "type": "string"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "assignments"
+        ],
+        "title": "HierarchySubAdmin",
+        "type": "object"
+      },
+      "HierarchyTeam": {
+        "properties": {
+          "department": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Department",
+            "type": "string"
+          },
+          "member_role": {
+            "enum": [
+              "telecaller",
+              "employee"
+            ],
+            "title": "Member Role",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyPerson"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "department",
+          "member_role",
+          "members"
+        ],
+        "title": "HierarchyTeam",
         "type": "object"
       },
       "IndividualPropertyDetails": {
@@ -21847,6 +22082,34 @@
           "me"
         ],
         "title": "MyContestSummary",
+        "type": "object"
+      },
+      "MyHierarchy": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyDepartment"
+            },
+            "title": "Departments",
+            "type": "array"
+          },
+          "me": {
+            "$ref": "#/components/schemas/HierarchyPerson"
+          },
+          "sub_admins": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchySubAdmin"
+            },
+            "title": "Sub Admins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "me",
+          "departments",
+          "sub_admins"
+        ],
+        "title": "MyHierarchy",
         "type": "object"
       },
       "MyReferralResponse": {
@@ -58504,6 +58767,33 @@
           }
         ],
         "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/hierarchy": {
+      "get": {
+        "description": "The caller's own reporting chain and direct reports; takes no lookup input.",
+        "operationId": "read_my_hierarchy_api_v1_finance_me_hierarchy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyHierarchy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read My Hierarchy",
         "tags": [
           "finance"
         ]

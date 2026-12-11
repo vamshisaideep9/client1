@@ -68,3 +68,32 @@ test("a Real Estate export grant exposes only its departmental export", async ({
   expect(new URL((await download).url()).searchParams.get("business_line")).toBe("real_estate");
   expect(reads).toEqual([]);
 });
+
+test("an additional Admin sees their position with IDs on Users & staff", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "admin", "loans", []);
+  // Fictional people and codes only.
+  await page.route("**/api/v1/finance/me/hierarchy", (route) =>
+    route.fulfill({
+      json: {
+        me: { name: "Demo Branch Admin", role_label: "Admin", designation: null, code: "DEMO-ADM-2" },
+        departments: [{
+          department: null,
+          team: null,
+          chain: [{ relation: "Main Admin", name: "Demo Founder", role_label: "Main Admin", designation: null, code: "DEMO-MAIN-1" }],
+          teams: [],
+          agents: [],
+        }],
+        sub_admins: [{ name: "Demo Manager", code: "DEMO-SUB-3", designation: null, assignments: ["team_manager"] }],
+      },
+    }),
+  );
+  await page.goto("/dashboard/users");
+  const position = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Your position", exact: true }),
+  });
+  await expect(position.getByRole("list", { name: "Reporting chain, from the top" }).getByRole("listitem"))
+    .toHaveText([/Main Admin.*Demo Founder.*DEMO-MAIN-1/, /You.*Demo Branch Admin.*DEMO-ADM-2/]);
+  await expect(position.getByRole("list", { name: "Sub Admins reporting to you" }))
+    .toContainText(/Demo Manager.*DEMO-SUB-3.*Team Manager/);
+});

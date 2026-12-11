@@ -230,6 +230,7 @@ PERSONAL = {
     "payment_runs.my_statement_csv",
     "payment_runs.read_my_profile",
     "payment_runs.save_my_profile",
+    "payment_runs.read_my_hierarchy",
 }
 
 LOCK = 81435219
