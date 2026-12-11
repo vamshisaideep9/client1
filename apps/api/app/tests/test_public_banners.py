@@ -461,6 +461,7 @@ async def test_response_omits_internal_fields(client: AsyncClient) -> None:
         resp = await client.get("/api/v1/public/banners")
         row = next(b for b in resp.json()["banners"] if b["id"] == banner_id)
         assert set(row.keys()) == {
+            "ends_at",
             "id",
             "title",
             "subtitle",
@@ -482,7 +483,6 @@ async def test_response_omits_internal_fields(client: AsyncClient) -> None:
             "approved_by_uuid",
             "review_note",
             "starts_at",
-            "ends_at",
             "created_at",
             "updated_at",
         }

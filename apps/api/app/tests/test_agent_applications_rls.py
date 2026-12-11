@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import unique_mobile
 
 
@@ -85,6 +86,7 @@ async def _select_visible_count(
     staff_profile_uuid: str = "",
     platform_scope: str = "false",
     application_id: str,
+    as_main_admin: bool = False,
 ) -> int:
     """Run a SELECT as api_user under the given RLS context. Returns rowcount."""
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
@@ -119,6 +121,8 @@ async def _select_visible_count(
                     "ps": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(
                 text("SELECT count(*) FROM agent_applications WHERE id = :id"),
                 {"id": application_id},
@@ -172,6 +176,7 @@ async def test_admin_sees_all_applications(client: AsyncClient) -> None:
         auth_user_uuid=str(uuid.uuid4()),
         platform_scope="true",
         application_id=app_id,
+        as_main_admin=True,
     )
     assert count == 1, "admin platform_scope bypass did not see the application"
 

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardPageSkeleton } from "@/features/dashboard/dashboard-page-skeleton";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefBadge } from "@/features/dashboard/record-ref";
 import {
   FinancialProductFormFields,
   validateProductAnswers,
@@ -53,13 +55,16 @@ function ApplyPageContent() {
   const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [products, setProducts] = React.useState<FinancialProduct[]>([]);
-  const [activeApplication, setActiveApplication] = React.useState<LoanApplication | null>(null);
+  const applications = useWorkspaceRead(getLoanApplications, []);
+  const activeApplication = applications.data && findActiveApplication(applications.data);
   const [productId, setProductId] = React.useState("");
   const [providerOfferId, setProviderOfferId] = React.useState<string | undefined>();
   const [answers, setAnswers] = React.useState<ProductAnswers>({});
   const [answerErrors, setAnswerErrors] = React.useState<ProductAnswerErrors>({});
   const [submitting, setSubmitting] = React.useState(false);
-  const [submittedEnquiryLabel, setSubmittedEnquiryLabel] = React.useState<string | null>(null);
+  const [submittedEnquiry, setSubmittedEnquiry] = React.useState<{ label: string; ref: string | null } | null>(
+    null,
+  );
   const preselectionApplied = React.useRef(false);
 
   const selectedProduct = products.find((product) => product.id === productId) ?? null;
@@ -74,7 +79,7 @@ function ApplyPageContent() {
   React.useEffect(() => {
     let active = true;
     const run = async () => {
-      const [typesRes, appsRes] = await Promise.all([getLoanTypes(), getLoanApplications()]);
+      const typesRes = await getLoanTypes();
       if (!active) return;
       if (!typesRes.ok) {
         setError(typesRes.error);
@@ -93,7 +98,6 @@ function ApplyPageContent() {
         }
         preselectionApplied.current = true;
       }
-      setActiveApplication(appsRes.ok ? findActiveApplication(appsRes.data) : null);
       setStatus("ready");
     };
     void run();
@@ -145,7 +149,7 @@ function ApplyPageContent() {
         toast.error(result.error || "Couldn't submit your enquiry. Please try again.");
         return;
       }
-      setSubmittedEnquiryLabel(selectedProduct.label);
+      setSubmittedEnquiry({ label: selectedProduct.label, ref: result.data.enquiry_ref ?? null });
       setAnswers({});
       toast.success("Enquiry submitted", {
         description: "A representative will contact you about the next steps.",
@@ -172,13 +176,17 @@ function ApplyPageContent() {
     router.push(`/dashboard/loans/${result.data.id}`);
   }
 
-  if (status === "loading" || meStatus === "loading") {
+  if (status === "loading" || meStatus === "loading" || (selectedProduct?.category === "loan" && applications.status === "loading")) {
     return (
       <DashboardPage>
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-72 rounded-xl" />
       </DashboardPage>
     );
+  }
+
+  if (selectedProduct?.category === "loan" && applications.status === "error") {
+    return <DashboardPage><FetchError status={applications.errorStatus} message={applications.error} onRetry={applications.retry} /></DashboardPage>;
   }
 
   if (status === "error") {
@@ -207,12 +215,17 @@ function ApplyPageContent() {
         description="Choose a product and complete the questions configured for it."
       />
 
-      {submittedEnquiryLabel ? (
+      {submittedEnquiry ? (
         <div className="rounded-2xl border border-success/35 bg-success/5 p-6">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="mt-0.5 h-5 w-5 text-success" aria-hidden="true" />
             <div>
-              <h2 className="font-semibold text-text-primary">{submittedEnquiryLabel} enquiry submitted</h2>
+              <h2 className="font-semibold text-text-primary">{submittedEnquiry.label} enquiry submitted</h2>
+              {submittedEnquiry.ref ? (
+                <div className="mt-2">
+                  <RecordRefBadge value={submittedEnquiry.ref} name="enquiry reference" />
+                </div>
+              ) : null}
               <p className="mt-1 text-sm text-text-secondary">
                 A representative will contact you. You can submit another card or insurance enquiry
                 if needed.

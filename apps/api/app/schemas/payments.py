@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import RecordRef
 from app.models.payout import PayoutDestination, PayoutProvider, PayoutStatus, PayoutType
 
 
@@ -72,6 +73,8 @@ class PayoutCreate(BaseModel):
     def _contest_prizes_come_from_results(self) -> PayoutCreate:
         # CS-027: a contest prize is paid only from its finalized result, so
         # its amount, recipient and one-payout-per-result link can't be forged.
+        if self.type == PayoutType.SALARY:
+            raise ValueError("Salary payments must originate from approved payroll.")
         if self.type == PayoutType.CONTEST_REWARD:
             raise ValueError("Contest prizes are paid from the contest's winners screen.")
         return self
@@ -88,11 +91,6 @@ class ContestPrizePayoutRequest(BaseModel):
     def _require_matching_destination(self) -> ContestPrizePayoutRequest:
         validate_destination(self.destination_type, self.destination)
         return self
-
-
-SimulatedGatewayEvent = Literal[
-    "payout.processed", "payout.failed", "payout.rejected", "payout.reversed"
-]
 
 
 class PayoutRead(BaseModel):
@@ -138,15 +136,9 @@ class PayoutRead(BaseModel):
     # can read, in reference order. Empty for referral and contest payouts,
     # which have no lead.
     lead_refs: list[LeadRef] = Field(default_factory=list)
-    # Development gateway simulator only: the outcomes this Admin may apply now.
-    # Always empty in production, with live credentials, or for non-Admins.
-    simulate_events: list[SimulatedGatewayEvent] = Field(default_factory=list)
-
-
-class PayoutGatewaySimulation(BaseModel):
-    """Tester-chosen gateway outcome (development simulator only)."""
-
-    event: SimulatedGatewayEvent
+    # The loan applications (LN-) and property deals (RE-) behind those
+    # commissions and fee cashbacks, on the same RLS terms and order.
+    record_refs: list[RecordRef] = Field(default_factory=list)
 
 
 class PayoutListResponse(BaseModel):
