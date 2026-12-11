@@ -35,6 +35,7 @@ export type BannerPreviewValue = Pick<
   rera_verified?: boolean;
   /** Attached YouTube video; with no destination it becomes the CTA. */
   youtube_video_id?: string | null;
+  video_url?: string | null;
 };
 export type OfferPreviewValue = Pick<
   Offer,
@@ -80,6 +81,8 @@ export function BannerPreview({
     title: banner.title || "Banner title",
     subtitle: banner.subtitle || undefined,
     image: banner.image_url || undefined,
+    youtubeId: banner.youtube_video_id || undefined,
+    videoUrl: banner.video_url || undefined,
     reraVerified: banner.rera_verified,
     cta: cta ?? undefined,
   };

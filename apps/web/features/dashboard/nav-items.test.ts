@@ -62,6 +62,19 @@ function dashboardPageRoutes(
 }
 
 describe("role-aware dashboard navigation", () => {
+  it("groups personal pages in My Info according to role", () => {
+    for (const role of ["employee", "telecaller", "sub_admin", "client", "agent", "admin"] as const) {
+      const access = context(role, "loans");
+      const section = getNavigationSections(access).find((group) => group.key === "my-info");
+      const staff = ["employee", "telecaller", "sub_admin"].includes(role);
+      expect(section?.label).toBe("My Info");
+      expect(section?.items.map((item) => item.label).sort()).toEqual(
+        staff ? ["Attendance", "My Profile", "Payroll"] : ["Payroll"]
+      );
+      expect(isDashboardPathAllowed("/dashboard/my-profile", access)).toBe(staff);
+    }
+  });
+
   it("uses one canonical icon for concepts repeated across role dashboards", () => {
     const iconsFor = (href: string) =>
       NAV_ITEMS.filter((item) => item.href === href).map((item) => item.icon);
@@ -95,6 +108,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
 
     expect(navKeys(context("client", null, "real_estate"))).toEqual([
@@ -108,6 +122,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
   });
 
@@ -115,6 +130,7 @@ describe("role-aware dashboard navigation", () => {
     expect(navKeys(context("agent", "loans"))).toEqual([
       "home",
       "agent-leads",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -124,6 +140,7 @@ describe("role-aware dashboard navigation", () => {
       "home",
       "agent-leads",
       "agent-listings",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -131,24 +148,30 @@ describe("role-aware dashboard navigation", () => {
     ]);
     expect(navKeys(context("telecaller", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "real_estate"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -157,24 +180,30 @@ describe("role-aware dashboard navigation", () => {
   it("uses the selected line for dual-line Telecaller and Officer navigation", () => {
     expect(navKeys(context("telecaller", "both", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "both", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "both", "real_estate"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -183,11 +212,13 @@ describe("role-aware dashboard navigation", () => {
   it("makes the supported Sub Admin surfaces reachable without Client items", () => {
     expect(navKeys(context("sub_admin"))).toEqual([
       "home",
-      "staff-attendance",
       "sub-admin-listings",
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-referral-rules",
       "commission-rates",
@@ -199,11 +230,13 @@ describe("role-aware dashboard navigation", () => {
 
     expect(navKeys(context("sub_admin", null, "loans", undefined, ["payout_requests"]))).toEqual([
       "home",
-      "staff-attendance",
       "sub-admin-listings",
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-payouts",
       "sub-admin-referral-rules",
@@ -288,6 +321,8 @@ describe("role-aware dashboard navigation", () => {
       "admin-contests",
       "admin-agents",
       "admin-support-tickets",
+      "my-pay",
+      "payment-runs",
       "commission-rates",
       "admin-payouts",
       "admin-commissions",

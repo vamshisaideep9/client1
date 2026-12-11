@@ -136,10 +136,10 @@ export function PayoutDetailsCard() {
   return (
     <section className="rounded-xl border border-border bg-card p-6" aria-labelledby="payout-details-title">
       <h2 id="payout-details-title" className="text-base font-semibold text-text-primary">
-        Payout details
+        Commission payout details
       </h2>
       <p className="mt-1 text-sm text-text-secondary">
-        Where your commissions are paid. Add a UPI ID, a bank account, or both. Saved details are
+        Details an Admin can use for an individual commission payout. Add a UPI ID, a bank account, or both. Saved details are
         encrypted and shown only partly here.
       </p>
 

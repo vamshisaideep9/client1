@@ -18,6 +18,7 @@ from app.cache.redis_keys import RedisCache, jwt_blacklist_key
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
+from app.schemas.admin_hierarchy import Grant
 from app.schemas.sub_admin_access import AccessAction, Assignment, SubAdminAccess
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,8 @@ _SET_RLS_CONFIG_SQL = text(
     "set_config('app.agent_profile_uuid', :agent_profile_uuid, true), "
     "set_config('app.staff_profile_uuid', :staff_profile_uuid, true), "
     "set_config('app.platform_scope', :platform_scope, true), "
-    "set_config('app.staff_features', :staff_features, true)"
+    "set_config('app.staff_features', :staff_features, true), "
+    "set_config('app.admin_action', :admin_action, true)"
 )
 
 
@@ -81,6 +83,8 @@ class CurrentUser:
     # claim), so the gate lifts on the very next request after verification.
     email_required: bool = field(default=False)
     sub_admin_access: SubAdminAccess | None = field(default=None)
+    admin_grants: frozenset[Grant] | None = None
+    admin_action: str = ""
 
 
 async def get_redis(request: Request) -> aioredis.Redis:
@@ -229,7 +233,32 @@ async def get_current_user(
     staff_uuid = _parse_uuid(claims.get("staff_profile_uuid"))
     sub_admin_access = None
     platform_scope = claims.get("platform_scope")
-    if role == "sub_admin" and staff_uuid is not None:
+    admin_action = ""
+    admin_grants = None
+    if role == "admin":
+        from app.services import admin_powers
+
+        admin_grants = await admin_powers.effective(db, user_id, staff_uuid)
+        if admin_grants is not None:
+            action = admin_powers.authorize_route(request, admin_grants)
+            ctx = db.sync_session.info[_RLS_CONTEXT_KEY]
+            admin_action = action or ""
+            ctx["admin_action"] = admin_action
+            await db.execute(_SET_RLS_CONFIG_SQL, ctx)
+    if role == "sub_admin":
+        from app.models.profile import StaffProfile
+
+        if staff_uuid is None:
+            raise HTTPException(403, "A staff profile is required.")
+        staff = await db.get(StaffProfile, staff_uuid)
+        if (
+            not staff
+            or claims.get("staff_session_version", 1) != staff.staff_session_version
+            or staff.status != "active"
+            or staff.role != role
+            or staff.auth_user_uuid != user_id
+        ):
+            raise credentials_error
         from app.models.profile import SubAdminAccessProfile
 
         access = await db.get(SubAdminAccessProfile, staff_uuid)
@@ -266,6 +295,8 @@ async def get_current_user(
         force_reset=claims.get("force_reset", False),
         email_required=email_required_for(user),
         sub_admin_access=sub_admin_access,
+        admin_grants=admin_grants,
+        admin_action=admin_action,
     )
 
 
@@ -545,6 +576,7 @@ async def _set_rls_context(
         "staff_profile_uuid": staff_profile_uuid,
         "platform_scope": platform_scope,
         "staff_features": staff_features,
+        "admin_action": "",
     }
     db.sync_session.info[_RLS_CONTEXT_KEY] = ctx
     # Apply to the current transaction now; the listener only fires for

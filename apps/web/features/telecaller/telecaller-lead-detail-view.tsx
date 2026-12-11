@@ -29,6 +29,8 @@ import {
   DashboardPanel,
 } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import {
   apiIssuesToFieldErrors,
   focusFirstInvalidField,
@@ -124,6 +126,7 @@ function RequestWorkspace({
 }
 
 export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
+  const backHref = useBackHref("/dashboard/leads");
   const {
     lead,
     status,
@@ -242,6 +245,14 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
     );
   }
 
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <DashboardPage>
+        <NoLongerAssigned record="lead" listHref={backHref} />
+      </DashboardPage>
+    );
+  }
+
   if (status === "error" || !lead) {
     return (
       <DashboardPage>
@@ -259,7 +270,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
 
   return (
     <DashboardPage>
-      <DashboardBackLink href="/dashboard/leads">Back to leads</DashboardBackLink>
+      <DashboardBackLink href={backHref}>Back to leads</DashboardBackLink>
 
       <DashboardHeader
         title={leadName}

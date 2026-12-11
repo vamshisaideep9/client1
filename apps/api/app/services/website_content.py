@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser, is_platform_admin
@@ -147,6 +147,18 @@ async def publish_document(
         content = old.content
     if key.startswith("article/") and not (content["title"] and content["body"].strip()):
         raise HTTPException(422, "An article needs a title and body before publishing.")
+    asset_ids = {
+        UUID(item["asset_id"]) for item in content.get("media", []) if item.get("asset_id")
+    }
+    if asset_ids:
+        available = set(
+            await db.scalars(
+                text("SELECT id FROM website_media_options(CAST(:ids AS uuid[]))"),
+                {"ids": list(asset_ids)},
+            )
+        )
+        if available != asset_ids:
+            raise HTTPException(422, "Choose active library media before publishing.")
     doc.version += 1
     doc.published_revision = doc.version
     db.add(

@@ -151,6 +151,8 @@ async def test_resubmitted_lead_returns_to_its_last_telecaller(client: AsyncClie
             )
         )
     assert notified is not None
+    # Round 4: the notification opens the lead itself, not the list.
+    assert notified.href == f"/dashboard/leads/{lead.id}"
     assert second.id != first.id
 
 

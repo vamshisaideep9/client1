@@ -25,7 +25,7 @@ from sqlalchemy import text
 from app.api.v1 import pincodes as pincodes_router
 from app.core.config import settings
 from app.services import pincodes as pincode_service
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 API_ROOT = Path(__file__).resolve().parents[2]
 SEED = API_ROOT / "app" / "data" / "pincodes.csv.gz"
@@ -61,10 +61,9 @@ async def _auth_user_uuid(mobile: str) -> str:
 
 
 async def _role_headers(mobile: str, role: str) -> dict[str, str]:
-    from app.core.security import create_access_token
 
     uid = await _auth_user_uuid(mobile)
-    token = create_access_token(
+    token = await legacy_staff_token(
         {
             "sub": uid,
             "role": role,

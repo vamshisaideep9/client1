@@ -9,8 +9,9 @@ default — a real mobile number is PII and must not live in source):
 Inserts through AsyncSessionLocal as the `app` superuser, which bypasses RLS
 (the tables are ENABLE, not FORCE), so no GUCs are needed — the same approach the
 test _seed_* helpers use. Idempotent: skips a section if the client already has
-rows there. Respects the partial-unique index on loan_applications
-(one non-terminal application per client), seeding exactly one active row.
+rows there. Respects the partial-unique index on loan_applications (one
+active application per client per loan type; disbursed, closed and rejected
+rows are finished), seeding each loan type at most once.
 
 If the client is not registered yet, register them through the web app first
 (the script no-ops with a message rather than creating an account).
@@ -85,8 +86,8 @@ async def _seed(mobile: str) -> None:
             db.add(lead)
             await db.flush()
 
-            # Exactly ONE non-terminal row (disbursed) — partial-unique index allows
-            # only one active application per client_profile. The rest are terminal.
+            # One disbursed row and three terminal rows, each of a different loan
+            # type: none is active under the per-loan-type partial-unique index.
             apps = [
                 LoanApplication(
                     lead_uuid=lead.id,

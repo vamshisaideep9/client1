@@ -4,7 +4,7 @@ RLS visibility for loan_applications is exhaustively covered by
 test_loans_rls.py (own row, cross/same-line staff, platform_scope) against a
 directly-seeded row; this file covers the create endpoint's own contract:
 auth, the real loan-type picker, the lead-spine resolution, the
-one-active-application 409, and the loans-membership guard.
+one-active-application-per-loan-type 409, and the loans-membership guard.
 
 Requires: running Postgres + Redis (docker compose up -d).
 """
@@ -143,7 +143,9 @@ async def test_create_unknown_loan_type_id_is_404(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_second_active_application_is_409(client: AsyncClient) -> None:
+async def test_second_active_application_of_same_type_is_409(client: AsyncClient) -> None:
+    """One active application per loan type (round 5 item 15); other loan
+    types are covered by test_loan_application_per_type.py."""
     token, _ = await full_registration(client, lines=["loans"])
     headers = {"Authorization": f"Bearer {token}"}
     first_payload = await loan_application_payload(client, token)
@@ -164,6 +166,9 @@ async def test_second_active_application_is_409(client: AsyncClient) -> None:
         },
     )
     assert second.status_code == 409
+    assert second.json()["detail"] == (
+        "You already have an active Personal Loan application in progress."
+    )
 
     listed = await client.get("/api/v1/loans/applications", headers=headers)
     assert len(listed.json()["applications"]) == 1

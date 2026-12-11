@@ -9,9 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { selectUnreadPreview } from "@/lib/notification-state";
-import { isSafeLocalHref } from "@/lib/safe-local-href";
 
-import { formatNotificationTime, NOTIFICATION_TYPE_ICON } from "./notification-presenter";
+import { NotificationLink } from "./notification-link";
+import { formatNotificationTime, notificationSubject, NOTIFICATION_TYPE_ICON } from "./notification-presenter";
 import { useNotifications } from "./notifications-provider";
 
 const PREVIEW_LIMIT = 5;
@@ -26,14 +26,15 @@ export function NotificationBell() {
     items,
     unreadCount: count,
     feedStatus: previewStatus,
-    loadNotifications,
+    observeFeed,
+    refreshNotifications,
     markAllRead,
     markRead,
   } = useNotifications();
 
-  const loadPreview = React.useCallback(async () => {
-    await loadNotifications();
-  }, [loadNotifications]);
+  React.useEffect(() => {
+    if (open) return observeFeed();
+  }, [open, observeFeed]);
 
   // The dropdown is an unread-only inbox: once every item is read, it empties
   // out instead of keeping stale rows around. The full snapshot (`items`) is
@@ -54,10 +55,7 @@ export function NotificationBell() {
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) void loadPreview();
-      }}
+      onOpenChange={setOpen}
     >
       <PopoverTrigger asChild>
         <button
@@ -120,7 +118,7 @@ export function NotificationBell() {
               type="button"
               className="mt-2 text-sm font-medium text-text-primary hover:underline"
               onClick={() => {
-                void loadNotifications(true);
+                void refreshNotifications();
               }}
             >
               Try again
@@ -140,6 +138,7 @@ export function NotificationBell() {
         ) : (
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
             {previewItems.map((notification) => {
+              const subject = notificationSubject(notification.href);
               const Icon = NOTIFICATION_TYPE_ICON[notification.type];
               const content = (
                 <>
@@ -153,9 +152,10 @@ export function NotificationBell() {
                         {formatNotificationTime(notification.createdAt)}
                       </span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-text-secondary">
+                    <span className="mt-0.5 block break-words text-xs leading-5 text-text-secondary">
                       {notification.body}
                     </span>
+                    {subject && <span className="mt-1 block break-all text-xs text-text-secondary">{subject}</span>}
                   </span>
                   {/* Every previewed row is unread by construction (selectUnreadPreview). */}
                   <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-text-primary" aria-label="Unread" />
@@ -164,18 +164,19 @@ export function NotificationBell() {
 
               return (
                 <li key={notification.id}>
-                  {notification.href && isSafeLocalHref(notification.href) ? (
-                    <Link
-                      href={notification.href}
-                      className="flex gap-3 bg-muted/40 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      onClick={() => { void readNotification(notification.id); setOpen(false); }}
-                      onAuxClick={(event) => { if (event.button === 1) void readNotification(notification.id); }}
-                    >
-                      {content}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={() => void readNotification(notification.id)} className="flex w-full gap-3 bg-muted/40 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">{content}</button>
-                  )}
+                  <NotificationLink
+                    href={notification.href}
+                    className="flex gap-3 bg-muted/40 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    onOpen={(how) => {
+                      void readNotification(notification.id);
+                      if (how === "click") setOpen(false);
+                    }}
+                    fallback={
+                      <button type="button" onClick={() => void readNotification(notification.id)} className="flex w-full gap-3 bg-muted/40 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">{content}</button>
+                    }
+                  >
+                    {content}
+                  </NotificationLink>
                 </li>
               );
             })}
