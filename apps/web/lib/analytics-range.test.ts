@@ -14,8 +14,9 @@ import {
   resolveRangePreset,
   shiftIsoDate,
 } from "@/lib/analytics-range";
-import { buildReportParams } from "@/lib/reports";
-import { buildMyAnalyticsQuery } from "@/lib/staff-analytics-api";
+import { activeDetailCount, buildReportParams } from "@/lib/reports";
+import { analyticsQuery } from "@/lib/staff-teams-api";
+import { buildMyAnalyticsQuery, type StaffAnalyticsFilterValues } from "@/lib/staff-analytics-api";
 import {
   filtersForRole,
   moreFilterSpecGroups,
@@ -85,16 +86,52 @@ describe("analytics request parameters", () => {
   it("builds the personal analytics query with only the filters that are set", () => {
     const query = buildMyAnalyticsQuery(
       { dateFrom: "2026-11-01", dateTo: "2026-11-15" },
-      { call_status: "busy", interest: undefined },
+      { call_status: ["busy"], interest: undefined },
     );
     expect(query).toBe("date_from=2026-11-01&date_to=2026-11-15&call_status=busy");
+  });
+
+  it("sends each value of a multi-value analytics filter as a repeated parameter", () => {
+    const params = new URLSearchParams(
+      buildMyAnalyticsQuery(
+        { dateFrom: "2026-11-01", dateTo: "2026-11-15" },
+        { loan_type_id: ["lt-1", "lt-2", "lt-1"], loan_status: ["disbursed", "sanctioned"], interest: [] },
+      ),
+    );
+    expect(params.getAll("loan_type_id")).toEqual(["lt-1", "lt-2"]);
+    expect(params.getAll("loan_status")).toEqual(["disbursed", "sanctioned"]);
+    expect(params.has("interest")).toBe(false);
+    const team = new URLSearchParams(
+      analyticsQuery(
+        { dateFrom: "2026-11-01", dateTo: "2026-11-15" },
+        { call_status: ["busy", "connected"], members: ["m-1", "m-2"] },
+      ),
+    );
+    expect(team.getAll("call_status")).toEqual(["busy", "connected"]);
+    expect(team.getAll("member")).toEqual(["m-1", "m-2"]);
+  });
+
+  it("sends several products and loan statuses to the admin reports as repeated parameters", () => {
+    const params = buildReportParams({
+      dateFrom: "2026-11-01",
+      dateTo: "2026-11-15",
+      detail: {
+        loanTypeId: ["personal", "home", "personal"],
+        loanStatus: [" disbursed ", "sanctioned", ""],
+        leadSource: [],
+      },
+    });
+    expect(params.getAll("loan_type_id")).toEqual(["personal", "home"]);
+    expect(params.getAll("loan_status")).toEqual(["disbursed", "sanctioned"]);
+    expect(params.has("lead_source")).toBe(false);
+    expect(activeDetailCount({ loanTypeId: ["personal", "home"], loanStatus: [], propertyCity: " " })).toBe(1);
   });
 
   it("maps admin report detail filters to API parameters", () => {
     const params = buildReportParams({
       dateFrom: "2026-11-01",
       dateTo: "2026-11-15",
-      detail: { leadSource: "client", propertyCity: "  Hyderabad ", callStatus: "", telecallerProfileUuid: "t-1" },
+      detail: { leadSource: ["client"], propertyCity: "  Hyderabad ", callStatus: [""], telecallerProfileUuid: ["t-1"] },
     });
     expect(params.get("lead_source")).toBe("client");
     expect(params.get("property_city")).toBe("Hyderabad");
@@ -187,8 +224,12 @@ describe("analytics request parameters", () => {
       discount_type: "flat",
     });
     expect(
-      withFilter("telecaller", "loans", { call_status: "busy", interest: "hot" }, "interest", undefined),
-    ).toEqual({ call_status: "busy" });
+      withFilter("telecaller", "loans", { call_status: ["busy"], interest: ["hot"] }, "interest", undefined),
+    ).toEqual({ call_status: ["busy"] });
+    // An emptied multi-value filter is dropped like an unset one.
+    expect(withFilter("telecaller", "loans", { call_status: ["busy"] }, "interest", [])).toEqual({
+      call_status: ["busy"],
+    });
   });
 
   it("keeps the role's status filter in the first row and groups the rest behind More filters", () => {
@@ -218,37 +259,37 @@ describe("analytics request parameters", () => {
   });
 
   it("sends only the filters the role offers on the current line, amounts as plain rupees", () => {
-    const filters = {
-      loan_type_id: "lt-1",
-      property_category: "villas",
-      call_status: "busy",
+    const filters: StaffAnalyticsFilterValues = {
+      loan_type_id: ["lt-1"],
+      property_category: ["villas"],
+      call_status: ["busy"],
       amount_min: "1,50,000",
       amount_max: "",
-    } as const;
+    };
     expect(requestFilters("telecaller", "loans", filters)).toEqual({
-      loan_type_id: "lt-1",
-      call_status: "busy",
+      loan_type_id: ["lt-1"],
+      call_status: ["busy"],
       amount_min: "150000",
     });
     expect(requestFilters("telecaller", "real_estate", filters)).toEqual({
-      property_category: "villas",
-      call_status: "busy",
+      property_category: ["villas"],
+      call_status: ["busy"],
       amount_min: "150000",
     });
     // Employees have no amount and no call status.
-    expect(requestFilters("employee", "loans", filters)).toEqual({ loan_type_id: "lt-1" });
+    expect(requestFilters("employee", "loans", filters)).toEqual({ loan_type_id: ["lt-1"] });
     // A hidden amount, or an inverted range, is never sent.
     expect(requestFilters("telecaller", "loans", filters, { hiddenFilters: ["amount_min", "amount_max"] })).toEqual({
-      loan_type_id: "lt-1",
-      call_status: "busy",
+      loan_type_id: ["lt-1"],
+      call_status: ["busy"],
     });
     expect(requestFilters("agent", "loans", { amount_min: "500", amount_max: "100" })).toEqual({});
     expect(requestFilters("agent", "loans", { amount_min: "abc", amount_max: "100" })).toEqual({ amount_max: "100" });
   });
 
   it("drops filters of the other line when the line changes", () => {
-    const loans = { loan_type_id: "lt-1", bank_id: "b-1", lead_status: "working" } as const;
-    expect(withFilters("agent", "real_estate", loans, {})).toEqual({ lead_status: "working" });
+    const loans = { loan_type_id: ["lt-1"], bank_id: ["b-1"], lead_status: ["working" as const] };
+    expect(withFilters("agent", "real_estate", loans, {})).toEqual({ lead_status: ["working"] });
     expect(withFilters("agent", "loans", loans, { amount_min: "10", amount_max: undefined })).toEqual({
       ...loans,
       amount_min: "10",

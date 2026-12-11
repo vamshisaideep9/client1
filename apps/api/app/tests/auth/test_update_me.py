@@ -126,6 +126,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
         "income_source": "business_income",
         "income_amount_minor": 12_500_000,
         "income_period": "annual",
+        "date_of_birth": "1990-01-24",
+        "marital_status": "married",
         "occupation": "Textile business owner",
         "location": "Kondapur, Hyderabad",
     }
@@ -134,6 +136,15 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
     assert saved.status_code == 200, saved.text
     for key, value in payload.items():
         assert saved.json()[key] == value
+
+    other_token, _ = await full_registration(client)
+    other = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {other_token}"})
+    assert other.json()["date_of_birth"] is None
+    assert other.json()["marital_status"] is None
+    unchanged = await client.patch(
+        "/api/v1/auth/me", headers=headers, json={"first_name": "Aarav", "last_name": "Sharma"}
+    )
+    assert unchanged.json()["date_of_birth"] == payload["date_of_birth"]
 
     cleared = await client.patch(
         "/api/v1/auth/me",
@@ -146,6 +157,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
             "income_source": None,
             "income_amount_minor": None,
             "income_period": None,
+            "date_of_birth": None,
+            "marital_status": None,
             "occupation": None,
             "location": None,
         },
@@ -158,6 +171,8 @@ async def test_optional_profile_fields_can_be_saved_and_cleared(client: AsyncCli
         "income_amount_minor",
         "income_period",
         "occupation",
+        "date_of_birth",
+        "marital_status",
         "location",
     ):
         assert cleared.json()[key] is None
@@ -194,7 +209,9 @@ async def test_inconsistent_optional_profile_values_are_422(
 
 
 async def _role_token(mobile: str, role: str) -> dict[str, str]:
-    """A signed session for the same account under another role (claims only)."""
+    """Bind staff sessions to a live profile on the same account."""
+    from uuid import uuid4
+
     from sqlalchemy import text
 
     import app.db.session as _session_mod
@@ -202,12 +219,24 @@ async def _role_token(mobile: str, role: str) -> dict[str, str]:
 
     async with _session_mod.AsyncSessionLocal() as db:
         uid = await db.scalar(text("SELECT id FROM auth_users WHERE mobile = :m"), {"m": mobile})
+        staff_claims = {}
+        if role in {"admin", "sub_admin"}:
+            profile_id = uuid4()
+            await db.execute(
+                text("""INSERT INTO staff_profiles
+                    (id,auth_user_uuid,role,scope,staff_code,status,created_at,updated_at)
+                    VALUES (:id,:uid,:role,'platform',:code,'active',now(),now())"""),
+                {"id": profile_id, "uid": uid, "role": role, "code": f"EDIT-{profile_id.hex[:10]}"},
+            )
+            await db.commit()
+            staff_claims["staff_profile_uuid"] = str(profile_id)
     token = create_access_token(
         {
             "sub": str(uid),
             "role": role,
             "business_line": "loans",
-            "platform_scope": "true" if role == "admin" else "false",
+            "platform_scope": "true" if role in {"admin", "sub_admin"} else "false",
+            **staff_claims,
         }
     )
     return {"Authorization": f"Bearer {token}"}
@@ -244,3 +273,10 @@ async def test_agents_and_admins_keep_editing_their_profile(client: AsyncClient,
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["first_name"] == "Kept"
+
+    private = await client.patch(
+        "/api/v1/auth/me",
+        headers=headers,
+        json={"first_name": "Kept", "last_name": "Name", "date_of_birth": "2000-01-02"},
+    )
+    assert private.status_code == 403

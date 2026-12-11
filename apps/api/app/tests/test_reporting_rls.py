@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import unique_mobile
 
 
@@ -172,6 +173,7 @@ async def test_platform_admin_session_sees_both_lines(client: AsyncClient) -> No
     try:
         async with engine.begin() as conn:
             await _set_ctx(conn, role="admin", platform_scope="true")
+            await bind_main_admin_identity(conn)
             count = (await conn.execute(_COUNT_SQL, bounds)).scalar_one()
             assert count == 2, "platform admin bypass did not see both lines"
     finally:

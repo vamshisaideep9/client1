@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { LongNoteField } from "@/features/dashboard/long-note-field";
-import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import type { ApiResponse } from "@/lib/api/client";
 import { apiIssuesToFieldErrors, focusFirstInvalidField } from "@/lib/form-validation";
 import type { Task, TaskCreate } from "@/lib/telecaller-api";
@@ -42,10 +42,16 @@ function formatDateTime(iso: string | null | undefined): string {
 
 export function TelecallerTasksSection({
   tasks,
+  readOnly = false,
   onRaiseTask,
+  headingLevel = 2,
 }: {
   tasks: Task[];
-  onRaiseTask: (payload: TaskCreate) => Promise<ApiResponse<unknown>>;
+  /** The lead is closed (or a manager is viewing): list its tasks, raise no new one. */
+  readOnly?: boolean;
+  /** Needed unless read-only. */
+  onRaiseTask?: (payload: TaskCreate) => Promise<ApiResponse<unknown>>;
+  headingLevel?: PanelHeadingLevel;
 }) {
   const [notes, setNotes] = React.useState("");
   const [notesError, setNotesError] = React.useState<string>();
@@ -56,6 +62,7 @@ export function TelecallerTasksSection({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!onRaiseTask) return;
     const validation = validateFieldTask({ notes, dueAt });
     setNotesError(validation.notes);
     setDueAtError(validation.dueAt);
@@ -96,53 +103,60 @@ export function TelecallerTasksSection({
 
   return (
     <DashboardPanel
+      headingLevel={headingLevel}
       title="Field tasks"
-      description="Raise a document-collection visit for automatic Officer assignment."
+      description={
+        readOnly
+          ? "Document-collection visits raised on this lead."
+          : "Raise a document-collection visit for automatic Officer assignment."
+      }
     >
-      <form ref={formRef} className="space-y-4" noValidate onSubmit={(e) => void onSubmit(e)}>
-        <div>
-          <Label htmlFor="task-notes">What&apos;s needed<RequiredIndicator /></Label>
-          <LongNoteField
-            id="task-notes"
-            counterId="task-notes-count"
-            name="task_notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              setNotesError(undefined);
-            }}
-            placeholder="e.g. Collect salary slips and bank statements"
-            aria-required="true"
-            aria-invalid={Boolean(notesError)}
-            aria-describedby={notesError ? "task-notes-error" : undefined}
-          />
-          <FieldError id="task-notes-error">{notesError}</FieldError>
-        </div>
-        <div className="sm:w-1/2">
-          <Label htmlFor="task-due">Due by (optional)</Label>
-          <input
-            id="task-due"
-            name="task_due_at"
-            type="datetime-local"
-            value={dueAt}
-            onChange={(e) => {
-              setDueAt(e.target.value);
-              setDueAtError(undefined);
-            }}
-            aria-invalid={Boolean(dueAtError)}
-            aria-describedby={dueAtError ? "task-due-error" : undefined}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          />
-          <FieldError id="task-due-error">{dueAtError}</FieldError>
-        </div>
-        <Button type="submit" size="sm" disabled={saving}>
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Raise field task
-        </Button>
-      </form>
+      {readOnly || !onRaiseTask ? null : (
+        <form ref={formRef} className="space-y-4" noValidate onSubmit={(e) => void onSubmit(e)}>
+          <div>
+            <Label htmlFor="task-notes">What&apos;s needed<RequiredIndicator /></Label>
+            <LongNoteField
+              id="task-notes"
+              counterId="task-notes-count"
+              name="task_notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setNotesError(undefined);
+              }}
+              placeholder="e.g. Collect salary slips and bank statements"
+              aria-required="true"
+              aria-invalid={Boolean(notesError)}
+              aria-describedby={notesError ? "task-notes-error" : undefined}
+            />
+            <FieldError id="task-notes-error">{notesError}</FieldError>
+          </div>
+          <div className="sm:w-1/2">
+            <Label htmlFor="task-due">Due by (optional)</Label>
+            <input
+              id="task-due"
+              name="task_due_at"
+              type="datetime-local"
+              value={dueAt}
+              onChange={(e) => {
+                setDueAt(e.target.value);
+                setDueAtError(undefined);
+              }}
+              aria-invalid={Boolean(dueAtError)}
+              aria-describedby={dueAtError ? "task-due-error" : undefined}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+            <FieldError id="task-due-error">{dueAtError}</FieldError>
+          </div>
+          <Button type="submit" size="sm" disabled={saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Raise field task
+          </Button>
+        </form>
+      )}
 
-      <div className="mt-5">
+      <div className={readOnly || !onRaiseTask ? undefined : "mt-5"}>
         {tasks.length === 0 ? (
           <p className="text-sm text-text-secondary">No field tasks raised yet.</p>
         ) : (

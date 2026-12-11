@@ -8,6 +8,7 @@
 // as lib/properties.ts (display/pure) vs lib/public-properties.ts (fetch/map).
 export type HeroBanner = {
   id: string;
+  endsAt?: string;
   title: string;
   subtitle?: string;
   // A live URL under the public/ storage prefix (services/storage.py::
