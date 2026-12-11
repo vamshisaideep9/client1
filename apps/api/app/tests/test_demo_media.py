@@ -74,8 +74,8 @@ def test_live_banners_respect_placement_artwork_and_video_rules() -> None:
     for _key, placement, _line, artwork_key, with_video, *_copy in _DEMO_LIVE_BANNERS:
         allowed = campaign_artwork.BANNER_USAGE_TYPES_BY_PLACEMENT[placement]
         assert usage_by_key[artwork_key] in allowed
-        # ck_banners_video_public_only: never a video on the dashboard.
-        assert not (with_video and placement == BannerPlacement.DASHBOARD)
+        # Video only where the placement shows it (campaign_artwork).
+        assert not with_video or placement in campaign_artwork.VIDEO_PLACEMENTS
     # The one-slot sponsor placement is deliberately left to testers.
     assert all(row[1] != BannerPlacement.HOMEPAGE_AD for row in _DEMO_LIVE_BANNERS)
 

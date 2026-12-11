@@ -105,6 +105,8 @@ TASK_FEEDBACK_MEDIA_PRESIGN = "task_feedback_media_presign:{owner_uuid}"
 # compromised Employee session cannot fan out across many assigned tasks.
 TASK_DOCUMENT_PRESIGN = "task_document_presign:{owner_uuid}"
 TASK_DOCUMENT_UPLOAD = "task_document_upload:{object_key_hash}"
+# Team banner uploads (round 5 item 2), per account. Counter only.
+TEAM_BANNER_MEDIA_PRESIGN = "team_banner_media_presign:{owner_uuid}"
 
 # Authenticated coarse-location refreshes. Every capture follows an explicit
 # settings action, while this budget bounds retries and write amplification per
@@ -145,6 +147,7 @@ TTL_LOAN_MEDIA_PRESIGN = 60 * 60
 TTL_AGENT_CHEQUE_PRESIGN = 60 * 60
 TTL_TASK_FEEDBACK_MEDIA_PRESIGN = 60 * 60
 TTL_TASK_DOCUMENT_PRESIGN = 60 * 60
+TTL_TEAM_BANNER_MEDIA_PRESIGN = 60 * 60
 TTL_TASK_DOCUMENT_UPLOAD = 10 * 60
 TTL_PERSONALIZATION_LOCATION_CAPTURE = 60 * 60
 TTL_PINCODE_RATE = 60 * 60
@@ -363,6 +366,10 @@ def agent_cheque_presign_key(owner_uuid: str) -> str:
 
 def task_feedback_media_presign_key(owner_uuid: str) -> str:
     return TASK_FEEDBACK_MEDIA_PRESIGN.format(owner_uuid=owner_uuid)
+
+
+def team_banner_media_presign_key(owner_uuid: str) -> str:
+    return TEAM_BANNER_MEDIA_PRESIGN.format(owner_uuid=owner_uuid)
 
 
 def task_document_presign_key(owner_uuid: str) -> str:

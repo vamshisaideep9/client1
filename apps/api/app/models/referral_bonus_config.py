@@ -19,16 +19,21 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Numeric
+from sqlalchemy import Boolean, DateTime, Index, Numeric, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 from app.models.user import business_line_enum
 
+LIVE_RULE_INDEX = "uq_referral_bonus_config_live_line"
+
 
 class ReferralBonusConfig(Base):
     __tablename__ = "referral_bonus_config"
+    __table_args__ = (
+        Index(LIVE_RULE_INDEX, "business_line", unique=True, postgresql_where=text("active")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # Line-tag for the customer-facing surface; immutable (shared trigger).

@@ -4,8 +4,10 @@ import { Suspense } from "react";
 
 import { useAuth } from "@/components/auth/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserProvisioningView } from "@/features/admin/user-provisioning-view";
 import { AdminHome } from "@/features/admin/admin-home";
 import { AgentHome } from "@/features/agent/agent-home";
+import { ClientRelationshipManagerCard } from "@/features/dashboard/client-relationship-manager";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { useLine } from "@/features/dashboard/line-provider";
 import { LoansApplications } from "@/features/dashboard/loans-applications";
@@ -25,6 +27,10 @@ export default function DashboardPage() {
   const isClient = session?.role === "client";
 
   if (session?.role === "admin") {
+    if (status === "loading") return <Skeleton className="h-32" />;
+    if (me?.adminGrants && !me.adminGrants.some(g => g.action === "admin.home")) {
+      return <Suspense fallback={<Skeleton className="h-32" />}><UserProvisioningView /></Suspense>;
+    }
     return <AdminHome />;
   }
 
@@ -46,7 +52,7 @@ export default function DashboardPage() {
     const agentLine = session.businessLine === "real_estate" ? "real_estate" : "loans";
     return (
       <>
-        <PersonalizedPlacements businessLine={agentLine} />
+        <PersonalizedPlacements showBanners businessLine={agentLine} />
         <AgentHome />
       </>
     );
@@ -83,11 +89,11 @@ export default function DashboardPage() {
   }
 
   if (activeLine === "real_estate") {
-    return <><PersonalizedPlacements businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense></>;
+    return <><PersonalizedPlacements showBanners businessLine="real_estate" /><Suspense fallback={<RealEstateHomeSkeleton />}><RealEstateHome /></Suspense><ClientRelationshipManagerCard line="real_estate" /></>;
   }
 
   // profiles may be empty briefly right after signup (backfilled by the scheduler);
   // the applications view still renders its own empty state, so nothing to gate on me here.
   void me;
-  return <><PersonalizedPlacements businessLine="loans" /><LoansApplications /></>;
+  return <><PersonalizedPlacements showBanners businessLine="loans" /><LoansApplications /><ClientRelationshipManagerCard line="loans" /></>;
 }

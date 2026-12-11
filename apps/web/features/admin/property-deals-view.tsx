@@ -23,6 +23,7 @@ import {
 import { AmountRangeFields } from "@/features/dashboard/amount-range-fields";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { amountRangeLabel, parseRupees } from "@/features/dashboard/product-filter-options";
+import { RecordRefBadge, RecordRefText } from "@/features/dashboard/record-ref";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
 import { PANEL_DIALOG_CLASS, WorkspaceDialogHeader, WorkspaceLayout } from "@/features/dashboard/workspace-dialog";
@@ -33,6 +34,7 @@ import {
 } from "@/features/property-deals/property-deal-progress-controls";
 import { isInDateRange } from "@/lib/date-range";
 import { formatDate, formatINR } from "@/lib/format";
+import { matchesRecordRef } from "@/lib/record-ref";
 
 import { useAdminPropertyDeals } from "./use-admin-property-deals";
 
@@ -89,7 +91,8 @@ export function PropertyDealsView() {
         isInDateRange(deal.opened_at, filters.from, filters.to) &&
         (filters.line === "all" || deal.business_line === filters.line) &&
         priceInRange(deal.price_quoted, price) &&
-        matchesSearch(`${deal.property_title} ${deal.customer_code}`, filters.search),
+        (matchesSearch(`${deal.property_title} ${deal.customer_code}`, filters.search) ||
+          matchesRecordRef(filters.search, deal.deal_ref)),
     );
     const direction = sort.dir === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => {
@@ -117,7 +120,16 @@ export function PropertyDealsView() {
       sortable: true,
       cellClassName: "max-w-[22rem]",
       render: (deal) => (
-        <DataTablePrimaryCell title={deal.property_title} subtitle={deal.customer_code} />
+        <DataTablePrimaryCell
+          title={deal.property_title}
+          subtitle={
+            <>
+              {deal.customer_code}
+              {deal.deal_ref ? " · " : null}
+              <RecordRefText value={deal.deal_ref} />
+            </>
+          }
+        />
       ),
     },
     {
@@ -169,7 +181,7 @@ export function PropertyDealsView() {
         value={filters}
         onChange={setFilters}
         searchLabel="Search property deals"
-        searchPlaceholder="Property or customer"
+        searchPlaceholder="Property, customer or RE- ref"
         statusOptions={STATUS_OPTIONS}
         lineOptions={[
           { value: "loans", label: "Loans" },
@@ -250,9 +262,12 @@ export function PropertyDealsView() {
                 title={active.property_title}
                 description={`${active.customer_code} · opened ${formatDate(active.opened_at)}`}
                 actions={
-                  <StatusBadge tone={STATUS_TONE[active.status] ?? "neutral"}>
-                    {STATUS_LABEL[active.status] ?? active.status}
-                  </StatusBadge>
+                  <>
+                    <RecordRefBadge value={active.deal_ref} name="deal reference" />
+                    <StatusBadge tone={STATUS_TONE[active.status] ?? "neutral"}>
+                      {STATUS_LABEL[active.status] ?? active.status}
+                    </StatusBadge>
+                  </>
                 }
                 closeLabel="Close deal"
               />

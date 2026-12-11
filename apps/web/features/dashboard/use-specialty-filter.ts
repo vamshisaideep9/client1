@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/components/auth/session-provider";
 
-import { productParam } from "./product-specialty";
+import { defaultProductIds } from "./product-specialty";
 import { useMe } from "./me-provider";
 import { roleProfileFor } from "./role-badge";
 
@@ -18,20 +17,15 @@ export function useOwnSpecialtyId(): string | null {
 }
 
 /**
- * Presets a list's product filter once: a home link's `?product=` first,
- * otherwise the caller's specialty. It runs once per visit, so clearing the
- * "My product" chip keeps the full list. `enabled` is false off the loans line.
+ * The product filter's default for a list: the caller's specialty ("My
+ * product"), or every product when `enabled` is false (off the loans line, or
+ * a link that asks for the whole list). The list keeps its product choice in
+ * the URL, so a home link's `?product=` and a cleared chip (`product=all`)
+ * win over this default and survive opening a lead and coming back.
  */
-export function useDefaultProductFilter(enabled: boolean, apply: (productId: string) => void): string | null {
-  const searchParams = useSearchParams();
+export function useDefaultProductIds(enabled: boolean): { specialtyId: string | null; productIds: string[] } {
   const specialtyId = useOwnSpecialtyId();
-  const linked = productParam(searchParams);
-  const applied = React.useRef(false);
-  const target = linked ?? specialtyId;
-  React.useEffect(() => {
-    if (applied.current || !enabled || !target) return;
-    applied.current = true;
-    apply(target);
-  }, [enabled, target, apply]);
-  return specialtyId;
+  const preset = enabled ? specialtyId : null;
+  const productIds = React.useMemo(() => defaultProductIds(preset), [preset]);
+  return { specialtyId, productIds };
 }

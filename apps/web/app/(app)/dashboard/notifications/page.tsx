@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,8 +19,8 @@ import {
   NOTIFICATION_TYPE_ICON,
   NOTIFICATION_TYPE_LABEL,
 } from "@/features/dashboard/notification-presenter";
+import { NotificationLink } from "@/features/dashboard/notification-link";
 import { useNotifications } from "@/features/dashboard/notifications-provider";
-import { isSafeLocalHref } from "@/lib/safe-local-href";
 import { cn } from "@/lib/utils";
 
 // Notification feed backed by the real notifications API: site-visit
@@ -33,7 +32,8 @@ export default function NotificationsPage() {
     feedStatus: status,
     feedError: error,
     feedErrorStatus: errorStatus,
-    loadNotifications,
+    observeFeed,
+    refreshNotifications,
     markRead,
     markAllRead,
   } = useNotifications();
@@ -45,12 +45,10 @@ export default function NotificationsPage() {
   const [dateTo, setDateTo] = React.useState("");
 
   const retry = React.useCallback(() => {
-    void loadNotifications(true);
-  }, [loadNotifications]);
+    void refreshNotifications();
+  }, [refreshNotifications]);
 
-  React.useEffect(() => {
-    void loadNotifications(true);
-  }, [loadNotifications]);
+  React.useEffect(observeFeed, [observeFeed]);
 
   const filteredItems = React.useMemo(
     () =>
@@ -181,13 +179,15 @@ export default function NotificationsPage() {
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-primary">
                           <Icon className="h-4 w-4" />
                         </span>
-                        {n.href && isSafeLocalHref(n.href) ? (
-                          <Link href={n.href} onClick={() => { if (!n.readAt) void handleMarkRead(n.id); }} onAuxClick={(event) => { if (event.button === 1 && !n.readAt) void handleMarkRead(n.id); }} className="min-w-0 flex-1 hover:opacity-80">
-                            {body}
-                          </Link>
-                        ) : (
-                          body
-                        )}
+                        <NotificationLink
+                          href={n.href}
+                          onOpen={() => {
+                            if (!n.readAt) void handleMarkRead(n.id);
+                          }}
+                          className="min-w-0 flex-1 hover:opacity-80"
+                        >
+                          {body}
+                        </NotificationLink>
                         {unread && (
                           <Button
                             variant="ghost"

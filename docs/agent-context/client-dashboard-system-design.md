@@ -130,7 +130,7 @@ One per requirement-selection. Exists **before** an account when an agent introd
 | `status_reason` | TEXT NULL | shown to client for `on_hold`/`rejected` |
 | `opened_at`/`closed_at` | TIMESTAMPTZ | |
 
-*Constraint:* partial UNIQUE on `user_uuid` WHERE `status NOT IN ('closed','rejected')` — **one active loan journey at a time**; closed/rejected ones retained as history.
+*Constraint:* partial UNIQUE on `(client_profile_uuid, loan_type_id)` WHERE `status NOT IN ('closed','rejected','disbursed')` — **one active application per loan type**; finished ones retained as history. *(Amended 2026-12-11, round 5 item 15, migration `f227a2b3c4db`; previously one active journey per profile, with disbursed counted as active.)*
 
 ### 5.3 `loan_txn_history` (FR-6.5)
 
@@ -295,7 +295,7 @@ Because `user_uuid` is the client's own, a client physically cannot read another
 
 ### Locked
 1. **Line-scoped surfaces, one account** — a client holds loans, real estate, or both; the line is a per-record fact, not a cage on the account. Loan surface is green, real-estate surface is amber, never mixed on one working screen. A `both` client switches between the two areas under a single login (no second account / second mobile). *(Revises the earlier "single-line adaptive shell"; Auth decisions 6/8/9 updated accordingly.)*
-2. **One active loan journey** — partial UNIQUE on `loan_applications.user_uuid` for non-terminal status; history retained.
+2. **One active loan application per loan type** — partial UNIQUE on `loan_applications(client_profile_uuid, loan_type_id)` while not closed, rejected or disbursed; history retained. *(Amended 2026-12-11 from one active journey per profile.)*
 3. **Full internal pipeline shown** — client sees journey status verbatim (§4); internal actor identity + notes stay role-gated.
 4. **Multiple concurrent property inquiries** — no single-active constraint on the RE side.
 5. **Unified `transactions` ledger** — one table, `type` discriminator (`cashback`/`referral_payout`/`commission_payout`); generic `payment_ref` + `paid_at`; payout links live on the source record (see §5.6).

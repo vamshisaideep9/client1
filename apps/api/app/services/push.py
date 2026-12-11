@@ -120,7 +120,13 @@ async def delete_subscription(*, user_uuid: uuid.UUID, endpoint: str) -> None:
 
 
 async def send_to_user(
-    session: AsyncSession, *, user_uuid: uuid.UUID, title: str, body: str, href: str | None
+    session: AsyncSession,
+    *,
+    user_uuid: uuid.UUID,
+    title: str,
+    body: str,
+    href: str | None,
+    private_preview: bool = False,
 ) -> None:
     """Called from emit_notification on its existing bypass session, after
     the notification row commits. Fans out to every subscription this user
@@ -130,6 +136,9 @@ async def send_to_user(
         select(PushSubscription).where(PushSubscription.user_uuid == user_uuid)
     )
     subscriptions = result.scalars().all()
+    if private_preview:
+        title = "Dhanadhara update"
+        body = "Open your notifications to view the details."
     payload = json.dumps({"title": title, "body": body, "href": href})
     for subscription in subscriptions:
         try:
