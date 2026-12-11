@@ -23,6 +23,7 @@ import { staffNoteLimitError } from "@/features/dashboard/long-note";
 import { DashboardBackLink, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import type { ApiResponse } from "@/lib/api/client";
 import {
   createTaskContactShareLink,
@@ -96,6 +97,14 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
       <div className="mx-auto w-full max-w-3xl space-y-5 px-4 sm:px-6 lg:px-10">
         <Skeleton className="h-9 w-48 rounded-lg" />
         <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-10">
+        <NoLongerAssigned record="task" listHref={backHref} />
       </div>
     );
   }

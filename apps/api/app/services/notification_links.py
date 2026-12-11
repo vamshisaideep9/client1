@@ -11,10 +11,17 @@ link here, so the route each role uses lives in one place:
   details dialog for ``?lead=<id>`` / ``?task=<id>`` through the team endpoints.
 - Officer: the task's own page, ``/dashboard/tasks/<id>``.
 
-A link is only a destination.  The page it opens still reads the record through
-that role's own endpoint, so a link never grants access: someone who has since
-lost the record (a Telecaller whose lead was moved) gets the list link instead,
-and a stale link shows that page's "not available" state.
+Round 5 (client item 10): every notification about a particular lead opens
+that lead's detail page for the recipient's role, including for someone who
+has lost it (a Telecaller whose lead was moved, released or expired, an Officer
+whose task was moved).  Producers never link a lead or task notification to a
+list.
+
+A link is still only a destination.  The page it opens reads the record through
+that role's own endpoint, so a link never grants access.  When that endpoint
+refuses (403) or does not find (404) the record, the page shows the same "no
+longer assigned to you" state for both, so it never reveals whether the record
+exists.
 
 Every result is a relative path checked by ``notification_path_or_none`` and is
 at most ``MAX_HREF_LENGTH`` characters (the ``notifications.href`` column);
