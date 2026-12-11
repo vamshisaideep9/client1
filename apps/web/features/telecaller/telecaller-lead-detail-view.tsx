@@ -111,6 +111,7 @@ function RequestWorkspace({
           leadId={lead.id}
           deals={[deal]}
           showCreate={false}
+          showFullDeal
           readOnly={readOnly}
           onCreateDeal={actions.createDeal}
           onUpdateDeal={actions.updateDeal}

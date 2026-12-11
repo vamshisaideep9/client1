@@ -15610,6 +15610,489 @@
         "title": "DealPropertySummary",
         "type": "object"
       },
+      "DealPropertySummaryRead": {
+        "description": "The listing a deal is for, as the catalogue shows it.",
+        "properties": {
+          "area_sqft": {
+            "title": "Area Sqft",
+            "type": "integer"
+          },
+          "bhk": {
+            "title": "Bhk",
+            "type": "integer"
+          },
+          "category": {
+            "enum": [
+              "houses",
+              "apartments",
+              "villas",
+              "plots",
+              "commercial"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "construction_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Construction Status"
+          },
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
+          "developer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer Name"
+          },
+          "furnishing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Furnishing"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "listing_intent": {
+            "title": "Listing Intent",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          },
+          "price_display": {
+            "title": "Price Display",
+            "type": "string"
+          },
+          "property_subtype": {
+            "anyOf": [
+              {
+                "enum": [
+                  "individual_house",
+                  "standalone_apartment",
+                  "gated_community_apartment",
+                  "villa",
+                  "locked_space",
+                  "unlocked_space",
+                  "plot",
+                  "farmland",
+                  "agriland"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Subtype"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "location",
+          "type",
+          "price_display",
+          "listing_intent",
+          "category",
+          "bhk",
+          "area_sqft"
+        ],
+        "title": "DealPropertySummaryRead",
+        "type": "object"
+      },
+      "DealSiteVisitRead": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DealVisitPickupRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preferred_date": {
+            "format": "date",
+            "title": "Preferred Date",
+            "type": "string"
+          },
+          "preferred_time_slot": {
+            "title": "Preferred Time Slot",
+            "type": "string"
+          },
+          "property_ref": {
+            "title": "Property Ref",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "property_ref",
+          "title",
+          "locality",
+          "city",
+          "preferred_date",
+          "preferred_time_slot",
+          "status",
+          "created_at"
+        ],
+        "title": "DealSiteVisitRead",
+        "type": "object"
+      },
+      "DealStageRead": {
+        "description": "One stage change. ``actor_role`` is the session role that made it\n(``None`` for system changes and for stages rebuilt from earlier records,\n``source='backfill'``).",
+        "properties": {
+          "actor_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Role"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "contacted",
+                  "site_visit_done",
+                  "negotiation",
+                  "booked",
+                  "agreement_signed",
+                  "closed",
+                  "rejected",
+                  "on_hold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "live",
+              "backfill"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "contacted",
+              "site_visit_done",
+              "negotiation",
+              "booked",
+              "agreement_signed",
+              "closed",
+              "rejected",
+              "on_hold"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "at",
+          "source"
+        ],
+        "title": "DealStageRead",
+        "type": "object"
+      },
+      "DealTaskRead": {
+        "properties": {
+          "assigned_employee_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Code"
+          },
+          "assigned_employee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Name"
+          },
+          "assigned_employee_profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Profile Uuid"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "raised_by_telecaller_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Telecaller Code"
+          },
+          "raised_by_telecaller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Telecaller Name"
+          },
+          "status": {
+            "enum": [
+              "unassigned",
+              "assigned",
+              "in_progress",
+              "completed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "document_collection",
+              "property_visit",
+              "background_check"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lead_uuid",
+          "task_type",
+          "status",
+          "notes",
+          "due_at",
+          "assigned_employee_profile_uuid",
+          "created_at"
+        ],
+        "title": "DealTaskRead",
+        "type": "object"
+      },
+      "DealVisitPickupRead": {
+        "description": "Pickup status and times only: no address, driver, phone or vehicle.",
+        "properties": {
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "arranged",
+              "assigned",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "scheduled_at"
+        ],
+        "title": "DealVisitPickupRead",
+        "type": "object"
+      },
       "DealsReportResponse": {
         "properties": {
           "rows": {
@@ -37548,6 +38031,151 @@
           "txns"
         ],
         "title": "TelecallerLoanApplicationRead",
+        "type": "object"
+      },
+      "TelecallerPropertyDealDetailRead": {
+        "description": "A property deal from start to end for the Telecaller holding its lead.\n\nNever carries commission, payout, KYC document or driver data. Money is\nthe deal's own quoted price and booking amount, under the Admin's field\nrules.",
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/LeadActivityRead"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "booking_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Amount"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "deal_ref": {
+            "description": "Read-only, human-readable property deal reference.",
+            "examples": [
+              "RE-00000123"
+            ],
+            "pattern": "^RE-\\d{8,}$",
+            "title": "Deal Ref",
+            "type": "string"
+          },
+          "enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyEnquiryRead"
+            },
+            "title": "Enquiries",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "listing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DealPropertySummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "price_quoted": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Quoted"
+          },
+          "site_visits": {
+            "items": {
+              "$ref": "#/components/schemas/DealSiteVisitRead"
+            },
+            "title": "Site Visits",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "contacted",
+              "site_visit_done",
+              "negotiation",
+              "booked",
+              "agreement_signed",
+              "closed",
+              "rejected",
+              "on_hold"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/DealTaskRead"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/DealStageRead"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "deal_ref",
+          "lead_uuid",
+          "status",
+          "opened_at"
+        ],
+        "title": "TelecallerPropertyDealDetailRead",
         "type": "object"
       },
       "TelecallerPropertyDealRead": {
@@ -69668,6 +70296,53 @@
       }
     },
     "/api/v1/telecaller/property-deals/{deal_id}": {
+      "get": {
+        "description": "The deal from start to end: listing, enquiries and site visits with\npickup status, stage history, terms, field tasks and calls. Read-only,\nso a closed lead's deal opens too. A deal that is missing or not on a\nlead the caller holds gets the same 404.",
+        "operationId": "get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelecallerPropertyDealDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Property Deal Detail",
+        "tags": [
+          "telecaller"
+        ]
+      },
       "patch": {
         "operationId": "update_property_deal_progress_api_v1_telecaller_property_deals__deal_id__patch",
         "parameters": [

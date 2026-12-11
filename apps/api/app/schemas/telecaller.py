@@ -432,6 +432,83 @@ class TaskRead(TaskStaffRead):
     created_at: datetime
 
 
+VehiclePickupStatusLiteral = Literal["requested", "arranged", "assigned", "completed", "cancelled"]
+
+
+class DealPropertySummaryRead(BaseModel):
+    """The listing a deal is for, as the catalogue shows it."""
+
+    id: UUID
+    title: str
+    location: str
+    type: str
+    price_display: str
+    listing_intent: str
+    category: PropertyCategoryLiteral
+    property_subtype: PropertySubtypeLiteral | None = None
+    bhk: int
+    area_sqft: int
+    furnishing: str | None = None
+    construction_status: str | None = None
+    developer_name: str | None = None
+    meta: str | None = None
+    cover_image_url: str | None = None
+
+
+class DealVisitPickupRead(BaseModel):
+    """Pickup status and times only: no address, driver, phone or vehicle."""
+
+    status: VehiclePickupStatusLiteral
+    scheduled_at: datetime
+    completed_at: datetime | None = None
+    cancelled_at: datetime | None = None
+
+
+class DealSiteVisitRead(TelecallerSiteVisitRead):
+    pickup: DealVisitPickupRead | None = None
+
+
+class DealStageRead(BaseModel):
+    """One stage change. ``actor_role`` is the session role that made it
+    (``None`` for system changes and for stages rebuilt from earlier records,
+    ``source='backfill'``)."""
+
+    from_status: PropertyDealStatusLiteral | None = None
+    status: PropertyDealStatusLiteral
+    at: datetime
+    actor_role: str | None = None
+    reason: str | None = None
+    source: Literal["live", "backfill"]
+
+
+class DealTaskRead(TaskRead):
+    completed_at: datetime | None = None
+
+
+class TelecallerPropertyDealDetailRead(BaseModel):
+    """A property deal from start to end for the Telecaller holding its lead.
+
+    Never carries commission, payout, KYC document or driver data. Money is
+    the deal's own quoted price and booking amount, under the Admin's field
+    rules."""
+
+    id: UUID
+    deal_ref: DealRef
+    lead_uuid: UUID
+    status: PropertyDealStatusLiteral
+    status_reason: str | None = None
+    opened_at: datetime
+    closed_at: datetime | None = None
+    price_quoted: Decimal | None = None
+    booking_amount: Decimal | None = None
+    listing: DealPropertySummaryRead | None = None
+    enquiries: list[TelecallerPropertyEnquiryRead] = Field(default_factory=list)
+    site_visits: list[DealSiteVisitRead] = Field(default_factory=list)
+    timeline: list[DealStageRead] = Field(default_factory=list)
+    tasks: list[DealTaskRead] = Field(default_factory=list)
+    activities: list[LeadActivityRead] = Field(default_factory=list)
+
+
 class ManagerNoteRead(BaseModel):
     """A Sub Admin manager's note on a lead or task (CS-020), read-only here."""
 

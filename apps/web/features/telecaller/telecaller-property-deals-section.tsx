@@ -20,6 +20,8 @@ import type { PropertyDealProgressUpdate, TelecallerPropertyDeal } from "@/lib/t
 import type { ApiResponse } from "@/lib/api/client";
 import type { REListing } from "@/lib/real-estate";
 
+import { DealDetailButton } from "./telecaller-deal-detail-dialog";
+
 export function CreateDealForm({
   leadId,
   onCreate,
@@ -94,10 +96,13 @@ export function TelecallerPropertyDealsSection({
   onUpdateDeal,
   showCreate = true,
   readOnly = false,
+  showFullDeal = false,
   headingLevel = 2,
 }: {
   leadId: string;
   showCreate?: boolean;
+  /** The Telecaller holding the lead: offer "View full deal" (read-only, also on a closed lead). */
+  showFullDeal?: boolean;
   /** The lead is closed (or a manager is viewing): show each deal, offer no progress or new deal. */
   readOnly?: boolean;
   deals: TelecallerPropertyDeal[];
@@ -124,7 +129,12 @@ export function TelecallerPropertyDealsSection({
                   <RecordRefText value={deal.deal_ref} className="block" />
                   <p className="text-sm text-text-secondary">{deal.property_location}</p>
                 </div>
-                <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>
+                  {showFullDeal ? (
+                    <DealDetailButton dealId={deal.id} dealRef={deal.deal_ref} title={deal.property_title} />
+                  ) : null}
+                </div>
               </div>
               {readOnly || !onUpdateDeal ? null : (
                 <PropertyDealProgressControls
