@@ -30,23 +30,34 @@ from app.schemas.telecaller import (
     TaskCreate,
     TaskRead,
     TelecallerClientHistoryResponse,
-    TelecallerFinancialEnquiryRead,
     TelecallerFollowUpItem,
     TelecallerHomeResponse,
     TelecallerLeadDetailRead,
     TelecallerLeadRead,
     TelecallerLeadUpdate,
     TelecallerLoanApplicationRead,
+    TelecallerPropertyDealDetailRead,
     TelecallerPropertyDealRead,
-    TelecallerPropertyEnquiryRead,
-    TelecallerSiteVisitRead,
 )
 from app.services.chat_inquiries import list_chat_inquiries
 from app.services.field_visibility import effective_modes, project_values
 from app.services.lead_details import visible_requirement
+from app.services.lead_lifecycle import (
+    LeadLifecycleError,
+    lifecycles_for,
+    require_lead_open,
+)
+from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import lead_products
+from app.services.lead_requests_view import (
+    load_lead_requests,
+    to_loan_application_read,
+    to_loan_txn_read,
+    to_property_deal_read,
+)
 from app.services.lead_signals import facets, lead_signals, transaction_summary
 from app.services.loan_applications import (
+    ActiveApplicationOfSameType,
     BankNotAvailableForLoanType,
     SanctionTermsRequired,
     StatusReasonRequired,
@@ -93,12 +104,6 @@ from app.services.telecaller import (
     list_activities_for_leads,
     list_assigned_leads,
     list_client_journeys,
-    list_financial_enquiries_for_lead,
-    list_loan_applications_for_lead,
-    list_property_deals_for_lead,
-    list_property_enquiries_for_lead,
-    list_site_visits_for_lead,
-    list_tasks_for_lead,
     list_txns_for_applications,
     log_call_activity,
     raise_task,
@@ -106,86 +111,14 @@ from app.services.telecaller import (
     to_activity_read,
     update_lead,
 )
+from app.services.telecaller_deal_detail import load_deal_detail
 
 router = APIRouter()
 
 
-def _to_telecaller_property_deal_read(
-    deal,
-    modes: dict[tuple[str, str], FieldVisibilityMode],  # noqa: ANN001
-) -> TelecallerPropertyDealRead:
-    return TelecallerPropertyDealRead(
-        id=deal.id,
-        property_title=deal.property.title,
-        property_location=deal.property.location,
-        status=deal.status,
-        site_visit_uuid=deal.site_visit_uuid,
-        opened_at=deal.opened_at,
-        closed_at=deal.closed_at,
-        **project_values(
-            modes,
-            "property_deal",
-            {
-                "price_quoted": deal.price_quoted,
-                "booking_amount": deal.booking_amount,
-                "status_reason": deal.status_reason,
-            },
-        ),
-    )
-
-
-def _to_telecaller_loan_application_read(
-    application,  # noqa: ANN001
-    txns: list[LoanTxnRead],
-    modes: dict[tuple[str, str], FieldVisibilityMode],
-) -> TelecallerLoanApplicationRead:
-    return TelecallerLoanApplicationRead(
-        id=application.id,
-        loan_type_id=application.loan_type_id,
-        loan_type_name=application.loan_type.label,
-        bank_id=application.bank_id,
-        bank_name=application.bank.name if application.bank else None,
-        fee_outcome=application.fee_outcome,
-        status=application.status,
-        opened_at=application.opened_at,
-        closed_at=application.closed_at,
-        form_version=application.form_version,
-        form_schema_snapshot=application.form_schema_snapshot,
-        form_answers=application.form_answers,
-        txns=txns,
-        **project_values(
-            modes,
-            "loan_application",
-            {
-                "amount_requested": application.amount_requested,
-                "amount_sanctioned": application.amount_sanctioned,
-                "interest_rate": application.interest_rate,
-                "processing_fee": application.processing_fee,
-                "status_reason": application.status_reason,
-            },
-        ),
-    )
-
-
-def _to_loan_txn_read(
-    txn,
-    modes: dict[tuple[str, str], FieldVisibilityMode],  # noqa: ANN001
-) -> LoanTxnRead:
-    return LoanTxnRead(
-        id=txn.id,
-        loan_application_uuid=txn.loan_application_uuid,
-        created_at=txn.created_at,
-        **project_values(
-            modes,
-            "loan_transaction",
-            {
-                "bank_name": txn.bank_name,
-                "amount": txn.amount,
-                "interest_rate": txn.interest_rate,
-                "txn_date": txn.txn_date,
-            },
-        ),
-    )
+def _conflict(exc: LeadLifecycleError) -> HTTPException:
+    """A lifecycle refusal (closed lead, Not interested call, open work)."""
+    return HTTPException(status.HTTP_409_CONFLICT, exc.message)
 
 
 def _staff_profile_uuid(current_user: CurrentUser) -> UUID:
@@ -211,6 +144,7 @@ async def list_leads(
     requests_by_lead = await request_summaries_for_leads(db, lead_ids)
     signals_by_lead = await lead_signals(db, leads)
     products = await lead_products(db, leads)
+    officers = await lead_officers(db, lead_ids)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     out: list[TelecallerLeadRead] = []
     for lead in leads:
@@ -238,6 +172,10 @@ async def list_leads(
                 transactions=transaction_summary(signals.transactions, modes, lead.business_line),
                 resubmit_count=lead.resubmit_count,
                 last_resubmitted_at=lead.last_resubmitted_at,
+                agent_expired_at=lead.agent_expired_at,
+                reassign_count=lead.reassign_count,
+                last_reassigned_at=lead.last_reassigned_at,
+                officer=officers.get(lead.id),
                 **project_values(
                     modes,
                     "lead",
@@ -272,54 +210,7 @@ async def get_lead(
     last = activities[0] if activities else None
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
 
-    loan_applications: list[TelecallerLoanApplicationRead] = []
-    if lead.business_line == "loans":
-        applications = await list_loan_applications_for_lead(db, lead_id)
-        txns_by_application = await list_txns_for_applications(
-            db, [application.id for application in applications]
-        )
-        loan_applications = [
-            _to_telecaller_loan_application_read(
-                application,
-                [
-                    _to_loan_txn_read(txn, modes)
-                    for txn in txns_by_application.get(application.id, [])
-                ],
-                modes,
-            )
-            for application in applications
-        ]
-
-    financial_enquiries: list[TelecallerFinancialEnquiryRead] = []
-    if lead.business_line == "loans":
-        financial_enquiries = [
-            TelecallerFinancialEnquiryRead(
-                id=enquiry.id,
-                product_name=enquiry.product.label,
-                product_category=enquiry.product_category,
-                status=enquiry.status,
-                submitted_at=enquiry.submitted_at,
-            )
-            for enquiry in await list_financial_enquiries_for_lead(db, lead_id)
-        ]
-
-    property_deals: list[TelecallerPropertyDealRead] = []
-    property_enquiries: list[TelecallerPropertyEnquiryRead] = []
-    site_visits: list[TelecallerSiteVisitRead] = []
-    if lead.business_line == "real_estate":
-        deals = await list_property_deals_for_lead(db, lead_id)
-        property_deals = [_to_telecaller_property_deal_read(d, modes) for d in deals]
-        property_enquiries = [
-            TelecallerPropertyEnquiryRead.model_validate(enquiry, from_attributes=True)
-            for enquiry in await list_property_enquiries_for_lead(db, lead_id)
-        ]
-        site_visits = [
-            TelecallerSiteVisitRead.model_validate(visit, from_attributes=True)
-            for visit in await list_site_visits_for_lead(db, lead_id)
-        ]
-
-    tasks = await list_tasks_for_lead(db, lead_id)
-    task_staff = await task_staff_for_ids(db, (task.id for task in tasks))
+    lead_requests = await load_lead_requests(db, lead, modes)
     requests = (await request_summaries_for_leads(db, [lead_id]))[lead_id]
     signals = (await lead_signals(db, [lead]))[lead.id]
     product = (await lead_products(db, [lead]))[lead.id]
@@ -344,8 +235,8 @@ async def get_lead(
         resubmit_count=lead.resubmit_count,
         last_resubmitted_at=lead.last_resubmitted_at,
         activities=[to_activity_read(a) for a in activities],
-        loan_applications=loan_applications,
-        financial_enquiries=financial_enquiries,
+        loan_applications=lead_requests.loan_applications,
+        financial_enquiries=lead_requests.financial_enquiries,
         chat_inquiries=(
             await list_chat_inquiries(
                 db, lead.id, include_name=modes.get(("lead", "name")) == FieldVisibilityMode.ALLOW
@@ -353,16 +244,12 @@ async def get_lead(
             if modes.get(("lead", "requirement")) == FieldVisibilityMode.ALLOW
             else []
         ),
-        property_enquiries=property_enquiries,
-        site_visits=site_visits,
-        property_deals=property_deals,
-        tasks=[
-            TaskRead.model_validate(t, from_attributes=True).model_copy(
-                update=task_staff[t.id].model_dump() if t.id in task_staff else {}
-            )
-            for t in tasks
-        ],
+        property_enquiries=lead_requests.property_enquiries,
+        site_visits=lead_requests.site_visits,
+        property_deals=lead_requests.property_deals,
+        tasks=lead_requests.tasks,
         manager_notes=await work_notes(db, lead_id=lead.id),
+        lifecycle=(await lifecycles_for([lead]))[lead.id],
         **project_values(
             modes,
             "lead",
@@ -387,10 +274,13 @@ async def patch_lead(
     db: AsyncSession = Depends(get_db),
 ) -> TelecallerLeadRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
-    lead = await update_lead(db, lead, payload)
+    try:
+        lead = await update_lead(db, lead, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     activity = (await get_last_activities(db, [lead.id])).get(lead.id)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     product = (await lead_products(db, [lead]))[lead.id]
@@ -428,11 +318,13 @@ async def create_activity(
     db: AsyncSession = Depends(get_db),
 ) -> LeadActivityRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
     try:
         activity = await log_call_activity(db, lead, staff_profile_uuid, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except RequestNotOnLead as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -498,9 +390,13 @@ async def create_loan_txn(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Transaction history is loans-line only."
         ) from exc
+    try:
+        await require_lead_open(db, application.lead_uuid)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     txn = await add_txn_history(db, application, staff_profile_uuid, payload)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
-    return _to_loan_txn_read(txn, modes)
+    return to_loan_txn_read(txn, modes)
 
 
 @router.patch(
@@ -527,6 +423,7 @@ async def update_loan_application_progress(
         ) from exc
 
     try:
+        await require_lead_open(db, application.lead_uuid)
         application = await apply_progress_update(
             db,
             application,
@@ -534,6 +431,8 @@ async def update_loan_application_progress(
             actor_uuid=current_user.id,
             actor_role=current_user.role,
         )
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except TerminalApplication as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This application is already closed."
@@ -565,12 +464,18 @@ async def update_loan_application_progress(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "This bank does not offer that loan type."
         ) from exc
+    except ActiveApplicationOfSameType as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The Client has another active application for this loan type, so this "
+            "disbursed application can't be put back in progress.",
+        ) from exc
 
     txns_by_application = await list_txns_for_applications(db, [application.id])
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
-    return _to_telecaller_loan_application_read(
+    return to_loan_application_read(
         application,
-        [_to_loan_txn_read(txn, modes) for txn in txns_by_application.get(application.id, [])],
+        [to_loan_txn_read(txn, modes) for txn in txns_by_application.get(application.id, [])],
         modes,
     )
 
@@ -593,6 +498,8 @@ async def create_property_deal(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
     try:
         deal = await create_deal_for_lead(db, lead, payload.property_id)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except LeadNotRealEstateLine as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Property deals are real-estate-line only."
@@ -605,7 +512,32 @@ async def create_property_deal(
             "This lead isn't linked to a registered client yet.",
         ) from exc
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
-    return _to_telecaller_property_deal_read(deal, modes)
+    return to_property_deal_read(deal, modes)
+
+
+@router.get(
+    "/property-deals/{deal_id}",
+    response_model=TelecallerPropertyDealDetailRead,
+    response_model_exclude_unset=True,
+)
+async def get_property_deal_detail(
+    deal_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(require_telecaller),
+    db: AsyncSession = Depends(get_db),
+) -> TelecallerPropertyDealDetailRead:
+    """The deal from start to end: listing, enquiries and site visits with
+    pickup status, stage history, terms, field tasks and calls. Read-only,
+    so a closed lead's deal opens too. A deal that is missing or not on a
+    lead the caller holds gets the same 404."""
+    response.headers["Cache-Control"] = "private, no-store"
+    staff_profile_uuid = _staff_profile_uuid(current_user)
+    try:
+        deal = await get_deal_for_telecaller(db, deal_id, staff_profile_uuid)
+    except (PropertyDealNotFound, PropertyDealNotRealEstateLine) as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Property deal not found.") from exc
+    modes = await effective_modes(db, FieldTargetRole.TELECALLER)
+    return await load_deal_detail(db, deal, modes)
 
 
 @router.patch(
@@ -631,6 +563,7 @@ async def update_property_deal_progress(
         ) from exc
 
     try:
+        await require_lead_open(db, deal.lead_uuid)
         deal = await apply_deal_progress_update(
             db,
             deal,
@@ -638,6 +571,8 @@ async def update_property_deal_progress(
             actor_uuid=current_user.id,
             actor_role=current_user.role,
         )
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except TerminalDeal as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "This deal is already closed.") from exc
     except InvalidDealStatusTransition as exc:
@@ -660,7 +595,7 @@ async def update_property_deal_progress(
         ) from exc
 
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
-    return _to_telecaller_property_deal_read(deal, modes)
+    return to_property_deal_read(deal, modes)
 
 
 @router.post(
@@ -675,10 +610,13 @@ async def create_task(
     db: AsyncSession = Depends(get_db),
 ) -> TaskRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
-    task = await raise_task(db, lead, staff_profile_uuid, payload)
+    try:
+        task = await raise_task(db, lead, staff_profile_uuid, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     staff = await task_staff_for_ids(db, [task.id])
     return TaskRead.model_validate(task, from_attributes=True).model_copy(
         update=staff[task.id].model_dump() if task.id in staff else {}

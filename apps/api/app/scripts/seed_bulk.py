@@ -1679,7 +1679,7 @@ async def _seed_coverage(db: AsyncSession, ctx: Ctx) -> None:
                 if lead_plan.arrangement is not None:
                     arrangement_status = VehicleArrangementStatus(lead_plan.arrangement.status)
                     employee = ctx.staff_of(lead_plan.arrangement.employee_key)
-                    staffed = employee is not None
+                    has_transport = arrangement_status != VehicleArrangementStatus.REQUESTED
                     pickup = datetime.combine(
                         preferred, datetime.min.time(), tzinfo=UTC
                     ) + timedelta(hours=9)
@@ -1692,19 +1692,17 @@ async def _seed_coverage(db: AsyncSession, ctx: Ctx) -> None:
                             pickup_location=f"{primary.locality} Metro Station, Hyderabad",
                             pickup_at=pickup,
                             status=arrangement_status,
-                            vehicle_make_model="Synthetic Sedan"
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
-                            else None,
+                            vehicle_make_model="Synthetic Sedan" if has_transport else None,
                             vehicle_registration=f"TS09CV{lead_plan.ordinal:04d}"
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
+                            if has_transport
                             else None,
-                            driver_name="Synthetic Driver" if staffed else None,
+                            driver_name="Synthetic Driver" if has_transport else None,
                             driver_mobile=catalog.bulk_mobile(90_000 + lead_plan.ordinal)
-                            if staffed
+                            if has_transport
                             else None,
                             assigned_employee_profile_uuid=employee.id if employee else None,
                             arranged_by_staff_profile_uuid=ctx.staff["admin-01"].id
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
+                            if has_transport
                             else None,
                             completed_at=pickup + timedelta(hours=3)
                             if arrangement_status == VehicleArrangementStatus.COMPLETED

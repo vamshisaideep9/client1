@@ -11,6 +11,7 @@ import {
   Home,
   Landmark,
   Megaphone,
+  PencilLine,
   PhoneCall,
   ShieldAlert,
   Smartphone,
@@ -29,6 +30,7 @@ export const NOTIFICATION_TYPE_ICON: Record<NotificationType, LucideIcon> = {
   support_ticket_resolved: Headset,
   lead_assigned: PhoneCall,
   lead_released: Undo2,
+  lead_updated: PencilLine,
   agent_lead_expired: Undo2,
   agent_lead_expiry_reminder: AlarmClock,
   task_assigned: ClipboardList,
@@ -58,6 +60,8 @@ export const NOTIFICATION_TYPE_ICON: Record<NotificationType, LucideIcon> = {
   contest_won: Trophy,
   commission_rate_submitted: Wallet,
   commission_rate_reviewed: Wallet,
+  transaction_updated: Wallet,
+  payroll_updated: Wallet,
 };
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
@@ -67,6 +71,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   support_ticket_resolved: "Support ticket resolved",
   lead_assigned: "Lead assigned",
   lead_released: "Lead released",
+  lead_updated: "Lead updated",
   agent_lead_expired: "Lead expired",
   agent_lead_expiry_reminder: "Lead expiring soon",
   task_assigned: "Task assigned",
@@ -96,6 +101,8 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   contest_won: "Contest won",
   commission_rate_submitted: "Commission rate awaiting approval",
   commission_rate_reviewed: "Commission rate reviewed",
+  transaction_updated: "Transaction update",
+  payroll_updated: "Payroll update",
 };
 
 export function formatNotificationTime(iso: string): string {
@@ -114,4 +121,23 @@ export function formatNotificationTime(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+/** Display the same public-facing record identifier the notification links to. */
+export function notificationSubject(href: string | null): string | null {
+  if (!href?.startsWith("/dashboard/")) return null;
+  const url = new URL(href, "https://dashboard.invalid");
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const path = url.pathname.match(/^\/dashboard\/(leads|tasks|loans)\/([^/]+)$/);
+  if (path && uuid.test(path[2])) {
+    const labels: Record<string, string> = { leads: "Lead", tasks: "Task", loans: "Loan application" };
+    return `${labels[path[1]]} ID ${path[2]}`;
+  }
+  for (const [key, label] of Object.entries({
+    lead: "Lead", task: "Task", ticket: "Ticket", contest: "Contest",
+  })) {
+    const id = url.searchParams.get(key);
+    if (id && uuid.test(id)) return `${label} ID ${id}`;
+  }
+  return null;
 }

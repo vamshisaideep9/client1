@@ -120,11 +120,16 @@ test("telecaller leads filter by product, bank and transactions, one application
   }
   await expect(dialog.getByRole("group", { name: "Property" })).toHaveCount(0);
 
-  // Options: the catalogue's lending products plus those on the rows.
-  await dialog.getByRole("combobox", { name: "Filter by product" }).click();
-  await expect(page.getByRole("option")).toHaveText(["All", "Gold Loan", "Home Loan", "Personal Loan"]);
-  await page.getByRole("option", { name: "Home Loan" }).click();
+  // Options: every active catalogue product (a lead's stored product can be
+  // any category) plus those on the rows, as a multi-select (round 4); one
+  // product chosen here.
+  await dialog.getByRole("button", { name: "Filter by product" }).click();
+  const products = page.getByRole("group", { name: "Product", exact: true }).filter({ has: page.getByRole("checkbox") });
+  await expect(products.locator("label")).toHaveText(["Credit Card", "Gold Loan", "Home Loan", "Personal Loan"]);
+  await products.getByRole("checkbox", { name: "Home Loan" }).click();
   expect(await names(page)).toEqual(["Home Loan Lead"]);
+  // Closes the product list only; "More filters" stays open.
+  await page.keyboard.press("Escape");
 
   // Same application: Home Loan at SBI matches nothing.
   await pick(page, dialog, "bank", "SBI");
@@ -236,7 +241,10 @@ test("My analytics sends product filters and leaves out an amount the Admin hide
   await page.getByRole("button", { name: "More filters" }).click();
   const dialog = page.getByRole("dialog", { name: "More filters" });
   await expect(dialog.getByRole("group", { name: "Product" })).toBeVisible();
-  await pick(page, dialog, "product", "Home Loan");
+  // A multi-select since round 4 slice 2; Escape closes only its list.
+  await dialog.getByRole("button", { name: "Filter by product" }).click();
+  await page.getByRole("checkbox", { name: "Home Loan", exact: true }).click();
+  await page.keyboard.press("Escape");
   await expect.poll(() => queries.at(-1)?.get("loan_type_id")).toBe(HOME);
   await dialog.getByLabel("Minimum loan amount (₹)").fill("1,00,000");
   await expect.poll(() => queries.at(-1)?.get("amount_min")).toBe("100000");

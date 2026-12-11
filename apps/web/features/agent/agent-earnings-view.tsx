@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
@@ -19,13 +20,16 @@ import { FilterBar, type FilterBarValue } from "@/features/dashboard/filter-bar"
 import {
   compactChips,
   optionsFromLabels,
+  textFilterChip,
   selectFilterChip,
   type ActiveFilterChip,
 } from "@/features/dashboard/filter-options";
 import { FilterSelect } from "@/features/dashboard/filter-select";
 import { ListPagination } from "@/features/dashboard/list-pagination";
 import { StatusBadge } from "@/features/dashboard/status-badge";
-import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
+import { choiceCodec, dateCodec, pageCodec, textCodec, type UrlSchema } from "@/features/dashboard/url-filters";
+import { clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import type { AgentEarningsRow } from "@/lib/agent-api";
 import { formatPaise } from "@/lib/format";
@@ -45,6 +49,7 @@ import {
 } from "./agent-earnings-filters";
 import { formatWhen } from "./agent-history-format";
 import { CommissionDetailSheet } from "./commission-detail-sheet";
+import { Statement } from "@/features/payments/statement";
 import { useAgentEarnings } from "./use-agent-earnings";
 
 const STATUS_TONE = { pending: "warning", paid: "success", cancelled: "neutral" } as const;
@@ -61,9 +66,25 @@ function digitsOnly(value: string): string {
   return value.replace(/[^\d]/g, "").slice(0, 12);
 }
 
+const defaults = { ...EMPTY_EARNINGS_FILTERS, page: 0 };
+const urlSchema: UrlSchema<typeof defaults> = {
+  page: { key: "page", codec: pageCodec },
+  search: { key: "q", codec: textCodec(100) },
+  status: { key: "status", codec: choiceCodec(["all", ...Object.keys(COMMISSION_STATUS_LABEL)]) },
+  dealType: { key: "type", codec: choiceCodec(["all", ...Object.keys(DEAL_TYPE_LABEL)]) },
+  leadStatus: { key: "leadStatus", codec: textCodec() },
+  product: { key: "product", codec: textCodec() },
+  bank: { key: "bank", codec: textCodec() },
+  propertyCategory: { key: "category", codec: textCodec() },
+  amountMin: { key: "min", codec: textCodec(12) },
+  amountMax: { key: "max", codec: textCodec(12) },
+  from: { key: "from", codec: dateCodec },
+  to: { key: "to", codec: dateCodec },
+};
+
 export function AgentEarningsView() {
   const { earnings, status, error, errorStatus, retry } = useAgentEarnings();
-  const [filters, setFilters] = React.useState<AgentEarningsFilterState>(EMPTY_EARNINGS_FILTERS);
+  const [filters, setFilters] = useUrlFilters(urlSchema, defaults, "page");
   const [selected, setSelected] = React.useState<AgentEarningsRow | null>(null);
   const [transactionId, setTransactionId] = React.useState<string | null>(null);
 
@@ -71,8 +92,10 @@ export function AgentEarningsView() {
   const filtered = React.useMemo(() => filterEarningsRows(rows, filters), [rows, filters]);
   const catalogue = useProductCatalogue(!rows.some((row) => row.business_line === "real_estate"));
   const options = React.useMemo(() => earningsFilterOptions(rows, catalogue), [rows, catalogue]);
-  const { page, setPage, pageRows, total } = useFilteredPage(filtered, filters);
-  const set = (patch: Partial<AgentEarningsFilterState>) => setFilters((current) => ({ ...current, ...patch }));
+  const total = filtered.length;
+  const page = clampPaginationPage(filters.page, total);
+  const pageRows = paginateItems(filtered, page);
+  const set = (patch: Partial<AgentEarningsFilterState>) => setFilters(patch);
 
   if (status === "loading") {
     return (
@@ -112,6 +135,11 @@ export function AgentEarningsView() {
   };
   const moreCount = moreEarningsFilterCount(filters);
   const chips = compactChips([
+    textFilterChip("search", "Search", filters.search, () => set({ search: "" })),
+    textFilterChip("from", "Entered from", filters.from, () => set({ from: "" })),
+    textFilterChip("to", "Entered to", filters.to, () => set({ to: "" })),
+    selectFilterChip("status", "Status", filters.status, STATUS_OPTIONS, () => set({ status: "all" })),
+    selectFilterChip("dealType", "Deal type", filters.dealType, DEAL_TYPE_OPTIONS, () => set({ dealType: "all" })),
     selectFilterChip("lead-status", "Lead status", filters.leadStatus, options.leadStatuses, () =>
       set({ leadStatus: "all" }),
     ),
@@ -132,13 +160,15 @@ export function AgentEarningsView() {
       render: (row) => (
         <DataTablePrimaryCell
           title={row.client_name ?? (hidden.includes("client_name") ? "Client (hidden)" : "Client")}
-          subtitle={[
-            DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type,
-            row.product_label ?? row.property_title,
-            row.bank_name,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          subtitle={
+            <>
+              {[DEAL_TYPE_LABEL[row.deal_type] ?? row.deal_type, row.product_label ?? row.property_title, row.bank_name]
+                .filter(Boolean)
+                .join(" · ")}
+              {row.record_ref ? " · " : null}
+              <RecordRefText value={row.record_ref} />
+            </>
+          }
         />
       ),
     },
@@ -218,12 +248,12 @@ export function AgentEarningsView() {
             searchPlaceholder={isRealEstate ? "Client, property, lead ref or ID" : "Client, product, bank or lead ref"}
             statusOptions={STATUS_OPTIONS}
             statusLabel="Status"
-            kindOptions={DEAL_TYPE_OPTIONS}
-            kindLabel="Deal type"
             showLine={false}
             dateFromLabel="Entered from"
             dateToLabel="Entered to"
             more={[
+              { title: "Deal", content: <FilterSelect label="Deal type" value={filters.dealType}
+                options={DEAL_TYPE_OPTIONS} onValueChange={dealType => set({ dealType })} /> },
               {
                 title: "Lead",
                 content: (
@@ -291,9 +321,10 @@ export function AgentEarningsView() {
                 ),
               },
             ]}
-            moreActiveCount={moreCount}
+            moreActiveCount={moreCount + Number(filters.dealType !== "all")}
             onClearMore={() =>
               set({
+                dealType: "all",
                 leadStatus: "all",
                 product: "all",
                 bank: "all",
@@ -324,11 +355,19 @@ export function AgentEarningsView() {
               />
             )}
             <div className="p-3">
-              <ListPagination page={page} total={total} onPageChange={setPage} label="Commission history pages" />
+              <ListPagination page={page} total={total} onPageChange={page => setFilters({ page })} label="Commission history pages" />
             </div>
           </DashboardPanel>
         </>
       )}
+
+      <DashboardPanel
+        id="earnings-statement"
+        title="Earnings statement"
+        description="Commissions and contest prizes paid to you, with the TDS and GST withheld, by week, month or financial year."
+      >
+        <Statement source={{ kind: "me" }} />
+      </DashboardPanel>
 
       <CommissionDetailSheet
         row={selected}

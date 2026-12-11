@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDraftText } from "@/lib/use-draft-text";
 import { ContactActions } from "@/components/contact-actions";
 import { Copy, Link2, Loader2, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LongNoteField } from "@/features/dashboard/long-note-field";
 import { staffNoteLimitError } from "@/features/dashboard/long-note";
 import { DashboardBackLink, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import type { ApiResponse } from "@/lib/api/client";
 import {
   createTaskContactShareLink,
@@ -79,27 +82,29 @@ function statusVariant(status: string): "secondary" | "default" | "outline" {
 }
 
 export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
+  const backHref = useBackHref("/dashboard/tasks");
   const { task, status, error, errorStatus, retry, updateTask } = useEmployeeTaskDetail(taskId);
-  const [notes, setNotes] = React.useState("");
-  const [outcome, setOutcome] = React.useState<string>("");
+  const [notes, setNotes, resetNotes] = useDraftText(taskId, task?.notes ?? "");
+  const [outcome, setOutcome, resetOutcome] = useDraftText(taskId, task?.outcome ?? "");
   const [notesError, setNotesError] = React.useState<string>();
   const [outcomeError, setOutcomeError] = React.useState<string>();
   const [actingStatus, setActingStatus] = React.useState<string | null>(null);
   const [shareLink, setShareLink] = React.useState<ContactShareLink | null>(null);
   const [sharing, setSharing] = React.useState(false);
 
-  React.useEffect(() => {
-    if (task) {
-      setNotes(task.notes ?? "");
-      setOutcome(task.outcome ?? "");
-    }
-  }, [task]);
-
   if (status === "loading") {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-5 px-4 sm:px-6 lg:px-10">
         <Skeleton className="h-9 w-48 rounded-lg" />
         <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-10">
+        <NoLongerAssigned record="task" listHref={backHref} />
       </div>
     );
   }
@@ -190,6 +195,8 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
     });
     setActingStatus(null);
     if (res.ok) {
+      resetNotes();
+      if (opts?.requireOutcome) resetOutcome();
       toast.success("Task updated");
     } else {
       toast.error("Couldn't update task", { description: (res as { error?: string }).error });
@@ -198,7 +205,7 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
 
   return (
     <DashboardPage className="max-w-3xl">
-      <DashboardBackLink href="/dashboard/tasks">Back to tasks</DashboardBackLink>
+      <DashboardBackLink href={backHref}>Back to tasks</DashboardBackLink>
 
       {/* DashboardPanel titles below render as <h2> — give the page an <h1>
           so screen-reader heading navigation has a top-level landmark. */}
@@ -307,8 +314,8 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
         <LongNoteField
           counterId="employee-task-notes-count"
           rows={4}
-          value={notes}
-          disabled={isTerminal}
+          value={isTerminal ? task.notes ?? "" : notes}
+          disabled={isTerminal || actingStatus !== null}
           onChange={(e) => { setNotes(e.target.value); setNotesError(undefined); }}
           placeholder="Add details about this task"
           aria-label="Task notes"
@@ -322,7 +329,7 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
             {isBackgroundCheck && wantsCompletion ? (
               <div className="w-48">
                 <Label htmlFor="outcome">Outcome <RequiredIndicator /></Label>
-                <Select value={outcome} onValueChange={(value) => { setOutcome(value); setOutcomeError(undefined); }}>
+                <Select disabled={actingStatus !== null} value={outcome} onValueChange={(value) => { setOutcome(value); setOutcomeError(undefined); }}>
                   <SelectTrigger id="outcome" aria-required="true" aria-invalid={Boolean(outcomeError)} aria-describedby={outcomeError ? "employee-task-outcome-error" : undefined}>
                     <SelectValue placeholder="Choose outcome" />
                   </SelectTrigger>

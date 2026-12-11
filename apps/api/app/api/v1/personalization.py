@@ -15,6 +15,7 @@ from app.cache.redis_keys import (
 from app.core.client_ip import get_client_ip
 from app.core.deps import CurrentUser, get_active_user, get_cache
 from app.db.session import get_db
+from app.models.banner import Banner, BannerPlacement
 from app.schemas.personalization import (
     AuthenticatedBannerRead,
     AuthenticatedOfferRead,
@@ -55,6 +56,27 @@ async def require_personalization_owner(
 def _private_no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Authorization"
+
+
+def _authenticated_banner(banner: Banner) -> AuthenticatedBannerRead:
+    # Video is a dashboard-placement feature (round 5, item 3). Legacy public
+    # rows the feed still falls back to keep their image-only dashboard card.
+    # Values are mapped exactly like the public read: the stored YouTube id
+    # (pattern-checked by ck_banners_youtube_video_id) and the public URL of
+    # the processed `public/campaign-media/` MP4 key.
+    shows_video = banner.placement == BannerPlacement.DASHBOARD
+    return AuthenticatedBannerRead(
+        ends_at=banner.ends_at,
+        id=banner.id,
+        banner_type=banner.banner_type,
+        title=banner.title,
+        subtitle=banner.subtitle,
+        cta_label=banner.cta_label,
+        deep_link=banner.deep_link,
+        image_url=asset_image_url(banner.image_key) if banner.image_key else None,
+        youtube_video_id=banner.youtube_video_id if shows_video else None,
+        video_url=(asset_image_url(banner.video_key) if shows_video and banner.video_key else None),
+    )
 
 
 @router.get("/preferences", response_model=PersonalizationPreferenceRead)
@@ -197,20 +219,10 @@ async def get_placements(
         ) from exc
     _private_no_store(response)
     return AuthenticatedPlacementResponse(
-        banners=[
-            AuthenticatedBannerRead(
-                id=banner.id,
-                banner_type=banner.banner_type,
-                title=banner.title,
-                subtitle=banner.subtitle,
-                cta_label=banner.cta_label,
-                deep_link=banner.deep_link,
-                image_url=asset_image_url(banner.image_key) if banner.image_key else None,
-            )
-            for banner in banners
-        ],
+        banners=[_authenticated_banner(banner) for banner in banners],
         offers=[
             AuthenticatedOfferRead(
+                ends_at=offer.ends_at,
                 id=offer.id,
                 title=offer.title,
                 description=offer.description,

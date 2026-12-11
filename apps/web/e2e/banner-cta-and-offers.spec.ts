@@ -39,9 +39,63 @@ test.describe("external banner calls to action", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  for (const width of [390, 1440]) {
+    test(`video fills the slide and advances only on completion at ${width}px`, async ({ page }) => {
+      test.setTimeout(90000);
+      await page.setViewportSize({ width, height: 850 });
+      await page.emulateMedia({ reducedMotion: width === 390 ? "reduce" : "no-preference" });
+      // The stub uses the embed origin and the iframe's own WindowProxy. No live provider is needed.
+      await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({
+        contentType: "text/html",
+        body: `<script>addEventListener("message", e => {
+          const m = JSON.parse(e.data);
+          if (m.event === "listening") parent.postMessage(JSON.stringify({event:"onReady"}), e.origin);
+          if (m.func === "addEventListener") document.body.dataset.ready = "1";
+        });</script><body></body>`,
+      }));
+      await page.route("**/banner-templates/test/video.mp4", route =>
+        route.fulfill({ contentType: "video/mp4", path: "e2e/fixtures/banner-playback.mp4" }),
+      );
+      await page.goto("/");
+      const hero = page.getByRole("region", { name: "Highlights", exact: true });
+      await hero.getByRole("button", { name: "Go to slide 2" }).click();
+      const player = hero.locator('[data-banner-video="youtube"]');
+      await expect(player).toBeVisible();
+      await expect(hero.getByRole("heading", { name: "Take the video tour" })).toHaveCount(0);
+      await expect(player.locator("iframe")).toHaveCount(0);
+      const fills = await player.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const slide = el.closest('[aria-roledescription="slide"]')!.getBoundingClientRect();
+        return Math.abs(box.width - slide.width) <= 1 && Math.abs(box.height - slide.height) <= 1;
+      });
+      expect(fills).toBe(true);
+      await player.getByRole("button", { name: "Play video: Take the video tour" }).click();
+      const frame = player.frameLocator("iframe").locator("body");
+      await expect(frame).toHaveAttribute("data-ready", "1");
+      await page.evaluate(() => window.postMessage(JSON.stringify({event:"onStateChange",info:0}), location.origin));
+      await expect(hero.locator("[data-slide-counter]")).toHaveText("2/3");
+      await frame.evaluate(() => parent.postMessage(JSON.stringify({event:"onStateChange",info:0}), "*"));
+      await expect(hero.locator("[data-slide-counter]")).toHaveText("3/3");
+      const upload = hero.locator("video");
+      await expect(upload).toHaveJSProperty("loop", false);
+      if (width === 390) {
+        await expect(upload).toHaveJSProperty("paused", true);
+        await hero.getByRole("button", { name: "Play video: Uploaded tour" }).click();
+      }
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+      await expect.poll(() => upload.evaluate(el => (el as HTMLVideoElement).currentTime), { timeout: 15000 }).toBeGreaterThan(5);
+      await expect(hero.locator("[data-slide-counter]")).toHaveText("3/3");
+      await expect(hero.locator("[data-slide-counter]")).toHaveText("1/3", { timeout: 6000 });
+      await upload.dispatchEvent("ended");
+      await expect(hero.locator("[data-slide-counter]")).toHaveText("1/3");
+    });
+  }
+
   test("a YouTube banner without a destination links to the video", async ({ page }) => {
     await page.goto("/");
-    const hero = page.locator('[aria-roledescription="carousel"]').first();
+    const hero = page.getByRole("region", { name: "Highlights", exact: true });
+    await hero.getByRole("button", { name: "Go to slide 2" }).click();
     const watch = hero.getByRole("link", { name: /Watch on YouTube/, includeHidden: true });
     await expect(watch).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     await expect(watch).toHaveAttribute("target", "_blank");
@@ -173,3 +227,107 @@ for (const { width, horizontal } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+// Round 5, item 3: video on the signed-in dashboard banners. Mocked API; the
+// MP4 is the same synthetic fixture the public carousel spec plays.
+const VIDEO_BANNER_TITLE = "Synthetic dashboard video";
+const YOUTUBE_BANNER_TITLE = "Synthetic dashboard YouTube";
+const videoPlacement: AuthenticatedPlacement = {
+  banners: [
+    {
+      id: FIXTURE_ID, banner_type: "default", title: VIDEO_BANNER_TITLE,
+      subtitle: "Never drawn over the video.", cta_label: "Explore", deep_link: "/dashboard/explore",
+      image_url: "/banner-templates/dashboard/loan-progress.webp",
+      youtube_video_id: null, video_url: "/banner-templates/test/video.mp4",
+    },
+    {
+      id: "40000000-0000-4000-8000-000000000001", banner_type: "action", title: YOUTUBE_BANNER_TITLE,
+      subtitle: null, cta_label: null, deep_link: null, image_url: null,
+      youtube_video_id: "dQw4w9WgXcQ", video_url: null,
+    },
+  ],
+  offers: [],
+};
+
+for (const { width, reducedMotion } of [
+  { width: 390, reducedMotion: true },
+  { width: 1280, reducedMotion: false },
+]) {
+  test(`agent dashboard video banners fill the card and play to the end at ${width}px`, async ({ page, baseURL }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: reducedMotion ? "reduce" : "no-preference" });
+    await mockMobileApi(page, "agent");
+    await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+    await page.route("**/api/v1/personalization/placements?**", (route) => route.fulfill({ json: videoPlacement }));
+    await page.route("**/banner-templates/test/video.mp4", (route) =>
+      route.fulfill({ contentType: "video/mp4", path: "e2e/fixtures/banner-playback.mp4" }),
+    );
+    await page.goto("/dashboard", { waitUntil: "networkidle" });
+
+    const highlights = page.getByRole("region", { name: "Dashboard highlights" });
+    const cards = highlights.locator('[data-banner-media="video"]');
+    await expect(cards).toHaveCount(2);
+
+    // MP4: full-bleed, no copy over it, never looped.
+    const upload = cards.nth(0);
+    const video = upload.locator("video");
+    await expect(upload).not.toContainText("Never drawn over the video.");
+    const fills = await video.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const card = el.closest("article")!.getBoundingClientRect();
+      return Math.abs(box.width - card.width) <= 1 && Math.abs(box.height - card.height) <= 1;
+    });
+    expect(fills).toBe(true);
+    await expect(video).toHaveJSProperty("loop", false);
+    await expect(video).toHaveJSProperty("muted", true);
+    const toggle = upload.getByRole("button", { name: new RegExp(`video: ${VIDEO_BANNER_TITLE}`) });
+    if (reducedMotion) {
+      // No autoplay: the poster and a play control wait for the viewer.
+      await expect(video).toHaveJSProperty("paused", true);
+      await expect(toggle).toHaveAccessibleName(`Play video: ${VIDEO_BANNER_TITLE}`);
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect.poll(() => video.evaluate((el) => (el as HTMLVideoElement).currentTime), { timeout: 15000 }).toBeGreaterThan(0);
+    // Pausable from the keyboard, then resumed.
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(video).toHaveJSProperty("paused", true);
+    await page.keyboard.press("Enter");
+    // Plays through to its end and stops there (no loop, no restart).
+    await expect.poll(() => video.evaluate((el) => (el as HTMLVideoElement).ended), { timeout: 30000 }).toBe(true);
+    await expect(toggle).toHaveAccessibleName(`Play video: ${VIDEO_BANNER_TITLE}`);
+    await expect(upload.getByRole("link", { name: "Explore", includeHidden: true })).toHaveAttribute("href", "/dashboard/explore");
+
+    // YouTube: nothing is requested from YouTube until the viewer presses play.
+    const youtube = cards.nth(1);
+    await expect(youtube.locator('[data-banner-video="youtube"]')).toBeVisible();
+    await expect(youtube.locator("iframe")).toHaveCount(0);
+    await expect(youtube.getByRole("button", { name: `Play video: ${YOUTUBE_BANNER_TITLE}` })).toBeVisible();
+    await expect(youtube.getByRole("link", { name: /Watch on YouTube/, includeHidden: true })).toHaveAttribute(
+      "href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("a dashboard banner offers the video fields and previews a YouTube video", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockMobileApi(page, "sub_admin");
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await page.route("**/api/v1/banners/templates?**", (route) => route.fulfill({ json: { templates: [] } }));
+  await page.route("**/api/v1/banners", (route) => route.fulfill({ json: { banners: [] } }));
+  await page.goto("/dashboard/banners", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "New banner" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /Signed-in dashboard/ }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+
+  const video = dialog.getByRole("region", { name: "Video (optional)" });
+  await expect(video).toContainText("up to 60 seconds");
+  await expect(video.getByText("Uploaded video")).toBeVisible();
+  await video.getByLabel("YouTube link").fill("https://youtu.be/dQw4w9WgXcQ");
+  await expect(video.getByText("Using the YouTube link.")).toBeVisible();
+  await expect(dialog.locator('[data-banner-video="youtube"]')).toBeVisible();
+});

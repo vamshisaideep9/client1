@@ -27,6 +27,7 @@ from app.models.loan import LoanApplication, LoanStatus, LoanType
 from app.models.loan_document import LoanDocument
 from app.models.profile import ClientProfile, ProfileStatus
 from app.models.user import User
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import unique_mobile
 
 pytestmark = pytest.mark.asyncio
@@ -163,11 +164,13 @@ async def _set_context(
     )
 
 
-async def _select_ids_as(**kwargs) -> list[str]:
+async def _select_ids_as(*, as_main_admin: bool = False, **kwargs) -> list[str]:
     engine = _engine()
     try:
         async with engine.begin() as conn:
             await _set_context(conn, **kwargs)
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM loan_documents"))
             return [str(row[0]) for row in result.fetchall()]
     finally:
@@ -236,7 +239,11 @@ async def test_full_admin_sees_everything(client) -> None:
     _application_id, document_id = await _seed_document(client_profile_uuid, "loans")
 
     ids = await _select_ids_as(
-        auth_user_uuid=str(uuid.uuid4()), role="admin", business_line="", ps="true"
+        auth_user_uuid=str(uuid.uuid4()),
+        role="admin",
+        business_line="",
+        ps="true",
+        as_main_admin=True,
     )
     assert document_id in ids
 

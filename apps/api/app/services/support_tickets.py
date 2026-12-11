@@ -25,6 +25,7 @@ from app.models.notification import NotificationType
 from app.models.support_ticket import SupportStatus, SupportTicket
 from app.models.user import User, UserStatus
 from app.services.audit_log import record as record_audit
+from app.services.notification_links import support_ticket_href
 from app.services.notifications import emit_notification
 
 # Forward-only, `closed` reachable as a manual override from any non-terminal
@@ -184,6 +185,6 @@ async def advance_ticket(
             notification_type=NotificationType.SUPPORT_TICKET_RESOLVED,
             title="Support ticket update",
             body=_STATUS_NOTIFICATION_BODY[target_status],
-            href="/dashboard/support",
+            href=support_ticket_href(ticket.id),
         )
     return ticket

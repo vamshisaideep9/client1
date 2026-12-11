@@ -358,6 +358,8 @@ async def test_response_omits_internal_fields(client: AsyncClient) -> None:
 
         exposed = set(row.keys())
         assert exposed == {
+            "cover_visible",
+            "cover_ends_at",
             "id",
             "listing_intent",
             "title",

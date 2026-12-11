@@ -12,6 +12,7 @@ import { PropertyDetailActions } from "@/features/real-estate/property-detail-ac
 import { useProperties } from "@/features/real-estate/use-properties";
 import { isAllowedAssetUrl } from "@/lib/allowed-asset-url";
 import { formatCompactINR, formatNumber } from "@/lib/format";
+import { observePublications } from "@/lib/live-media";
 import { getProperty } from "@/lib/properties-api";
 import { rankSimilarProperties } from "@/lib/similar-properties";
 import type { REListing } from "@/lib/real-estate";
@@ -33,8 +34,11 @@ export function DashboardPropertyDetail({ propertyId }: { propertyId: string }) 
     let active = true;
     setLoading(true);
     setError(null);
-    void getProperty(propertyId).then((result) => {
-      if (!active) return;
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
+      const result = await getProperty(propertyId);
+      if (!active || request !== sequence) return;
       if (result.ok) {
         setListing(result.data);
       } else {
@@ -46,9 +50,12 @@ export function DashboardPropertyDetail({ propertyId }: { propertyId: string }) 
         );
       }
       setLoading(false);
-    });
+    };
+    void refresh();
+    const stop = observePublications(refresh);
     return () => {
       active = false;
+      stop();
     };
   }, [propertyId, reloadKey]);
 

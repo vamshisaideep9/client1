@@ -78,7 +78,23 @@ const ACTION_META: Record<AuditAction, { label: string; icon: LucideIcon; tone: 
   agent_rejected: { label: "Partner rejected", icon: Ban, tone: "bg-error/10 text-error" },
   staff_created: { label: "Staff account created", icon: UserPlus, tone: "bg-loans-soft text-brand-link" },
   staff_specialty_updated: { label: "Loan specialty updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  staff_designation_updated: { label: "Payslip designation updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  payroll_request_created: { label: "Payroll request created", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  payroll_request_decided: { label: "Payroll request decided", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  salary_advance_created: { label: "Salary advance recorded", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  salary_advance_cancelled: { label: "Salary advance cancelled", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  salary_advance_settled: { label: "Salary advance paid or recovered", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  salary_advance_requested: { label: "Salary advance requested", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  salary_advance_request_approved: { label: "Salary advance request approved", icon: ShieldCheck, tone: "bg-success/10 text-success" },
+  salary_advance_request_rejected: { label: "Salary advance request rejected", icon: Ban, tone: "bg-error/10 text-error" },
+  salary_advance_request_cancelled: { label: "Salary advance request withdrawn", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  staff_statutory_updated: { label: "Statutory details updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  staff_personal_updated: { label: "Employee personal details updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  tds_rate_updated: { label: "TDS rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  gst_rate_updated: { label: "GST rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   sub_admin_access_updated: { label: "Sub Admin access updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  client_relationship_manager_set: { label: "Client Relationship Manager changed", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
+  admin_supervision_changed: { label: "Admin supervision changed", icon: ShieldCheck, tone: "bg-info/10 text-info" },
   staff_feature_granted: {
     label: "Staff access granted",
     icon: ShieldCheck,
@@ -507,7 +523,7 @@ export function AuditLogView() {
   const [filters, setFilters] = React.useState<FilterBarValue>(EMPTY_FILTERS);
   const { entries, total, loading, error, reload, page, pageSize, setPage } = useAuditLog({
     action: filters.status as AuditAction | "all",
-    businessLine: filters.line as "all" | "loans" | "real_estate",
+    businessLine: filters.line,
     entityType: filters.search,
     dateFrom: filters.from,
     dateTo: filters.to,
@@ -559,7 +575,7 @@ export function AuditLogView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (entry) => (
           <StatusBadge tone={entry.business_line ? "info" : "neutral"}>
             {entry.business_line

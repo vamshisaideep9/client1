@@ -24,7 +24,7 @@ from app.models.offer import Offer, OfferStatus
 from app.models.personalization import PersonalizationPreference
 from app.schemas.personalization import AudienceRules, audience_rules_to_storage
 from app.services.personalization import AudienceContext, matches_audience
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 HYDERABAD = {"district": "Hyderabad", "state": "Telangana"}
 
@@ -407,8 +407,8 @@ async def test_agents_never_match_location_targets(client: AsyncClient) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _sub_admin_headers(uid: uuid.UUID) -> dict[str, str]:
-    token = create_access_token(
+async def _sub_admin_headers(uid: uuid.UUID) -> dict[str, str]:
+    token = await legacy_staff_token(
         {"sub": str(uid), "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
     return {"Authorization": f"Bearer {token}"}
@@ -430,7 +430,7 @@ _OFFER_PAYLOAD = {
 @pytest.mark.asyncio
 async def test_offer_authoring_validates_and_canonicalises_places(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
-    headers = _sub_admin_headers(await _user_uuid(mobile))
+    headers = await _sub_admin_headers(await _user_uuid(mobile))
 
     unknown_pincode = await client.post(
         "/api/v1/offers",
@@ -497,7 +497,7 @@ async def test_offer_authoring_validates_and_canonicalises_places(client: AsyncC
 @pytest.mark.asyncio
 async def test_banner_authoring_refuses_unknown_places(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
-    headers = _sub_admin_headers(await _user_uuid(mobile))
+    headers = await _sub_admin_headers(await _user_uuid(mobile))
     resp = await client.post(
         "/api/v1/banners",
         headers=headers,

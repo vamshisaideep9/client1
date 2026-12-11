@@ -2,7 +2,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.schemas.media_window import MediaWindow
 
 WebsiteKey = Annotated[
     str, StringConstraints(max_length=160, pattern=r"^[a-z0-9]+(?:[-/][a-z0-9]+)*$")
@@ -21,7 +23,34 @@ class WebsiteEntry(BaseModel):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)]
 
 
+class WebsiteMedia(MediaWindow):
+    asset_id: UUID | None = None
+    youtube_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{11}$")
+    label: EntryText
+
+    @model_validator(mode="after")
+    def one_source(self) -> "WebsiteMedia":
+        if bool(self.asset_id) == bool(self.youtube_id):
+            raise ValueError("Choose one library asset or YouTube video.")
+        return self
+
+
+class WebsiteMediaRead(BaseModel):
+    position: int
+    label: str
+    kind: Literal["image", "video", "youtube"]
+    source: str
+    ends_at: datetime | None = None
+
+
+class WebsiteAssetOption(BaseModel):
+    id: UUID
+    title: str
+    mime_type: str
+
+
 class WebsiteContent(BaseModel):
+    media: list[WebsiteMedia] = Field(default_factory=list, max_length=20)
     model_config = ConfigDict(extra="forbid")
 
     title: ShortText = ""

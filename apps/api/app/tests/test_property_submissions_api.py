@@ -26,7 +26,8 @@ from app.schemas.property_submissions import SubmissionUpdate
 from app.services import property_submissions as submission_service
 from app.services import storage
 from app.services.media_processing import MalwareDetected
-from conftest import full_registration
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 _PROJECT_AMENITIES = " ".join(["landscaped"] * 150)
 
@@ -53,14 +54,14 @@ def _loans_agent_token(uid: str) -> str:
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "real_estate", "platform_scope": "true"}
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -211,7 +212,7 @@ async def test_panorama_is_ready_and_published_with_approved_property(
     panorama = next(item for item in created.json()["media"] if item["kind"] == "panorama")
     assert panorama["processing_status"] == "ready"
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, created.json()["id"], admin_headers)
     approved = await client.post(
         f"/api/v1/property-submissions/{created.json()['id']}/approve",
@@ -220,7 +221,7 @@ async def test_panorama_is_ready_and_published_with_approved_property(
     assert approved.status_code == 200, approved.text
     prop = await client.get(
         f"/api/v1/properties/{approved.json()['approved_property_id']}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert [asset["kind"] for asset in prop.json()["media"]] == ["image", "panorama"]
 
@@ -239,7 +240,7 @@ async def test_developer_name_is_published_with_the_approved_property(
     assert created.status_code == 201, created.text
     assert created.json()["developer_name"] == "My Home"
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, created.json()["id"], admin_headers)
     approved = await client.post(
         f"/api/v1/property-submissions/{created.json()['id']}/approve",
@@ -410,7 +411,7 @@ async def test_platform_admin_can_submit(client: AsyncClient) -> None:
     response = await client.post(
         "/api/v1/property-submissions",
         json=_payload(uid),
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
 
     assert response.status_code == 201, response.text
@@ -422,7 +423,7 @@ async def test_owner_updates_and_withdraws_approved_listing(client: AsyncClient)
     _, mobile = await full_registration(client, lines=["real_estate"])
     uid = await _auth_user_uuid(mobile)
     agent_headers = {"Authorization": f"Bearer {_agent_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     created = await client.post(
         "/api/v1/property-submissions", json=_payload(uid), headers=agent_headers
     )
@@ -484,7 +485,7 @@ async def test_admin_correction_is_reasoned_staged_and_audited(client: AsyncClie
 
     _, admin_mobile = await full_registration(client, lines=["real_estate"])
     admin_uid = await _auth_user_uuid(admin_mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
     await _review_rera(client, submission_id, admin_headers)
     approved = await client.post(
         f"/api/v1/property-submissions/{submission_id}/approve", headers=admin_headers
@@ -619,14 +620,14 @@ async def test_admin_correction_requires_platform_admin_and_approved_source(
     sub_admin = await client.patch(
         f"/api/v1/property-submissions/{created.json()['id']}/correction",
         json=payload,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert sub_admin.status_code == 403, sub_admin.text
 
     admin = await client.patch(
         f"/api/v1/property-submissions/{created.json()['id']}/correction",
         json=payload,
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await main_admin_token()}"},
     )
     assert admin.status_code == 409, admin.text
 
@@ -670,7 +671,7 @@ async def test_platform_admin_can_update_and_withdraw_another_authors_listing(
     )
     _, admin_mobile = await full_registration(client, lines=["real_estate"])
     admin_uid = await _auth_user_uuid(admin_mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     updated = await client.patch(
         f"/api/v1/property-submissions/{created.json()['id']}",
@@ -709,7 +710,7 @@ async def test_reviewer_approve_creates_property(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {_agent_token(uid)}"},
     )
     sub_id = created.json()["id"]
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     blocked = await client.post(
         f"/api/v1/property-submissions/{sub_id}/approve",
@@ -730,7 +731,7 @@ async def test_reviewer_approve_creates_property(client: AsyncClient) -> None:
     # The new listing is now in the catalog.
     prop = await client.get(
         f"/api/v1/properties/{body['approved_property_id']}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert prop.status_code == 200
     assert prop.json()["price_display"] == "₹78 L"
@@ -763,14 +764,14 @@ async def test_rera_review_is_admin_only_and_validates_exemption(client: AsyncCl
     incompatible = await client.post(
         f"/api/v1/property-submissions/{submission_id}/rera-review",
         json={"status": "verified", "note": None},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert incompatible.status_code == 409
 
     reviewed = await client.post(
         f"/api/v1/property-submissions/{submission_id}/rera-review",
         json={"status": "exemption_verified", "note": "Registry exemption reviewed."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert reviewed.status_code == 200, reviewed.text
     assert reviewed.json()["rera_number"] is None
@@ -780,19 +781,19 @@ async def test_rera_review_is_admin_only_and_validates_exemption(client: AsyncCl
 
     approved = await client.post(
         f"/api/v1/property-submissions/{submission_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert approved.status_code == 200, approved.text
 
     mismatch = await client.post(
         f"/api/v1/property-submissions/{submission_id}/rera-review",
         json={"status": "mismatch", "note": "Registry status changed after publication."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert mismatch.status_code == 200, mismatch.text
     property_response = await client.get(
         f"/api/v1/properties/{approved.json()['approved_property_id']}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert property_response.status_code == 200, property_response.text
     assert property_response.json()["active"] is False
@@ -809,7 +810,7 @@ async def test_rera_verification_can_be_withdrawn(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {_agent_token(uid)}"},
     )
     submission_id = created.json()["id"]
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     # Nothing has been reviewed yet, so there is nothing to withdraw.
     nothing_to_withdraw = await client.post(
@@ -864,7 +865,7 @@ async def test_withdrawn_rera_can_be_verified_again(client: AsyncClient) -> None
         headers={"Authorization": f"Bearer {_agent_token(uid)}"},
     )
     submission_id = created.json()["id"]
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     await _review_rera(client, submission_id, admin_headers)
     withdrawn = await client.post(
@@ -916,7 +917,7 @@ async def test_reviewer_approve_preserves_legacy_image_without_managed_media(
         await session.commit()
         submission_id = submission.id
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, str(submission_id), admin_headers)
     response = await client.post(
         f"/api/v1/property-submissions/{submission_id}/approve",
@@ -926,7 +927,7 @@ async def test_reviewer_approve_preserves_legacy_image_without_managed_media(
     assert response.status_code == 200, response.text
     property_response = await client.get(
         f"/api/v1/properties/{response.json()['approved_property_id']}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert property_response.status_code == 200
     assert property_response.json()["image"] == "/illustrations/properties/plot-1.svg"
@@ -943,7 +944,7 @@ async def test_double_approve_conflicts(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {_agent_token(uid)}"},
     )
     sub_id = created.json()["id"]
-    headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, sub_id, headers)
     await client.post(f"/api/v1/property-submissions/{sub_id}/approve", headers=headers)
     second = await client.post(f"/api/v1/property-submissions/{sub_id}/approve", headers=headers)
@@ -965,7 +966,7 @@ async def test_reject_sets_note(client: AsyncClient) -> None:
     res = await client.post(
         f"/api/v1/property-submissions/{sub_id}/reject",
         json={"note": "RERA number could not be verified."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200
     assert res.json()["status"] == "rejected"
@@ -1005,7 +1006,7 @@ async def test_approve_missing_is_404(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
         "/api/v1/property-submissions/00000000-0000-0000-0000-000000000000/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 404
 
@@ -1018,7 +1019,7 @@ async def test_sub_admin_can_submit(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/property-submissions",
         json=_payload(uid),
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     body = res.json()
@@ -1038,7 +1039,7 @@ async def test_sub_admin_cannot_approve(client: AsyncClient) -> None:
     sub_id = created.json()["id"]
     res = await client.post(
         f"/api/v1/property-submissions/{sub_id}/approve",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
 
@@ -1144,7 +1145,7 @@ async def test_reviewer_accesses_public_media_copy_after_approved_edit(
     _, mobile = await full_registration(client, lines=["real_estate"])
     uid = await _auth_user_uuid(mobile)
     agent_headers = {"Authorization": f"Bearer {_agent_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     created = await client.post(
         "/api/v1/property-submissions", json=_payload(uid), headers=agent_headers
     )
@@ -1216,7 +1217,7 @@ async def test_approval_revalidates_reviewer_only_document_before_copy(
         lambda _source, destination, _ct: copied.append(destination),
     )
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, created.json()["id"], admin_headers)
     res = await client.post(
         f"/api/v1/property-submissions/{created.json()['id']}/approve",
@@ -1255,7 +1256,7 @@ async def test_approval_cleans_unverified_public_copy_and_stays_pending(
     deleted: list[str] = []
     monkeypatch.setattr(storage, "delete_object", deleted.append)
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, created.json()["id"], admin_headers)
     response = await client.post(
         f"/api/v1/property-submissions/{created.json()['id']}/approve",
@@ -1280,7 +1281,7 @@ async def test_media_lifecycle_retains_references_and_purges_expired_objects(
     _, mobile = await full_registration(client, lines=["real_estate"])
     uid = await _auth_user_uuid(mobile)
     submitter_headers = {"Authorization": f"Bearer {_agent_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     async def create(payload: dict) -> dict:
         response = await client.post(
@@ -1465,7 +1466,7 @@ async def test_rent_listing_with_links_survives_approval(client: AsyncClient) ->
     assert created.json()["listing_intent"] == "rent"
 
     sub_id = created.json()["id"]
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     await _review_rera(client, sub_id, admin_headers)
     approved = await client.post(
         f"/api/v1/property-submissions/{sub_id}/approve",
