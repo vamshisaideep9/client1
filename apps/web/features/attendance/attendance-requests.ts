@@ -7,18 +7,27 @@ import { leaveLabel } from "./attendance-display";
  * `attendance_adjustments.py`) only to offer sensible choices: the API still
  * decides, and its 409/422 message is shown when it refuses.
  */
-export type RequestKind = "leave" | "correction" | AttendanceAdjustment["adjustment_type"];
-export type RequestEntry = "leave" | "correction" | "regularization";
+export type RequestKind = "leave" | AttendanceAdjustment["adjustment_type"];
+/** The "Request leave" and "Attendance Regularization" buttons. */
+export type RequestEntry = "leave" | "regularization";
 
 export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
+  missed_punch: "Missed/wrong punch",
   comp_off: "Comp-off",
   holiday_work: "Work on holiday",
-  correction: "Attendance correction",
   late_waiver: "Late waiver",
   early_exit: "Early exit",
   leave: "Leave",
   on_duty: "On duty",
 };
+
+/**
+ * Attendance Regularization request types, in the order the dialog lists
+ * them. A missed or wrong punch (day and reason only) replaced the punch
+ * correction in client feedback round 5; it also covers days under the
+ * earlier clock, while the others need the session clock.
+ */
+export const REGULARIZATION_KINDS = ["missed_punch", "late_waiver", "early_exit", "on_duty", "holiday_work", "comp_off"] as const satisfies readonly RequestKind[];
 
 export const COMP_OFF_WINDOW_DAYS = 30;
 export const LOP_LEAVE_TYPE = "lop";
@@ -60,8 +69,10 @@ export type DayRequestContext = {
  * The requests that make sense for one calendar day, most likely first:
  * comp-off only for a day the API lists in `comp_off_days` (approved work on
  * a holiday or weekly off), work on a holiday for past or current days off,
- * corrections and regularizations for past or current days, on duty also for
- * future working days, and leave for current or future working days.
+ * a missed/wrong punch for a past or current working day that is not already
+ * present (no full-day leave, no open login), the other regularizations for
+ * past or current days, on duty also for future working days, and leave for
+ * current or future working days.
  */
 export function requestKindsForDay(context: DayRequestContext): RequestKind[] {
   const { date, today, calendar, day, sessionClock } = context;
@@ -71,19 +82,35 @@ export function requestKindsForDay(context: DayRequestContext): RequestKind[] {
   const kinds: RequestKind[] = [];
   if (context.compOffDays.includes(date)) kinds.push("comp_off");
   if (sessionClock && !future && calendar !== "working" && !has("holiday_work")) kinds.push("holiday_work");
-  if (!future) kinds.push("correction");
+  if (missedPunchFits(context)) kinds.push("missed_punch");
   if (sessionClock && !future && day?.late && !has("late_waiver")) kinds.push("late_waiver");
   if (sessionClock && !future && day?.early_exit && !has("early_exit")) kinds.push("early_exit");
   if (!(date < today) && calendar === "working" && context.canRequestLeave) kinds.push("leave");
-  if (sessionClock && calendar === "working" && !has("on_duty")) kinds.push("on_duty");
+  if (sessionClock && calendar === "working" && !has("on_duty") && !has("missed_punch")) kinds.push("on_duty");
   return kinds;
 }
 
-/** The choices behind the "Request …" buttons, which do not start from a day. */
-export function requestKindsForEntry(entry: RequestEntry, compOffDays: readonly string[]): RequestKind[] {
+/**
+ * The API's missed/wrong punch rule for one day: today or earlier, a scheduled
+ * working day, not already present, no full-day leave, not logged in now and
+ * no approved missed punch yet.
+ */
+export function missedPunchFits({ date, today, calendar, day }: DayRequestContext): boolean {
+  if (date > today || calendar !== "working") return false;
+  if (!day) return true;
+  if (day.status === "present" || day.leave_units >= 2 || day.adjustments?.includes("missed_punch")) return false;
+  return !(day.status === "checked_in" && date === today);
+}
+
+/**
+ * The choices behind the "Request leave" and "Attendance Regularization"
+ * buttons, which do not start from a day. Without the session clock only a
+ * missed/wrong punch can be requested.
+ */
+export function requestKindsForEntry(entry: RequestEntry, compOffDays: readonly string[], sessionClock = true): RequestKind[] {
   if (entry !== "regularization") return [entry];
-  const kinds: RequestKind[] = ["late_waiver", "early_exit", "on_duty", "holiday_work"];
-  return compOffDays.length ? [...kinds, "comp_off"] : kinds;
+  if (!sessionClock) return ["missed_punch"];
+  return REGULARIZATION_KINDS.filter((kind) => kind !== "comp_off" || compOffDays.length > 0);
 }
 
 export type LeaveOption = Pick<AttendanceLeaveType, "leave_type" | "label" | "paid">;

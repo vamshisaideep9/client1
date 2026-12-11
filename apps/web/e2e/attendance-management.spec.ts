@@ -126,3 +126,68 @@ test("an Admin configures attendance and reviews a staff leave request", async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   }
 });
+
+test("a reviewer sees a missed or wrong punch and an earlier punch correction", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "admin");
+  const base = {
+    staff_profile_id: STAFF, status: "pending", start_day: "2026-11-19", end_day: "2026-11-19",
+    leave_type: null, half_day: false, approved_units: {}, decisions: [], created_at: NOW,
+  };
+  const missed = {
+    ...base, id: REQUEST, kind: "adjustment", adjustment_type: "missed_punch", two_stage: true,
+    reason: "The logout was missed", requested_check_in: null, requested_check_out: null,
+  };
+  const earlier = {
+    ...base, id: "61000000-0000-4000-8000-000000000002", kind: "correction", adjustment_type: null, two_stage: false,
+    reason: "Submitted before round 5", requested_check_in: "2026-11-19T04:00:00Z", requested_check_out: "2026-11-19T13:00:00Z",
+  };
+  let decision: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/policy")) return route.fulfill({ json: {
+      active: { version: 1, effective_from: "2026-01-01", session_clock: true, weekly_off: [6], shift_start_minute: 570,
+        shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24 } },
+      scheduled: null, can_configure_leave_rules: true,
+    } });
+    if (pathname.endsWith("/review")) {
+      const request = pathname.includes(earlier.id) ? earlier : missed;
+      return route.fulfill({ json: { request, action: request === missed ? "recommendation" : "decision" } });
+    }
+    if (pathname.endsWith("/decision")) {
+      decision = route.request().postDataJSON();
+      return route.fulfill({ json: missed });
+    }
+    if (pathname.endsWith("/requests")) return route.fulfill({ json: { requests: [missed, earlier], total: 2 } });
+    return route.fulfill({ json: {
+      configured: true, members: [{ staff_profile_id: STAFF, name: "Synthetic Staff", staff_code: "ST-1", role: "employee" }],
+      total: 1, days: [],
+    } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/attendance-management", { waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Review work dates, leave requests and attendance regularizations.")).toBeVisible({ timeout: 25_000 });
+  await page.getByRole("tab", { name: "Requests" }).click();
+  const missedRow = page.getByRole("listitem").filter({ hasText: "Missed/wrong punch · Synthetic Staff" });
+  const earlierRow = page.getByRole("listitem").filter({ hasText: "Punch correction (earlier) · Synthetic Staff" });
+  await expect(missedRow).toBeVisible();
+  await expect(earlierRow).toBeVisible();
+
+  await missedRow.getByRole("button", { name: "Review" }).click();
+  const missedDialog = page.getByRole("dialog", { name: "Missed/wrong punch" });
+  await expect(missedDialog.getByText("Approval marks this day present. The recorded login and logout times stay unchanged.")).toBeVisible();
+  await expect(missedDialog.getByText(/Requested times/)).toHaveCount(0);
+  await missedDialog.getByLabel("Recommendation", { exact: true }).selectOption("approved");
+  await missedDialog.getByRole("button", { name: "Save recommendation" }).click();
+  await expect(page.getByText("Attendance recommendation saved.")).toBeVisible();
+  expect(decision).toEqual({ status: "approved", note: "", expected_decisions: 0, stage: "recommendation" });
+
+  await earlierRow.getByRole("button", { name: "Review" }).click();
+  const earlierDialog = page.getByRole("dialog", { name: "Punch correction (earlier)" });
+  await expect(earlierDialog.getByText(/^Requested times: .+ – .+ IST$/)).toBeVisible();
+  await earlierDialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(earlierDialog).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});

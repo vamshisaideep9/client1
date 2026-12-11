@@ -19,7 +19,7 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListLoadingState } from "@/features/dashboard/list-states";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import {
-  cancelAttendanceRequest, requestAttendanceAdjustment, requestAttendanceCorrection,
+  cancelAttendanceRequest, requestAttendanceAdjustment,
   requestAttendanceLeave, setAttendanceClock, type AttendanceDay, type AttendanceLeave, type AttendanceMine,
 } from "@/lib/attendance-api";
 import { cn } from "@/lib/utils";
@@ -105,7 +105,7 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
       {clockAvailable ? <Button disabled={busy || !windowState.open} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
       {clockAvailable && !windowState.open && <p className="text-sm text-text-secondary">
         Attendance opens at 9:15 am and closes at 6:45 pm IST.
-        {running && windowState.ended && " For a missed logout, select the date in Attendance and request a correction."}
+        {running && windowState.ended && " For a missed logout, select the date in Attendance and request an Attendance Regularization."}
       </p>}
       {outsideEmployment && !running ? <p className="text-sm text-text-secondary">This work date is outside your recorded employment period.</p> : null}
       {message ? <p role="status" className="text-sm text-text-secondary">{message}</p> : null}
@@ -163,12 +163,12 @@ export function StaffAttendanceView() {
   const autoLogouts = payload?.days.filter((day) => dayCodes(day).includes("AL")).length ?? 0;
   return (
     <DashboardPage>
-      <DashboardHeader title="Attendance" description="Record your work day, check your hours and manage leave or corrections." />
+      <DashboardHeader title="Attendance" description="Record your work day, check your hours and manage leave or regularizations." />
       {error ? <FetchError status={error.status} message={error.message} onRetry={refresh} /> : !payload
         ? <ListLoadingState rows={3} />
         : <>
             <DashboardPanel title="Today"><AttendanceClock payload={payload} refresh={refresh} /></DashboardPanel>
-            <DashboardPanel title="Monthly attendance" description="Work dates and recorded times use IST. Choose a date to request leave, a correction or a regularization for it.">
+            <DashboardPanel title="Monthly attendance" description="Work dates and recorded times use IST. Choose a date to request leave or an Attendance Regularization for it.">
               <div className="mb-4 grid gap-3 sm:max-w-xl sm:grid-cols-2">
                 <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="attendance-month">Month</Label>
@@ -247,14 +247,13 @@ export function StaffAttendanceView() {
                 </details>
               ) : <p className="mt-3 text-sm text-text-secondary">{codeFilter.length ? "No days this month show these codes." : "No attendance recorded this month."}</p>}
             </DashboardPanel>
-            <DashboardPanel title="Leave and corrections">
+            <DashboardPanel title="Leave and regularizations">
               {payload.policy ? (
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={(event) => setRequest({ entry: "leave", trigger: event.currentTarget })} disabled={!leaveChoices.paid.length && !leaveChoices.unpaid.length}>Request leave</Button>
-                  <Button variant="outline" onClick={(event) => setRequest({ entry: "correction", trigger: event.currentTarget })}>Request correction</Button>
-                  {payload.policy.session_clock ? <Button variant="outline" onClick={(event) => setRequest({ entry: "regularization", trigger: event.currentTarget })}>Request regularization</Button> : null}
+                  <Button variant="outline" onClick={(event) => setRequest({ entry: "regularization", trigger: event.currentTarget })}>Attendance Regularization</Button>
                 </div>
-              ) : <p className="text-sm text-text-secondary">Leave and corrections open after Admin setup.</p>}
+              ) : <p className="text-sm text-text-secondary">Leave and regularizations open after Admin setup.</p>}
               {/* Loss-of-pay leave (paid: false) has no balance to show here. */}
               {payload.balances.some((balance) => balance.paid !== false) ? (
                 <ul className="mt-4 space-y-1 text-sm" aria-label={`Leave balance for ${payload.balance_year}`}>
@@ -295,9 +294,9 @@ export function StaffAttendanceView() {
 const selectClass = "mt-1 min-h-10 w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const KIND_HELP: Record<RequestKind, string> = {
+  missed_punch: "For a working day when your login or logout was missed or recorded wrongly. Approval marks the day present. Your recorded times stay as they are, and a late login still needs a late waiver.",
   comp_off: "Your approved work on this holiday earns a paid day off. Choose the day off, or leave it empty to take the next scheduled working day.",
   holiday_work: "Ask for your work on this holiday or weekly off to be approved. Once it is approved you can request a comp-off for it.",
-  correction: "Enter the correct login and logout times in IST. Approval updates the hours and attendance status for that day. The original punches stay on record.",
   late_waiver: "Ask for the late login on this day to be excused.",
   early_exit: "Ask for the early exit on this day to be excused.",
   leave: "Choose the days and leave type to send for review.",
@@ -305,10 +304,11 @@ const KIND_HELP: Record<RequestKind, string> = {
 };
 
 /**
- * Leave, a punch correction or a regularization. Opened from a calendar
+ * Leave or an Attendance Regularization (missed/wrong punch, late waiver,
+ * early exit, on duty, work on holiday, comp-off). Opened from a calendar
  * `date`, it offers only the requests that make sense for that day (see
- * `requestKindsForDay`) with the date filled in; opened from a "Request …"
- * button (`entry`), it asks for the date.
+ * `requestKindsForDay`) with the date filled in; opened from the "Request
+ * leave" or "Attendance Regularization" button (`entry`), it asks for the date.
  */
 export function AttendanceRequestDialog({ entry = "leave", date, trigger, payload, close, saved }: {
   entry?: RequestEntry;
@@ -329,7 +329,7 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     date, today, calendar: dayCalendar(date, payload), day: recorded, compOffDays, sessionClock,
     canRequestLeave: groups.paid.length + groups.unpaid.length > 0,
     employmentStart: payload.employment_start, employmentEnd: payload.employment_end,
-  }) : requestKindsForEntry(entry, compOffDays);
+  }) : requestKindsForEntry(entry, compOffDays, sessionClock);
   const [chosen, setChosen] = useState<RequestKind | null>(kinds[0] ?? null);
   const kind = chosen && kinds.includes(chosen) ? chosen : kinds[0] ?? null;
   const [leaveType, setLeaveType] = useState(groups.paid[0]?.leave_type ?? groups.unpaid[0]?.leave_type ?? "");
@@ -338,7 +338,7 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
   const balance = unpaid ? null : balanceText(payload, leaveType);
   const leaveStart = date && date > today ? date : today;
   const title = date ? `Requests for ${attendanceDate(date)}`
-    : entry === "leave" ? "Request leave" : entry === "regularization" ? "Request regularization" : "Request an attendance correction";
+    : entry === "leave" ? "Request leave" : "Attendance Regularization";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -353,9 +353,6 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     const response = kind === "leave" ? await requestAttendanceLeave({
       start_day: field("start"), end_day: field("end"), half_day: form.has("half") || Boolean(leaveSession),
       leave_type: leaveType, reason, leave_session: leaveSession || null,
-    }) : kind === "correction" ? await requestAttendanceCorrection({
-      day: field("day"), check_in: `${field("check_in")}:00+05:30`,
-      check_out: `${field("check_out")}:00+05:30`, reason,
     }) : await requestAttendanceAdjustment({
       day: field("day"), adjustment_type: kind, reason,
       ...(kind === "comp_off" && field("end_day") ? { end_day: field("end_day") } : {}),
@@ -385,14 +382,15 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
         {!kind ? <>
           <p className="text-sm text-text-secondary">
             {!payload.policy ? "Requests open after Admin setup."
-              : "Leave is for today or later, corrections and regularizations are for today or earlier, and a comp-off needs approved work on a holiday first."}
+              : "Leave is for today or later, regularizations are for today or earlier, and a comp-off needs approved work on a holiday first."}
           </p>
           <DialogFooter><Button variant="outline" type="button" onClick={close}>Close</Button></DialogFooter>
         </> : <form onSubmit={(event) => void submit(event)} className="space-y-4">
           {kinds.length > 1 ? <div><Label htmlFor="request-kind">Request type</Label>
             <select id="request-kind" className={selectClass} value={kind} onChange={(event) => { setChosen(event.target.value as RequestKind); setError(""); }}>
               {kinds.map((value) => <option key={value} value={value}>{REQUEST_KIND_LABELS[value]}</option>)}
-            </select></div> : null}
+            </select></div>
+            : date || entry === "regularization" ? <p className="text-sm"><span className="text-text-secondary">Request type: </span>{REQUEST_KIND_LABELS[kind]}</p> : null}
           {kind === "leave" ? <>
             <div><Label htmlFor="leave-type">Leave type</Label>
               <select id="leave-type" name="type" required className={selectClass} value={leaveType}
@@ -420,10 +418,6 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
                   <option value="afternoon">Afternoon half day</option>
                 </select></div>
             ) : <div className="flex items-center gap-2"><input id="leave-half" name="half" type="checkbox" /><Label htmlFor="leave-half">Half day on one date</Label></div>}
-          </> : kind === "correction" ? <>
-            {dayField("correction-day", today)}
-            <div><Label htmlFor="correction-in">Correct login time (IST)</Label><Input id="correction-in" name="check_in" type="datetime-local" required min={date ? `${date}T00:00` : undefined} /></div>
-            <div><Label htmlFor="correction-out">Correct logout time (IST)</Label><Input id="correction-out" name="check_out" type="datetime-local" required min={date ? `${date}T00:00` : undefined} /></div>
           </> : kind === "comp_off" ? <>
             {date ? dayField("comp-off-day") : <div><Label htmlFor="comp-off-day">Holiday worked</Label>
               <select id="comp-off-day" name="day" required className={selectClass} value={workedDay} onChange={(event) => setWorkedDay(event.target.value)}>

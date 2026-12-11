@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { AttendanceDay, AttendanceMine } from "@/lib/attendance-api";
 import {
-  addDays, balanceText, dayCalendar, leaveGroups, policyWeekday, requestKindsForDay, requestKindsForEntry,
-  type DayRequestContext,
+  REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, leaveGroups, missedPunchFits, policyWeekday, requestKindsForDay,
+  requestKindsForEntry, type DayRequestContext,
 } from "./attendance-requests";
 
 const TODAY = "2026-11-21";
@@ -31,37 +31,65 @@ describe("requests offered for a calendar day", () => {
   });
 
   it("offers work on holiday for past or current days off, not working days or the future", () => {
-    expect(requestKindsForDay({ ...base, date: "2026-11-15", calendar: "week_off" })).toEqual(["holiday_work", "correction"]);
+    expect(requestKindsForDay({ ...base, date: "2026-11-15", calendar: "week_off" })).toEqual(["holiday_work"]);
     expect(requestKindsForDay({ ...base, date: "2026-11-14", calendar: "holiday" })).toContain("holiday_work");
     expect(requestKindsForDay({ ...base, date: "2026-11-20", calendar: "working" })).not.toContain("holiday_work");
     expect(requestKindsForDay({ ...base, date: "2026-11-29", calendar: "week_off" })).toEqual([]);
   });
 
-  it("offers corrections and regularizations for the past, leave and on duty for the future", () => {
+  it("offers regularizations for the past, leave and on duty for the future", () => {
     const late = day({ day: "2026-11-20", late: true, early_exit: true });
     expect(requestKindsForDay({ ...base, date: "2026-11-20", calendar: "working", day: late }))
-      .toEqual(["correction", "late_waiver", "early_exit", "on_duty"]);
-    expect(requestKindsForDay({ ...base, date: TODAY, calendar: "working" })).toEqual(["correction", "leave", "on_duty"]);
+      .toEqual(["late_waiver", "early_exit", "on_duty"]);
+    expect(requestKindsForDay({ ...base, date: "2026-11-19", calendar: "working" })).toEqual(["missed_punch", "on_duty"]);
+    expect(requestKindsForDay({ ...base, date: TODAY, calendar: "working" })).toEqual(["missed_punch", "leave", "on_duty"]);
     expect(requestKindsForDay({ ...base, date: "2026-11-24", calendar: "working" })).toEqual(["leave", "on_duty"]);
     expect(requestKindsForDay({ ...base, date: "2026-11-24", calendar: "working", canRequestLeave: false })).toEqual(["on_duty"]);
   });
 
   it("drops regularizations without the session clock and days outside employment", () => {
     expect(requestKindsForDay({ ...base, sessionClock: false, date: "2026-11-24", calendar: "working" })).toEqual(["leave"]);
-    expect(requestKindsForDay({ ...base, sessionClock: false, date: "2026-11-15", calendar: "week_off" })).toEqual(["correction"]);
+    expect(requestKindsForDay({ ...base, sessionClock: false, date: "2026-11-15", calendar: "week_off" })).toEqual([]);
+    // A missed or wrong punch also covers days under the earlier clock.
+    expect(requestKindsForDay({ ...base, sessionClock: false, date: "2026-11-19", calendar: "working" })).toEqual(["missed_punch"]);
     expect(requestKindsForDay({ ...base, date: "2026-11-02", calendar: "working", employmentStart: "2026-11-10" })).toEqual([]);
     expect(requestKindsForDay({ ...base, date: "2026-11-24", calendar: "working", employmentEnd: "2026-11-22" })).toEqual([]);
   });
 
   it("does not offer an exception the day already has", () => {
     const covered = day({ day: "2026-11-20", late: true, adjustments: ["late_waiver", "on_duty"] });
-    expect(requestKindsForDay({ ...base, date: "2026-11-20", calendar: "working", day: covered })).toEqual(["correction"]);
+    expect(requestKindsForDay({ ...base, date: "2026-11-20", calendar: "working", day: covered })).toEqual([]);
+    // A regularized day is present: its late login can still be waived, nothing else.
+    const regularized = day({ day: "2026-11-19", late: true, adjustments: ["missed_punch"] });
+    expect(requestKindsForDay({ ...base, date: "2026-11-19", calendar: "working", day: regularized })).toEqual(["late_waiver"]);
   });
 
-  it("lists comp-off among regularizations only when a day is eligible", () => {
-    expect(requestKindsForEntry("regularization", [])).not.toContain("comp_off");
-    expect(requestKindsForEntry("regularization", ["2026-11-15"])).toContain("comp_off");
+  it("offers a missed or wrong punch only for a working day that is not already present", () => {
+    const fits = (date: string, extra?: Partial<AttendanceDay>, calendar: DayRequestContext["calendar"] = "working") =>
+      missedPunchFits({ ...base, date, calendar, day: extra ? day({ day: date, ...extra }) : undefined });
+    const autoLogout = { status: "absent", check_out: null, system_check_out: "2026-11-19T18:30:00Z" } as const;
+    expect(fits("2026-11-19", autoLogout)).toBe(true);
+    expect(fits("2026-11-19", { status: "short_day", early_exit: true })).toBe(true);
+    expect(fits("2026-11-19", { status: "on_leave", leave_units: 1 })).toBe(true);
+    expect(fits("2026-11-19")).toBe(true);
+    expect(fits("2026-11-19", { status: "present" })).toBe(false);
+    expect(fits("2026-11-19", { status: "on_leave", leave_units: 2 })).toBe(false);
+    expect(fits("2026-11-19", { ...autoLogout, adjustments: ["missed_punch"] })).toBe(false);
+    expect(fits("2026-11-15", undefined, "week_off")).toBe(false);
+    expect(fits("2026-11-14", undefined, "holiday")).toBe(false);
+    expect(fits("2026-11-24")).toBe(false);
+    // Logged in today: log out first. A login left open on an earlier day can still be regularized.
+    expect(fits(TODAY, { status: "checked_in", check_out: null })).toBe(false);
+    expect(fits("2026-11-19", { status: "checked_in", check_out: null })).toBe(true);
+  });
+
+  it("lists every regularization type behind one button, missed or wrong punch first", () => {
+    expect(requestKindsForEntry("regularization", [])).toEqual(["missed_punch", "late_waiver", "early_exit", "on_duty", "holiday_work"]);
+    expect(requestKindsForEntry("regularization", ["2026-11-15"])).toEqual(["missed_punch", "late_waiver", "early_exit", "on_duty", "holiday_work", "comp_off"]);
+    expect(requestKindsForEntry("regularization", ["2026-11-15"], false)).toEqual(["missed_punch"]);
     expect(requestKindsForEntry("leave", ["2026-11-15"])).toEqual(["leave"]);
+    expect(REQUEST_KIND_LABELS.missed_punch).toBe("Missed/wrong punch");
+    expect(Object.keys(REQUEST_KIND_LABELS)).not.toContain("correction");
   });
 });
 

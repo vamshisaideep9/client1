@@ -246,6 +246,7 @@ export function cleanCodes(values: readonly string[] | null | undefined): string
 }
 
 export const ADJUSTMENT_LABELS: Record<AttendanceAdjustment["adjustment_type"], string> = {
+  missed_punch: "Missed/wrong punch",
   late_waiver: "Late waiver",
   early_exit: "Early exit",
   on_duty: "On duty",
@@ -253,10 +254,11 @@ export const ADJUSTMENT_LABELS: Record<AttendanceAdjustment["adjustment_type"], 
   comp_off: "Comp-off",
 };
 
+/** A request's name. Attendance Regularization replaced punch corrections in round 5. */
 export function requestLabel(request: AttendanceRequest): string {
   if (request.kind === "leave") return request.leave_type === "lop" ? "Loss of pay" : leaveLabel(request.leave_type ?? "leave");
   if (request.adjustment_type) return ADJUSTMENT_LABELS[request.adjustment_type];
-  return "Punch correction";
+  return "Punch correction (earlier)";
 }
 
 export function monthDays(month: string) {
