@@ -14,7 +14,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import PASSWORD, full_registration
+from conftest import PASSWORD, full_registration, legacy_staff_token
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -121,14 +121,14 @@ async def _get_ticket(ticket_id: str) -> dict:
         return dict(row._mapping)
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "loans", "platform_scope": "false"}
     )
 
@@ -148,7 +148,7 @@ async def test_sub_admin_forbidden(client: AsyncClient) -> None:
     resp = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={"reason": "suspicious activity"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(admin_uid)}"},
     )
     assert resp.status_code == 403
 
@@ -162,7 +162,7 @@ async def test_admin_deletes_account_and_persists_reason(client: AsyncClient) ->
     resp = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={"reason": "duplicate account, flagged by support"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 200, resp.text
 
@@ -177,7 +177,7 @@ async def test_admin_user_list_redacts_deleted_tombstone_contacts(client: AsyncC
     admin_uid = await _auth_user_uuid(admin_mobile)
     _, target_mobile = await full_registration(client, lines=["loans", "real_estate"])
     target_uid = await _auth_user_uuid(target_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     deleted = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
@@ -214,7 +214,7 @@ async def test_admin_user_list_redacts_malformed_legacy_email(client: AsyncClien
         await db.commit()
 
     listed = await client.get(
-        "/api/v1/admin/users", headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+        "/api/v1/admin/users", headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
     )
 
     assert listed.status_code == 200, listed.text
@@ -240,7 +240,7 @@ async def test_admin_delete_erases_private_personalization_preference(
     response = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={"reason": "duplicate account"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
 
     assert response.status_code == 200, response.text
@@ -253,7 +253,7 @@ async def test_admin_delete_already_deleted_returns_409(client: AsyncClient) -> 
     _, target_mobile = await full_registration(client)
     target_uid = await _auth_user_uuid(target_mobile)
 
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
     first = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete", json={"reason": "r1"}, headers=headers
     )
@@ -272,7 +272,7 @@ async def test_admin_delete_nonexistent_returns_404(client: AsyncClient) -> None
     resp = await client.post(
         f"/api/v1/admin/users/{uuid.uuid4()}/delete",
         json={"reason": "r"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 404
 
@@ -287,7 +287,7 @@ async def test_admin_cannot_delete_own_account_via_admin_endpoint(client: AsyncC
     resp = await client.post(
         f"/api/v1/admin/users/{admin_uid}/delete",
         json={"reason": "oops"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 400
     assert await _get_status(admin_uid) == "active"
@@ -302,7 +302,7 @@ async def test_admin_delete_missing_reason_returns_422(client: AsyncClient) -> N
     resp = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 422
 
@@ -317,7 +317,7 @@ async def test_admin_delete_scrubs_target_support_ticket_text(client: AsyncClien
     resp = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={"reason": "r"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 200
 
@@ -348,7 +348,7 @@ async def test_admin_delete_revokes_target_refresh_token(client: AsyncClient) ->
     resp = await client.post(
         f"/api/v1/admin/users/{target_uid}/delete",
         json={"reason": "r"},
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert resp.status_code == 200
 
@@ -362,7 +362,7 @@ async def test_platform_admin_can_list_and_suspend_user(client: AsyncClient) -> 
     admin_uid = await _auth_user_uuid(admin_mobile)
     target_token, target_mobile = await full_registration(client)
     target_uid = await _auth_user_uuid(target_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
     # Keep this evidence on the two freshly-created operational users. The
     # exhaustive coverage registry separately records the observed failure when
     # a page includes an older soft-deleted account's tombstone email.

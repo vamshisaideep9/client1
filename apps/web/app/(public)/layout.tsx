@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PublicPageMedia } from "@/components/live-website-media";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { ReferralCapture } from "@/components/referral-capture";
@@ -28,6 +29,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
       <AnnouncementBanner />
       <SiteHeader products={products} />
       <main id="main-content" tabIndex={-1}>
+        <PublicPageMedia />
         {children}
       </main>
       <SiteFooter products={products} />

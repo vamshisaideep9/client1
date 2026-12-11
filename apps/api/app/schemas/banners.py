@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.core.urls import is_safe_link_destination
 from app.core.youtube import extract_youtube_id
 from app.models.banner import BannerPlacement, BannerStatus, BannerType
+from app.schemas.media_window import MediaWindow
 from app.schemas.personalization import AudienceRules, audience_rules_valid_for_banner
 
 # Matches services/banners.py::build_image_key's `public/banners/{uuid4}/{name}`
@@ -59,7 +60,7 @@ def _validate_deep_link(value: str | None) -> str | None:
     return value
 
 
-class BannerCreate(BaseModel):
+class BannerCreate(MediaWindow):
     business_line: str = Field(pattern="^(loans|real_estate|both)$")
     placement: BannerPlacement = BannerPlacement.HOMEPAGE
     template_id: UUID | None = None
@@ -78,8 +79,6 @@ class BannerCreate(BaseModel):
     deep_link: str | None = Field(default=None, max_length=1000)
     audience_rules: AudienceRules = Field(default_factory=AudienceRules)
     priority: int = Field(default=0, ge=0)
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
 
     _deep_link_is_safe = field_validator("deep_link")(_validate_deep_link)
 
@@ -123,7 +122,7 @@ class BannerCreate(BaseModel):
         return self
 
 
-class BannerUpdate(BaseModel):
+class BannerUpdate(MediaWindow):
     expected_version: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=500)
     subtitle: str | None = Field(default=None, max_length=300)
@@ -133,8 +132,6 @@ class BannerUpdate(BaseModel):
     deep_link: str | None = Field(default=None, max_length=1000)
     audience_rules: AudienceRules | None = None
     priority: int | None = Field(default=None, ge=0)
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
     template_id: UUID | None = None
     offer_id: UUID | None = None
     property_id: UUID | None = None
@@ -151,6 +148,10 @@ class BannerUpdate(BaseModel):
         if youtube_id is not None and self.video_media_asset_id is not None:
             raise ValueError("Choose either a YouTube video or an uploaded video, not both.")
         return self
+
+
+class PendingBannerUpdate(BannerUpdate):
+    expected_version: int = Field(ge=1)
 
 
 class BannerTemplateCreate(BaseModel):
@@ -214,6 +215,8 @@ class BannerRead(BaseModel):
     audience_rules: AudienceRules
     priority: int
     status: BannerStatus
+    creator_name: str | None = None
+    submitted_at: datetime | None = None
     created_by_uuid: UUID
     approved_by_uuid: UUID | None
     review_note: str | None
@@ -268,7 +271,7 @@ class PublicBannerRead(BaseModel):
       de-facto access control.
     - created_by_uuid / approved_by_uuid: staff identities, never public.
     - review_note: candid reviewer-to-author feedback.
-    - starts_at / ends_at: the endpoint has already applied the window
+    - starts_at: future inventory is withheld. ends_at allows local expiry
       (services/public_catalog.py); republishing it lets a client
       second-guess the server and discloses unlaunched campaign timing.
     - created_at / updated_at: internal metadata, no display use.
@@ -301,6 +304,7 @@ class PublicBannerRead(BaseModel):
     cta_label: str | None
     deep_link: str | None
     image_url: str | None
+    ends_at: datetime | None = None
     rera_verified: bool = False
     # Video: an 11-character YouTube id (the web app builds the privacy-
     # enhanced embed itself) or the direct URL of a processed public MP4.

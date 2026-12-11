@@ -17,6 +17,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import RecordRef
 from app.models.payout import PayoutDestination, PayoutProvider, PayoutStatus
 from app.models.transaction import TransactionStatus, TransactionType
 from app.schemas.payments import PayoutDestinationInput, validate_destination
@@ -47,6 +48,8 @@ class EligibleDeal(BaseModel):
     agent_name: str | None
     lead_uuid: UUID
     lead_ref: LeadRef
+    # The loan application's LN- or the property deal's RE- reference.
+    record_ref: RecordRef
     # The date this deal became commission-eligible: disbursed_at for a loan
     # (DISBURSED is not terminal — a loan can move on to CLOSED afterward,
     # so this is an event marker, not live status), closed_at for a property
@@ -87,6 +90,9 @@ class CommissionRead(BaseModel):
     deal_uuid: UUID
     # The commission's lead; null only if the caller's RLS cannot read it.
     lead_ref: LeadRef | None = None
+    # The loan application (LN-) or property deal (RE-); null only if the
+    # caller's RLS cannot read it.
+    record_ref: RecordRef | None = None
     agreed_amount_paise: int
     status: str
     payout_uuid: UUID | None
@@ -123,9 +129,18 @@ class AgentEarningsRow(BaseModel):
     agreed_amount_paise: int
     status: CommissionStatusLiteral
     payout_txn_uuid: UUID | None
+    # CS-034: the paying transaction's Gross Income, TDS and Net Income (a grouped
+    # payout covers several commissions). Null until paid or for pre-TDS rows.
+    payout_gross_paise: int | None = None
+    payout_tds_bps: int | None = None
+    payout_tds_paise: int | None = None
+    payout_gst_bps: int | None = None
+    payout_gst_paise: int | None = None
+    payout_net_paise: int | None = None
     created_at: datetime
     lead_uuid: UUID | None
     lead_ref: LeadRef | None = None
+    record_ref: RecordRef | None = None
     lead_status: str | None
     client_name: str | None
     product_uuid: UUID | None
@@ -196,6 +211,7 @@ class AgentTransactionItem(BaseModel):
     deal_uuid: UUID
     lead_uuid: UUID
     lead_ref: LeadRef | None = None
+    record_ref: RecordRef | None = None
     client_name: str | None
     product_label: str | None
     bank_name: str | None
@@ -213,6 +229,13 @@ class AgentTransactionDetail(BaseModel):
     currency: str
     description: str
     created_at: datetime
+    # CS-034 Gross Income / TDS; null on rows recorded before TDS (gross = amount).
+    gross_amount_paise: int | None = None
+    tds_bps: int | None = None
+    tds_paise: int | None = None
+    # Round 4 slice 10: GST withheld with TDS; null on rows recorded before GST.
+    gst_bps: int | None = None
+    gst_paise: int | None = None
     payout: AgentPayoutTrail | None
     items: list[AgentTransactionItem]
     # Agent field rules the Admin switched off ("client_name", "deal_amount",
@@ -255,6 +278,7 @@ class CoveredCommission(BaseModel):
     deal_type: DealType
     deal_uuid: UUID
     lead_ref: LeadRef | None = None
+    record_ref: RecordRef | None = None
     amount_paise: int
 
 

@@ -46,7 +46,8 @@ BASE = "/api/v1/attendance"
         ("earned", "EL", "Earned leave"),
         ("maternity_leave", "ML", "Maternity leave"),
         ("work_from_home", "WFH", "Work from home"),
-        ("loss_of_pay", "LOP", "Loss of pay"),
+        # Round 4: LOP belongs to the reserved unpaid ``lop`` leave type.
+        ("loss_of_pay", "LOS", "Loss of pay"),
     ],
 )
 def test_every_leave_type_gets_a_short_badge(leave_type: str, code: str, label: str) -> None:

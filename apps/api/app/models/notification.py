@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import ENUM, UUID
@@ -64,10 +64,22 @@ class NotificationType(enum.StrEnum):
     CONTEST_UPDATED = "contest_updated"
     ATTENDANCE_REQUEST_UPDATED = "attendance_request_updated"
     CONTEST_WON = "contest_won"
+    # CS-032: a generated payroll draft is ready, or attendance must close first.
+    TRANSACTION_UPDATED = "transaction_updated"
+    PAYROLL_UPDATED = "payroll_updated"
     # CS-028 commission rates: a Sub Admin's proposal awaits review (platform
     # Admins), or was approved / rejected (the proposing Sub Admin).
     COMMISSION_RATE_SUBMITTED = "commission_rate_submitted"
     COMMISSION_RATE_REVIEWED = "commission_rate_reviewed"
+
+
+PRIVATE_PREVIEW_TYPES = {
+    NotificationType.PAYROLL_UPDATED,
+    NotificationType.TRANSACTION_UPDATED,
+    NotificationType.ATTENDANCE_REQUEST_UPDATED,
+    NotificationType.ADMIN_PAYOUT_REVIEWED,
+    NotificationType.CONTEST_WON,
+}
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731
@@ -89,5 +101,5 @@ class Notification(Base):
     href: Mapped[str | None] = mapped_column(String(300), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=datetime.utcnow
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )

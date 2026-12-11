@@ -20,9 +20,8 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.services import payments as payments_service
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_id(mobile: str) -> str:
@@ -36,8 +35,8 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -46,7 +45,7 @@ async def _make_admin(client: AsyncClient) -> tuple[str, str]:
     """Register a throwaway account and return (admin_token, user_id) for it."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _token(uid, role="admin"), uid
+    return await _token(uid, role="admin"), uid
 
 
 async def _make_referrer(client: AsyncClient) -> str:
@@ -172,7 +171,7 @@ async def test_sub_admin_forbidden_from_admin_list(client: AsyncClient) -> None:
     """FR-9.5: Sub Admin manages bonus rules only, never referral activity."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    token = _token(uid, role="sub_admin")
+    token = await _token(uid, role="sub_admin")
 
     res = await client.get("/api/v1/referrals/admin", headers=_headers(token))
     assert res.status_code == 403
@@ -182,7 +181,7 @@ async def test_sub_admin_forbidden_from_admin_list(client: AsyncClient) -> None:
 async def test_telecaller_forbidden_from_admin_list(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    token = _token(uid, role="telecaller")
+    token = await _token(uid, role="telecaller")
 
     res = await client.get("/api/v1/referrals/admin", headers=_headers(token))
     assert res.status_code == 403
@@ -321,7 +320,7 @@ async def test_pay_bonus_unknown_referral_404s(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_pay_bonus_non_admin_forbidden(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
-    sub_admin_token = _token(await _auth_user_id(mobile), role="sub_admin")
+    sub_admin_token = await _token(await _auth_user_id(mobile), role="sub_admin")
     admin_token, _ = await _make_admin(client)
     referrer_uid = await _make_referrer(client)
     referral_id = await _seed_referral(referrer_uid, amount_paise=50_000)
@@ -547,7 +546,7 @@ async def test_sub_admin_cannot_reject_referral_bonus_payout(client: AsyncClient
     payout_id = create_res.json()["payout_id"]
 
     _, sub_admin_mobile = await full_registration(client, lines=["loans"])
-    sub_admin_token = _token(await _auth_user_id(sub_admin_mobile), role="sub_admin")
+    sub_admin_token = await _token(await _auth_user_id(sub_admin_mobile), role="sub_admin")
 
     reject_res = await client.post(
         f"/api/v1/payouts/{payout_id}/reject",

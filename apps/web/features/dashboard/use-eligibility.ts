@@ -1,10 +1,10 @@
 "use client";
 
-import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 import type { ApiResponse } from "@/lib/api/client";
 
-import type { EligibilitySummary, IntakeAttempt, IntakeAttemptList } from "./eligibility";
+import type { EligibilitySummary, IntakeAttemptList } from "./eligibility";
 
 /**
  * The eligibility summary and the "Not accepted" attempts for one panel
@@ -16,32 +16,12 @@ export function useEligibility(
   loadSummary: () => Promise<ApiResponse<EligibilitySummary>>,
   loadAttempts: () => Promise<ApiResponse<IntakeAttemptList>>,
 ) {
-  const [summary, setSummary] = React.useState<EligibilitySummary | null>(null);
-  const [attempts, setAttempts] = React.useState<IntakeAttempt[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
-  const [summaryError, setSummaryError] = React.useState<string | null>(null);
-  const [attemptsError, setAttemptsError] = React.useState<string | null>(null);
-
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setSummaryError(null);
-    setAttemptsError(null);
-    const [summaryRes, attemptsRes] = await Promise.all([loadSummary(), loadAttempts()]);
-    if (summaryRes.ok) setSummary(summaryRes.data);
-    else setSummaryError(summaryRes.error);
-    if (attemptsRes.ok) {
-      setAttempts(attemptsRes.data.attempts);
-      setTotal(attemptsRes.data.total);
-    } else {
-      setAttemptsError(attemptsRes.error);
-    }
-    setLoading(false);
-  }, [loadSummary, loadAttempts]);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { summary, attempts, total, loading, summaryError, attemptsError, reload: load };
+  const summary = useWorkspaceRead(loadSummary, [loadSummary]);
+  const attempts = useWorkspaceRead(loadAttempts, [loadAttempts]);
+  return {
+    summary: summary.data, attempts: attempts.data?.attempts ?? [], total: attempts.data?.total ?? 0,
+    loading: summary.status === "loading" || attempts.status === "loading",
+    summaryError: summary.error, attemptsError: attempts.error,
+    reload: () => Promise.all([summary.retry(), attempts.retry()]),
+  };
 }

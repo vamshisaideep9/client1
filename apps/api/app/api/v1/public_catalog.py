@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +57,12 @@ from app.services.financial_catalog import (
     list_public_provider_offers,
     provider_logo_metadata,
 )
-from app.services.properties import media_by_property, media_urls_by_property
+from app.services.properties import (
+    campaign_property_images,
+    cover_fields,
+    image_urls,
+    media_by_property,
+)
 from app.services.property_submissions import format_inr_amount
 from app.services.public_catalog import (
     PUBLIC_PROPERTY_SEARCH_PAGE_SIZE,
@@ -95,6 +100,7 @@ def _public_property_data(property_listing: Property, type_label: str | None = N
             structured_details = None
     return {
         **property_listing.__dict__,
+        **cover_fields(property_listing),
         "type": type_label or property_listing.type,
         "structured_details": structured_details,
         "sale_classification": (
@@ -236,17 +242,21 @@ def _property_enquiry_href(property_listing: Property) -> str:
 
 @router.get("/properties", response_model=PublicPropertyListResponse)
 async def list_properties_public(
+    http_response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> PublicPropertyListResponse:
+    http_response.headers["Cache-Control"] = "no-store"
     properties = await list_public_properties(db)
     return PublicPropertyListResponse(properties=await _public_property_cards(db, properties))
 
 
 @router.get("/properties/search", response_model=PublicPropertySearchResponse)
 async def search_properties_public(
+    http_response: Response,
     filters: Annotated[PublicPropertySearch, Query()],
     db: AsyncSession = Depends(get_db),
 ) -> PublicPropertySearchResponse:
+    http_response.headers["Cache-Control"] = "no-store"
     properties, total = await search_public_properties(db, filters)
     return PublicPropertySearchResponse(
         properties=await _public_property_cards(db, properties),
@@ -260,8 +270,8 @@ async def _public_property_cards(
     db: AsyncSession, properties: Sequence[Property]
 ) -> list[PublicPropertyRead]:
     labels = await _catalog_labels(db, properties)
-    media = await media_urls_by_property(db, [property.id for property in properties])
     media_items = await media_by_property(db, [property.id for property in properties])
+    media = image_urls(media_items)
     return [
         PublicPropertyRead.model_validate(
             _public_property_data(p, labels.get(p.catalog_type_code or ""))
@@ -294,15 +304,17 @@ async def _catalog_labels(db: AsyncSession, properties: Sequence[Property]) -> d
 
 @router.get("/properties/{property_id}", response_model=PublicPropertyDetailRead)
 async def get_property_public(
+    http_response: Response,
     property_id: UUID,
     db: AsyncSession = Depends(get_db),
 ) -> PublicPropertyDetailRead:
+    http_response.headers["Cache-Control"] = "no-store"
     property_listing = await get_public_property(db, property_id)
     if property_listing is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Property not found.")
 
-    media_urls = await media_urls_by_property(db, [property_listing.id])
     media_items = await media_by_property(db, [property_listing.id])
+    media_urls = image_urls(media_items)
     labels = await _catalog_labels(db, [property_listing])
     return PublicPropertyDetailRead.model_validate(
         _public_property_data(
@@ -323,14 +335,16 @@ async def get_property_public(
 
 @router.get("/banners", response_model=PublicBannerListResponse)
 async def list_banners_public(
+    http_response: Response,
     placement: Literal["homepage", "homepage_ad", "financial_services", "properties"] = "homepage",
     db: AsyncSession = Depends(get_db),
 ) -> PublicBannerListResponse:
+    http_response.headers["Cache-Control"] = "no-store"
     banners = await list_public_banners(db, BannerPlacement(placement))
     linked_property_ids = [
         property_listing.id for _, _, property_listing in banners if property_listing is not None
     ]
-    property_media = await media_urls_by_property(db, linked_property_ids)
+    property_media = await campaign_property_images(db, linked_property_ids)
     # Not a blind model_validate like the other three list routes below:
     # image_url isn't a column, it's computed from image_key through
     # storage.public_asset_url (None for anything outside public/ -- see that
@@ -369,6 +383,7 @@ async def list_banners_public(
                     if banner.image_key
                     else None
                 ),
+                ends_at=banner.ends_at,
                 rera_verified=bool(
                     property_listing is not None
                     and property_listing.rera_verification_status == ReraVerificationStatus.VERIFIED

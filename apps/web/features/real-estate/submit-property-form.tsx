@@ -114,7 +114,7 @@ export function SubmitPropertyForm({
       formTitle={f.adminCorrection ? "Controlled correction" : f.editing ? "Listing details" : "Listing submission"}
       formDescription={
         f.adminCorrection
-          ? "Only listing facts change here. Property identity, submitter, business line, and reviewed media are retained."
+          ? "Only listing facts change here. Property identity, submitter, department, and reviewed media are retained."
           : f.editing
           ? "Managed media remains unchanged while you edit the approved listing facts."
           : "Nothing becomes public until the review team approves the submission."
