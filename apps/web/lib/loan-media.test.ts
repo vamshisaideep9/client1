@@ -8,6 +8,7 @@ import { groupLoanMedia, validateLoanMediaFile } from "./loan-media";
 function application(id: string, openedOn: string): LoanApplication {
   return {
     id,
+    applicationRef: "LN-00000001",
     loanTypeLabel: `Loan ${id}`,
     status: "new",
     statusReason: null,

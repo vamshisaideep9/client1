@@ -218,7 +218,7 @@ describe("getHeroBanners()", () => {
     const init = fetchMock.mock.calls[0][1] as RequestInit & {
       next?: { revalidate?: number; tags?: string[] };
     };
-    expect(init.next).toEqual({ revalidate: 60, tags: ["public-banners"] });
+    expect(init.next).toEqual({ revalidate: 0, tags: ["public-banners"] });
   });
 
   it("returns an empty array on a non-2xx response", async () => {

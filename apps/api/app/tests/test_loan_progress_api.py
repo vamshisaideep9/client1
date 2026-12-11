@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
-from conftest import full_registration, loan_application_payload
+from conftest import full_registration, legacy_staff_token, loan_application_payload
 
 from .test_telecaller_api import (
     _auth_user_uuid,
@@ -33,7 +33,7 @@ async def _admin_token(client: AsyncClient) -> str:
     JWT are trusted as-is, same pattern as test_admin_agents.py's _admin_token)."""
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
-    return create_access_token(
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -776,13 +776,15 @@ async def test_client_notification_calls_sanctioned_approved(client: AsyncClient
 
     client_auth_uuid = await _client_auth_uuid_for_application(application_id)
     async with _session_mod.AsyncSessionLocal() as db:
-        body = (
+        body, href = (
             await db.execute(
                 text(
-                    "SELECT body FROM notifications WHERE user_uuid = :u "
+                    "SELECT body, href FROM notifications WHERE user_uuid = :u "
                     "ORDER BY created_at DESC LIMIT 1"
                 ),
                 {"u": client_auth_uuid},
             )
-        ).scalar_one()
+        ).one()
     assert body == "Your loan application is now approved."
+    # Round 4: the notification opens this application's page.
+    assert href == f"/dashboard/loans/{application_id}"

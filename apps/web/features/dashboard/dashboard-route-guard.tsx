@@ -38,6 +38,7 @@ export function DashboardRouteGuard({ children }: { children: React.ReactNode })
       // Once known, held Client lines make cross-line direct URLs deterministic.
       profileLines: lines.length > 0 ? lines : undefined,
       staffFeatures: session.staffFeatures,
+      adminGrants: me?.adminGrants,
       subAdminAccess: me?.subAdminAccess,
       subAdminAccessLoading: meStatus !== "ready",
     });

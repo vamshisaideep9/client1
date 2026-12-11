@@ -14,9 +14,6 @@ import {
 } from "./assignment-toast";
 import { useNotifications } from "./notifications-provider";
 
-// Re-check for new assignments while a Telecaller or Employee works.
-const REFRESH_MS = 2 * 60_000;
-
 /**
  * "4 new leads have been assigned to you" for Telecallers (tasks for
  * Employees): once when they open the dashboard, then again whenever new
@@ -26,22 +23,12 @@ export function AssignmentToaster() {
   const { session } = useAuth();
   const role = session?.role;
   const enabled = assignmentRuleFor(role) !== null;
-  const { items, feedStatus, refreshNotifications } = useNotifications();
+  const { items, feedStatus, observeFeed } = useNotifications();
   const router = useRouter();
 
   React.useEffect(() => {
-    if (!enabled) return;
-    void refreshNotifications();
-    const refresh = () => {
-      if (document.visibilityState === "visible") void refreshNotifications();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [enabled, refreshNotifications]);
+    if (enabled) return observeFeed();
+  }, [enabled, observeFeed]);
 
   React.useEffect(() => {
     if (!enabled || feedStatus !== "ready") return;

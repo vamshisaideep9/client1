@@ -37,8 +37,8 @@ async def _seed_staff(role: str, business_line: str = "loans") -> tuple[str, str
         profile = StaffProfile(
             auth_user_uuid=user.id,
             role=StaffRole(role),
-            scope=ProfileScope.LINE,
-            business_line=business_line,
+            scope=ProfileScope.PLATFORM if role == "sub_admin" else ProfileScope.LINE,
+            business_line=None if role == "sub_admin" else business_line,
             staff_code=f"AN-{uuid.uuid4().hex[:8]}",
             status=ProfileStatus.ACTIVE,
         )
@@ -197,7 +197,7 @@ async def test_employee_sees_own_tasks_with_on_time_rate(client: AsyncClient) ->
 @pytest.mark.asyncio
 async def test_agent_and_sub_admin_get_their_shape(client: AsyncClient) -> None:
     agent_auth, _ = await _seed_staff("telecaller")
-    sub_admin_auth, _ = await _seed_staff("telecaller")
+    sub_admin_auth, profile_id = await _seed_staff("sub_admin")
     agent = await client.get(
         "/api/v1/me/analytics",
         headers=_token(agent_auth, "agent", agent_profile_uuid=str(uuid.uuid4())),
@@ -207,7 +207,8 @@ async def test_agent_and_sub_admin_get_their_shape(client: AsyncClient) -> None:
     assert {kpi["key"] for kpi in agent.json()["kpis"]} >= {"introduced", "paid", "pending"}
 
     sub_admin = await client.get(
-        "/api/v1/me/analytics", headers=_token(sub_admin_auth, "sub_admin")
+        "/api/v1/me/analytics",
+        headers=_token(sub_admin_auth, "sub_admin", staff_profile_uuid=profile_id),
     )
     assert sub_admin.status_code == 200, sub_admin.text
     assert sub_admin.json()["role"] == "sub_admin"
@@ -371,6 +372,52 @@ async def test_telecaller_call_status_and_interest_filters_narrow_calls(
     assert _kpis(hot.json())["calls"] == 2
     assert _kpis(cold.json())["calls"] == 0
 
+    # Round 4: repeated values of one filter are alternatives.
+    either = await client.get(
+        "/api/v1/me/analytics?call_status=busy&call_status=no_answer", headers=headers
+    )
+    warm_or_cold = await client.get(
+        "/api/v1/me/analytics?interest=warm&interest=cold", headers=headers
+    )
+    across = await client.get(
+        "/api/v1/me/analytics?call_status=busy&call_status=connected&interest=hot",
+        headers=headers,
+    )
+    assert _kpis(either.json())["calls"] == 2
+    assert _kpis(warm_or_cold.json())["calls"] == 0
+    assert _kpis(across.json())["calls"] == 2
+
+
+@pytest.mark.asyncio
+async def test_repeated_filter_values_are_validated_and_bounded(client: AsyncClient) -> None:
+    auth_uuid, staff_uuid = await _seed_staff("telecaller")
+    headers = _token(auth_uuid, "telecaller", staff_profile_uuid=staff_uuid)
+
+    bad = await client.get(
+        "/api/v1/me/analytics?call_status=busy&call_status=maybe", headers=headers
+    )
+    bad_uuid = await client.get(
+        f"/api/v1/me/analytics?loan_type_id={uuid.uuid4()}&loan_type_id=nope", headers=headers
+    )
+    too_many = await client.get(
+        "/api/v1/me/analytics?" + "&".join(["call_status=busy"] * 51), headers=headers
+    )
+    fifty = await client.get(
+        "/api/v1/me/analytics?" + "&".join(["call_status=busy"] * 50), headers=headers
+    )
+    # A filter outside the role is still refused when repeated.
+    employee_auth, employee_staff = await _seed_staff("employee")
+    refused = await client.get(
+        "/api/v1/me/analytics?call_status=busy&call_status=connected",
+        headers=_token(employee_auth, "employee", staff_profile_uuid=employee_staff),
+    )
+
+    assert bad.status_code == 422
+    assert bad_uuid.status_code == 422
+    assert too_many.status_code == 422
+    assert fifty.status_code == 200, fifty.text
+    assert refused.status_code == 422
+
 
 @pytest.mark.asyncio
 async def test_telecaller_loan_status_and_source_filters_narrow_leads(
@@ -388,11 +435,19 @@ async def test_telecaller_loan_status_and_source_filters_narrow_leads(
     by_loan = await client.get("/api/v1/me/analytics?loan_status=new", headers=headers)
     by_client = await client.get("/api/v1/me/analytics?lead_source=client", headers=headers)
     by_agent = await client.get("/api/v1/me/analytics?lead_source=agent", headers=headers)
+    by_either = await client.get(
+        "/api/v1/me/analytics?lead_source=agent&lead_source=client", headers=headers
+    )
+    by_status = await client.get(
+        "/api/v1/me/analytics?loan_status=sanctioned&loan_status=new", headers=headers
+    )
 
     assert by_loan.status_code == 200, by_loan.text
     assert (_kpis(by_loan.json())["calls"], _kpis(by_loan.json())["active_leads"]) == (1, 1)
     assert (_kpis(by_client.json())["calls"], _kpis(by_client.json())["active_leads"]) == (2, 1)
     assert _kpis(by_agent.json())["active_leads"] == 0
+    assert _kpis(by_either.json())["active_leads"] == 1
+    assert _kpis(by_status.json())["active_leads"] == 1
 
 
 @pytest.mark.asyncio
@@ -510,12 +565,15 @@ def _trend_totals(body: dict) -> dict[str, int]:
 async def test_sub_admin_content_filters_narrow_own_content(
     client: AsyncClient, query: str, created: int
 ) -> None:
-    auth_uuid, _ = await _seed_staff("telecaller")
-    other_auth, _ = await _seed_staff("telecaller")
+    auth_uuid, profile_id = await _seed_staff("sub_admin")
+    other_auth, _ = await _seed_staff("sub_admin")
     await _seed_sub_admin_content(auth_uuid)
     await _seed_sub_admin_content(other_auth)
 
-    res = await client.get(f"/api/v1/me/analytics?{query}", headers=_token(auth_uuid, "sub_admin"))
+    res = await client.get(
+        f"/api/v1/me/analytics?{query}",
+        headers=_token(auth_uuid, "sub_admin", staff_profile_uuid=profile_id),
+    )
 
     assert res.status_code == 200, res.text
     body = res.json()
@@ -525,9 +583,9 @@ async def test_sub_admin_content_filters_narrow_own_content(
 
 @pytest.mark.asyncio
 async def test_sub_admin_filters_narrow_kpis_trend_and_breakdowns(client: AsyncClient) -> None:
-    auth_uuid, _ = await _seed_staff("telecaller")
+    auth_uuid, profile_id = await _seed_staff("sub_admin")
     await _seed_sub_admin_content(auth_uuid)
-    headers = _token(auth_uuid, "sub_admin")
+    headers = _token(auth_uuid, "sub_admin", staff_profile_uuid=profile_id)
 
     offers = (await client.get("/api/v1/me/analytics?content_type=offers", headers=headers)).json()
     assert _trend_totals(offers) == {"banners": 0, "offers": 6}
@@ -546,13 +604,14 @@ async def test_sub_admin_filters_narrow_kpis_trend_and_breakdowns(client: AsyncC
 
 @pytest.mark.asyncio
 async def test_sub_admin_never_counts_another_sub_admins_content(client: AsyncClient) -> None:
-    auth_uuid, _ = await _seed_staff("telecaller")
-    other_auth, _ = await _seed_staff("telecaller")
+    auth_uuid, profile_id = await _seed_staff("sub_admin")
+    other_auth, _ = await _seed_staff("sub_admin")
     await _seed_sub_admin_content(other_auth)
 
     for query in ("", "content_type=banners", "content_status=live", "placement=homepage"):
         res = await client.get(
-            f"/api/v1/me/analytics?{query}", headers=_token(auth_uuid, "sub_admin")
+            f"/api/v1/me/analytics?{query}",
+            headers=_token(auth_uuid, "sub_admin", staff_profile_uuid=profile_id),
         )
         assert res.status_code == 200, res.text
         assert _kpis(res.json())["created"] == 0
@@ -575,12 +634,14 @@ async def test_sub_admin_never_counts_another_sub_admins_content(client: AsyncCl
     ],
 )
 async def test_sub_admin_filters_are_role_gated(client: AsyncClient, role: str, query: str) -> None:
-    auth_uuid, staff_uuid = await _seed_staff("employee" if role == "employee" else "telecaller")
+    auth_uuid, staff_uuid = await _seed_staff(
+        role if role in {"employee", "sub_admin"} else "telecaller"
+    )
     claims = {
         "telecaller": {"staff_profile_uuid": staff_uuid},
         "employee": {"staff_profile_uuid": staff_uuid},
         "agent": {"agent_profile_uuid": str(uuid.uuid4())},
-        "sub_admin": {},
+        "sub_admin": {"staff_profile_uuid": staff_uuid},
     }[role]
 
     res = await client.get(

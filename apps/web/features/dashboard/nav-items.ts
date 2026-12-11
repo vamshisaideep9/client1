@@ -22,6 +22,7 @@ const ALL_ROLES: readonly UserRole[] = [
 
 const CAPABILITIES = {
   shared: { roles: ALL_ROLES },
+  paymentRuns: { roles: ["admin", "sub_admin"] },
   client: { roles: ["client"] },
   clientLoans: { roles: ["client"], lines: ["loans"] },
   clientRealEstate: { roles: ["client"], lines: ["real_estate"] },
@@ -63,6 +64,7 @@ export type NavSectionKey =
   | "workspace"
   | "operations"
   | "people"
+  | "my-info"
   | "finance"
   | "content"
   | "insights";
@@ -75,6 +77,7 @@ export type DashboardAccessContext = {
   staffFeatures?: readonly StaffFeature[];
   /** Navigation hint only: the Sub Admin manages at least one live team. */
   managesTeam?: boolean;
+  adminGrants?: readonly {action:string;scope:string}[] | null;
   subAdminAccess?: SubAdminAccess | null;
   subAdminAccessLoading?: boolean;
   websiteDraftAccess?: boolean;
@@ -102,6 +105,7 @@ const SECTION_META: readonly {
   { key: "workspace", label: null },
   { key: "operations", label: "Operations" },
   { key: "people", label: "People & access" },
+  { key: "my-info", label: "My Info" },
   { key: "finance", label: "Finance" },
   { key: "content", label: "Content" },
   { key: "insights", label: "Insights" },
@@ -111,6 +115,17 @@ const SECTION_META: readonly {
 // role and line eligibility; the sidebar only renders the result. API
 // dependencies and PostgreSQL RLS remain the authorization boundary.
 export const NAV_ITEMS: readonly NavItem[] = [
+  { key: "payment-runs", label: "Payments", href: "/dashboard/payment-runs", icon: DASHBOARD_ICONS.payouts, capability: "paymentRuns", section: "finance" },
+  { key: "my-profile", label: "My Profile", href: "/dashboard/my-profile", icon: DASHBOARD_ICONS.profile, capability: "staffAttendance", section: "my-info" },
+  {
+    key: "staff-attendance",
+    label: "Attendance",
+    href: "/dashboard/attendance",
+    icon: DASHBOARD_ICONS.attendance,
+    capability: "staffAttendance",
+    section: "my-info",
+  },
+  { key: "my-pay", label: "Payroll", href: "/dashboard/my-pay", icon: DASHBOARD_ICONS.payouts, capability: "shared", section: "my-info" },
   {
     key: "website-content",
     label: "Website Content",
@@ -328,7 +343,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     key: "relationship-agents",
-    label: "Agent relationships",
+    label: "Relationships",
     href: "/dashboard/relationships",
     icon: DASHBOARD_ICONS.team,
     capability: "relationships",
@@ -411,14 +426,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "insights",
   },
   {
-    key: "staff-attendance",
-    label: "Attendance",
-    href: "/dashboard/attendance",
-    icon: DASHBOARD_ICONS.attendance,
-    capability: "staffAttendance",
-    section: "workspace",
-  },
-  {
     key: "attendance-management",
     label: "Attendance",
     href: "/dashboard/attendance-management",
@@ -437,7 +444,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Admin operations.
   {
     key: "commission-rates",
-    label: "Agent commission rates",
+    label: "Agent Commission",
     href: "/dashboard/commission-rates",
     icon: DASHBOARD_ICONS.commissions,
     capability: "commissionRates",
@@ -680,6 +687,9 @@ export const DASHBOARD_ROUTE_RULES: readonly DashboardRouteRule[] = [
   { path: "/dashboard/insights", exact: true, capabilities: ["staffInsights"] },
   { path: "/dashboard/attendance", exact: true, capabilities: ["staffAttendance"] },
   { path: "/dashboard/attendance-management", exact: true, capabilities: ["attendanceManagement"] },
+  { path: "/dashboard/payment-runs", exact: true, capabilities: ["paymentRuns"] },
+  { path: "/dashboard/my-profile", exact: true, capabilities: ["staffAttendance"] },
+  { path: "/dashboard/my-pay", exact: true, capabilities: ["shared"] },
   { path: "/dashboard/finance", exact: true, capabilities: ["subAdmin"] },
   { path: "/dashboard/relationships", exact: true, capabilities: ["relationships"] },
   { path: "/dashboard/leads", capabilities: ["agent", "telecaller"] },
@@ -766,9 +776,57 @@ function hasCapability(
   return context.profileLines.some((line) => allowedLines.includes(line));
 }
 
+const ADMIN_PAGE_POWERS: Record<string, string[]> = {
+  notifications: ["notifications.inbox"],
+  "referral-rules": ["referral_bonus."],
+  "website-content": ["website_content."],
+  analytics: ["reports.", "attendance.get_month_report"],
+  operations: ["admin_operations."],
+  payouts: ["payments."],
+  finance: ["payment_runs.", "payments."],
+  "payment-runs": ["payment_runs."],
+  "admin-leads": ["admin.list_leads", "admin.list_assigned", "admin.get_lead_details"],
+  "admin-tasks": ["admin.list_tasks"],
+  "loan-applications": ["admin.list_loan_applications"],
+  "property-deals": ["admin.list_property_deals"],
+  "audit-log": ["admin.list_audit_entries"],
+  offers: ["offers."],
+  banners: ["banners."],
+  "campaign-approvals": ["offers.", "banners.", "content."],
+  "attendance-management": ["attendance."],
+  properties: ["properties."],
+  "my-submissions": ["property_submissions."],
+  "property-review": ["property_submissions."],
+  "commission-rates": ["commission_rates."],
+  commissions: ["commissions."],
+  "fee-cashbacks": ["fee_cashbacks."],
+  "referral-payouts": ["referrals."],
+  "document-verification": ["document_verification."],
+  teams: ["admin_teams."],
+  products: ["product_dashboard.", "admin.get_product_staffing"],
+  "contest-approvals": ["contests."],
+  contests: ["contests."],
+  "vehicle-arrangements": ["admin_vehicle_arrangements."],
+  agents: ["admin.list_agent_applications", "admin.list_agent_invite_candidates"],
+  "support-tickets": ["admin.list_support_tickets", "contact_change.", "mobile_change."],
+  broadcast: ["notifications.preview_broadcast", "notifications.send_broadcast", "notifications.list_notifications_for_admin"],
+  "loan-config": ["admin.list_admin_loan_types", "admin.list_admin_banks"],
+  transactions: ["transactions."],
+};
+
 function scopedPathAllowed(pathname: string, context: DashboardAccessContext): boolean | undefined {
+  if (context.role === "admin" && context.adminGrants != null) {
+    const page = pathname.split("/")[2] ?? "";
+    const shared = ["", "settings", "users", "my-pay", "my-profile", "terms", "cookies", "privacy", "help-center", "get-started", "support"];
+    if (shared.includes(page)) return true;
+    const powers = ADMIN_PAGE_POWERS[page] ?? [];
+    return context.adminGrants.some(({ action }) => powers.some(power =>
+      power.endsWith(".") ? action.startsWith(power) : action === power,
+    ));
+  }
   if (context.role !== "sub_admin") return;
-  if (pathname === "/dashboard/website-content") return true;
+  if (pathname === "/dashboard/website-content" || pathname === "/dashboard/my-pay" || pathname === "/dashboard/my-profile") return true;
+  if (pathname === "/dashboard/payment-runs") return assignedLines(context.subAdminAccess,"account_manager","view").length > 0;
   const access = context.subAdminAccess;
   if (!access && !context.subAdminAccessLoading) return pathname === "/dashboard/relationships" ? false : undefined;
   if (["/dashboard", "/dashboard/settings", "/dashboard/notifications", "/dashboard/support", "/dashboard/get-started", "/dashboard/help-center", "/dashboard/terms", "/dashboard/privacy", "/dashboard/cookies"].includes(pathname)) return true;

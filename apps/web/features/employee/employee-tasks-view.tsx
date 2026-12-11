@@ -9,12 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
 import { optionsFromLabels } from "@/features/dashboard/filter-options";
-import { ListPagination, useListPagination } from "@/features/dashboard/list-pagination";
+import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { useLine } from "@/features/dashboard/line-provider";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
-import { withDefaultProduct, withMyProductChip } from "@/features/dashboard/product-specialty";
-import { useDefaultProductFilter } from "@/features/dashboard/use-specialty-filter";
+import { withMyProductChip } from "@/features/dashboard/product-specialty";
+import { detailHref } from "@/features/dashboard/url-filters";
+import { useDefaultProductIds } from "@/features/dashboard/use-specialty-filter";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { leadSignalFilterGroups } from "@/features/telecaller/lead-signal-filter-fields";
 import {
   DEFAULT_LEAD_SIGNAL_FILTERS,
@@ -30,7 +32,12 @@ import {
 import { DISPOSITION_LABEL } from "@/features/telecaller/telecaller-lead-status";
 import { cn } from "@/lib/utils";
 
-import { employeeSignalValues, filterTasksByLeadSignals } from "./employee-task-filters";
+import {
+  DEFAULT_EMPLOYEE_TASK_URL_STATE,
+  EMPLOYEE_TASK_URL_SCHEMA,
+  employeeSignalValues,
+  filterTasksByLeadSignals,
+} from "./employee-task-filters";
 import { useEmployeeTasks } from "./use-employee-tasks";
 import { StaffCounterpart } from "@/features/dashboard/staff-counterpart";
 
@@ -69,19 +76,19 @@ function formatDateTime(iso: string | null | undefined): string {
 
 // The employee's assigned-task list. Row click opens the task detail page,
 // where status is transitioned and (for background checks) an outcome recorded.
+// Filters and page live in the URL (round 4), so the task page's "Back to
+// tasks" returns to this exact view.
 export function EmployeeTasksView() {
   const router = useRouter();
-  const [statusFilter, setStatusFilter] = React.useState<string>("all");
-  const [typeFilter, setTypeFilter] = React.useState<string>("all");
   const { activeLine } = useLine();
-  const [signalFilters, setSignalFilters] = React.useState<LeadSignalFilters>(DEFAULT_LEAD_SIGNAL_FILTERS);
   // Specialists start on their own product ("My product"); a home link's
-  // ?product= wins. Applied once per visit, so clearing the chip sticks.
-  const presetProduct = React.useCallback(
-    (productId: string) => setSignalFilters((f) => withDefaultProduct(f, productId)),
-    [],
-  );
-  const specialtyId = useDefaultProductFilter(activeLine === "loans", presetProduct);
+  // ?product= or a cleared chip (product=all) wins and stays in the URL.
+  const { specialtyId, productIds } = useDefaultProductIds(activeLine === "loans");
+  const defaults = React.useMemo(() => ({ ...DEFAULT_EMPLOYEE_TASK_URL_STATE, loanTypeIds: productIds }), [productIds]);
+  const [view, updateView, listSearch] = useUrlFilters(EMPLOYEE_TASK_URL_SCHEMA, defaults, "page");
+  const statusFilter = view.status;
+  const typeFilter = view.taskType;
+  const signalFilters: LeadSignalFilters = view;
   const { items, loading, error, reload } = useEmployeeTasks(
     statusFilter === "all" ? undefined : statusFilter,
     typeFilter === "all" ? undefined : typeFilter,
@@ -97,13 +104,15 @@ export function EmployeeTasksView() {
   // A control of the other line never keeps narrowing the list.
   const effective = React.useMemo(() => scopedLeadSignalFilters(signalFilters, scope), [signalFilters, scope]);
   const filtered = React.useMemo(() => filterTasksByLeadSignals(items, effective), [items, effective]);
-  const { page, pageItems, setPage } = useListPagination(filtered);
+  // Clamped for display only, so a list still loading never rewrites the URL.
+  const page = clampPaginationPage(view.page, filtered.length);
+  const pageItems = React.useMemo(() => paginateItems(filtered, page), [filtered, page]);
+  const setPage = (next: number) => updateView({ page: next });
   const signalFiltersOn = leadSignalFiltersActive(effective);
-  const patchSignals = (patch: Partial<LeadSignalFilters>) => setSignalFilters((f) => ({ ...f, ...patch }));
-
-  React.useEffect(() => {
-    setPage(0);
-  }, [statusFilter, typeFilter, effective, setPage]);
+  const patchSignals = (patch: Partial<LeadSignalFilters>) => updateView(patch);
+  const clearSignals = () => updateView(DEFAULT_LEAD_SIGNAL_FILTERS);
+  // The task page's Back link returns to this exact view (validated there).
+  const openTask = (id: string) => router.push(detailHref(`/dashboard/tasks/${id}`, "/dashboard/tasks", listSearch));
 
   return (
     <DashboardPage>
@@ -114,10 +123,7 @@ export function EmployeeTasksView() {
 
       <FilterBar
         value={{ ...EMPTY_FILTERS, status: statusFilter, kind: typeFilter }}
-        onChange={(next) => {
-          setStatusFilter(next.status);
-          setTypeFilter(next.kind);
-        }}
+        onChange={(next) => updateView({ status: next.status, taskType: next.kind })}
         searchLabel="Search tasks"
         showSearch={false}
         showLine={false}
@@ -127,17 +133,13 @@ export function EmployeeTasksView() {
         kindLabel="Task type"
         more={leadSignalFilterGroups({ filters: signalFilters, scope, options, onChange: patchSignals })}
         moreActiveCount={leadSignalActiveCount(signalFilters, scope)}
-        onClearMore={() => setSignalFilters(DEFAULT_LEAD_SIGNAL_FILTERS)}
+        onClearMore={clearSignals}
         chips={withMyProductChip(
           leadSignalChips(signalFilters, patchSignals, scope, options),
-          effective.loanTypeId,
+          effective.loanTypeIds,
           specialtyId,
         )}
-        onClear={() => {
-          setStatusFilter("all");
-          setTypeFilter("all");
-          setSignalFilters(DEFAULT_LEAD_SIGNAL_FILTERS);
-        }}
+        onClear={() => updateView({ ...DEFAULT_LEAD_SIGNAL_FILTERS, status: "all", taskType: "all" })}
       />
 
       {loading ? (
@@ -165,7 +167,7 @@ export function EmployeeTasksView() {
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={() => setSignalFilters(DEFAULT_LEAD_SIGNAL_FILTERS)}
+            onClick={clearSignals}
           >
             <X className="h-4 w-4" aria-hidden="true" />
             Clear lead filters
@@ -196,9 +198,9 @@ export function EmployeeTasksView() {
                     key={task.id}
                     role="link"
                     tabIndex={0}
-                    onClick={() => router.push(`/dashboard/tasks/${task.id}`)}
+                    onClick={() => openTask(task.id)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") router.push(`/dashboard/tasks/${task.id}`);
+                      if (e.key === "Enter") openTask(task.id);
                     }}
                     className="group cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >

@@ -1,4 +1,6 @@
 "use client";
+
+import { instantFromIST } from "@/lib/media-time";
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
@@ -103,7 +105,7 @@ const PLACEMENT_ORDER: readonly Placement[] = [
 ];
 
 const LINE_OPTIONS: readonly { value: BusinessLine; label: string }[] = [
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
 ];
@@ -214,7 +216,7 @@ export function BannerForm({
   function choosePlacement(next: Placement) {
     const requiredLine = forcedLine(next);
     if (allowedLines && requiredLine && !canActOnLine(allowedLines, requiredLine)) {
-      toast.error("This placement requires access to its business line.");
+      toast.error("This placement requires access to its department.");
       return;
     }
 
@@ -313,7 +315,7 @@ export function BannerForm({
         max: 2_147_483_647,
       });
       if (priorityError) next.priority = priorityError;
-      if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
+      if (startsAt && endsAt && new Date(endsAt + "+05:30") <= new Date(startsAt + "+05:30")) {
         next.schedule = "End must be after start.";
       }
       if (bannerType === "personalized" && !audienceRules.user_types?.length) {
@@ -392,8 +394,8 @@ export function BannerForm({
       deep_link: propertyId ? null : deepLink.trim() || null,
       audience_rules: bannerType === "personalized" ? audienceRules : emptyAudienceRules(),
       priority: Number(priority) || 0,
-      starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-      ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+      starts_at: instantFromIST(startsAt),
+      ends_at: instantFromIST(endsAt),
     });
     if (!result.ok) {
       setSubmitting(false);
@@ -535,7 +537,7 @@ export function BannerForm({
             </div>
 
             <div className="rounded-xl border border-border p-4">
-              <Label>Business line</Label>
+              <Label>Department</Label>
               {forcedLine(placement) ? (
                 <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--nav-tint)] px-3 py-1 text-sm font-medium text-brand-link">
                   {LINE_OPTIONS.find((option) => option.value === forcedLine(placement))?.label}
@@ -546,7 +548,7 @@ export function BannerForm({
               ) : (
                 <div
                   role="radiogroup"
-                  aria-label="Business line"
+                  aria-label="Department"
                   className="mt-2 flex flex-wrap gap-2"
                 >
                   {LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => (
@@ -891,11 +893,11 @@ export function BannerForm({
                   </FieldError>
                 </div>
                 <div>
-                  <Label htmlFor="starts-at">Goes live at</Label>
+                  <Label htmlFor="starts-at">Goes live at (IST)</Label>
                   <Input
                     id="starts-at"
                     name="starts_at"
-                    type="datetime-local"
+                    type="datetime-local" step="1"
                     value={startsAt}
                     onChange={(event) => {
                       setStartsAt(event.target.value);
@@ -910,11 +912,11 @@ export function BannerForm({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ends-at">Archives at</Label>
+                  <Label htmlFor="ends-at">Archives at (IST)</Label>
                   <Input
                     id="ends-at"
                     name="ends_at"
-                    type="datetime-local"
+                    type="datetime-local" step="1"
                     value={endsAt}
                     onChange={(event) => {
                       setEndsAt(event.target.value);

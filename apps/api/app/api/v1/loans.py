@@ -23,6 +23,11 @@ from sqlalchemy.orm import joinedload
 
 from app.cache.redis_keys import RedisCache
 from app.core.deps import CurrentUser, get_active_user, get_cache
+from app.core.record_reference import (
+    EnquiryRefSearch,
+    application_number_filter,
+    enquiry_ref_filter,
+)
 from app.db.session import get_db
 from app.models.loan import (
     Bank,
@@ -244,13 +249,19 @@ async def list_loan_applications(
     response: Response,
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
+    application_number: int | None = Depends(application_number_filter),
 ) -> LoanApplicationListResponse:
     _private_no_store(response)
-    result = await db.execute(
+    stmt = (
         select(LoanApplication)
         .options(joinedload(LoanApplication.loan_type))
         .order_by(LoanApplication.opened_at.desc())
     )
+    # Narrows the caller's RLS-scoped rows; another client's reference
+    # matches nothing.
+    if application_number is not None:
+        stmt = stmt.where(LoanApplication.application_number == application_number)
+    result = await db.execute(stmt)
     applications = result.scalars().all()
     return LoanApplicationListResponse(
         applications=[
@@ -354,13 +365,21 @@ async def list_service_enquiries(
     response: Response,
     current_user: CurrentUser = Depends(get_active_user),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    enquiry_ref: EnquiryRefSearch | None = Depends(enquiry_ref_filter),
 ) -> FinancialServiceEnquiryListResponse:
     _private_no_store(response)
-    result = await db.execute(
+    stmt = (
         select(FinancialServiceEnquiry)
         .options(joinedload(FinancialServiceEnquiry.product))
         .order_by(FinancialServiceEnquiry.submitted_at.desc())
     )
+    if enquiry_ref is not None:
+        stmt = stmt.where(FinancialServiceEnquiry.enquiry_number == enquiry_ref.number)
+        if enquiry_ref.product_category is not None:
+            stmt = stmt.where(
+                FinancialServiceEnquiry.product_category == enquiry_ref.product_category
+            )
+    result = await db.execute(stmt)
     enquiries = result.scalars().all()
     return FinancialServiceEnquiryListResponse(
         enquiries=[

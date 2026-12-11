@@ -41,7 +41,13 @@ admin_router = APIRouter()
 
 
 def _actor(current_user: CurrentUser) -> service.Actor:
-    return service.Actor(user_uuid=current_user.id, role=current_user.role)
+    return service.Actor(
+        user_uuid=current_user.id,
+        role=current_user.role,
+        supervisor_id=current_user.staff_profile_uuid
+        if current_user.admin_grants is not None
+        else None,
+    )
 
 
 @router.get("/active", response_model=ActiveContactChangeResponse)
@@ -227,7 +233,9 @@ async def list_requests(
 ) -> ContactChangeAdminListResponse:
     response.headers["Cache-Control"] = "private, no-store"
     try:
-        rows = await service.list_staff_requests(actor_uuid=current_user.id)
+        rows = await service.list_staff_requests(
+            actor_uuid=current_user.id, supervisor_id=_actor(current_user).supervisor_id
+        )
     except service.ContactChangeError as exc:
         raise service.http_error(exc) from exc
     return ContactChangeAdminListResponse(requests=rows)
