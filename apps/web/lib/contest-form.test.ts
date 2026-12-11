@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildContestDefinition,
+  contestServerErrors,
   emptyContestForm,
   formFromContest,
   metricOptions,
+  shownContestFields,
   validateContestForm,
   type ContestFormState,
 } from "./contest-form";
@@ -158,6 +160,135 @@ describe("contest form", () => {
       updated_at: "",
     } as never);
     expect(buildContestDefinition(restored)).toEqual(definition);
+  });
+});
+
+describe("contest server errors", () => {
+  const issue = (field: string, message: string) => ({ field, message });
+
+  it("places every located server rule under the input validateContestForm uses", () => {
+    const shown = shownContestFields(form({ budgetCapRupees: "100" }));
+    const { fieldErrors, unmapped } = contestServerErrors(
+      [
+        issue("ends_on", "The end date is before the start date."),
+        issue("end_time", "The end time is before the start time."),
+        issue("prize_paise", "Set the prize for each winner."),
+        issue("budget_cap_paise", "The budget cap is below a single prize."),
+        issue("criteria.loans.case_amount_max_paise", "The per-case maximum amount is below the minimum."),
+        issue("criteria.loans.count_at_most", "The at-most case count is below the at-least case count."),
+        issue("criteria.loans.bank_ids", "A chosen bank does not exist."),
+        issue("criteria.loans.loan_type_ids.0", "Input should be a valid UUID"),
+        issue("win_mode", "Everyone-who-hits-the-target contests need at least one target."),
+        issue("metric", "Ranking by cases or amount needs loan case or deal conditions."),
+      ],
+      { shown },
+    );
+    expect(unmapped).toEqual([]);
+    expect(fieldErrors).toEqual({
+      endsOn: "The end date is before the start date.",
+      endTime: "The end time is before the start time.",
+      prizeRupees: "Set the prize for each winner.",
+      budgetCapRupees: "The budget cap is below a single prize.",
+      perCaseMaxRupees: "The per-case maximum amount is below the minimum.",
+      countAtMost: "The at-most case count is below the at-least case count.",
+      bankIds: "A chosen bank does not exist.",
+      loanTypeIds: "Input should be a valid UUID",
+      winMode: "Everyone-who-hits-the-target contests need at least one target.",
+      metric: "Ranking by cases or amount needs loan case or deal conditions.",
+    });
+  });
+
+  it("maps team, item and staff fields, keeping the first message per input", () => {
+    const team = form({
+      audience: "team",
+      metric: "calls_logged",
+      prizeKind: "item",
+      memberItemPrize: { label: "Mug", details: "", estimate: "" },
+    });
+    const { fieldErrors } = contestServerErrors(
+      [
+        issue("team_member_role", "Choose the member role for a team contest."),
+        issue("manager_item_prize", "Set an item for the manager, members or both."),
+        issue("member_item_prize.label", "String should have at most 120 characters"),
+        issue("member_min_contribution", "A member item needs a minimum contribution per member."),
+        issue("member_min_contribution", "A second message for the same input."),
+        issue("criteria.activity.connect_rate_min_calls", "A connect-rate target needs a minimum number of calls."),
+      ],
+      { shown: shownContestFields(team) },
+    );
+    expect(fieldErrors).toEqual({
+      teamMemberRole: "Choose the member role for a team contest.",
+      managerItemPrize: "Set an item for the manager, members or both.",
+      memberItemPrize: "String should have at most 120 characters",
+      memberMinimum: "A member item needs a minimum contribution per member.",
+      connectRateMinCalls: "A connect-rate target needs a minimum number of calls.",
+    });
+  });
+
+  it("leaves an error without an input on screen for the form-level message", () => {
+    const { fieldErrors, unmapped } = contestServerErrors(
+      [
+        issue("criteria", "Contest criteria require an explicit version."),
+        issue("criteria.loans", "An Agent contest counts loan cases or property deals."),
+        issue("criteria.loans.count_at_most", "The at-most case count is below the at-least case count."),
+        issue("ends_on", "The end date is before the start date."),
+        issue("criteria", "Contest criteria require an explicit version."),
+      ],
+      // A live edit hides the criteria: their errors cannot go under an input.
+      { shown: shownContestFields(form(), { liveEdit: true }) },
+    );
+    expect(fieldErrors).toEqual({ endsOn: "The end date is before the start date." });
+    expect(unmapped).toEqual([
+      "Contest criteria require an explicit version.",
+      "An Agent contest counts loan cases or property deals.",
+      "The at-most case count is below the at-least case count.",
+    ]);
+    expect(contestServerErrors(undefined, { shown: shownContestFields(form()) })).toEqual({
+      fieldErrors: {},
+      unmapped: [],
+    });
+  });
+
+  it("reads an edit's union errors for the schema the form sent and drops the other", () => {
+    const issues = [
+      issue("ContestAdminUpdate.title", "String should have at least 3 characters"),
+      issue("ContestAdminUpdate.expected_version", "Field required"),
+      issue("ContestDefinition.title", "String should have at least 3 characters (definition)"),
+      issue("ContestDefinition.expected_version", "Extra inputs are not permitted"),
+    ];
+    const shown = shownContestFields(form());
+    expect(contestServerErrors(issues, { shown, schema: "ContestDefinition" })).toEqual({
+      fieldErrors: { title: "String should have at least 3 characters (definition)" },
+      unmapped: ["Extra inputs are not permitted"],
+    });
+    expect(contestServerErrors(issues, { shown, schema: "ContestAdminUpdate" })).toEqual({
+      fieldErrors: { title: "String should have at least 3 characters" },
+      unmapped: ["Field required"],
+    });
+  });
+
+  it("knows which inputs each form state shows", () => {
+    const agent = shownContestFields(form());
+    expect(agent.has("kycVerified")).toBe(true);
+    expect(agent.has("callsAtLeast")).toBe(false);
+    expect(agent.has("topN")).toBe(false);
+    expect(agent.has("loanTypeIds")).toBe(true);
+    const telecallers = shownContestFields(
+      form({ audience: "telecaller", businessLine: "real_estate", winMode: "top_n" }),
+    );
+    for (const key of ["cities", "callsAtLeast", "connectRateMinCalls", "siteVisitsAtLeast", "topN"] as const)
+      expect(telecallers.has(key)).toBe(true);
+    expect(telecallers.has("bankIds")).toBe(false);
+    expect(telecallers.has("kycVerified")).toBe(false);
+    expect(telecallers.has("tasksCompletedAtLeast")).toBe(false);
+    const liveTeamItems = shownContestFields(
+      form({ audience: "team", prizeKind: "item" }),
+      { liveEdit: true, savedItems: ["memberItemPrize"] },
+    );
+    expect(liveTeamItems.has("memberItemPrize")).toBe(true);
+    expect(liveTeamItems.has("managerItemPrize")).toBe(false);
+    expect(liveTeamItems.has("budgetCapRupees")).toBe(false);
+    expect(liveTeamItems.has("minTenureDays")).toBe(false);
   });
 });
 

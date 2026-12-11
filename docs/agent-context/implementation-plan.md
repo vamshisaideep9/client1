@@ -10,8 +10,8 @@
 
 Slices:
 - S1 `fix/round5-1-attendance-current-month` (item 6) — **in review**. A staff member's own attendance now opens on the current IST month; reviewer views are unchanged. Evidence: web lint, typecheck and 1,378 unit tests pass (including new IST month-boundary tests); `e2e/attendance-staff.spec.ts` 6/6 against `next dev`.
-- S2 contest field errors (item 4) — next priority.
-- S3 staff hierarchy (item 9) — planned.
+- S2 `fix/round5-2-contest-field-errors` (item 4) — **in review**. Cross-field contest rules, an unknown bank or loan product and a passed start on Admin edit now return one 422 listing every issue at its request field, and the contest form shows each under its input (`aria-invalid`, focus), toasting only messages that have no input. Evidence: API (PostgreSQL container) `test_contests_api.py` + `test_contest_criteria.py` 32 passed, all nine contest test files 74 passed (70 before), `ruff check` and `ruff format --check` clean; web lint, typecheck and 1,383 unit tests pass; `e2e/contests-admin.spec.ts` 4/4 against `next dev`; OpenAPI and client regeneration produced no drift.
+- S3 staff hierarchy (item 9) — next priority.
 - S4 attendance regularization (items 7, 8) — planned.
 - S5 loan per type (item 15) — planned.
 - S6 lead notification links (item 10) — planned.
