@@ -131,6 +131,8 @@ _ALL_PLATFORM_SCOPE_POLICIES = {
     ("loan_applications", "loan_applications_rls"),
     ("loan_txn_history", "loan_txn_history_rls"),
     ("property_deals", "property_deals_rls"),
+    # Round 5 S9: the deal stage timeline; Admin-only platform branch.
+    ("property_deal_status_history", "property_deal_status_history_admin_select"),
     ("client_profiles", "client_profiles_rls"),
     ("agent_profiles", "agent_profiles_rls"),
     ("staff_profiles", "staff_profiles_rls"),
