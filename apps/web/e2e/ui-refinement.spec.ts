@@ -529,16 +529,19 @@ for (const role of ["client", "admin", "sub_admin", "agent", "employee", "teleca
         await page.goto("/dashboard", { waitUntil: "networkidle" });
         const main = page.locator("#dashboard-main-content");
         await expect(main.locator("h1")).toBeVisible();
-        await expect(main.getByRole("heading", { name: "Synthetic dashboard campaign" })).toHaveCount(role === "client" && published ? 1 : 0);
+        // Client and Agent homes show dashboard banners (round 5, item 3); staff workspaces do not.
+        const showsBanner = (role === "client" || role === "agent") && published;
+        await expect(main.getByRole("heading", { name: "Synthetic dashboard campaign" })).toHaveCount(showsBanner ? 1 : 0);
         await expect(main).not.toContainText(/Turn every conversation into progress|Help buyers find the right property|Your financial journey, in one place|Your property journey starts here/);
-        await expect(main.getByRole("region", { name: "Dashboard highlights" })).toHaveCount(role === "client" && published ? 1 : 0);
+        await expect(main.getByRole("region", { name: "Dashboard highlights" })).toHaveCount(showsBanner ? 1 : 0);
       }
     }
   });
 }
 
 test("eligible offer cards remain usable without a dashboard banner", async ({ page, baseURL }) => {
-  await mockMobileApi(page, "agent");
+  // A staff workspace: Agents now also show dashboard banners (round 5, item 3).
+  await mockMobileApi(page, "employee");
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   const placement: AuthenticatedPlacement = {
     banners: [{ id: FIXTURE_ID, banner_type: "action", title: "Synthetic dashboard campaign", subtitle: null, cta_label: "Explore", deep_link: "/dashboard/explore", image_url: null }],

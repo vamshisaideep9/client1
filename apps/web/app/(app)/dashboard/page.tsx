@@ -52,7 +52,7 @@ export default function DashboardPage() {
     const agentLine = session.businessLine === "real_estate" ? "real_estate" : "loans";
     return (
       <>
-        <PersonalizedPlacements businessLine={agentLine} />
+        <PersonalizedPlacements showBanners businessLine={agentLine} />
         <AgentHome />
       </>
     );

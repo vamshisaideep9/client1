@@ -104,10 +104,6 @@ class BannerCreate(MediaWindow):
         youtube_id = youtube_id_or_none(self.youtube_url)
         if youtube_id is not None and self.video_media_asset_id is not None:
             raise ValueError("Choose either a YouTube video or an uploaded video, not both.")
-        if self.placement == BannerPlacement.DASHBOARD and (
-            youtube_id is not None or self.video_media_asset_id is not None
-        ):
-            raise ValueError("Dashboard banners cannot carry a video.")
         # A public campaign needs artwork from exactly one source: a governed
         # category template, or a Media Library asset chosen for this campaign
         # alone. The router rejects supplying both; this rejects supplying

@@ -169,6 +169,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/sub-admin/audience-rule-fields.tsx": "composite",
   "features/sub-admin/place-targets.tsx": "composite",
   "features/sub-admin/banner-form.tsx": "mutation",
+  // Round 5 item 3: the banner video fields (YouTube link or MP4) the new-banner form submits.
+  "features/sub-admin/banner-video-fields.tsx": "composite",
   "features/sub-admin/banners-view.tsx": "mutation",
   "features/sub-admin/banner-template-manager.tsx": "mutation",
   "features/sub-admin/campaign-media-picker.tsx": "composite",

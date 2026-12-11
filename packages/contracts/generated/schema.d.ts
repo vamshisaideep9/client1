@@ -11298,6 +11298,10 @@ export interface components {
             subtitle: string | null;
             /** Title */
             title: string;
+            /** Video Url */
+            video_url?: string | null;
+            /** Youtube Video Id */
+            youtube_video_id?: string | null;
         };
         /** AuthenticatedOfferRead */
         AuthenticatedOfferRead: {

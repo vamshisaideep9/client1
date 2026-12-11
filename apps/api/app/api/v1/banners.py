@@ -127,13 +127,13 @@ async def _resolve_video_asset(
     placement: BannerPlacement,
 ) -> CampaignMediaAsset | None:
     """A banner video must be an active, processed `banner_video` asset for
-    this line, on a public placement. Raises 422 otherwise."""
+    this line, on a placement that shows video. Raises 422 otherwise."""
     if asset_id is None:
         return None
     if placement not in campaign_artwork.VIDEO_PLACEMENTS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Dashboard banners cannot carry a video.",
+            detail="This placement cannot carry a video.",
         )
     try:
         return await resolve_campaign_asset(
@@ -201,13 +201,19 @@ async def create_banner(
         business_line=payload.business_line,
         placement=payload.placement,
     )
+    youtube_id = youtube_id_or_none(payload.youtube_url)
+    if youtube_id is not None and payload.placement not in campaign_artwork.VIDEO_PLACEMENTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="This placement cannot carry a video.",
+        )
     values = payload.model_dump(exclude={"audience_rules", "youtube_url"})
     values["media_asset_id"] = template.media_asset_id if template else payload.media_asset_id
     if template is not None:
         values["image_key"] = None
     if media_asset is not None:
         values["image_key"] = media_asset.image_ref
-    values["youtube_video_id"] = youtube_id_or_none(payload.youtube_url)
+    values["youtube_video_id"] = youtube_id
     values["video_key"] = video_asset.image_ref if video_asset else None
     values["audience_rules"] = await _stored_audience_rules(db, payload.audience_rules)
     values["category_key"] = template.category_key if template else None
@@ -501,7 +507,7 @@ async def _save_banner_edit(
     if youtube_id is not None and banner.placement not in campaign_artwork.VIDEO_PLACEMENTS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Dashboard banners cannot carry a video.",
+            detail="This placement cannot carry a video.",
         )
     values = payload.model_dump(
         exclude_unset=True, exclude={"audience_rules", "expected_version", "youtube_url"}
