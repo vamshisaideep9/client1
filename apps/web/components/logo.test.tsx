@@ -11,7 +11,8 @@ describe("Logo", () => {
     expect(markup).toContain("Dhanadhara");
     expect(markup).toContain('aria-label="Dhanadhara home"');
     expect(markup).not.toContain("Loans &amp; Real Estate");
-    expect(markup).not.toContain("Grow Wealth");
+    expect(markup).not.toContain("dark:invert");
+    expect(markup).toContain("dark:bg-white");
     expect(markup).toContain("%2Fbrand%2Flogo-horizontal.png");
     expect(markup).toContain("/_next/image?");
     expect(markup).toContain('sizes="(min-width: 640px) 176px, 144px"');

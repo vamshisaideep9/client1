@@ -89,6 +89,12 @@ describe("journeyTrend", () => {
   it("returns no points for no rows", () => {
     expect(journeyTrend([], "deals").points).toEqual([]);
   });
+
+  it("calls the deals report Real estate deals", () => {
+    const trend = journeyTrend([], "deals");
+    expect(trend.title).toBe("Real estate deals per week");
+    expect(trend.description).toBe("New real estate deals, stacked by department.");
+  });
 });
 
 describe("conversionSeries", () => {

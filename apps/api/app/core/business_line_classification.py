@@ -66,6 +66,9 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "campaign_media_assets": ClassificationMode.GLOBAL_CONTENT,
     "chat_inquiries": ClassificationMode.DERIVED,  # scope follows the linked lead
     "client_profiles": ClassificationMode.OPERATIONAL,
+    # Round 4 slice 11: one Relationship Manager per client profile, on the
+    # profile's own department (copied so the RLS helper can check the grant).
+    "client_relationship_managers": ClassificationMode.OPERATIONAL,
     "commission_payout_items": ClassificationMode.DERIVED,
     "commissions": ClassificationMode.OPERATIONAL,
     "contact_share_links": ClassificationMode.DERIVED,
@@ -103,11 +106,30 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "product_commission_rates": ClassificationMode.PLATFORM_CONFIG,
     "notifications": ClassificationMode.IDENTITY,
     "offers": ClassificationMode.GLOBAL_CONTENT,
+    "payment_destinations": ClassificationMode.OPERATIONAL,
+    "payment_runs": ClassificationMode.OPERATIONAL,
+    "payment_run_items": ClassificationMode.DERIVED,
+    "payroll_opening_balances": ClassificationMode.DERIVED,
+    "payroll_requests": ClassificationMode.OPERATIONAL,
+    "tds_rates": ClassificationMode.OPERATIONAL,
+    "tds_overrides": ClassificationMode.OPERATIONAL,
+    # Round 4 slice 10: a person's GST rate applies to one department's payouts.
+    "person_gst_rates": ClassificationMode.OPERATIONAL,
+    "salary_structures": ClassificationMode.OPERATIONAL,
+    # Round 4: an advance is paid and recovered in one department's payroll; its
+    # recoveries follow the advance. Statutory details (PAN, UAN, PF number,
+    # birth date, location) belong to the person, like a payout destination.
+    "salary_advances": ClassificationMode.OPERATIONAL,
+    "salary_advance_recoveries": ClassificationMode.DERIVED,
+    "staff_statutory_profiles": ClassificationMode.IDENTITY,
+    "staff_personal_details": ClassificationMode.IDENTITY,
     "payouts": ClassificationMode.OPERATIONAL,
     "personalization_preferences": ClassificationMode.IDENTITY,
     "properties": ClassificationMode.FIXED_REAL_ESTATE,
     "property_catalog_types": ClassificationMode.PLATFORM_CONFIG,
     "property_deals": ClassificationMode.FIXED_REAL_ESTATE,
+    # Round 5 item 5: each stage change of a property deal, copied from the deal.
+    "property_deal_status_history": ClassificationMode.FIXED_REAL_ESTATE,
     "property_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submission_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submissions": ClassificationMode.FIXED_REAL_ESTATE,

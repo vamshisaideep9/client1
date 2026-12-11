@@ -13,10 +13,23 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Optional
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.record_reference import format_application_ref, format_enquiry_ref
 from app.db.base import Base
 from app.models.user import business_line_enum
 
@@ -40,6 +53,15 @@ class LoanStatus(enum.StrEnum):
     CLOSED = "closed"
     REJECTED = "rejected"
     ON_HOLD = "on_hold"
+
+
+# One active application per Client profile per loan type (round 5 item 15,
+# migration f227a2b3c4db). A disbursed loan counts as finished here, so it
+# frees its loan type even though the status machine can still move it on.
+LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX = "uq_loan_applications_client_loan_type_active"
+LOAN_APPLICATION_FINISHED_STATUSES = frozenset(
+    {LoanStatus.CLOSED, LoanStatus.REJECTED, LoanStatus.DISBURSED}
+)
 
 
 class FeeOutcome(enum.StrEnum):
@@ -191,8 +213,27 @@ class FinancialProductProviderOffer(Base):
 
 class LoanApplication(Base):
     __tablename__ = "loan_applications"
+    __table_args__ = (
+        Index(
+            LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX,
+            "client_profile_uuid",
+            "loan_type_id",
+            unique=True,
+            postgresql_where=text("status NOT IN ('closed', 'rejected', 'disbursed')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Human-readable reference number (``application_ref`` below). The
+    # database assigns it from loan_applications_application_number_seq on
+    # every insert path and a trigger rejects any later change. Display and
+    # search only: ``id`` stays the primary key and every foreign-key target.
+    application_number: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        unique=True,
+        server_default=text("nextval('loan_applications_application_number_seq'::regclass)"),
+    )
     lead_uuid: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("leads.id"), nullable=False
     )
@@ -256,6 +297,11 @@ class LoanApplication(Base):
     bank: Mapped[Optional["Bank"]] = relationship("Bank")
     client_profile: Mapped["ClientProfile"] = relationship("ClientProfile")
 
+    @property
+    def application_ref(self) -> str:
+        """``LN-00000123``: for the owning client and staff who can read it."""
+        return format_application_ref(self.application_number)
+
 
 class FinancialServiceEnquiry(Base):
     """A submitted credit-card or insurance request outside LoanStatus."""
@@ -263,6 +309,15 @@ class FinancialServiceEnquiry(Base):
     __tablename__ = "financial_service_enquiries"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Human-readable reference number (``enquiry_ref`` below): one sequence
+    # for both categories, prefixed CC- or IN- by ``product_category``. A
+    # trigger rejects any later change to the number or the category.
+    enquiry_number: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        unique=True,
+        server_default=text("nextval('financial_service_enquiries_enquiry_number_seq'::regclass)"),
+    )
     lead_uuid: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("leads.id"), nullable=False
     )
@@ -290,6 +345,11 @@ class FinancialServiceEnquiry(Base):
 
     product: Mapped["LoanType"] = relationship("LoanType")
     client_profile: Mapped["ClientProfile"] = relationship("ClientProfile")
+
+    @property
+    def enquiry_ref(self) -> str:
+        """``CC-00000123`` or ``IN-00000123``: for the owning client and staff."""
+        return format_enquiry_ref(self.product_category, self.enquiry_number)
 
 
 class LoanTxnHistory(Base):

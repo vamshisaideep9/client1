@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import type { UserRole } from "@/lib/auth";
+import type { Me, UserRole } from "@/lib/auth";
 import mobileProperty from "../fixtures/mobile-property.json";
 
 // Layout fixtures only. No request is forwarded to a live account or backend.
@@ -40,7 +40,9 @@ export function schemaExample(name: string): Record<string, unknown> {
   return example(contract.components.schemas[name]) as Record<string, unknown>;
 }
 
-export async function mockMobileApi(page: Page, role?: UserRole, line = "loans") {
+export async function mockMobileApi(
+  page: Page, role?: UserRole, line = "loans", adminGrants?: Me["adminGrants"],
+) {
   if (role) {
     // The test sets the hint cookie for its configured origin before navigation.
     await page.addInitScript(({ line }) => {
@@ -57,7 +59,7 @@ export async function mockMobileApi(page: Page, role?: UserRole, line = "loans")
       return;
     }
     if (url.pathname === "/api/v1/auth/me") {
-      await route.fulfill({ json: { first_name: "Mobile", last_name: "Reviewer", mobile: "+919876543210", email: "mobile@example.test", email_verified: true, profiles: ["loans", "real_estate"].map((business_line) => ({ business_line, customer_code: "MOBILE-0001" })) } });
+      await route.fulfill({ json: { admin_grants: adminGrants, first_name: "Mobile", last_name: "Reviewer", mobile: "+919876543210", email: "mobile@example.test", email_verified: true, profiles: ["loans", "real_estate"].map((business_line) => ({ business_line, customer_code: "MOBILE-0001" })) } });
       return;
     }
     if (url.pathname === "/api/v1/loans/loan-types") {

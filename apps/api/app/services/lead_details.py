@@ -41,6 +41,11 @@ class LeadDetailsLocked(Exception):
     pass
 
 
+class LeadDetailsClosed(LeadDetailsLocked):
+    """The lead is closed, which is final for every editor, Admin included
+    (round 5, item 11; services/lead_lifecycle.py)."""
+
+
 @dataclass(frozen=True)
 class DetailActor:
     role: Literal["agent", "client", "telecaller", "admin"]
@@ -87,6 +92,8 @@ def _descriptor_matches(descriptor: object, actor: DetailActor) -> bool:
 
 
 def _lifecycle_allows(lead: Lead, actor: DetailActor) -> bool:
+    if lead.status == LeadStatus.CLOSED:
+        return False
     if actor.role == "admin":
         return True
     if actor.role == "agent":
@@ -278,6 +285,8 @@ async def patch_details(
         raise LeadDetailsLocked
     lead = locked_lead
 
+    if lead.status == LeadStatus.CLOSED:
+        raise LeadDetailsClosed
     if not _lifecycle_allows(lead, actor):
         raise LeadDetailsLocked
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useVisiblePropertyMedia } from "@/lib/use-visible-property-media";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -18,7 +19,8 @@ import { PropertyPreviewDialog } from "./property-preview-dialog";
 // Category rails and result grids share one browse-first card. Generated
 // artwork remains a render-only fallback and is never represented as uploaded
 // media. Enquiry, site visits, media, and full facts live on the detail page.
-export function PropertyCard({ listing, fluid = false }: { listing: REListing; fluid?: boolean }) {
+export function PropertyCard({ listing: source, fluid = false }: { listing: REListing; fluid?: boolean }) {
+  const listing = useVisiblePropertyMedia(source);
   const bookmarks = useBookmarks();
   const compare = useCompare();
   const bookmarked = bookmarks.has(listing.id);

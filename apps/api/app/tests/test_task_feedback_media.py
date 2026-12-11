@@ -9,11 +9,10 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.models.task import TaskFeedbackMedia
 from app.services import storage, task_feedback
 from app.services.media_processing import ScannerUnavailable
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 from .test_admin_tasks import _auth_user_uuid
 from .test_employee_task_documents import _employee_token, _seed_employee, _seed_task
@@ -21,8 +20,8 @@ from .test_employee_task_documents import _employee_token, _seed_employee, _seed
 pytestmark = pytest.mark.asyncio
 
 
-def _admin_token(auth_user_uuid: str) -> str:
-    return create_access_token(
+async def _admin_token(auth_user_uuid: str) -> str:
+    return await legacy_staff_token(
         {
             "sub": auth_user_uuid,
             "role": "admin",
@@ -98,7 +97,7 @@ async def test_assigned_employee_can_confirm_list_delete_and_admin_can_read(
     admin_auth = await _auth_user_uuid(admin_mobile)
     admin_list = await client.get(
         f"/api/v1/admin/tasks/{task_id}/feedback-media",
-        headers=_headers(_admin_token(admin_auth)),
+        headers=_headers(await _admin_token(admin_auth)),
     )
     assert admin_list.status_code == 200, admin_list.text
     assert [entry["id"] for entry in admin_list.json()] == [item["id"]]

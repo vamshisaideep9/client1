@@ -199,6 +199,7 @@ async def get_placements(
     return AuthenticatedPlacementResponse(
         banners=[
             AuthenticatedBannerRead(
+                ends_at=banner.ends_at,
                 id=banner.id,
                 banner_type=banner.banner_type,
                 title=banner.title,
@@ -211,6 +212,7 @@ async def get_placements(
         ],
         offers=[
             AuthenticatedOfferRead(
+                ends_at=offer.ends_at,
                 id=offer.id,
                 title=offer.title,
                 description=offer.description,

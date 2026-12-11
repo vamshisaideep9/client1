@@ -22,6 +22,7 @@ from app.models.attendance import (
     AttendanceRequest,
 )
 from app.models.audit_log import AuditAction
+from app.models.notification import Notification, NotificationType
 from app.models.profile import (
     ProfileScope,
     ProfileStatus,
@@ -31,7 +32,7 @@ from app.models.profile import (
 )
 from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
-from app.schemas.attendance import AttendancePolicyInput, AttendancePolicyState
+from app.schemas.attendance import LOP_LEAVE_TYPE, AttendancePolicyInput, AttendancePolicyState
 from app.services.attendance_sessions import (
     IST,
     late_login,
@@ -64,6 +65,11 @@ class AttendanceInvalid(AttendanceError):
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def require_punch_window(now: datetime) -> None:
+    if not time(9, 15) <= now.astimezone(IST).time() < time(18, 45):
+        raise AttendanceError("Attendance punches open at 9:15 am and close at 6:45 pm IST.")
 
 
 def work_date(now: datetime) -> date:
@@ -523,19 +529,42 @@ def require_employment_days(
         raise AttendanceInvalid("Choose dates within your recorded employment period.")
 
 
+def late_check_in(row: AttendanceDay, policy: AttendancePolicy) -> bool:
+    """Whether the recorded login is late. Approved on-duty work excuses it;
+    a missed/wrong punch does not (that needs a late waiver)."""
+    if row.check_in is None:
+        return False
+    if not policy.session_clock:
+        return row.check_in > shift_start(row.day, policy) + timedelta(minutes=policy.grace_minutes)
+    return (
+        late_login(row.day, row.check_in)
+        and row.calendar_status == "absent"
+        and "morning" not in row.leave_sessions
+        and "on_duty" not in row.adjustments
+    )
+
+
+def credited_present(row: AttendanceDay) -> bool:
+    """Approved on-duty work or a missed/wrong punch counts the whole day as
+    present without changing its recorded punches (client feedback round 5)."""
+    return "on_duty" in row.adjustments or "missed_punch" in row.adjustments
+
+
 def apply_clock_result(row: AttendanceDay, policy: AttendancePolicy) -> None:
     if row.check_out is None:
         row.worked_minutes = 0
-        row.late = False
-        on_duty = "on_duty" in row.adjustments
+        credited = credited_present(row)
+        # A login closed without a logout (or no login) has no late mark,
+        # unless an approved missed/wrong punch makes it a present day.
+        row.late = "missed_punch" in row.adjustments and late_check_in(row, policy)
         calendar = row.calendar_status
         if calendar is None:
             calendar = row.status if row.status in ("holiday", "week_off") else "absent"
-        row.status = "present" if on_duty else "on_leave" if row.leave_units else calendar
+        row.status = "present" if credited else "on_leave" if row.leave_units else calendar
         if policy.session_clock:
             row.morning_covered = row.afternoon_covered = row.early_exit = False
             row.uncovered_units = (
-                (2 - row.leave_units) * 2 if calendar == "absent" and not on_duty else 0
+                (2 - row.leave_units) * 2 if calendar == "absent" and not credited else 0
             )
         return
     if policy.session_clock:
@@ -543,29 +572,36 @@ def apply_clock_result(row: AttendanceDay, policy: AttendancePolicy) -> None:
         row.worked_minutes = coverage.minutes_worked
         row.morning_covered = coverage.morning
         row.afternoon_covered = coverage.afternoon
-        row.late = (
-            coverage.late
+        row.late = late_check_in(row, policy)
+        # An approved missed/wrong punch says the logout was wrong, so the day
+        # shows no early exit (its punches stay as recorded).
+        row.early_exit = (
+            coverage.early_exit
             and row.calendar_status == "absent"
-            and "morning" not in row.leave_sessions
-            and "on_duty" not in row.adjustments
+            and "missed_punch" not in row.adjustments
         )
-        row.early_exit = coverage.early_exit and row.calendar_status == "absent"
         covered = int(coverage.morning or "morning" in row.leave_sessions) + int(
             coverage.afternoon
             or "afternoon" in row.leave_sessions
             or (coverage.morning and "early_exit" in row.adjustments)
         )
-        if "on_duty" in row.adjustments:
+        if credited_present(row):
             covered = 2
         if not row.leave_sessions:
             covered = min(2, covered + row.leave_units)
         row.uncovered_units = (2 - covered) * 2 if row.calendar_status == "absent" else 0
         row.status = ("short_day", "half_day", "present")[covered]
+        if (
+            row.early_exit
+            and "early_exit" not in row.adjustments
+            and "on_duty" not in row.adjustments
+        ):
+            row.status = "short_day"
         return
     row.worked_minutes = max(0, int((row.check_out - row.check_in).total_seconds() // 60))
-    row.late = row.check_in > shift_start(row.day, policy) + timedelta(minutes=policy.grace_minutes)
+    row.late = late_check_in(row, policy)
     full = policy.full_day_minutes if not row.leave_units else policy.half_day_minutes
-    if row.worked_minutes >= full:
+    if "missed_punch" in row.adjustments or row.worked_minutes >= full:
         row.status = "present"
     elif row.worked_minutes >= policy.half_day_minutes:
         row.status = "half_day"
@@ -573,22 +609,52 @@ def apply_clock_result(row: AttendanceDay, policy: AttendancePolicy) -> None:
         row.status = "short_day"
 
 
+async def unpaid_leave_units(db: AsyncSession, rows: list[AttendanceDay]) -> dict[date, int]:
+    """Half-day units of approved loss-of-pay leave on each row, from the leave
+    requests that own its sessions (or the whole day)."""
+    owners: dict[date, list[str]] = {}
+    for row in rows:
+        if row.leave_sessions:
+            owners[row.day] = list(row.leave_sessions.values())
+        elif row.leave_units and row.leave_request_id is not None:
+            owners[row.day] = [str(row.leave_request_id)] * row.leave_units
+    ids = {UUID(owner) for values in owners.values() for owner in values}
+    if not ids:
+        return {}
+    unpaid = {
+        str(request_id)
+        for request_id in await db.scalars(
+            select(AttendanceRequest.id).where(
+                AttendanceRequest.id.in_(ids),
+                AttendanceRequest.kind == "leave",
+                AttendanceRequest.leave_type == LOP_LEAVE_TYPE,
+            )
+        )
+    }
+    return {day: sum(owner in unpaid for owner in values) for day, values in owners.items()}
+
+
 async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date) -> None:
-    """Call while holding the same staff lock used for punches and approvals."""
+    """Call while holding the same staff lock used for punches and approvals.
+    Loss of pay is the uncovered and late-penalty quarters outside leave, plus
+    every quarter of approved loss-of-pay leave."""
     start = day.replace(day=1)
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     await db.flush()
-    rows = await db.scalars(
-        select(AttendanceDay)
-        .join(AttendancePolicy, AttendanceDay.policy_version == AttendancePolicy.version)
-        .where(
-            AttendanceDay.staff_profile_id == staff_id,
-            AttendanceDay.day >= start,
-            AttendanceDay.day < end,
-            AttendancePolicy.session_clock.is_(True),
+    rows = list(
+        await db.scalars(
+            select(AttendanceDay)
+            .join(AttendancePolicy, AttendanceDay.policy_version == AttendancePolicy.version)
+            .where(
+                AttendanceDay.staff_profile_id == staff_id,
+                AttendanceDay.day >= start,
+                AttendanceDay.day < end,
+                AttendancePolicy.session_clock.is_(True),
+            )
+            .order_by(AttendanceDay.day)
         )
-        .order_by(AttendanceDay.day)
     )
+    unpaid = await unpaid_leave_units(db, rows)
     ordinal = 0
     for row in rows:
         penalty = 0
@@ -598,7 +664,8 @@ async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date
         if row.uncovered_units is None:
             row.lop_units = None
         else:
-            row.lop_units = min(4 - 2 * row.leave_units, row.uncovered_units + penalty)
+            outside_leave = min(4 - 2 * row.leave_units, row.uncovered_units + penalty)
+            row.lop_units = min(4, 2 * unpaid.get(row.day, 0) + outside_leave)
 
 
 async def close_expired_day(db: AsyncSession, row: AttendanceDay, policy: AttendancePolicy) -> None:
@@ -615,6 +682,43 @@ async def open_day(db: AsyncSession, staff_id: UUID) -> AttendanceDay | None:
             AttendanceDay.status == "checked_in",
         )
     )
+
+
+async def month_losses(db: AsyncSession, staff_id: UUID, first: date, last: date) -> dict:
+    """Capture the affected calendar months while the staff row is locked."""
+    through = (last.replace(day=28) + timedelta(days=4)).replace(day=1)
+    rows = await db.execute(
+        select(AttendanceDay.day, AttendanceDay.lop_units).where(
+            AttendanceDay.staff_profile_id == staff_id,
+            AttendanceDay.day >= first.replace(day=1),
+            AttendanceDay.day < through,
+        )
+    )
+    return dict(rows.all())
+
+
+async def notify_loss_changes(db, profile, first, last, before):
+    await db.flush()
+    after = await month_losses(db, profile.id, first, last)
+    for day in sorted(before.keys() | after.keys()):
+        previous, current = before.get(day), after.get(day)
+        if (previous or 0) == (current or 0):
+            continue
+        impact = (
+            f"{current / 4:g} days of loss of pay" if current is not None else "calculation pending"
+        )
+        db.add(
+            Notification(
+                user_uuid=profile.auth_user_uuid,
+                type=NotificationType.ATTENDANCE_REQUEST_UPDATED,
+                title="Attendance pay impact changed",
+                body=(
+                    f"{profile.staff_code} · {day:%d %b %Y} · {impact}. "
+                    "Open your attendance calculation for the daily breakdown."
+                ),
+                href="/dashboard/attendance",
+            )
+        )
 
 
 def new_day(
@@ -654,13 +758,16 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
         active = await open_day(db, profile.id)
         if active is not None:
             policy = await db.get(AttendancePolicy, active.policy_version)
+            before = await month_losses(db, profile.id, active.day, active.day)
             if now < midnight_after(active.day):
                 if checking_in:
                     return active
+                require_punch_window(now)
                 active.original_check_out = active.check_out = now
                 apply_clock_result(active, policy)
                 if policy.session_clock:
                     await recalculate_late_penalties(db, profile.id, active.day)
+                    await notify_loss_changes(db, profile, active.day, active.day, before)
                 await audit(
                     db, actor, "check_out", entity_id=profile.id, detail={"day": str(active.day)}
                 )
@@ -669,6 +776,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
             await close_expired_day(db, active, policy)
             if policy.session_clock:
                 await recalculate_late_penalties(db, profile.id, active.day)
+                await notify_loss_changes(db, profile, active.day, active.day, before)
             await db.flush()
 
         row = await db.get(AttendanceDay, (profile.id, day))
@@ -682,7 +790,9 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
                     policy = await db.get(AttendancePolicy, previous.policy_version)
                     if now < shift_cutoff(previous.day, policy):
                         return previous
-                raise AttendanceError("No open shift is available. Submit a correction if needed.")
+                raise AttendanceError(
+                    "No open shift is available. Request an Attendance Regularization if needed."
+                )
             return row
         employment = await db.get(AttendanceEmployment, profile.id)
         require_employment_days(employment, day, day)
@@ -715,6 +825,7 @@ async def check_clock(actor: CurrentUser, *, checking_in: bool) -> AttendanceDay
             raise AttendanceError("This date is recorded in another business line.")
         if policy.session_clock and row.business_line is None:
             row.business_line = business_line
+        require_punch_window(now)
         row.original_check_in = row.check_in = now
         row.status, row.source = "checked_in", "clock"
         row.late = (

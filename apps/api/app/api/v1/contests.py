@@ -35,6 +35,7 @@ from app.schemas.contests import (
     ContestResultPayment,
     ContestStandingsResponse,
 )
+from app.schemas.field_issues import field_issues_error
 from app.schemas.payments import ContestPrizePayoutRequest
 from app.services import contest_awards, contest_views
 from app.services import contests as contest_service
@@ -65,6 +66,11 @@ _PAYOUT_ERROR_STATUS = {
 
 
 def map_contest_error(exc: contest_service.ContestError) -> HTTPException:
+    """A located error becomes a 422 listing each issue at its request field
+    (the shape of FastAPI's own validation errors); any other keeps its
+    status and a plain message."""
+    if exc.issues:
+        return field_issues_error(exc.issues)
     code = next(
         (_ERROR_STATUS[kind] for kind in type(exc).__mro__ if kind in _ERROR_STATUS),
         status.HTTP_400_BAD_REQUEST,

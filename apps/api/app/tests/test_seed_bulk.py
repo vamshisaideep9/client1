@@ -18,6 +18,7 @@ from app.models.property_submission import PropertySubmission, SubmissionStatus
 from app.models.referral import Referral, ReferralStatus
 from app.models.task import Task, TaskStatus
 from app.models.user import User, UserStatus
+from app.models.vehicle_arrangement import VehicleArrangement
 from app.schemas.property_submissions import SubmissionFacts
 from app.scripts import bulk_catalog as catalog
 from app.scripts import demo_catalog, seed_dev_roster
@@ -210,6 +211,19 @@ async def test_every_phase_writes_valid_rows_in_one_transaction() -> None:
             await seeder._seed_support_and_notifications(db, ctx)
             await seeder._seed_coverage(db, ctx)
             await db.flush()
+
+            planned_pickup = next(
+                lead
+                for lead in catalog.coverage_leads()
+                if lead.arrangement and lead.arrangement.status == "arranged"
+            )
+            pickup = await db.get(
+                VehicleArrangement, catalog.bulk_uuid(f"vehicle:{planned_pickup.key}")
+            )
+            assert pickup is not None
+            assert pickup.assigned_employee_profile_uuid is None
+            assert pickup.driver_name == "Synthetic Driver"
+            assert pickup.driver_mobile == catalog.bulk_mobile(90_000 + planned_pickup.ordinal)
 
             bulk_users = [user.id for user in ctx.users.values()]
             assert len(bulk_users) == len(catalog.all_accounts())

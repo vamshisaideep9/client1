@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
-import { AdStrip } from "@/components/ad-strip";
 import { ClosingCta } from "@/components/closing-cta";
 import { FloatingDoodles } from "@/components/floating-doodles";
-import { HeroCarousel } from "@/components/hero-carousel";
+import { LiveBanners } from "@/components/live-banners";
 import { HomeCalculators } from "@/components/home-calculators";
 import { HomeIntro } from "@/components/home-intro";
 import { HowItWorks } from "@/components/how-it-works";
@@ -12,7 +11,6 @@ import { PartnerCta } from "@/components/partner-cta";
 import { WhyChooseUs } from "@/components/why-choose-us";
 import { WebsiteBody, WebsiteFaq } from "@/components/website-content";
 import { HomeSuggestedProperties } from "@/features/real-estate/home-suggested-properties";
-import { FALLBACK_HERO_BANNERS } from "@/lib/banners";
 import { HOME_FAQ_ITEMS } from "@/lib/faq";
 import { getHeroBanners } from "@/lib/public-banners";
 import { jsonLdScript, organizationJsonLd } from "@/lib/organization-jsonld";
@@ -71,7 +69,6 @@ export default async function Home() {
     getPublicListings(),
     getWebsiteContent("page/home"),
   ]);
-  const banners = liveBanners.length > 0 ? liveBanners : FALLBACK_HERO_BANNERS;
 
   return (
     <>
@@ -83,8 +80,8 @@ export default async function Home() {
           serves at most one for this placement), and unlike the hero it has NO
           fallback: with no live campaign it renders nothing at all, so the
           hero stays flush against the sticky header. */}
-      {adBanners.length > 0 ? <AdStrip banner={adBanners[0]} /> : null}
-      <HeroCarousel banners={banners} />
+      <LiveBanners placement="homepage_ad" initial={adBanners} />
+      <LiveBanners placement="homepage" initial={liveBanners} />
       {/* The page's single visible H1; carousel and section headings are H2s. */}
       <HomeIntro title={home?.content.title || undefined} summary={home?.content.summary || undefined} />
       <WebsiteBody content={home && { body: home.content.body, sections: home.content.sections }} />
