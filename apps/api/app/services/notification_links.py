@@ -134,6 +134,20 @@ def my_advance_requests_href() -> str:
     return f"{MY_PAY_PAGE}#advance-requests"
 
 
+CAMPAIGN_APPROVALS_PAGE = "/dashboard/campaign-approvals"
+TEAM_BANNERS_PAGE = "/dashboard/team-banners"
+
+
+def team_banner_review_href() -> str:
+    """The reviewer's Team banners tab on Campaign approvals."""
+    return _checked(f"{CAMPAIGN_APPROVALS_PAGE}?tab=team-banners", CAMPAIGN_APPROVALS_PAGE)
+
+
+def my_team_banners_href() -> str:
+    """The creator's own Team banners page."""
+    return TEAM_BANNERS_PAGE
+
+
 def support_ticket_href(ticket_id: UUID) -> str:
     """The ticket owner's Support page with that ticket open."""
     return _checked(f"{SUPPORT_PAGE}?{urlencode({'ticket': _id(ticket_id)})}", SUPPORT_PAGE)

@@ -187,6 +187,19 @@ HIERARCHY_ENDPOINTS = {
     "admin_hierarchy.invite_sub_admin",
     "admin_hierarchy.enforce_permissions",
     "admin_hierarchy.return_direct_reports",
+    # Team banners (round 5): an Additional Admin authors for, and reviews the
+    # banners of, only the Sub Admins they supervise; the service re-reads that
+    # supervision (and the Main Admin flag) on every call.
+    "team_banners.team_banner_options",
+    "team_banners.team_banner_upload_url",
+    "team_banners.confirm_team_banner_media",
+    "team_banners.my_team_banners",
+    "team_banners.create_team_banner",
+    "team_banners.update_team_banner",
+    "team_banners.withdraw_team_banner",
+    "team_banners.team_banner_review_queue",
+    "team_banners.approve_team_banner",
+    "team_banners.reject_team_banner",
 }
 
 # Personal account and shared reference endpoints.
@@ -236,6 +249,8 @@ PERSONAL = {
     "payment_runs.my_advance_requests",
     "payment_runs.request_salary_advance",
     "payment_runs.cancel_advance_request",
+    # The caller's own team banner feed (display fields for their audience only).
+    "team_banners.team_banner_feed",
 }
 
 LOCK = 81435219
