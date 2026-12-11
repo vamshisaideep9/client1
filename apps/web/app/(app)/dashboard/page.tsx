@@ -12,6 +12,7 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { useLine } from "@/features/dashboard/line-provider";
 import { LoansApplications } from "@/features/dashboard/loans-applications";
 import { PersonalizedPlacements } from "@/features/dashboard/personalized-placements";
+import { TeamBannerCarousel } from "@/features/dashboard/team-banner-carousel";
 import { useMe } from "@/features/dashboard/me-provider";
 import { EmployeeHome } from "@/features/employee/employee-home";
 import { RealEstateHomeSkeleton } from "@/features/real-estate/home-skeleton";
@@ -29,29 +30,30 @@ export default function DashboardPage() {
   if (session?.role === "admin") {
     if (status === "loading") return <Skeleton className="h-32" />;
     if (me?.adminGrants && !me.adminGrants.some(g => g.action === "admin.home")) {
-      return <Suspense fallback={<Skeleton className="h-32" />}><UserProvisioningView /></Suspense>;
+      return <><TeamBannerCarousel /><Suspense fallback={<Skeleton className="h-32" />}><UserProvisioningView /></Suspense></>;
     }
-    return <AdminHome />;
+    return <><TeamBannerCarousel /><AdminHome /></>;
   }
 
   if (session?.role === "sub_admin") {
     if (status === "loading") return <Skeleton className="mx-auto mt-6 h-60 w-full max-w-5xl" />;
     if (status === "error") return <FetchError status={errorStatus} message={error} onRetry={retry} />;
-    return me?.subAdminAccess ? <ScopedSubAdminHome access={me.subAdminAccess} /> : <SubAdminHome />;
+    return <><TeamBannerCarousel />{me?.subAdminAccess ? <ScopedSubAdminHome access={me.subAdminAccess} /> : <SubAdminHome />}</>;
   }
 
   if (session?.role === "telecaller") {
-    return <><PersonalizedPlacements businessLine={activeLine} /><TelecallerHome /></>;
+    return <><TeamBannerCarousel /><PersonalizedPlacements businessLine={activeLine} /><TelecallerHome /></>;
   }
 
   if (session?.role === "employee") {
-    return <><PersonalizedPlacements businessLine={activeLine} /><EmployeeHome /></>;
+    return <><TeamBannerCarousel /><PersonalizedPlacements businessLine={activeLine} /><EmployeeHome /></>;
   }
 
   if (session?.role === "agent") {
     const agentLine = session.businessLine === "real_estate" ? "real_estate" : "loans";
     return (
       <>
+        <TeamBannerCarousel />
         <PersonalizedPlacements showBanners businessLine={agentLine} />
         <AgentHome />
       </>
