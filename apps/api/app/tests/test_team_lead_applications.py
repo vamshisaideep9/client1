@@ -9,8 +9,10 @@ the other line reaches no rows, and an Employee-team manager who reaches the
 lead only through a field task gets no transactions.
 
 RLS (direct, as ``api_user``): migration f230a2b3c4de's
-``loan_txn_history_team_manager_select`` and ``tasks_team_manager_raised_select``
-answer only for the reaching manager, SELECT only.
+``loan_txn_history_team_manager_select`` and ``tasks_team_manager_lead_select``
+answer only for the manager of the lead's current holder, SELECT only; moving
+the lead to another team's Telecaller moves its transactions and field tasks
+with it.
 
 Requires: running Postgres + Redis (docker compose up -d).
 """
@@ -26,7 +28,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.tests.test_admin_hierarchy_api import _headers, _sub_admin
@@ -93,8 +95,8 @@ async def _seed_loans_lead(
 ) -> dict[str, uuid.UUID]:
     """A Loans lead held by ``telecaller`` with one loan application (two
     transactions), one card request, a field task raised by the holder and
-    one raised by ``outsider``, and calls by the holder, a teammate and the
-    outsider."""
+    one raised by ``outsider`` (an earlier holder), and calls by the holder, a
+    teammate and the outsider."""
     import app.db.session as session_mod
     from app.models.lead import Lead, LeadOrigin, LeadStatus
     from app.models.loan import (
@@ -406,10 +408,12 @@ async def test_manager_sees_applications_transactions_tasks_and_every_team_call(
     assert body["site_visits"] == []
     assert body["property_deals"] == []
 
-    # Field tasks the team's Telecallers raised; not one an outsider raised.
-    assert [task["id"] for task in body["tasks"]] == [str(ctx["own_task"])]
-    assert body["tasks"][0]["status"] == "in_progress"
-    assert body["tasks"][0]["notes"] == "Collect salary slips"
+    # Every field task on the lead the member holds, whoever raised it
+    # (tasks_team_manager_lead_select follows the lead, not the raiser).
+    tasks = {task["id"]: task for task in body["tasks"]}
+    assert set(tasks) == {str(ctx["own_task"]), str(ctx["foreign_task"])}
+    assert tasks[str(ctx["own_task"])]["status"] == "in_progress"
+    assert tasks[str(ctx["own_task"])]["notes"] == "Collect salary slips"
 
     # Every call by a team member, newest first, each with its request and
     # caller; the outsider's call is not the team's to read.
@@ -518,6 +522,10 @@ async def test_other_line_manager_reaches_no_cross_line_rows(client: AsyncClient
     )
     assert allowed.status_code == 200, allowed.text
     assert len(allowed.json()["loan_applications"][0]["txns"]) == 2
+    assert {task["id"] for task in allowed.json()["tasks"]} == {
+        str(seeded["own_task"]),
+        str(seeded["foreign_task"]),
+    }
     for sql in queries:
         assert await _as_manager(loans_auth, loans_manager, sql, ids) != [], sql
 
@@ -598,17 +606,19 @@ async def test_manager_txn_and_task_policies_are_select_only_and_reach_bound(
         "SELECT id FROM loan_txn_history WHERE loan_application_uuid = :app ORDER BY created_at"
     )
     task_sql = "SELECT id FROM tasks WHERE lead_uuid = :lead"
+    both_tasks = {(ctx["own_task"],), (ctx["foreign_task"],)}
 
     assert await _as_manager(manager_auth, manager, txn_sql, ids) == [
         (ctx["older_txn"],),
         (ctx["newer_txn"],),
     ]
-    assert await _as_manager(manager_auth, manager, task_sql, ids) == [(ctx["own_task"],)]
+    assert set(await _as_manager(manager_auth, manager, task_sql, ids)) == both_tasks
 
     # A Sub Admin without the team, or borrowing the manager's profile id from
     # another account, reads nothing.
     _, stranger_auth, stranger, _ = await _sub_admin(client)
     assert await _as_manager(stranger_auth, stranger, txn_sql, ids) == []
+    assert await _as_manager(stranger_auth, stranger, task_sql, ids) == []
     assert await _as_manager(uuid.uuid4(), manager, txn_sql, ids) == []
     assert await _as_manager(uuid.uuid4(), manager, task_sql, ids) == []
 
@@ -629,7 +639,7 @@ async def test_manager_txn_and_task_policies_are_select_only_and_reach_bound(
         ids,
     ) == [(0,)]
 
-    # Removing the holder from the team ends the transaction reach at once.
+    # Removing the holder from the team ends the transaction and task reach at once.
     import app.db.session as session_mod
     from app.models.staff_team import StaffTeamMember
 
@@ -638,3 +648,93 @@ async def test_manager_txn_and_task_policies_are_select_only_and_reach_bound(
         await db.commit()
     assert await _as_manager(manager_auth, manager, txn_sql, ids) == []
     assert await _as_manager(manager_auth, manager, task_sql, ids) == []
+
+
+@pytest.mark.asyncio
+async def test_reassigned_lead_takes_its_tasks_and_transactions_to_the_new_team(
+    client: AsyncClient,
+) -> None:
+    ctx = await _loans_team(client)
+    new_token, new_auth, new_manager, _ = await _sub_admin(client)
+    _, carl = await seed_line_staff("telecaller", first_name="Carl")
+    new_team = await seed_team(new_manager, [carl])
+    ids = {"lead": ctx["lead"], "app": ctx["application"]}
+    task_sql = "SELECT id FROM tasks WHERE lead_uuid = :lead"
+    txn_sql = "SELECT id FROM loan_txn_history WHERE loan_application_uuid = :app"
+    both_tasks = {(ctx["own_task"],), (ctx["foreign_task"],)}
+
+    assert set(await _as_manager(ctx["manager_auth"], ctx["manager"], task_sql, ids)) == both_tasks
+    assert await _as_manager(new_auth, new_manager, task_sql, ids) == []
+
+    import app.db.session as session_mod
+    from app.models.lead import Lead
+
+    async with session_mod.AsyncSessionLocal() as db:
+        lead = await db.get(Lead, ctx["lead"])
+        lead.assigned_telecaller_profile_uuid = carl
+        await db.commit()
+
+    # The first manager loses the lead's tasks, including the one their own
+    # member raised, and its transactions.
+    for sql in (task_sql, txn_sql):
+        assert await _as_manager(ctx["manager_auth"], ctx["manager"], sql, ids) == [], sql
+    refused = await client.get(
+        f"/api/v1/manager/teams/{ctx['team']}/leads/{ctx['lead']}",
+        headers=_headers(ctx["token"]),
+    )
+    assert refused.status_code == 404
+
+    # The new holder's manager reads them; earlier calls stay with the team
+    # that logged them (lead_activities_team_manager_select).
+    assert set(await _as_manager(new_auth, new_manager, task_sql, ids)) == both_tasks
+    detail = await client.get(
+        f"/api/v1/manager/teams/{new_team}/leads/{ctx['lead']}", headers=_headers(new_token)
+    )
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert {task["id"] for task in body["tasks"]} == {
+        str(ctx["own_task"]),
+        str(ctx["foreign_task"]),
+    }
+    assert len(body["loan_applications"][0]["txns"]) == 2
+    assert body["activities"] == []
+
+
+@pytest.mark.asyncio
+async def test_lead_holder_helper_is_a_confined_definer() -> None:
+    """tasks_team_manager_lead_select reads the lead through a SECURITY
+    DEFINER helper (an inline read of leads recurses with
+    leads_team_manager_task_select); it must stay pinned and private."""
+    import app.db.session as session_mod
+
+    signature = "team_manager_reaches_lead_holder(uuid, text)"
+    async with session_mod.AsyncSessionLocal() as db:
+        secdef, config, acl = (
+            await db.execute(
+                text(
+                    "SELECT prosecdef, proconfig, proacl::text FROM pg_proc "
+                    "WHERE oid = to_regprocedure(:sig)"
+                ),
+                {"sig": signature},
+            )
+        ).one()
+        can_run = await db.scalar(
+            text("SELECT has_function_privilege('api_user', :sig, 'EXECUTE')"),
+            {"sig": signature},
+        )
+        [policy] = (
+            await db.execute(
+                text(
+                    "SELECT cmd, qual FROM pg_policies "
+                    "WHERE tablename = 'tasks' AND policyname = 'tasks_team_manager_lead_select'"
+                )
+            )
+        ).all()
+    assert secdef is True
+    assert config == ["search_path=pg_catalog, public, pg_temp"]
+    # No PUBLIC grant ("=X/owner"); only the API role may call it.
+    assert "{=X" not in acl and ",=X" not in acl
+    assert can_run is True
+    assert policy.cmd == "SELECT"
+    assert "team_manager_reaches_lead_holder" in policy.qual
+    assert "FROM leads" not in policy.qual
