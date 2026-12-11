@@ -16,9 +16,12 @@ import {
   type FinanceSchema,
 } from "@/features/payments/finance-client";
 import { IncomeReceipt, PAY_DOCUMENT_PRINT_CSS, Payslip } from "@/features/payments/payslip";
+import { MyAdvanceRequests } from "@/features/payments/my-advance-requests";
 import { formatPaise } from "@/lib/format";
 
 type Doc = FinanceSchema["PayDocument"];
+// Staff on payroll can ask for a salary advance (round 5, item 1).
+const PAYROLL_ROLES = new Set(["employee", "telecaller", "sub_admin"]);
 export default function MyPayPage() {
   const { session } = useAuth();
   const { me, status } = useMe();
@@ -155,6 +158,7 @@ export default function MyPayPage() {
           </ul>
         )}
       </DashboardPanel>
+      {session && PAYROLL_ROLES.has(session.role) && <MyAdvanceRequests />}
       {status === "ready" && me && session && session.role !== "admin" && (
         <PaymentDestination
           lines={

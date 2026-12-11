@@ -18,6 +18,9 @@ export const FORM_SURFACE_REGISTRY = {
   "features/payments/statutory-details.tsx": "mutation",
   "features/payments/team-requests.tsx": "mutation",
   "features/payments/tds-settings.tsx": "mutation",
+  // Round 5 item 1: staff ask for a salary advance; Account Managers decide.
+  "features/payments/my-advance-requests.tsx": "mutation",
+  "features/payments/advance-request-queue.tsx": "mutation",
   "components/public-property-search.tsx": "filter",
   "features/admin/website-content-editor.tsx": "mutation",
   "features/admin/property-type-editor.tsx": "mutation",

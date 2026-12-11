@@ -3348,6 +3348,316 @@
         "title": "AdminUserStatusUpdateRequest",
         "type": "object"
       },
+      "AdvanceEligibility": {
+        "description": "Whether the caller can ask for an advance now, the limit and, if approved\ntoday, the payroll that would pay it and the month recovery would start.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_staff",
+                  "no_salary",
+                  "not_on_payroll",
+                  "pending_request",
+                  "unrecovered_advance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "limit_paise": {
+            "default": 0,
+            "title": "Limit Paise",
+            "type": "integer"
+          },
+          "max_months": {
+            "default": 12,
+            "title": "Max Months",
+            "type": "integer"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "paid_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Month"
+          },
+          "recovery_start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Start Month"
+          }
+        },
+        "required": [
+          "eligible"
+        ],
+        "title": "AdvanceEligibility",
+        "type": "object"
+      },
+      "AdvanceRequestDecision": {
+        "additionalProperties": false,
+        "description": "Approve or reject. A rejection needs a note; an approval may carry one.",
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "AdvanceRequestDecision",
+        "type": "object"
+      },
+      "AdvanceRequestInput": {
+        "additionalProperties": false,
+        "description": "An amount of at most one month's gross pay, repaid over 1-12 months.",
+        "properties": {
+          "amount_paise": {
+            "maximum": 10000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "reason"
+        ],
+        "title": "AdvanceRequestInput",
+        "type": "object"
+      },
+      "AdvanceRequestRead": {
+        "properties": {
+          "advance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advance Id"
+          },
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "default": "",
+            "title": "Decided By Name",
+            "type": "string"
+          },
+          "decision_note": {
+            "default": "",
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installment_paise": {
+            "title": "Installment Paise",
+            "type": "integer"
+          },
+          "installments": {
+            "title": "Installments",
+            "type": "integer"
+          },
+          "limit_now_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Now Paise"
+          },
+          "limit_paise": {
+            "title": "Limit Paise",
+            "type": "integer"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Month"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recovery_start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Start Month"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "staff_id",
+          "name",
+          "staff_code",
+          "business_line",
+          "amount_paise",
+          "months",
+          "installment_paise",
+          "installments",
+          "limit_paise",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "AdvanceRequestRead",
+        "type": "object"
+      },
       "AgentApplicationDetailRead": {
         "properties": {
           "agent_profile_id": {
@@ -9483,7 +9793,11 @@
           "staff_statutory_updated",
           "staff_personal_updated",
           "gst_rate_updated",
-          "client_relationship_manager_set"
+          "client_relationship_manager_set",
+          "salary_advance_requested",
+          "salary_advance_request_approved",
+          "salary_advance_request_rejected",
+          "salary_advance_request_cancelled"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -58558,6 +58872,141 @@
         ]
       }
     },
+    "/api/v1/finance/advance-requests": {
+      "get": {
+        "operationId": "list_advance_requests_api_v1_finance_advance_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdvanceRequestRead"
+                  },
+                  "title": "Response List Advance Requests Api V1 Finance Advance Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Advance Requests",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/advance-requests/{request_id}/decision": {
+      "post": {
+        "operationId": "decide_advance_request_api_v1_finance_advance_requests__request_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceRequestDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Decide Advance Request",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/advances": {
       "get": {
         "operationId": "list_salary_advances_api_v1_finance_advances_get",
@@ -59375,6 +59824,154 @@
           }
         ],
         "summary": "Managers",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advance-requests": {
+      "get": {
+        "operationId": "my_advance_requests_api_v1_finance_me_advance_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdvanceRequestRead"
+                  },
+                  "title": "Response My Advance Requests Api V1 Finance Me Advance Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Advance Requests",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "request_salary_advance_api_v1_finance_me_advance_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Request Salary Advance",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advance-requests/eligibility": {
+      "get": {
+        "operationId": "advance_request_eligibility_api_v1_finance_me_advance_requests_eligibility_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceEligibility"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Advance Request Eligibility",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advance-requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "cancel_advance_request_api_v1_finance_me_advance_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Advance Request",
         "tags": [
           "finance"
         ]

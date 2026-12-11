@@ -224,6 +224,14 @@ class AuditAction(enum.StrEnum):
     # the reason, the row source and the previous and new RM staff profile ids.
     # No actor when the system chose (first record, backfill, repair).
     CLIENT_RELATIONSHIP_MANAGER_SET = "client_relationship_manager_set"
+    # Round 5 item 1 staff advance requests (migration f232a2b3c4e0), written by
+    # services/salary_advance_requests.py: the staff profile id, paise, months,
+    # the limit and, on approval, the advance id and months. The reason and the
+    # decision note stay on the request row.
+    SALARY_ADVANCE_REQUESTED = "salary_advance_requested"
+    SALARY_ADVANCE_REQUEST_APPROVED = "salary_advance_request_approved"
+    SALARY_ADVANCE_REQUEST_REJECTED = "salary_advance_request_rejected"
+    SALARY_ADVANCE_REQUEST_CANCELLED = "salary_advance_request_cancelled"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731
