@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   ATTENDANCE_CODES, ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceLegend, attendanceTime, dayCodes,
-  duration, istDay, leaveLabel, monthDays, previousMonth, requestLabel, type AttendanceBadge,
+  currentMonth, duration, istDay, leaveLabel, monthDays, requestLabel, type AttendanceBadge,
 } from "./attendance-display";
 import { AttendanceLegend } from "./attendance-legend";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
@@ -134,7 +134,7 @@ function calendarBadges(date: string, entry: AttendanceDay | undefined, payload:
 }
 
 export function StaffAttendanceView() {
-  const [month, setMonth] = useState(previousMonth);
+  const [month, setMonth] = useState(currentMonth);
   const { payload, error, refresh } = useAttendanceState(month);
   const [request, setRequest] = useState<OpenRequest | null>(null);
   const [message, setMessage] = useState("");

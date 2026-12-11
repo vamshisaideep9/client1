@@ -51,8 +51,8 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
       } : null,
       server_time: now, work_day: day, today: checkedOut ? completed : clocked ? record : null,
       days: configured ? [
-        { ...record, day: "2026-10-01", status: "on_leave", leave_codes: ["CL", "SL"], leave_units: 2 },
-        { ...record, day: "2026-10-02", status: "absent", worked_minutes: 0, lop_units: 4 },
+        { ...record, day: "2026-11-02", status: "on_leave", leave_codes: ["CL", "SL"], leave_units: 2 },
+        { ...record, day: "2026-11-03", status: "absent", worked_minutes: 0, lop_units: 4 },
       ] : [], holidays: [], requests: [],
       balance_year: 2026, balances: configured ? [{ leave_type: "annual", allocated_units: 10, used_units: 0 }] : [],
     } });
@@ -62,9 +62,9 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await expect(page.getByRole("button", { name: "Login", exact: true })).toHaveCount(0);
   configured = true;
   await page.route("**/api/v1/finance/attendance-breakdown?**", async (route) => {
-    expect(new URL(route.request().url()).searchParams.get("month")).toBe("2026-10-01");
+    expect(new URL(route.request().url()).searchParams.get("month")).toBe("2026-11-01");
     return route.fulfill({ json: {
-      month: "2026-10-01", business_line: null, name: "Demo Employee", staff_code: "DEMO",
+      month: "2026-11-01", business_line: null, name: "Demo Employee", staff_code: "DEMO",
       working_days: 27, payable_days: 27, lop_units: 0, lop_days: 0, paid_days: 27, closed: false,
       summary: [{ code: "LT", label: "Late login", used: 0, unit: "occurrences", allowance: 3,
         rule: "First three unwaived late logins are free.", dates: [], lop_units: 0 }],

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AttendanceDay } from "@/lib/attendance-api";
 import {
   ADJUSTMENT_LABELS, ATTENDANCE_CODES, CODE_HUES, FIXED_CODE_ORDER, LEAVE_HUES, attendanceBadges, attendanceLegend,
-  cleanCodes, dayCodes, fallbackCode, leaveHue, leaveTone,
+  cleanCodes, currentMonth, dayCodes, fallbackCode, leaveHue, leaveTone, previousMonth,
 } from "./attendance-display";
 
 /** Tailwind hues that read as one colour family; no two fixed codes may share one. */
@@ -153,5 +153,23 @@ describe("day codes", () => {
   it("cleans codes read from a URL", () => {
     expect(cleanCodes([" al", "EE", "AL", "bad code", "LOPX", ""])).toEqual(["AL", "EE"]);
     expect(cleanCodes(Array.from({ length: 60 }, (_, index) => String.fromCharCode(65 + (index % 26)) + String.fromCharCode(65 + Math.floor(index / 26))))).toHaveLength(50);
+  });
+});
+
+describe("attendance month defaults", () => {
+  it("uses the current IST month for a staff member's own view", () => {
+    expect(currentMonth(new Date("2026-11-21T04:30:00Z"))).toBe("2026-11");
+  });
+
+  it("follows IST, not UTC, at the month boundary", () => {
+    // 18:30 UTC on 30 Nov is already 00:00 on 1 Dec in IST.
+    expect(currentMonth(new Date("2026-11-30T18:30:00Z"))).toBe("2026-12");
+    expect(currentMonth(new Date("2026-11-30T18:29:59Z"))).toBe("2026-11");
+    expect(previousMonth(new Date("2026-11-30T18:30:00Z"))).toBe("2026-11");
+  });
+
+  it("rolls the year in January", () => {
+    expect(currentMonth(new Date("2027-01-01T00:00:00+05:30"))).toBe("2027-01");
+    expect(previousMonth(new Date("2027-01-01T00:00:00+05:30"))).toBe("2026-12");
   });
 });

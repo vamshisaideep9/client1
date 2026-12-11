@@ -24,6 +24,11 @@ export const attendanceTime = (instant: string | null) => instant ? timeDisplay.
 export const leaveLabel = (key: string) => key.replace(/_/g, " ").replace(/^./, (value) => value.toUpperCase());
 export const duration = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 
+/** The current IST month as `YYYY-MM`, the default for a staff member's own attendance. */
+export function currentMonth(now = new Date()): string {
+  return istDay(now).slice(0, 7);
+}
+
 export function previousMonth(now = new Date()): string {
   const [year, month] = istDay(now).split("-").map(Number);
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
