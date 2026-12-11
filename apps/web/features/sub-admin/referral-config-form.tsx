@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ContextHelp } from "@/components/ui/context-help";
 import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DashboardFormSection } from "@/features/dashboard/dashboard-ui";
-import { createReferralBonusConfig } from "@/lib/referral-bonus-api";
+import { createReferralBonusConfig, type ReferralBonusConfig } from "@/lib/referral-bonus-api";
 import { apiIssuesToFieldErrors, decimalError, focusFirstInvalidField, integerError } from "@/lib/form-validation";
 
 const LINE_OPTIONS = [
@@ -25,7 +26,17 @@ const LINE_OPTIONS = [
   { value: "real_estate", label: "Real Estate" },
 ] as const;
 
-export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+export function ReferralConfigForm({
+  onCreated,
+  onDirtyChange,
+  liveRules,
+  onConflict,
+}: {
+  onCreated: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  liveRules: readonly ReferralBonusConfig[];
+  onConflict: () => void;
+}) {
   const [businessLine, setBusinessLine] = React.useState<(typeof LINE_OPTIONS)[number]["value"]>(
     "loans",
   );
@@ -33,6 +44,7 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
   const [minConversion, setMinConversion] = React.useState("1");
   const [cap, setCap] = React.useState("");
   const [active, setActive] = React.useState(false);
+  const currentRule = liveRules.find((rule) => rule.business_line === businessLine);
   const [bonusError, setBonusError] = React.useState<string | undefined>();
   const [minConversionError, setMinConversionError] = React.useState<string | undefined>();
   const [capError, setCapError] = React.useState<string | undefined>();
@@ -81,7 +93,7 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
       business_line: businessLine,
       bonus_amount: bonusAmount,
       rule,
-      active,
+      active: active && !currentRule,
     });
     setSubmitting(false);
     if (res.ok) {
@@ -92,6 +104,7 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
       setActive(false);
       onCreated();
     } else {
+      if (res.status === 409) onConflict();
       const serverErrors = apiIssuesToFieldErrors(res.issues, {
         bonus_amount: "bonusAmount",
         rule: "minConversion",
@@ -106,12 +119,15 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
     <form ref={formRef} className="space-y-5" onSubmit={onSubmit} noValidate>
       <DashboardFormSection
         title="Reward and scope"
-        description="Choose the business line and bonus amount paid for an eligible referral."
+        description="Choose the department and bonus amount paid for an eligible referral."
       >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="ref-line">Line</Label>
-          <Select value={businessLine} onValueChange={(v) => setBusinessLine(v as typeof businessLine)}>
+          <Label htmlFor="ref-line">Department</Label>
+          <Select value={businessLine} onValueChange={(v) => {
+            setBusinessLine(v as typeof businessLine);
+            setActive(false);
+          }}>
             <SelectTrigger id="ref-line">
               <SelectValue />
             </SelectTrigger>
@@ -145,7 +161,17 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
       >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="ref-min-conversion">Minimum conversions<RequiredIndicator /></Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="ref-min-conversion">
+              Minimum conversions
+              <RequiredIndicator />
+            </Label>
+            <ContextHelp label="minimum conversions">
+              Finance counts this conversion plus the referrer’s previously earned or paid
+              referral rewards. A minimum of 1 allows the first qualifying conversion to earn a
+              reward.
+            </ContextHelp>
+          </div>
           <Input
             id="ref-min-conversion"
             inputMode="numeric"
@@ -157,7 +183,13 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
           <FieldError id="ref-min-conversion-error" className="mt-1">{minConversionError}</FieldError>
         </div>
         <div>
-          <Label htmlFor="ref-cap">Cap per referrer</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="ref-cap">Cap per referrer (₹)</Label>
+            <ContextHelp label="the cap per referrer">
+              The cap limits total referral rewards for one referrer. For example, with a ₹600 cap
+              and ₹500 already earned, the next reward can be at most ₹100.
+            </ContextHelp>
+          </div>
           <Input
             id="ref-cap"
             inputMode="numeric"
@@ -172,9 +204,21 @@ export function ReferralConfigForm({ onCreated, onDirtyChange }: { onCreated: ()
       </div>
 
       <label className="flex items-center gap-2 text-sm text-text-primary">
-        <Checkbox checked={active} onCheckedChange={(c) => setActive(c === true)} />
+        <Checkbox
+          checked={active && !currentRule}
+          disabled={Boolean(currentRule)}
+          aria-describedby={currentRule ? "ref-live-rule" : undefined}
+          onCheckedChange={(c) => setActive(c === true)}
+        />
         Make this rule live immediately
       </label>
+      {currentRule && (
+        <p id="ref-live-rule" className="text-sm text-text-secondary">
+          The ₹{currentRule.bonus_amount} rule is live for{" "}
+          {businessLine === "loans" ? "Loans" : "Real Estate"}. Save this rule now and activate it
+          once the owner or a platform Admin retires the live rule.
+        </p>
+      )}
       </DashboardFormSection>
 
       <Button type="submit" disabled={submitting} className="w-full sm:w-auto">

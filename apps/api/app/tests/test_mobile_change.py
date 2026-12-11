@@ -34,10 +34,11 @@ async def _user_id(mobile: str) -> str:
         return str(value)
 
 
-def _admin_token(user_id: str) -> str:
+def _admin_token(user_id: str, staff_id: uuid.UUID) -> str:
     return create_access_token(
         {
             "sub": user_id,
+            "staff_profile_uuid": str(staff_id),
             "role": "admin",
             "business_line": "",
             "platform_scope": "true",
@@ -49,6 +50,7 @@ def _admin_token(user_id: str) -> str:
 async def _make_admin(client: AsyncClient) -> tuple[str, str, str]:
     _, mobile = await full_registration(client)
     user_id = await _user_id(mobile)
+    staff_id = uuid.uuid4()
     import app.db.session as session_mod
 
     async with session_mod.AsyncSessionLocal() as db:
@@ -59,13 +61,21 @@ async def _make_admin(client: AsyncClient) -> tuple[str, str, str]:
                 "VALUES (:id, :uid, 'admin', 'platform', :code, 'active', now(), now())"
             ),
             {
-                "id": uuid.uuid4(),
+                "id": staff_id,
                 "uid": user_id,
                 "code": f"AD-{uuid.uuid4().hex[:10].upper()}",
             },
         )
+        await db.execute(
+            text("""UPDATE admin_authorities SET grants=(
+                SELECT jsonb_agg(jsonb_build_object('action',action,'scope','platform'))
+                FROM unnest(ARRAY['mobile_change.list_requests','mobile_change.verify_identity',
+                    'mobile_change.complete','mobile_change.reject','admin.advance_support_ticket'])
+                    action) WHERE staff_id=:staff"""),
+            {"staff": staff_id},
+        )
         await db.commit()
-    return _admin_token(user_id), user_id, mobile
+    return _admin_token(user_id, staff_id), user_id, mobile
 
 
 async def _initiate(client: AsyncClient, current: str, requested: str) -> tuple[str, str]:

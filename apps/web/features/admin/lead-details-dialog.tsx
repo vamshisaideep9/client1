@@ -4,6 +4,8 @@ import { LeadRefBadge } from "@/features/dashboard/lead-ref";
 import { ChatInquiries } from "@/features/dashboard/chat-inquiries";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
+import { useDraftText } from "@/lib/use-draft-text";
 import { Loader2, PencilLine } from "lucide-react";
 import { toast } from "sonner";
 
@@ -26,7 +28,6 @@ import { requiredTextError } from "@/lib/form-validation";
 import {
   getAdminLeadDetails,
   updateAdminLeadDetails,
-  type AdminLeadDetails,
   type AdminLeadDetailsPatch,
   type LeadDetails,
 } from "@/lib/lead-details-api";
@@ -86,35 +87,20 @@ export function LeadDetailsDialog({
     },
     [controlled, onOpenChange],
   );
-  const [details, setDetails] = React.useState<AdminLeadDetails | null>(null);
-  const [name, setName] = React.useState("");
-  const [notes, setNotes] = React.useState("");
+  const { data: details, status, error, retry: load } = useWorkspaceRead(
+    () => getAdminLeadDetails(leadId), [leadId], { enabled: open },
+  );
+  const [name, setName, resetName] = useDraftText(leadId, details?.name ?? "");
+  const [notes, setNotes, resetNotes] = useDraftText(leadId, details ? notesFrom(details) : "");
   const [reason, setReason] = React.useState("");
   const [reasonError, setReasonError] = React.useState<string>();
-  const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const result = await getAdminLeadDetails(leadId);
-    setLoading(false);
-    if (!result.ok) {
-      setDetails(null);
-      setError(result.error);
-      return;
-    }
-    setDetails(result.data);
-    setName(result.data.name ?? "");
-    setNotes(notesFrom(result.data));
+  React.useEffect(() => {
+    resetName();
+    resetNotes();
     setReason("");
     setReasonError(undefined);
-  }, [leadId]);
-
-  React.useEffect(() => {
-    if (open) void load();
-  }, [load, open]);
+  }, [open, leadId, resetName, resetNotes]);
 
   const normalizedName = name.trim() || null;
   const normalizedNotes = notes.trim() || null;
@@ -160,12 +146,12 @@ export function LeadDetailsDialog({
         <DialogHeader>
           <DialogTitle>Correct lead details</DialogTitle>
           <DialogDescription>
-            {leadName ?? "Unnamed lead"}. Admin corrections keep the original creator ownership and
+            {leadName ?? details?.name ?? "Unnamed lead"}. Admin corrections keep the original creator ownership and
             require an audit reason.
           </DialogDescription>
         </DialogHeader>
 
-        {loading ? (
+        {status === "loading" ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-brand-heading" aria-label="Loading" />
           </div>

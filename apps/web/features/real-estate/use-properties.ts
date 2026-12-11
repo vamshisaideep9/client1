@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { observePublications } from "@/lib/live-media";
 import { getProperties } from "@/lib/properties-api";
 import type { REListing } from "@/lib/real-estate";
 
@@ -29,15 +30,20 @@ export function useProperties() {
 
   React.useEffect(() => {
     let alive = true;
-    void (async () => {
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
       const res = await getProperties();
-      if (!alive) return;
+      if (!alive || request !== sequence) return;
       if (res.ok) setListings(res.data);
       else setError(res.error);
       setLoading(false);
-    })();
+    };
+    void refresh();
+    const stop = observePublications(refresh);
     return () => {
       alive = false;
+      stop();
     };
   }, []);
 

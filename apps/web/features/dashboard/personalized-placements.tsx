@@ -1,5 +1,7 @@
 "use client";
 
+import { observePublications, useMediaExpiry } from "@/lib/live-media";
+
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,9 +29,8 @@ type BusinessLine = "loans" | "real_estate";
 // drift: offers stack in one column, each a horizontal banner from md up.
 export const OFFER_LIST_CLASS = "grid gap-3";
 
-// Dashboard workspaces show eligible offer cards without promotional banners.
-// The banner renderer below remains available to the campaign editing preview.
-export function PersonalizedPlacements({ businessLine }: { businessLine: BusinessLine }) {
+// The client dashboards also show eligible banners. Staff workspaces show offers.
+export function PersonalizedPlacements({ businessLine, showBanners = false }: { businessLine: BusinessLine; showBanners?: boolean }) {
   const [placement, setPlacement] = React.useState<AuthenticatedPlacement | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -37,15 +38,22 @@ export function PersonalizedPlacements({ businessLine }: { businessLine: Busines
     let active = true;
     setLoading(true);
     setPlacement(null);
-    void (async () => {
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
       const result = await listAuthenticatedPlacements(businessLine);
-      if (!active) return;
+      if (!active || request !== sequence) return;
       setPlacement(result.ok ? result.data : null);
       setLoading(false);
-    })();
-    return () => { active = false; };
+    };
+    void refresh();
+    const stop = observePublications(refresh);
+    return () => { active = false; stop(); };
   }, [businessLine]);
 
+  const items = [...(placement?.offers ?? []), ...(placement?.banners ?? [])];
+  const now = useMediaExpiry(items.map((item) => item.ends_at));
+  const visible = (item: { ends_at?: string | null }) => !item.ends_at || Date.parse(item.ends_at) > now;
   if (loading) {
     return (
       <LoadingRegion label="Loading offers" className={cn("mx-auto mb-6 w-full max-w-[1440px] px-4 sm:px-6 lg:px-8", OFFER_LIST_CLASS)}>
@@ -56,11 +64,13 @@ export function PersonalizedPlacements({ businessLine }: { businessLine: Busines
     );
   }
 
-  const offers = placement?.offers ?? [];
-  if (!offers.length) return null;
+  const offers = placement?.offers.filter(visible) ?? [];
+  const banners = showBanners ? placement?.banners.filter(visible) ?? [] : [];
+  if (!offers.length && !banners.length) return null;
 
   return (
     <section aria-label="Dashboard highlights" className="mx-auto mb-6 w-full max-w-[1440px] space-y-3 px-4 sm:px-6 lg:px-8">
+      {banners.map((banner) => <DashboardBannerCard key={banner.id} banner={banner} />)}
       <ul className={OFFER_LIST_CLASS} aria-label="Offers for you">
         {offers.map((offer) => <li key={offer.id}><DashboardOfferCard offer={offer} /></li>)}
       </ul>
@@ -92,7 +102,7 @@ export function DashboardOfferCard({ offer, interactive = true }: { offer: Authe
   }
 
   return (
-    <article
+    <article data-scheduled-media
       data-layout="offer-banner"
       className={cn(
         "grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm",
@@ -138,7 +148,7 @@ export function DashboardBannerCard({ banner, interactive = true }: { banner: Au
   const cta = resolveBannerCta({ deepLink: banner.deep_link, ctaLabel: banner.cta_label });
   const icon = cta?.external ? <ExternalLink className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />;
   return (
-    <article className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy to-blue-700 p-6 text-white shadow-sm" style={hasImage ? { backgroundImage: `linear-gradient(90deg, rgba(14,35,70,.94), rgba(29,78,216,.72)), url(${JSON.stringify(banner.image_url)})`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
+    <article data-scheduled-media className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy to-blue-700 p-6 text-white shadow-sm" style={hasImage ? { backgroundImage: `linear-gradient(90deg, rgba(14,35,70,.94), rgba(29,78,216,.72)), url(${JSON.stringify(banner.image_url)})`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
       {banner.banner_type === "action" ? <Badge className="mb-3 bg-white/15 text-white hover:bg-white/15">Next step</Badge> : null}
       <h2 className="max-w-2xl text-xl font-semibold sm:text-2xl">{banner.title}</h2>
       {banner.subtitle ? <p className="mt-2 max-w-2xl text-sm text-blue-100">{banner.subtitle}</p> : null}

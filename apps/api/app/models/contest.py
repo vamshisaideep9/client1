@@ -213,6 +213,7 @@ class ContestResult(Base):
     payout_txn_uuid: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True
     )
+    payroll_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payment_run_items.id"))
     paid_marked_by_uuid: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("auth_users.id", ondelete="SET NULL"), nullable=True
     )

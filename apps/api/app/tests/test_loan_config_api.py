@@ -22,7 +22,7 @@ from sqlalchemy import text
 
 from app.core.security import create_access_token
 from app.scripts.seed_helpers import dev_indian_mobile
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 from .test_telecaller_api import (
     _seed_assigned_lead,
@@ -41,8 +41,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -53,8 +53,8 @@ def _client_token(uid: str) -> str:
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -62,7 +62,7 @@ def _sub_admin_token(uid: str) -> str:
 async def _admin_headers(client: AsyncClient) -> dict[str, str]:
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
-    return {"Authorization": f"Bearer {_admin_token(uid)}"}
+    return {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
 
 async def _audit_row(action: str, entity_uuid: str) -> dict | None:
@@ -350,7 +350,8 @@ async def test_loan_types_forbidden_for_sub_admin(client: AsyncClient) -> None:
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
     res = await client.get(
-        "/api/v1/admin/loan-types", headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+        "/api/v1/admin/loan-types",
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
 

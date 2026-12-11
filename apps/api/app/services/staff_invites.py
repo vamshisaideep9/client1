@@ -71,6 +71,7 @@ async def create_invite_link(
     auth_user_uuid: uuid.UUID,
     actor_uuid: uuid.UUID,
     actor_role: str | None = None,
+    staff_profile_uuid: uuid.UUID | None = None,
 ) -> tuple[StaffInviteLink, str]:
     """Mint a link for a staff account that has not set its own password yet.
 
@@ -83,6 +84,7 @@ async def create_invite_link(
         select(StaffProfile).where(
             StaffProfile.auth_user_uuid == auth_user_uuid,
             StaffProfile.status == ProfileStatus.ACTIVE,
+            *([StaffProfile.id == staff_profile_uuid] if staff_profile_uuid else []),
         )
     )
     if profile is None:

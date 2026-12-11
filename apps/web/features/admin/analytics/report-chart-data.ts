@@ -12,11 +12,11 @@ export type JourneyRow = { bucket_start: string; business_line: string; total: n
 export const LINE_ORDER = ["loans", "real_estate"] as const;
 export const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real Estate" };
 
-const KIND_NOUN: Record<JourneyKind, string> = { leads: "Leads", loans: "Applications", deals: "Deals" };
+const KIND_NOUN: Record<JourneyKind, string> = { leads: "Leads", loans: "Applications", deals: "Real estate deals" };
 const KIND_DESCRIPTION: Record<JourneyKind, string> = {
-  leads: "New leads, stacked by business line.",
-  loans: "New loan applications, stacked by business line.",
-  deals: "New property deals, stacked by business line.",
+  leads: "New leads, stacked by department.",
+  loans: "New loan applications, stacked by department.",
+  deals: "New real estate deals, stacked by department.",
 };
 
 const IST_DATE = new Intl.DateTimeFormat("en-CA", {
@@ -122,8 +122,8 @@ export function teamShare(teams: readonly TeamPerformanceSummary[]): AnalyticsBr
   };
   return {
     key: "leads_by_line",
-    title: "Leads by line",
-    description: "Leads introduced by the selected Agents, by business line.",
+    title: "Leads by department",
+    description: "Leads introduced by the selected Agents, by department.",
     kind: "share",
     unit: "count",
     items: [...teams]

@@ -3,6 +3,7 @@
 // server re-validates every rule, these checks only give earlier feedback.
 
 import type { components } from "@contracts/generated/schema";
+import type { ApiValidationIssue } from "@/lib/api/client";
 
 type Schemas = components["schemas"];
 type Definition = Schemas["ContestDefinition"];
@@ -451,4 +452,160 @@ export function formFromContest(contest: Contest): ContestFormState {
       : "",
     kycVerified: contest.criteria.eligibility?.kyc_verified ?? false,
   };
+}
+
+// Server validation -> the form's own field keys (the keys validateContestForm
+// uses). Every request field the form has an input for is listed; anything
+// else stays a form-level message. Business conditions of either line share
+// the same inputs.
+const SHARED_BUSINESS_FIELDS = {
+  count_at_least: "countAtLeast",
+  count_at_most: "countAtMost",
+} as const;
+
+export const CONTEST_SERVER_FIELDS: Readonly<Record<string, keyof ContestFormState>> = {
+  title: "title",
+  description: "description",
+  terms: "terms",
+  business_line: "businessLine",
+  audience: "audience",
+  team_member_role: "teamMemberRole",
+  metric: "metric",
+  win_mode: "winMode",
+  top_n: "topN",
+  prize_kind: "prizeKind",
+  prize_paise: "prizeRupees",
+  manager_prize_paise: "managerPrizeRupees",
+  member_prize_paise: "memberPrizeRupees",
+  member_min_contribution: "memberMinimum",
+  budget_cap_paise: "budgetCapRupees",
+  item_prize: "itemPrize",
+  manager_item_prize: "managerItemPrize",
+  member_item_prize: "memberItemPrize",
+  starts_on: "startsOn",
+  ends_on: "endsOn",
+  start_time: "startTime",
+  end_time: "endTime",
+  ...Object.fromEntries(
+    Object.entries({
+      loan_type_ids: "loanTypeIds",
+      bank_ids: "bankIds",
+      counted_stage: "loanStage",
+      case_amount_min_paise: "perCaseMinRupees",
+      case_amount_max_paise: "perCaseMaxRupees",
+      amount_at_least_paise: "totalAtLeastRupees",
+      ...SHARED_BUSINESS_FIELDS,
+    }).map(([field, key]) => [`criteria.loans.${field}`, key]),
+  ),
+  ...Object.fromEntries(
+    Object.entries({
+      property_categories: "categories",
+      property_subtypes: "subtypes",
+      listing_intents: "intents",
+      cities: "cities",
+      counted_stage: "dealStage",
+      deal_value_min_paise: "perCaseMinRupees",
+      deal_value_max_paise: "perCaseMaxRupees",
+      value_at_least_paise: "totalAtLeastRupees",
+      ...SHARED_BUSINESS_FIELDS,
+    }).map(([field, key]) => [`criteria.real_estate.${field}`, key]),
+  ),
+  "criteria.activity.calls_logged_at_least": "callsAtLeast",
+  "criteria.activity.connect_rate_at_least_percent": "connectRatePercent",
+  "criteria.activity.connect_rate_min_calls": "connectRateMinCalls",
+  "criteria.activity.follow_ups_on_time_at_least": "followUpsAtLeast",
+  "criteria.activity.tasks_completed_at_least": "tasksCompletedAtLeast",
+  "criteria.activity.tasks_on_time_at_least": "tasksOnTimeAtLeast",
+  "criteria.activity.site_visits_completed_at_least": "siteVisitsAtLeast",
+  "criteria.eligibility.min_tenure_days": "minTenureDays",
+  "criteria.eligibility.kyc_verified": "kycVerified",
+} as Record<string, keyof ContestFormState>;
+
+/** The request schemas PUT /contests/{id} accepts; a union error names one. */
+export type ContestRequestSchema = "ContestDefinition" | "ContestAdminUpdate";
+const REQUEST_SCHEMAS: readonly string[] = ["ContestDefinition", "ContestAdminUpdate"];
+
+/**
+ * The form keys whose inputs are on screen for this state, mirroring the
+ * dialog's layout. An error for a key outside it would be invisible, so it is
+ * shown as a form-level message instead.
+ */
+export function shownContestFields(
+  form: ContestFormState,
+  {
+    liveEdit = false,
+    savedItems = [],
+  }: { liveEdit?: boolean; savedItems?: readonly ItemPrizeField[] } = {},
+): Set<keyof ContestFormState> {
+  const role = scoredRole(form);
+  const team = form.audience === "team";
+  const item = form.prizeKind === "item";
+  const shown = new Set<keyof ContestFormState>([
+    "title", "description", "terms", "businessLine", "audience",
+    "startsOn", "startTime", "endsOn", "endTime", "metric", "winMode", "prizeKind",
+  ]);
+  const add = (...keys: (keyof ContestFormState)[]) => keys.forEach((key) => shown.add(key));
+  if (team) add("teamMemberRole");
+  if (!liveEdit) {
+    add("perCaseMinRupees", "perCaseMaxRupees", "countAtLeast", "countAtMost", "totalAtLeastRupees");
+    if (form.businessLine === "loans") add("loanTypeIds", "bankIds", "loanStage");
+    else add("categories", "subtypes", "intents", "cities", "dealStage");
+    if (role === "telecaller")
+      add("callsAtLeast", "followUpsAtLeast", "connectRatePercent", "connectRateMinCalls");
+    else if (role === "employee") add("tasksCompletedAtLeast", "tasksOnTimeAtLeast");
+    if (role !== "agent" && form.businessLine === "real_estate") add("siteVisitsAtLeast");
+    add("minTenureDays");
+    if (role === "agent") add("kycVerified");
+  }
+  if (form.winMode === "top_n") add("topN");
+  if (item && !team) {
+    add("itemPrize");
+  } else if (item) {
+    // A live edit shows only the team items the contest already has.
+    add(
+      ...(["managerItemPrize", "memberItemPrize"] as const).filter(
+        (field) => !liveEdit || savedItems.includes(field),
+      ),
+    );
+  } else {
+    add(...(team ? (["managerPrizeRupees", "memberPrizeRupees"] as const) : (["prizeRupees"] as const)));
+    add("budgetCapRupees");
+  }
+  if (team && (!item || form.memberItemPrize.label.trim())) add("memberMinimum");
+  return shown;
+}
+
+/**
+ * Splits server validation issues into errors under the form's inputs and
+ * messages that have no input on screen. A list index or a nested key (an
+ * item prize's label) belongs to the input of its parent field. For an edit,
+ * issues tagged with the other request schema of the union are dropped: they
+ * describe a shape the form did not send.
+ */
+export function contestServerErrors(
+  issues: readonly ApiValidationIssue[] | undefined,
+  {
+    shown,
+    schema = null,
+  }: { shown: ReadonlySet<keyof ContestFormState>; schema?: ContestRequestSchema | null },
+): { fieldErrors: Record<string, string>; unmapped: string[] } {
+  const fieldErrors: Record<string, string> = {};
+  const unmapped: string[] = [];
+  for (const issue of issues ?? []) {
+    let segments = issue.field.split(".");
+    if (schema && REQUEST_SCHEMAS.includes(segments[0])) {
+      if (segments[0] !== schema) continue;
+      segments = segments.slice(1);
+    }
+    let key: keyof ContestFormState | undefined;
+    for (let end = segments.length; end > 0 && !key; end -= 1) {
+      key = CONTEST_SERVER_FIELDS[segments.slice(0, end).join(".")];
+    }
+    if (key && shown.has(key)) {
+      fieldErrors[key] ??= issue.message;
+    } else if (!unmapped.includes(issue.message)) {
+      unmapped.push(issue.message);
+    }
+  }
+  return { fieldErrors, unmapped };
 }

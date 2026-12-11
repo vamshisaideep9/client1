@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Check, CircleDot, Clock, XCircle } from "lucide-react";
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { getLoanApplication, type LoanApplication } from "@/lib/loans";
 
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefBadge } from "@/features/dashboard/record-ref";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { DashboardHeader, DashboardPage, DashboardPanel, MetricCard, MetricGrid } from "@/features/dashboard/dashboard-ui";
 import {
@@ -22,44 +24,14 @@ import {
 } from "@/features/dashboard/loan-format";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 
-type Status = "loading" | "ready" | "error";
 
 export default function LoanDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
 
-  const [application, setApplication] = React.useState<LoanApplication | null>(null);
-  const [status, setStatus] = React.useState<Status>("loading");
-  const [error, setError] = React.useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setErrorStatus(null);
-    setReloadKey((k) => k + 1);
-  }, []);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const res = await getLoanApplication(id);
-      if (!active) return;
-      if (res.ok) {
-        setApplication(res.data);
-        setStatus("ready");
-        return;
-      }
-      setError(res.error);
-      setErrorStatus(res.status);
-      setStatus("error");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [id, reloadKey]);
+  const { data: application, status, error, errorStatus, retry } = useWorkspaceRead(
+    () => getLoanApplication(id), [id],
+  );
 
   return (
     <DashboardPage>
@@ -87,6 +59,7 @@ function LoanDetail({ application: a }: { application: LoanApplication }) {
       <DashboardHeader
         title={a.loanTypeLabel}
         description={`Applied on ${formatDate(a.openedOn)}. Follow the current decision and next stage below.`}
+        meta={<RecordRefBadge value={a.applicationRef} label="Application ref" name="application reference" />}
         actions={
           <div className="flex items-center gap-3">
             <Link

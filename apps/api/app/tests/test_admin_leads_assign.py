@@ -7,8 +7,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -21,8 +20,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(await db.scalar(select(User.id).where(User.mobile == mobile)))
 
 
-def _admin_token(user_id: str) -> str:
-    return create_access_token(
+async def _admin_token(user_id: str) -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -81,7 +80,7 @@ async def test_admin_assignment_route_is_not_exposed(client: AsyncClient) -> Non
     response = await client.post(
         f"/api/v1/admin/leads/{lead_id}/assign",
         json={"telecaller_staff_profile_uuid": str(uuid.uuid4())},
-        headers={"Authorization": f"Bearer {_admin_token(user_id)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(user_id)}"},
     )
     assert response.status_code == 404
 
@@ -95,7 +94,7 @@ async def test_admin_queue_excludes_operational_identities(client: AsyncClient) 
 
     response = await client.get(
         "/api/v1/admin/leads",
-        headers={"Authorization": f"Bearer {_admin_token(user_id)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(user_id)}"},
     )
     assert response.status_code == 200, response.text
     ids = {row["id"] for row in response.json()}

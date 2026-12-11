@@ -12,8 +12,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from app.core.security import create_access_token
-from conftest import full_registration, unique_email, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_email, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -36,14 +35,14 @@ async def _user_email(mobile: str) -> str | None:
         )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "loans", "platform_scope": "true"}
     )
 
@@ -61,7 +60,7 @@ async def test_admin_creates_sub_admin(client: AsyncClient) -> None:
             "email": f"asha.{uid[:8]}@example.com",
             "role": "sub_admin",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     body = res.json()
@@ -83,7 +82,7 @@ async def test_telecaller_without_line_is_rejected(client: AsyncClient) -> None:
             "email": f"karan.{uid[:8]}@example.com",
             "role": "telecaller",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -102,7 +101,7 @@ async def test_admin_creates_telecaller_with_line(client: AsyncClient) -> None:
             "role": "telecaller",
             "business_line": "loans",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     assert res.json()["business_line"] == "loans"
@@ -122,7 +121,7 @@ async def test_admin_creates_dual_line_employee(client: AsyncClient) -> None:
             "role": "employee",
             "business_line": "both",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     assert res.json()["business_line"] == "both"
@@ -142,7 +141,7 @@ async def test_sub_admin_with_business_line_is_rejected(client: AsyncClient) -> 
             "role": "sub_admin",
             "business_line": "loans",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -162,7 +161,7 @@ async def test_non_admin_cannot_provision(client: AsyncClient) -> None:
             "email": f"asha3.{uid[:8]}@example.com",
             "role": "sub_admin",
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
 
@@ -182,13 +181,13 @@ async def test_duplicate_mobile_conflicts(client: AsyncClient) -> None:
     first = await client.post(
         "/api/v1/admin/users/create",
         json=payload,
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert first.status_code == 201, first.text
     second = await client.post(
         "/api/v1/admin/users/create",
         json={**payload, "email": f"dev2.{uid[:8]}@example.com"},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert second.status_code == 409
 
@@ -209,7 +208,7 @@ async def test_existing_mobile_only_client_gets_staff_email(client: AsyncClient)
             "email": staff_email,
             "role": "sub_admin",
         },
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
 
     assert response.status_code == 201, response.text
@@ -231,7 +230,7 @@ async def test_new_staff_account_logs_in_via_forced_reset(client: AsyncClient) -
             "email": f"neha.{uid[:8]}@example.com",
             "role": "sub_admin",
         },
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert created.status_code == 201, created.text
     temp_password = created.json()["temp_password"]
@@ -271,7 +270,7 @@ async def test_user_directory_filters_run_server_side(client: AsyncClient) -> No
     """
     _, admin_mobile = await full_registration(client)
     admin_uid = await _auth_user_uuid(admin_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     telecaller_mobile = unique_mobile()
     created = await client.post(
@@ -338,7 +337,7 @@ async def test_user_directory_filters_run_server_side(client: AsyncClient) -> No
 async def test_user_directory_status_filter(client: AsyncClient) -> None:
     _, admin_mobile = await full_registration(client)
     admin_uid = await _auth_user_uuid(admin_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     active = await client.get("/api/v1/admin/users", params={"status": "active"}, headers=headers)
     assert active.status_code == 200, active.text
