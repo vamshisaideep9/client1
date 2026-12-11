@@ -50,9 +50,10 @@ import {
 import {
   DISPOSITION_OPTIONS,
   INTEREST_OPTIONS,
-  LEAD_STATUS_OPTIONS,
   STATUS_LABEL,
+  leadStatusControls,
   statusAccentBorderClass,
+  type LeadStatusValue,
 } from "./telecaller-lead-status";
 import { TelecallerLoanAppsSection } from "./telecaller-loan-apps-section";
 import {
@@ -70,6 +71,7 @@ import {
 } from "./telecaller-requests";
 import { TelecallerTasksSection } from "./telecaller-tasks-section";
 import { ManagerNotesPanel } from "@/features/team/manager-notes-panel";
+import { LeadClosedNotice } from "@/features/dashboard/lead-closed-notice";
 import { useTelecallerLeadDetail } from "./use-telecaller-lead-detail";
 
 type CallFormField = CallLogField | "disposition" | "interestLevel";
@@ -82,10 +84,13 @@ function RequestWorkspace({
   lead,
   request,
   actions,
+  readOnly,
 }: {
   lead: TelecallerLeadDetail;
   request: WorkspaceRequest;
   actions: Pick<Actions, "addTxn" | "updateApp" | "createDeal" | "updateDeal">;
+  /** A closed lead: records stay visible, nothing on them moves. */
+  readOnly: boolean;
 }) {
   switch (request.kind) {
     case "loan_application": {
@@ -93,6 +98,7 @@ function RequestWorkspace({
       return application ? (
         <TelecallerLoanAppsSection
           applications={[application]}
+          readOnly={readOnly}
           onAddTxn={actions.addTxn}
           onUpdateApp={actions.updateApp}
         />
@@ -105,6 +111,7 @@ function RequestWorkspace({
           leadId={lead.id}
           deals={[deal]}
           showCreate={false}
+          readOnly={readOnly}
           onCreateDeal={actions.createDeal}
           onUpdateDeal={actions.updateDeal}
         />
@@ -168,6 +175,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
   const [followUpAt, setFollowUpAt] = React.useState("");
   const [loggingCall, setLoggingCall] = React.useState(false);
   const [updatingStatus, setUpdatingStatus] = React.useState(false);
+  const [statusError, setStatusError] = React.useState<string | null>(null);
   const [callErrors, setCallErrors] = React.useState<FieldErrors<CallFormField>>({});
   const callFormRef = React.useRef<HTMLFormElement>(null);
 
@@ -225,13 +233,16 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
     }
   }
 
-  async function onStatusChange(next: "working" | "converted" | "closed") {
+  async function onStatusChange(next: LeadStatusValue) {
     setUpdatingStatus(true);
+    setStatusError(null);
     const res = await updateStatus({ status: next });
     setUpdatingStatus(false);
     if (res.ok) {
       toast.success("Status updated");
     } else {
+      // The server's own reason, e.g. "LN-00000012 is still in progress."
+      setStatusError(res.error);
       toast.error("Couldn't update status", { description: res.error });
     }
   }
@@ -263,6 +274,9 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
 
   const leadName = lead.name ?? "Unnamed lead";
   const latest = lead.latest_request;
+  const controls = leadStatusControls(lead.status, lead.lifecycle);
+  const readOnly = controls.readOnly;
+  const reasonId = (reason: string) => `lead-status-reason-${controls.reasons.indexOf(reason)}`;
   const aboutRequest = requests.find((request) => request.key === aboutKey);
   const aboutLabel = aboutRequest
     ? `${aboutRequest.title} · ${formatAppliedAt(aboutRequest.applied_at)}`
@@ -288,6 +302,8 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
         }
       />
 
+      {readOnly ? <LeadClosedNotice className="mb-5" /> : null}
+
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
           <ChatInquiries inquiries={lead.chat_inquiries} />
@@ -297,7 +313,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
             selectedKey={selectedKey}
             onSelect={setSelectedKey}
             footer={
-              lead.business_line === "real_estate" ? (
+              lead.business_line === "real_estate" && !readOnly ? (
                 <div>
                   <h3 className="text-sm font-semibold text-text-primary">Open a property deal</h3>
                   <p className="mt-0.5 text-xs text-text-secondary">
@@ -314,6 +330,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
               lead={lead}
               request={selected}
               actions={{ addTxn, updateApp, createDeal, updateDeal }}
+              readOnly={readOnly}
             />
           ) : null}
         </div>
@@ -352,186 +369,215 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
                 {STATUS_LABEL[lead.status] ?? lead.status}
               </span>
             </div>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {LEAD_STATUS_OPTIONS.map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  size="sm"
-                  variant={lead.status === option.value ? "default" : "outline"}
-                  disabled={updatingStatus || lead.status === option.value}
-                  onClick={() => void onStatusChange(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
+            {controls.options.length > 0 ? (
+              <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Change lead status">
+                {controls.options.map((option) => {
+                  // Refused by a rule: still focusable so its reason is read out.
+                  const refused = !option.current && !option.allowed;
+                  return (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      size="sm"
+                      variant={option.current ? "default" : "outline"}
+                      aria-pressed={option.current}
+                      disabled={updatingStatus || option.current}
+                      aria-disabled={refused || undefined}
+                      aria-describedby={refused && option.reason ? reasonId(option.reason) : undefined}
+                      className={cn(refused && "cursor-not-allowed opacity-50 hover:bg-surface")}
+                      onClick={() => {
+                        if (!refused) void onStatusChange(option.value);
+                      }}
+                    >
+                      {option.label}
+                    </Button>
+                  );
+                })}
+              </div>
+            ) : null}
+            {controls.reasons.map((reason) => (
+              <p
+                key={reason}
+                id={reasonId(reason)}
+                data-testid="lead-status-reason"
+                className="mt-3 text-sm text-text-secondary"
+              >
+                {reason}
+              </p>
+            ))}
+            {statusError && !readOnly ? (
+              <p role="alert" className="mt-3 text-sm text-error">
+                {statusError}
+              </p>
+            ) : null}
           </DashboardPanel>
 
-          <DashboardPanel
-            title="Log a call"
-            description="Record the outcome and schedule the next follow-up."
-          >
-            <form
-              ref={callFormRef}
-              className="space-y-5"
-              noValidate
-              onSubmit={(e) => void onLogCall(e)}
+          {readOnly ? null : (
+            <DashboardPanel
+              title="Log a call"
+              description="Record the outcome and schedule the next follow-up."
             >
-              <DashboardFormSection title="Outcome">
-                <div>
-                  <Label htmlFor="lead-call-about">About</Label>
-                  <Select
-                    value={aboutKey}
-                    // Radix reports "" when the value changes before its options
-                    // have rendered; keep the chosen request instead.
-                    onValueChange={(value) => value && setAboutKey(value)}
-                  >
-                    <SelectTrigger id="lead-call-about" className="w-full">
-                      {/* Explicit label: the selection can change before the
-                          option list has ever rendered. */}
-                      <SelectValue className="min-w-0 overflow-hidden">
-                        <span className="block min-w-0 truncate">{aboutLabel}</span>
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={GENERAL}>General (not one application)</SelectItem>
-                      {requests.map((request) => (
-                        <SelectItem key={request.key} value={request.key}>
-                          {request.title} · {formatAppliedAt(request.applied_at)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label htmlFor="lead-call-disposition">
-                    Call outcome
-                    <RequiredIndicator />
-                  </Label>
-                  <Select
-                    value={disposition}
-                    onValueChange={(value) => {
-                      setDisposition(value as typeof disposition);
-                      setCallErrors((current) => ({
-                        ...current,
-                        disposition: undefined,
-                        interestLevel: undefined,
-                      }));
-                    }}
-                  >
-                    <SelectTrigger
-                      id="lead-call-disposition"
-                      className="w-full"
-                      aria-required="true"
-                      aria-invalid={Boolean(callErrors.disposition)}
-                      aria-describedby={
-                        callErrors.disposition ? "lead-call-disposition-error" : undefined
-                      }
-                    >
-                      <SelectValue placeholder="Choose an outcome" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DISPOSITION_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError id="lead-call-disposition-error">
-                    {callErrors.disposition}
-                  </FieldError>
-                </div>
-
-                {disposition === "connected" ? (
+              <form
+                ref={callFormRef}
+                className="space-y-5"
+                noValidate
+                onSubmit={(e) => void onLogCall(e)}
+              >
+                <DashboardFormSection title="Outcome">
                   <div>
-                    <Label htmlFor="lead-call-interest">
-                      Interest level
+                    <Label htmlFor="lead-call-about">About</Label>
+                    <Select
+                      value={aboutKey}
+                      // Radix reports "" when the value changes before its options
+                      // have rendered; keep the chosen request instead.
+                      onValueChange={(value) => value && setAboutKey(value)}
+                    >
+                      <SelectTrigger id="lead-call-about" className="w-full">
+                        {/* Explicit label: the selection can change before the
+                            option list has ever rendered. */}
+                        <SelectValue className="min-w-0 overflow-hidden">
+                          <span className="block min-w-0 truncate">{aboutLabel}</span>
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={GENERAL}>General (not one application)</SelectItem>
+                        {requests.map((request) => (
+                          <SelectItem key={request.key} value={request.key}>
+                            {request.title} · {formatAppliedAt(request.applied_at)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="lead-call-disposition">
+                      Call outcome
                       <RequiredIndicator />
                     </Label>
                     <Select
-                      value={interestLevel}
+                      value={disposition}
                       onValueChange={(value) => {
-                        setInterestLevel(value as typeof interestLevel);
-                        setCallErrors((current) => ({ ...current, interestLevel: undefined }));
+                        setDisposition(value as typeof disposition);
+                        setCallErrors((current) => ({
+                          ...current,
+                          disposition: undefined,
+                          interestLevel: undefined,
+                        }));
                       }}
                     >
                       <SelectTrigger
-                        id="lead-call-interest"
+                        id="lead-call-disposition"
                         className="w-full"
                         aria-required="true"
-                        aria-invalid={Boolean(callErrors.interestLevel)}
+                        aria-invalid={Boolean(callErrors.disposition)}
                         aria-describedby={
-                          callErrors.interestLevel ? "lead-call-interest-error" : undefined
+                          callErrors.disposition ? "lead-call-disposition-error" : undefined
                         }
                       >
-                        <SelectValue placeholder="Choose a level" />
+                        <SelectValue placeholder="Choose an outcome" />
                       </SelectTrigger>
                       <SelectContent>
-                        {INTEREST_OPTIONS.map((option) => (
+                        {DISPOSITION_OPTIONS.map((option) => (
                           <SelectItem key={option.value} value={option.value}>
                             {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <FieldError id="lead-call-interest-error">
-                      {callErrors.interestLevel}
+                    <FieldError id="lead-call-disposition-error">
+                      {callErrors.disposition}
                     </FieldError>
                   </div>
-                ) : null}
-              </DashboardFormSection>
 
-              <DashboardFormSection title="Follow-up">
-                <div>
-                  <Label htmlFor="lead-call-follow-up">Follow up at (optional)</Label>
-                  <input
-                    id="lead-call-follow-up"
-                    name="follow_up_at"
-                    type="datetime-local"
-                    value={followUpAt}
-                    onChange={(e) => {
-                      setFollowUpAt(e.target.value);
-                      setCallErrors((current) => ({ ...current, followUpAt: undefined }));
-                    }}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    aria-invalid={Boolean(callErrors.followUpAt)}
-                    aria-describedby={
-                      callErrors.followUpAt ? "lead-call-follow-up-error" : undefined
-                    }
-                  />
-                  <FieldError id="lead-call-follow-up-error">
-                    {callErrors.followUpAt}
-                  </FieldError>
-                </div>
-                <div>
-                  <Label htmlFor="lead-call-notes">Notes (optional)</Label>
-                  <LongNoteField
-                    id="lead-call-notes"
-                    counterId="lead-call-notes-count"
-                    name="notes"
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => {
-                      setNotes(e.target.value);
-                      setCallErrors((current) => ({ ...current, notes: undefined }));
-                    }}
-                    placeholder="What did the lead say?"
-                    aria-invalid={Boolean(callErrors.notes)}
-                    aria-describedby={callErrors.notes ? "lead-call-notes-error" : undefined}
-                  />
-                  <FieldError id="lead-call-notes-error">{callErrors.notes}</FieldError>
-                </div>
-              </DashboardFormSection>
+                  {disposition === "connected" ? (
+                    <div>
+                      <Label htmlFor="lead-call-interest">
+                        Interest level
+                        <RequiredIndicator />
+                      </Label>
+                      <Select
+                        value={interestLevel}
+                        onValueChange={(value) => {
+                          setInterestLevel(value as typeof interestLevel);
+                          setCallErrors((current) => ({ ...current, interestLevel: undefined }));
+                        }}
+                      >
+                        <SelectTrigger
+                          id="lead-call-interest"
+                          className="w-full"
+                          aria-required="true"
+                          aria-invalid={Boolean(callErrors.interestLevel)}
+                          aria-describedby={
+                            callErrors.interestLevel ? "lead-call-interest-error" : undefined
+                          }
+                        >
+                          <SelectValue placeholder="Choose a level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INTEREST_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FieldError id="lead-call-interest-error">
+                        {callErrors.interestLevel}
+                      </FieldError>
+                    </div>
+                  ) : null}
+                </DashboardFormSection>
 
-              <Button type="submit" className="w-full" disabled={loggingCall}>
-                {loggingCall ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Log call
-              </Button>
-            </form>
-          </DashboardPanel>
+                <DashboardFormSection title="Follow-up">
+                  <div>
+                    <Label htmlFor="lead-call-follow-up">Follow up at (optional)</Label>
+                    <input
+                      id="lead-call-follow-up"
+                      name="follow_up_at"
+                      type="datetime-local"
+                      value={followUpAt}
+                      onChange={(e) => {
+                        setFollowUpAt(e.target.value);
+                        setCallErrors((current) => ({ ...current, followUpAt: undefined }));
+                      }}
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      aria-invalid={Boolean(callErrors.followUpAt)}
+                      aria-describedby={
+                        callErrors.followUpAt ? "lead-call-follow-up-error" : undefined
+                      }
+                    />
+                    <FieldError id="lead-call-follow-up-error">
+                      {callErrors.followUpAt}
+                    </FieldError>
+                  </div>
+                  <div>
+                    <Label htmlFor="lead-call-notes">Notes (optional)</Label>
+                    <LongNoteField
+                      id="lead-call-notes"
+                      counterId="lead-call-notes-count"
+                      name="notes"
+                      rows={3}
+                      value={notes}
+                      onChange={(e) => {
+                        setNotes(e.target.value);
+                        setCallErrors((current) => ({ ...current, notes: undefined }));
+                      }}
+                      placeholder="What did the lead say?"
+                      aria-invalid={Boolean(callErrors.notes)}
+                      aria-describedby={callErrors.notes ? "lead-call-notes-error" : undefined}
+                    />
+                    <FieldError id="lead-call-notes-error">{callErrors.notes}</FieldError>
+                  </div>
+                </DashboardFormSection>
+
+                <Button type="submit" className="w-full" disabled={loggingCall}>
+                  {loggingCall ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Log call
+                </Button>
+              </form>
+            </DashboardPanel>
+          )}
         </aside>
 
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">
@@ -540,7 +586,7 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
         </div>
       </div>
 
-      <TelecallerTasksSection tasks={lead.tasks} onRaiseTask={raiseTask} />
+      <TelecallerTasksSection tasks={lead.tasks} readOnly={readOnly} onRaiseTask={raiseTask} />
     </DashboardPage>
   );
 }

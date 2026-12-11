@@ -14199,6 +14199,20 @@ export interface components {
             loans?: components["schemas"]["LeadLoanFacet"][];
         };
         /**
+         * LeadLifecycleRead
+         * @description What may change on the lead now, computed by the server (round 5,
+         *     items 11 and 12) so screens never re-implement the rules.
+         */
+        LeadLifecycleRead: {
+            /** Read Only */
+            read_only: boolean;
+            /**
+             * Status Choices
+             * @default []
+             */
+            status_choices: components["schemas"]["LeadStatusChoice"][];
+        };
+        /**
          * LeadLoanFacet
          * @description One loan application on the lead: product, lender and stage (labels
          *     included, so a filter can offer a product or bank no longer in the
@@ -14274,6 +14288,22 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /**
+         * LeadStatusChoice
+         * @description One status the lead may move to from its current status, and whether
+         *     the lifecycle rules allow it right now (services/lead_lifecycle.py).
+         */
+        LeadStatusChoice: {
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "converted" | "closed";
         };
         /**
          * LeadTransactionItem
@@ -19950,6 +19980,7 @@ export interface components {
              * @example LD-00000123
              */
             lead_ref: string;
+            lifecycle?: components["schemas"]["LeadLifecycleRead"] | null;
             /** Mobile */
             mobile: string;
             /** Name */
@@ -20465,6 +20496,7 @@ export interface components {
              * @example LD-00000123
              */
             lead_ref: string;
+            lifecycle?: components["schemas"]["LeadLifecycleRead"] | null;
             /**
              * Loan Applications
              * @default []

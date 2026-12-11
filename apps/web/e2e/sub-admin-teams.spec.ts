@@ -427,3 +427,71 @@ test("a notification link opens a team lead's details on the Work tab", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]lead=/);
 });
+
+// Round 5 (items 11, 12): a closed team lead is read-only, and a lead whose
+// latest call was Not interested can't be converted or closed.
+const NOT_INTERESTED =
+  "The last call was Not interested — keep following up; this lead can't be closed or converted.";
+const CLOSED_LEAD = "40000000-0000-4000-8000-000000000011";
+const COLD_LEAD = "40000000-0000-4000-8000-000000000012";
+const CLOSED_ROW = {
+  ...leadRow(CLOSED_LEAD, "Ravi Teja", "+919800000011", ASHA, "Asha", NO_SIGNALS, "LD-00000111"),
+  status: "closed",
+  lifecycle: { read_only: true, status_choices: [] },
+};
+const COLD_ROW = {
+  ...leadRow(COLD_LEAD, "Sunil Das", "+919800000012", BALA, "Bala", NO_SIGNALS, "LD-00000112"),
+  last_call: { disposition: "not_interested", interest_level: null, follow_up_at: null, created_at: NOW },
+  lifecycle: {
+    read_only: false,
+    status_choices: [
+      { status: "converted", allowed: false, reason: NOT_INTERESTED },
+      { status: "closed", allowed: false, reason: NOT_INTERESTED },
+    ],
+  },
+};
+
+test("closed team leads are read-only and Not interested leads can't be closed", async ({ page, baseURL }, testInfo) => {
+  const calls = await mockManager(page, [team]);
+  await page.route(`**/api/v1/manager/teams/${TEAM_ID}/work**`, (route) =>
+    route.fulfill({ json: { team_id: TEAM_ID, kind: "leads", leads: [CLOSED_ROW, COLD_ROW], tasks: [] } }),
+  );
+  await page.route(`**/api/v1/manager/teams/${TEAM_ID}/leads/${CLOSED_LEAD}`, (route) =>
+    route.fulfill({ json: { lead: CLOSED_ROW, assigned_to: team.members[0], notes: [], activities: [] } }),
+  );
+  await signIn(page, baseURL);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/dashboard/team?team=${TEAM_ID}&section=work&work=all`, { waitUntil: "domcontentloaded" });
+
+  const list = page.getByRole("list", { name: "Leads" });
+  await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 60_000 });
+  // Closed: details only, no edit or move.
+  await expect(page.getByRole("button", { name: "Details for Ravi Teja" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Ravi Teja" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move Ravi Teja" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Details for Ravi Teja" }).click();
+  const details = page.getByRole("dialog", { name: "Ravi Teja" });
+  await expect(details.getByTestId("lead-closed-notice")).toHaveText(
+    "This lead is closed. It can't be changed or reopened.",
+  );
+  await expect(details.getByLabel("Add a note for the team member")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("team-closed-lead-1440.png") });
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+
+  // Not interested: Converted and Closed are offered but disabled, with the reason.
+  await page.getByRole("button", { name: "Edit Sunil Das" }).click();
+  const edit = page.getByRole("dialog", { name: "Change lead status" });
+  await expect(edit.getByText(NOT_INTERESTED)).toBeVisible();
+  const select = edit.getByRole("combobox", { name: "New status" });
+  await expect(select).toHaveAccessibleDescription(NOT_INTERESTED);
+  await select.click();
+  await expect(page.getByRole("option", { name: "Converted" })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Closed" })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath("team-not-interested-1440.png") });
+  await page.keyboard.press("Escape");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit.getByRole("alert")).toHaveText("Choose the new status.");
+  expect(calls.edits).toEqual([]);
+});

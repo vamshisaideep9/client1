@@ -181,6 +181,7 @@ from app.services.financial_catalog import (
 from app.services.financial_products import form_for_product
 from app.services.lead_details import (
     DetailActor,
+    LeadDetailsClosed,
     LeadDetailsLocked,
     LeadDetailsNotFound,
 )
@@ -193,6 +194,7 @@ from app.services.lead_details import (
 from app.services.lead_details import (
     to_read as to_lead_details_read,
 )
+from app.services.lead_lifecycle import CLOSED_MESSAGE as CLOSED_LEAD_MESSAGE
 from app.services.lead_list_filters import STAFF_CODE_PATTERN, LeadListFilters, lead_officers
 from app.services.lead_products import product_labels
 from app.services.leads import list_assigned_leads, list_unassigned_leads
@@ -1317,6 +1319,8 @@ async def update_lead_details(
             actor=actor,
             admin_reason=payload.reason,
         )
+    except LeadDetailsClosed as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, CLOSED_LEAD_MESSAGE) from exc
     except LeadDetailsLocked as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

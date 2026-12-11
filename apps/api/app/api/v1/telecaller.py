@@ -44,6 +44,11 @@ from app.schemas.telecaller import (
 from app.services.chat_inquiries import list_chat_inquiries
 from app.services.field_visibility import effective_modes, project_values
 from app.services.lead_details import visible_requirement
+from app.services.lead_lifecycle import (
+    LeadLifecycleError,
+    lifecycles_for,
+    require_lead_open,
+)
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import lead_products
 from app.services.lead_signals import facets, lead_signals, transaction_summary
@@ -190,6 +195,11 @@ def _to_loan_txn_read(
             },
         ),
     )
+
+
+def _conflict(exc: LeadLifecycleError) -> HTTPException:
+    """A lifecycle refusal (closed lead, Not interested call, open work)."""
+    return HTTPException(status.HTTP_409_CONFLICT, exc.message)
 
 
 def _staff_profile_uuid(current_user: CurrentUser) -> UUID:
@@ -373,6 +383,7 @@ async def get_lead(
             for t in tasks
         ],
         manager_notes=await work_notes(db, lead_id=lead.id),
+        lifecycle=(await lifecycles_for([lead]))[lead.id],
         **project_values(
             modes,
             "lead",
@@ -397,10 +408,13 @@ async def patch_lead(
     db: AsyncSession = Depends(get_db),
 ) -> TelecallerLeadRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
-    lead = await update_lead(db, lead, payload)
+    try:
+        lead = await update_lead(db, lead, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     activity = (await get_last_activities(db, [lead.id])).get(lead.id)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     product = (await lead_products(db, [lead]))[lead.id]
@@ -438,11 +452,13 @@ async def create_activity(
     db: AsyncSession = Depends(get_db),
 ) -> LeadActivityRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
     try:
         activity = await log_call_activity(db, lead, staff_profile_uuid, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except RequestNotOnLead as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -508,6 +524,10 @@ async def create_loan_txn(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Transaction history is loans-line only."
         ) from exc
+    try:
+        await require_lead_open(db, application.lead_uuid)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     txn = await add_txn_history(db, application, staff_profile_uuid, payload)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     return _to_loan_txn_read(txn, modes)
@@ -537,6 +557,7 @@ async def update_loan_application_progress(
         ) from exc
 
     try:
+        await require_lead_open(db, application.lead_uuid)
         application = await apply_progress_update(
             db,
             application,
@@ -544,6 +565,8 @@ async def update_loan_application_progress(
             actor_uuid=current_user.id,
             actor_role=current_user.role,
         )
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except TerminalApplication as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This application is already closed."
@@ -609,6 +632,8 @@ async def create_property_deal(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
     try:
         deal = await create_deal_for_lead(db, lead, payload.property_id)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except LeadNotRealEstateLine as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Property deals are real-estate-line only."
@@ -647,6 +672,7 @@ async def update_property_deal_progress(
         ) from exc
 
     try:
+        await require_lead_open(db, deal.lead_uuid)
         deal = await apply_deal_progress_update(
             db,
             deal,
@@ -654,6 +680,8 @@ async def update_property_deal_progress(
             actor_uuid=current_user.id,
             actor_role=current_user.role,
         )
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     except TerminalDeal as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "This deal is already closed.") from exc
     except InvalidDealStatusTransition as exc:
@@ -691,10 +719,13 @@ async def create_task(
     db: AsyncSession = Depends(get_db),
 ) -> TaskRead:
     staff_profile_uuid = _staff_profile_uuid(current_user)
-    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid)
+    lead = await get_lead_for_telecaller(db, lead_id, staff_profile_uuid, for_update=True)
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
-    task = await raise_task(db, lead, staff_profile_uuid, payload)
+    try:
+        task = await raise_task(db, lead, staff_profile_uuid, payload)
+    except LeadLifecycleError as exc:
+        raise _conflict(exc) from exc
     staff = await task_staff_for_ids(db, [task.id])
     return TaskRead.model_validate(task, from_attributes=True).model_copy(
         update=staff[task.id].model_dump() if task.id in staff else {}

@@ -71,7 +71,9 @@ import {
   STATUS_LABEL,
   STATUS_STYLE,
   formatDateTime,
+  leadStatusControls,
 } from "@/features/telecaller/telecaller-lead-status";
+import { LeadClosedNotice } from "@/features/dashboard/lead-closed-notice";
 import { formatDate } from "@/lib/format";
 import {
   addTeamNote,
@@ -123,7 +125,8 @@ const TASK_STATUS_LABEL: Record<string, string> = {
 };
 
 const LEAD_STATUS_FILTERS = ["assigned", "working", "converted", "closed"] as const;
-const LEAD_EDIT_STATUSES: TeamLeadStatus[] = ["working", "converted", "closed"];
+// Moving a lead to a teammate stays open-only; status edits follow the
+// server's lifecycle rules (converted -> closed allowed, closed read-only).
 const OPEN_LEAD = new Set(["assigned", "working"]);
 const OPEN_TASK = new Set(["assigned", "in_progress", "blocked"]);
 
@@ -132,6 +135,7 @@ type WorkData = Pick<TeamWork, "kind" | "leads" | "tasks">;
 const NOT_LOADED = { ok: false as const, error: "", status: 0 };
 /** `linked`: opened from a notification link (`?lead=` / `?task=`), not a row. */
 type Target = { kind: Kind; id: string; label: string; holder: string | undefined; linked?: boolean };
+type EditCurrent = { status: string; due_at?: string | null; lifecycle?: TeamLeadRow["lifecycle"] };
 
 function StatusPill({ status, label }: { status: string; label: string }) {
   return (
@@ -257,7 +261,7 @@ function EditDialog({
 }: {
   team: StaffTeam;
   target: Target | null;
-  current: { status: string; due_at?: string | null } | null;
+  current: EditCurrent | null;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -306,7 +310,9 @@ function EditDialog({
     onDone();
   }
 
-  const statuses = LEAD_EDIT_STATUSES.filter((value) => value !== current?.status);
+  const controls = leadStatusControls(current?.status ?? "", current?.lifecycle);
+  const statuses = controls.options.filter((option) => !option.current);
+  const reasonIds = controls.reasons.map((_, index) => `edit-status-reason-${index}`);
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent preventOutsideClose className="max-w-md">
@@ -325,17 +331,25 @@ function EditDialog({
               <div className="space-y-1.5">
                 <Label htmlFor="edit-status">New status</Label>
                 <Select value={status} onValueChange={(value) => setStatus(value as TeamLeadStatus)}>
-                  <SelectTrigger id="edit-status">
+                  <SelectTrigger
+                    id="edit-status"
+                    aria-describedby={reasonIds.length > 0 ? reasonIds.join(" ") : undefined}
+                  >
                     <SelectValue placeholder="Choose a status" />
                   </SelectTrigger>
                   <SelectContent>
-                    {statuses.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {STATUS_LABEL[value] ?? value}
+                    {statuses.map((option) => (
+                      <SelectItem key={option.value} value={option.value} disabled={!option.allowed}>
+                        {STATUS_LABEL[option.value] ?? option.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {controls.reasons.map((reason, index) => (
+                  <p key={reason} id={reasonIds[index]} className="text-sm text-text-secondary">
+                    {reason}
+                  </p>
+                ))}
               </div>
             ) : (
               <>
@@ -522,6 +536,7 @@ function DetailDialog({
       ? taskLoad.state.data
       : null;
   const notes = lead?.notes ?? task?.notes ?? [];
+  const leadClosed = lead ? leadStatusControls(lead.lead.status, lead.lead.lifecycle).readOnly : false;
 
   // A notification link can name work this team no longer holds (moved,
   // released, another team): the team endpoint answers 403/404, so close
@@ -549,6 +564,7 @@ function DetailDialog({
         <div className="mt-2 space-y-5">
           {lead || task ? (
             <>
+              {leadClosed ? <LeadClosedNotice /> : null}
               {lead && lead.lead.requests.length > 0 ? (
                 <section aria-label="Applications">
                   <h3 className="text-sm font-medium text-text-primary">Applications</h3>
@@ -573,7 +589,9 @@ function DetailDialog({
               <section aria-label="Your notes" className="space-y-3">
                 <h3 className="text-sm font-medium text-text-primary">Your notes</h3>
                 <ManagerNotesList notes={notes} />
-                {target && canEdit ? <NoteForm teamId={team.id} target={target} onAdded={retry} /> : null}
+                {target && canEdit && !leadClosed ? (
+                  <NoteForm teamId={team.id} target={target} onAdded={retry} />
+                ) : null}
               </section>
               {lead ? (
                 <section aria-label="Call log">
@@ -596,13 +614,15 @@ function DetailDialog({
 // --- Rows ------------------------------------------------------------------------
 
 function RowActions({
-  open,
+  editable,
+  movable,
   name,
   onDetails,
   onEdit,
   onMove,
 }: {
-  open: boolean;
+  editable: boolean;
+  movable: boolean;
   name: string;
   onDetails: () => void;
   onEdit: () => void;
@@ -613,15 +633,15 @@ function RowActions({
       <Button type="button" variant="outline" size="sm" onClick={onDetails}>
         <FileText /> Details<span className="sr-only"> for {name}</span>
       </Button>
-      {open ? (
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
-            <Pencil /> Edit<span className="sr-only"> {name}</span>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={onMove}>
-            <ArrowRightLeft /> Move<span className="sr-only"> {name}</span>
-          </Button>
-        </>
+      {editable ? (
+        <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+          <Pencil /> Edit<span className="sr-only"> {name}</span>
+        </Button>
+      ) : null}
+      {movable ? (
+        <Button type="button" variant="outline" size="sm" onClick={onMove}>
+          <ArrowRightLeft /> Move<span className="sr-only"> {name}</span>
+        </Button>
       ) : null}
     </div>
   );
@@ -691,7 +711,12 @@ function LeadRows({
               </p>
             </div>
             <RowActions
-              open={canEdit && OPEN_LEAD.has(lead.status)}
+              // Converted leads can still be closed; closed leads are read-only.
+              editable={
+                canEdit &&
+                leadStatusControls(lead.status, lead.lifecycle).options.some((option) => !option.current)
+              }
+              movable={canEdit && OPEN_LEAD.has(lead.status)}
               name={name}
               onDetails={() => onAction("details", lead)}
               onEdit={() => onAction("edit", lead)}
@@ -741,7 +766,8 @@ function TaskRows({
               ) : null}
             </div>
             <RowActions
-              open={canEdit && OPEN_TASK.has(task.status)}
+              editable={canEdit && OPEN_TASK.has(task.status)}
+              movable={canEdit && OPEN_TASK.has(task.status)}
               name={`${type} for ${client}`}
               onDetails={() => onAction("details", task)}
               onEdit={() => onAction("edit", task)}
@@ -908,7 +934,7 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
   // manager sees only work their team holds.
   const [linkedLeadId, clearLinkedLead] = useLinkedRecord("lead");
   const [linkedTaskId, clearLinkedTask] = useLinkedRecord("task");
-  const [editing, setEditing] = React.useState<{ target: Target; current: { status: string; due_at?: string | null } } | null>(null);
+  const [editing, setEditing] = React.useState<{ target: Target; current: EditCurrent } | null>(null);
   const [moving, setMoving] = React.useState<Target | null>(null);
   const [now] = React.useState(() => new Date());
 
@@ -1042,7 +1068,8 @@ export function TeamWorkList({ team, memberId }: { team: StaffTeam; memberId?: s
               onAction={(action, row) => {
                 const target = leadTarget(row);
                 if (action === "details") setDetails(target);
-                else if (action === "edit") setEditing({ target, current: { status: row.status } });
+                else if (action === "edit")
+                  setEditing({ target, current: { status: row.status, lifecycle: row.lifecycle } });
                 else setMoving(target);
               }}
             />

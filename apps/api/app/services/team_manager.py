@@ -63,6 +63,13 @@ from app.schemas.staff_teams import (
 )
 from app.services.audit_log import record as record_audit
 from app.services.field_visibility import effective_modes
+from app.services.lead_lifecycle import (
+    LeadClosedError,
+    check_status_change,
+    is_closed_lead_violation,
+    lifecycles_for,
+    require_open,
+)
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
@@ -457,6 +464,8 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
     # Lead mobile is locked visible for Telecallers; name and referrer follow
     # the Admin's Telecaller rules.
     hidden = await _hidden_fields(db, team, ("name", "referrer"))
+    # Round 5 (items 11, 12): the status changes the lifecycle rules allow.
+    lifecycles = await lifecycles_for(leads)
     rows: list[TeamLeadRow] = []
     for lead in leads:
         call = last.get(lead.id)
@@ -492,6 +501,7 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
                 reassign_count=lead.reassign_count,
                 last_reassigned_at=lead.last_reassigned_at,
                 officer=officers.get(lead.id),
+                lifecycle=lifecycles[lead.id],
             )
         )
     return rows
@@ -918,6 +928,8 @@ async def _edit_in_db(db: AsyncSession, sql, params: dict) -> object:
         return await db.scalar(sql, params)
     except DBAPIError as exc:
         await db.rollback()
+        if is_closed_lead_violation(exc):
+            raise LeadClosedError from exc
         raise WorkNotEditable from exc
 
 
@@ -939,8 +951,14 @@ async def set_lead_status(
     team = await _my_team(db, team_id, manager_uuid)
     lead, member = await _team_lead(db, team, lead_id)
     previous = lead.status.value
-    if lead.status not in _OPEN_LEAD or status == previous:
+    # Round 5 (items 11, 12): closed is final, a Not interested latest call
+    # blocks converting and closing, open work blocks closing, and a
+    # converted lead can still be closed. The database function re-checks
+    # all of it under a row lock.
+    require_open(lead)
+    if status == previous:
         raise WorkNotEditable
+    await check_status_change(lead, LeadStatus(status))
     line = lead.business_line
     await _edit_in_db(db, _SET_LEAD_STATUS_SQL, {"subject": lead.id, "status": status})
     await record_audit(
@@ -1055,6 +1073,8 @@ async def add_note(
     team = await _my_team(db, team_id, manager_uuid)
     if lead_id is not None:
         subject, member = await _team_lead(db, team, lead_id)
+        # A closed lead takes no new notes (round 5, item 11).
+        require_open(subject)
     else:
         if payload.follow_up_at is not None:
             raise InvalidFollowUp
