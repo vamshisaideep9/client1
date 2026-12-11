@@ -43,6 +43,7 @@ import { requiredTextError } from "@/lib/form-validation";
 import { setPropertyActive } from "@/lib/properties-api";
 import { withdrawSubmission } from "@/lib/property-submissions-api";
 
+import { PropertyMediaSchedule } from "./property-media-schedule";
 import { usePublishedListings, type PublishedListing } from "./use-published-listings";
 
 const RERA_LABEL: Record<string, string> = {
@@ -81,6 +82,7 @@ export function PublishedListingsPanel({ onChanged }: { onChanged?: () => void }
   const [sort, setSort] = React.useState<SortState>({ key: "created_at", dir: "desc" });
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
+  const [mediaId, setMediaId] = React.useState<string | null>(null);
   const [pendingPublish, setPendingPublish] = React.useState<PendingPublish | null>(null);
   const [reason, setReason] = React.useState("");
   const [reasonError, setReasonError] = React.useState<string>();
@@ -227,13 +229,14 @@ export function PublishedListingsPanel({ onChanged }: { onChanged?: () => void }
               "Publish"
             )}
           </Button>
+          {row.property && <Button size="sm" variant="outline" onClick={() => setMediaId(row.property!.id)}>Media schedule</Button>}
           <Button size="sm" variant="outline" onClick={() => setPendingEdit(row)}>
             <PencilLine className="h-4 w-4" aria-hidden="true" />
             Edit
           </Button>
           {row.property ? (
             <Button size="sm" variant="outline" asChild>
-              <Link href={`/dashboard/website-content?key=property/${row.property.id}`}>Edit FAQs</Link>
+              <Link href={`/dashboard/website-content?key=property/${row.property.id}`}>Gallery media and FAQs</Link>
             </Button>
           ) : null}
           <Button
@@ -252,6 +255,7 @@ export function PublishedListingsPanel({ onChanged }: { onChanged?: () => void }
 
   return (
     <>
+      {mediaId && <PropertyMediaSchedule id={mediaId} close={() => setMediaId(null)} />}
       <FilterBar
         value={filters}
         onChange={setFilters}

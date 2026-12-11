@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.schemas.chat_inquiries import ChatInquiryRead
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.product_dashboards import ProductLeadCount, ProductRef
@@ -49,6 +50,29 @@ TaskStatusLiteral = Literal[
 # A telecaller may only move a lead through these; new/assigned/released are
 # system- or Admin-owned (design doc §4.1).
 TelecallerLeadStatusLiteral = Literal["working", "converted", "closed"]
+
+
+class LeadStatusChoice(BaseModel):
+    """One status the lead may move to from its current status, and whether
+    the lifecycle rules allow it right now (services/lead_lifecycle.py)."""
+
+    status: TelecallerLeadStatusLiteral
+    allowed: bool
+    # Why the move is refused now (the latest call was Not interested, or an
+    # application or deal is still open); null when allowed.
+    reason: str | None = None
+
+
+class LeadLifecycleRead(BaseModel):
+    """What may change on the lead now, computed by the server (round 5,
+    items 11 and 12) so screens never re-implement the rules."""
+
+    # A closed lead is final: no status change, call, task, deal or edit.
+    read_only: bool
+    # Moves from the current status, in display order; empty when closed.
+    status_choices: list[LeadStatusChoice] = []
+
+
 CallDispositionLiteral = Literal[
     "connected",
     "no_answer",
@@ -82,6 +106,15 @@ class LeadReferrerRead(BaseModel):
 
     kind: Literal["agent", "client"]
     reference_id: str
+
+
+class LeadOfficerRead(BaseModel):
+    """The Officer working a lead (round 4 lead list filters): the assignee of
+    the lead's latest non-cancelled task, as display name and staff code only,
+    like the Agent list's Officer. Never a phone number, email or profile id."""
+
+    name: str | None = None
+    staff_code: str
 
 
 class LeadTransactionItem(BaseModel):
@@ -264,6 +297,13 @@ class TelecallerLeadRead(BaseModel):
     # lead after its window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters: when the introducing Agent's window ended
+    # (null while it runs or for a direct lead), how often and when the lead
+    # moved to a Telecaller after a hand-over, and the lead's current Officer.
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
 
 
 class LoanTxnCreate(BaseModel):
@@ -289,6 +329,7 @@ class LoanTxnRead(BaseModel):
 
 class TelecallerLoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     loan_type_id: UUID
     loan_type_name: str
     bank_id: UUID | None = None
@@ -314,6 +355,7 @@ class PropertyDealCreate(BaseModel):
 
 class TelecallerPropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     property_title: str
     property_location: str
     price_quoted: Decimal | None = None
@@ -329,6 +371,7 @@ class TelecallerFinancialEnquiryRead(BaseModel):
     """A credit-card or insurance request (outside the loan pipeline)."""
 
     id: UUID
+    enquiry_ref: EnquiryRef
     product_name: str
     product_category: str
     status: str
@@ -409,6 +452,7 @@ class TelecallerLeadDetailRead(TelecallerLeadRead):
     property_deals: list[TelecallerPropertyDealRead] = []
     tasks: list[TaskRead] = []
     manager_notes: list[ManagerNoteRead] = []
+    lifecycle: LeadLifecycleRead | None = None
 
 
 class ClientHistoryLead(BaseModel):

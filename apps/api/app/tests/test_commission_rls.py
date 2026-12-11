@@ -27,6 +27,7 @@ from app.models.lead import Lead, LeadOrigin, LeadStatus
 from app.models.loan import LoanApplication, LoanStatus, LoanType
 from app.models.profile import AgentProfile, ClientProfile, ProfileStatus
 from app.models.user import User
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import unique_mobile
 
 pytestmark = pytest.mark.asyncio
@@ -169,12 +170,19 @@ async def _set_context(conn, auth_user_uuid: str, role: str, business_line: str,
 
 
 async def _select_ids_as(
-    *, auth_user_uuid: str, role: str, business_line: str = "", platform_scope: str = "false"
+    *,
+    auth_user_uuid: str,
+    role: str,
+    business_line: str = "",
+    platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list[str]:
     engine = _engine()
     try:
         async with engine.begin() as conn:
             await _set_context(conn, auth_user_uuid, role, business_line, platform_scope)
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM commissions"))
             return [str(row[0]) for row in result.fetchall()]
     finally:
@@ -223,7 +231,10 @@ async def test_full_admin_sees_everything(client) -> None:
     commission_id = await _seed_commission(agent_uid, agent_profile_uuid, "loans")
 
     ids = await _select_ids_as(
-        auth_user_uuid=str(uuid.uuid4()), role="admin", platform_scope="true"
+        auth_user_uuid=str(uuid.uuid4()),
+        role="admin",
+        platform_scope="true",
+        as_main_admin=True,
     )
     assert commission_id in ids
 

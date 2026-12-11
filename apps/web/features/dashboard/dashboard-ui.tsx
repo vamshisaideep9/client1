@@ -133,6 +133,8 @@ export function MetricCard({
   );
 }
 
+export type PanelHeadingLevel = 2 | 3 | 4;
+
 export function DashboardPanel({
   title,
   description,
@@ -142,6 +144,7 @@ export function DashboardPanel({
   bodyClassName,
   id,
   tabIndex,
+  headingLevel = 2,
 }: {
   title: string;
   description?: string;
@@ -153,7 +156,10 @@ export function DashboardPanel({
   id?: string;
   /** `-1` lets that link move focus here. */
   tabIndex?: number;
+  /** The title's heading level; deeper when the panel sits inside a dialog section. */
+  headingLevel?: PanelHeadingLevel;
 }) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <section
       id={id}
@@ -167,7 +173,7 @@ export function DashboardPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-brand-cta-tint/30 px-4 py-4 sm:px-5">
         <div className="min-w-0 break-words">
-          <h2 id={id ? `${id}-title` : undefined} className="font-heading text-lg font-semibold leading-snug text-brand-heading">{title}</h2>
+          <Heading id={id ? `${id}-title` : undefined} className="font-heading text-lg font-semibold leading-snug text-brand-heading">{title}</Heading>
           {description ? <p className="mt-0.5 text-sm text-text-secondary">{description}</p> : null}
         </div>
         {action}

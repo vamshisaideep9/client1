@@ -91,7 +91,7 @@ test.describe("authenticated personalization", () => {
       await logInThroughBrowser(page, account);
 
       // The loans client home no longer shows the highlights banner/offers.
-      await expect(page.getByRole("heading", { name: "Your loan journey" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Welcome, Browser Test" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Dashboard highlights" })).toHaveCount(0);
       await page.goto("/dashboard/settings");
       await expect(page.getByRole("heading", { name: "Personalized dashboard" })).toBeVisible();

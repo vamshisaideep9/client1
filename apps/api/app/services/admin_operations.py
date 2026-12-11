@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.record_reference import EnquiryRefSearch
 from app.db.base import Base
 from app.models.auth import AuthEvent
 from app.models.enquiry import Enquiry
@@ -52,16 +53,32 @@ async def list_enquiries(db: AsyncSession, *, limit: int, offset: int) -> tuple[
 
 
 async def list_financial_service_enquiries(
-    db: AsyncSession, *, limit: int, offset: int
+    db: AsyncSession,
+    *,
+    limit: int,
+    offset: int,
+    enquiry_ref: EnquiryRefSearch | None = None,
 ) -> tuple[list[RowMapping], int]:
-    """Return only the public workflow metadata approved for Admin oversight."""
+    """Return only the public workflow metadata approved for Admin oversight.
 
-    total = await db.scalar(select(func.count()).select_from(FinancialServiceEnquiry)) or 0
+    ``enquiry_ref`` narrows the list to one exact reference.
+    """
+
+    filters = []
+    if enquiry_ref is not None:
+        filters.append(FinancialServiceEnquiry.enquiry_number == enquiry_ref.number)
+        if enquiry_ref.product_category is not None:
+            filters.append(FinancialServiceEnquiry.product_category == enquiry_ref.product_category)
+    total = (
+        await db.scalar(select(func.count()).select_from(FinancialServiceEnquiry).where(*filters))
+        or 0
+    )
     rows = (
         (
             await db.execute(
                 select(
                     FinancialServiceEnquiry.id,
+                    FinancialServiceEnquiry.enquiry_number,
                     LoanType.label.label("product_label"),
                     FinancialServiceEnquiry.product_category,
                     FinancialServiceEnquiry.status,
@@ -69,6 +86,7 @@ async def list_financial_service_enquiries(
                     FinancialServiceEnquiry.submitted_at,
                 )
                 .join(LoanType, LoanType.id == FinancialServiceEnquiry.product_id)
+                .where(*filters)
                 .order_by(
                     FinancialServiceEnquiry.submitted_at.desc(),
                     FinancialServiceEnquiry.id.desc(),

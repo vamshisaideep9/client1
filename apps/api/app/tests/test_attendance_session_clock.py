@@ -108,6 +108,22 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)
     assert report.status_code == 200, report.text
     assert sum(row["lop_units"] for row in report.json()["days"]) == 7
+    calculation = await client.get(
+        "/api/v1/finance/attendance-breakdown",
+        params={"month": first.isoformat()},
+        headers=employee,
+    )
+    assert calculation.status_code == 200, calculation.text
+    detail = calculation.json()
+    by_code = {row["code"]: row for row in detail["summary"]}
+    assert (by_code["LT"]["allowance"], by_code["LT"]["used"], by_code["LT"]["lop_units"]) == (
+        3,
+        6,
+        7,
+    )
+    assert by_code["SD"]["dates"] == [] and by_code["EE"]["used"] == 0
+    assert sum(row["lop_units"] for row in detail["summary"]) == detail["lop_units"] == 7
+    assert detail["closed"] is False and detail["business_line"] is None
 
     recommend = {"stage": "recommendation", "note": "Verified request", "status": "approved"}
     decide = {"stage": "decision", "note": "Final approval", "status": "approved"}
@@ -146,9 +162,11 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     assert sum(row["lop_units"] for row in report.json()["days"]) == 6
 
     sunday = first + timedelta(days=6)
-    now = datetime.combine(sunday, time(9, 30), IST)
+    now = datetime.combine(sunday, time(9, 14, 59), IST)
+    assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 409
+    now += timedelta(seconds=1)
     assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 200
-    now = datetime.combine(sunday, time(18, 30), IST)
+    now = datetime.combine(sunday, time(18, 44, 59), IST)
     assert (await client.post(f"{BASE}/check-out", headers=employee)).status_code == 200
     monday = sunday + timedelta(days=1)
     response = await client.put(
@@ -156,10 +174,13 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     )
     assert response.status_code == 204, response.text
     tuesday = monday + timedelta(days=1)
+    # Round 4: a comp-off needs approved work on that holiday first.
+    await approve("holiday_work", sunday, end=sunday)
     await approve("comp_off", sunday, end=tuesday)
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)
     dates = {row["day"]: row for row in report.json()["days"]}
-    assert dates[str(sunday)]["adjustments"] == ["holiday_work"]
+    assert dates[str(sunday)]["adjustments"] == ["comp_off", "holiday_work"]
+    assert dates[str(sunday)]["code"] == "CO"
     assert dates[str(tuesday)]["adjustments"] == ["comp_off"]
     assert dates[str(tuesday)]["lop_units"] == 0
 
@@ -180,6 +201,13 @@ async def test_session_clock_rollover_and_reviewed_attendance(
         },
     )
     assert submitted.status_code == 201, submitted.text
+    now = datetime.combine(missed, time(18, 45), IST)
+    assert (await client.post(f"{BASE}/check-out", headers=employee)).status_code == 409
+    idle_user, idle_staff = await seed_staff(StaffRole.EMPLOYEE, created_at=now)
+    idle = headers(
+        token_for(idle_user, "employee", business_line="loans", staff_profile=idle_staff)
+    )
+    assert (await client.post(f"{BASE}/check-in", headers=idle)).status_code == 409
     now = datetime.combine(missed, time(23, 59, 59), IST)
     await run_attendance_rollover(now)
     checked_in = await client.get(f"{BASE}/me", headers=employee)
@@ -201,16 +229,25 @@ async def test_session_clock_rollover_and_reviewed_attendance(
         assert absent["worked_minutes"] == 0 and absent["lop_units"] == 4
 
     request_id = submitted.json()["id"]
+    review_path = f"{BASE}/requests/{request_id}/review"
+    before_review = await client.get(review_path, headers=headers(admin))
+    assert before_review.status_code == 200, before_review.text
+    assert before_review.json()["action"] == "recommendation"
+    assert (await client.get(review_path, headers=employee)).status_code == 403
     response = await client.post(
         f"{BASE}/requests/{request_id}/decision",
         headers=headers(admin),
         json={**recommend, "expected_decisions": 0},
     )
     assert response.status_code == 200, response.text
+    assert (await client.get(review_path, headers=headers(admin))).json()[
+        "action"
+    ] == "awaiting_admin"
+    assert (await client.get(review_path, headers=headers(checker))).json()["action"] == "decision"
     response = await client.post(
         f"{BASE}/requests/{request_id}/decision",
         headers=headers(checker),
-        json={**decide, "expected_decisions": 1},
+        json={"status": "approved", "expected_decisions": 1},
     )
     assert response.status_code == 200, response.text
     report = await client.get(f"{BASE}/me", params={"month": 2, "year": 2027}, headers=employee)

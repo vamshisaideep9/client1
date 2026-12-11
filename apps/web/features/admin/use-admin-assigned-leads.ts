@@ -1,30 +1,15 @@
 "use client";
 
-import * as React from "react";
+import { useLine } from "@/features/dashboard/line-provider";
+import { listAdminAssignedLeads, type AdminLeadListFilters } from "@/lib/admin-api";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
-import {
-  listAdminAssignedLeads,
-  type AdminAssignedLead,
-} from "@/lib/admin-api";
+const NO_FILTERS: AdminLeadListFilters = {};
 
-// Fetches the read-only assigned/working-lead relationship list.
-export function useAdminAssignedLeads() {
-  const [leads, setLeads] = React.useState<AdminAssignedLead[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const leadsRes = await listAdminAssignedLeads();
-    if (leadsRes.ok) setLeads(leadsRes.data);
-    else setError(leadsRes.error);
-    setLoading(false);
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { leads, loading, error, reload: load };
+export function useAdminAssignedLeads(filters: AdminLeadListFilters = NO_FILTERS) {
+  const { activeLine } = useLine();
+  const { data, status, error, retry } = useWorkspaceRead(
+    () => listAdminAssignedLeads(filters), [activeLine, filters],
+  );
+  return { leads: data ?? [], loading: status === "loading", error, reload: retry };
 }

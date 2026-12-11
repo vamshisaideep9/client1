@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceMediaRead } from "@/lib/use-workspace-media-read";
 
 import { uploadFileToPresignedPost } from "@/lib/agent-application";
 import {
@@ -9,10 +10,7 @@ import {
   listTaskDocuments,
   presignTaskDocument,
   type DocType,
-  type TaskDocument,
 } from "@/lib/employee-api";
-
-type Status = "loading" | "ready" | "error";
 
 const ALLOWED_CONTENT_TYPES = new Set([
   "image/jpeg",
@@ -23,37 +21,10 @@ const ALLOWED_CONTENT_TYPES = new Set([
 const MAX_TASK_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
 export function useEmployeeTaskDocuments(taskId: string) {
-  const [documents, setDocuments] = React.useState<TaskDocument[]>([]);
-  const [status, setStatus] = React.useState<Status>("loading");
-  const [error, setError] = React.useState<string | null>(null);
+  const { data, status, error, retry } = useWorkspaceMediaRead(listTaskDocuments, taskId);
+  const documents = data ?? [];
   const [uploading, setUploading] = React.useState(false);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const res = await listTaskDocuments(taskId);
-      if (!active) return;
-      if (res.ok) {
-        setDocuments(res.data);
-        setStatus("ready");
-        return;
-      }
-      setError(res.error);
-      setStatus("error");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [taskId, reloadKey]);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setReloadKey((k) => k + 1);
-  }, []);
 
   async function uploadDocument(
     file: File,

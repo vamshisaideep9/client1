@@ -217,6 +217,7 @@ async def _build_access_claims(db: AsyncSession, user: User) -> dict:
         # filter; line-scoped staff are pinned to their one business_line.
         claims["platform_scope"] = "true" if staff.scope == ProfileScope.PLATFORM else "false"
         claims["staff_profile_uuid"] = str(staff.id)
+        claims["staff_session_version"] = staff.staff_session_version
         claims["staff_features"] = sorted(
             (
                 await db.scalars(
@@ -699,6 +700,8 @@ async def get_me(db: AsyncSession, current_user_id: UUID) -> MeResponse:
         income_source=user.income_source,
         income_amount_minor=user.income_amount_minor,
         income_period=user.income_period,
+        date_of_birth=user.date_of_birth,
+        marital_status=user.marital_status,
         occupation=user.occupation,
         location=user.location,
         pincode=user.pincode,
@@ -750,6 +753,8 @@ async def update_me(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized.")
 
     supplied_fields = req.model_fields_set
+    if supplied_fields & {"date_of_birth", "marital_status"} and actor_role != "client":
+        raise HTTPException(403, "Only clients can update these personal details.")
     if "email" in supplied_fields:
         on_file = user.email.lower() if user.email else None
         if req.email != on_file:
@@ -766,6 +771,8 @@ async def update_me(
     user.last_name = req.last_name
 
     for field in (
+        "date_of_birth",
+        "marital_status",
         "gender",
         "gender_self_description",
         "income_source",

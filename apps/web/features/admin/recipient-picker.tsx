@@ -100,7 +100,7 @@ export function RecipientPicker({
           )}
         >
           <span className="truncate">
-            {value ? `${value.name}${value.code ? ` · ${value.code}` : ""}` : businessLine === "" ? "Choose a business line first" : "Choose a recipient"}
+            {value ? `${value.name}${value.code ? ` · ${value.code}` : ""}` : businessLine === "" ? "Choose a department first" : "Choose a recipient"}
           </span>
           <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-50" />
         </button>

@@ -1,3 +1,6 @@
+"use client";
+
+import { useVisiblePropertyMedia } from "@/lib/use-visible-property-media";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,7 +27,8 @@ import { listingSaleType, type PropertyListing } from "@/lib/properties";
 //
 // Fixed width so the card sits inside the horizontal-scroll PropertyRow.
 
-export function PropertyCard({ listing }: { listing: PropertyListing }) {
+export function PropertyCard({ listing: source }: { listing: PropertyListing }) {
+  const listing = useVisiblePropertyMedia(source);
   const detailHref = `/real-estate/properties/${listing.id}`;
   return (
     <Card className="flex h-full w-[280px] shrink-0 flex-col gap-0 overflow-hidden pt-0 sm:w-[300px]">
