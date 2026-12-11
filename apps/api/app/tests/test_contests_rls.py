@@ -114,10 +114,20 @@ async def test_participants_see_only_targeted_contests(client) -> None:
     )
     assert {agent_draft.id, agent_pending.id, cancelled.id} <= seen
 
-    admin_user = await seed_user("Platform", "Admin")
-    seen = await _visible(user_uuid=admin_user.id, role="admin", platform_scope="true")
+    admin_user, admin_profile = await seed_staff(StaffRole.ADMIN)
+    seen = await _visible(
+        user_uuid=admin_user.id,
+        role="admin",
+        staff_profile_uuid=admin_profile.id,
+        platform_scope="true",
+    )
     assert agent_draft.id in seen
-    line_admin_seen = await _visible(user_uuid=admin_user.id, role="admin", platform_scope="line")
+    line_admin_seen = await _visible(
+        user_uuid=admin_user.id,
+        role="admin",
+        staff_profile_uuid=admin_profile.id,
+        platform_scope="line",
+    )
     assert agent_draft.id not in line_admin_seen
 
 
@@ -282,11 +292,16 @@ async def test_results_are_own_row_or_managed_team(client) -> None:
         role="sub_admin",
         staff_profile_uuid=other_sub.id,
     )
-    admin_user = await seed_user("Platform", "Admin")
+    admin_user, admin_profile = await seed_staff(StaffRole.ADMIN)
     seen = {
         row[0]
         for row in await as_role(
-            sql, params=params, user_uuid=admin_user.id, role="admin", platform_scope="true"
+            sql,
+            params=params,
+            user_uuid=admin_user.id,
+            role="admin",
+            staff_profile_uuid=admin_profile.id,
+            platform_scope="true",
         )
     }
     assert seen == {a_row.id, b_row.id, team_row.id, member_row.id}
@@ -297,6 +312,7 @@ async def test_results_are_own_row_or_managed_team(client) -> None:
             "UPDATE contest_results SET won = true WHERE id = :id",
             params={"id": a_row.id},
             user_uuid=admin_user.id,
+            staff_profile_uuid=admin_profile.id,
             role="admin",
             platform_scope="true",
         )

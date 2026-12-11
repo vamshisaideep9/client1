@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ContextHelp } from "@/components/ui/context-help";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +26,7 @@ import {
 } from "@/features/dashboard/dashboard-ui";
 import { DataTable, DataTablePrimaryCell, type DataColumn } from "@/features/dashboard/data-table";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import { EMPTY_FILTERS, FilterBar, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { EMPTY_FILTERS, FilterBar, SHARED_LINE_OPTIONS, type FilterBarValue } from "@/features/dashboard/filter-bar";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { StatusBadge, type StatusTone } from "@/features/dashboard/status-badge";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
@@ -47,7 +48,7 @@ import { useReferralBonus } from "./use-referral-bonus";
 const LINE_LABEL: Record<string, string> = {
   loans: "Loans",
   real_estate: "Real Estate",
-  both: "Both lines",
+  both: "Both departments",
 };
 const RULE_STATUS_OPTIONS = [
   { value: "active", label: "Live" },
@@ -96,6 +97,7 @@ export function ReferralsView() {
   );
   const rulesPage = useFilteredPage(filteredRules, filters);
   const activityPage = useFilteredPage(filteredActivity, activityFilters);
+  const liveRules = React.useMemo(() => configs.filter((rule) => rule.active), [configs]);
 
   const toggle = React.useCallback(async (config: ReferralBonusConfig) => {
     setBusyId(config.id);
@@ -103,6 +105,7 @@ export function ReferralsView() {
     setBusyId(null);
     if (!response.ok) {
       toast.error("Could not update rule", { description: response.error });
+      if (response.status === 409) void reload();
       return;
     }
     toast.success(response.data.active ? "Rule is live" : "Rule retired");
@@ -161,7 +164,7 @@ export function ReferralsView() {
       },
       {
         key: "line",
-        header: "Line scope",
+        header: "Department scope",
         render: (config) => LINE_LABEL[config.business_line] ?? config.business_line,
       },
       { key: "updated", header: "Updated", render: (config) => formatDate(config.updated_at) },
@@ -183,13 +186,16 @@ export function ReferralsView() {
         key: "action",
         header: "Action",
         align: "right",
-        render: (config) =>
-          isAdmin ? null : (
+        render: (config) => {
+          if (isAdmin) return null;
+          const live =
+            !config.active && liveRules.find((rule) => rule.business_line === config.business_line);
+          return (
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busyId === config.id}
+                disabled={busyId === config.id || Boolean(live)}
                 onClick={() => void toggle(config)}
               >
                 {busyId === config.id ? (
@@ -213,11 +219,21 @@ export function ReferralsView() {
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Delete
               </Button>
+              {live && (
+                <p className="basis-full text-xs text-text-secondary">
+                  To replace the{" "}
+                  <button className="underline" onClick={() => setViewRule(live)}>
+                    live ₹{live.bonus_amount} {LINE_LABEL[live.business_line]} rule
+                  </button>
+                  , ask its owner or a platform Admin to retire it first.
+                </p>
+              )}
             </div>
-          ),
+          );
+        },
       },
     ],
-    [busyId, isAdmin, toggle],
+    [busyId, isAdmin, liveRules, toggle],
   );
 
   const activityColumns = React.useMemo<readonly DataColumn<ReferralPayoutActivity>[]>(
@@ -226,7 +242,7 @@ export function ReferralsView() {
         key: "description",
         header: "Payout",
         render: (row) => (
-          <DataTablePrimaryCell title={row.description} subtitle={row.currency} />
+          <DataTablePrimaryCell title={row.description} subtitle={`${row.currency} / TXN-${row.id}`} />
         ),
       },
       {
@@ -239,7 +255,7 @@ export function ReferralsView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (row) => LINE_LABEL[row.business_line] ?? row.business_line,
       },
       {
@@ -294,7 +310,7 @@ export function ReferralsView() {
               icon={DASHBOARD_ICONS.analytics}
             />
             <MetricCard
-              label="Covered line scopes"
+              label="Covered department scopes"
               value={new Set(configs.map((item) => item.business_line)).size}
               icon={DASHBOARD_ICONS.accessControl}
             />
@@ -310,13 +326,21 @@ export function ReferralsView() {
             onChange={setFilters}
             searchLabel="Search referral rules"
             searchPlaceholder="Amount or condition"
+            lineOptions={SHARED_LINE_OPTIONS}
             statusOptions={RULE_STATUS_OPTIONS}
             statusLabel="Rule status"
             showDates
           />
           <DashboardPanel
             title="Bonus rules"
-            description="Current configuration by business-line scope."
+            description="Loans and Real Estate can each have one live referral rule."
+            action={
+              <ContextHelp label="live referral rules">
+                The live rule sets the reward for new qualifying referrals in that department.
+                Retiring a rule keeps past rewards and their original amounts in the referral
+                history.
+              </ContextHelp>
+            }
             bodyClassName="p-0"
           >
             {loading ? (
@@ -404,7 +428,7 @@ export function ReferralsView() {
           {viewRule ? <div className="min-h-0 space-y-6 overflow-y-auto p-1">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-text-secondary">Referral bonus</p><p className="mt-1 text-3xl font-semibold tabular-nums text-brand-link">₹{viewRule.bonus_amount}</p></div><StatusBadge tone={viewRule.active ? "success" : "neutral"}>{viewRule.active ? "Live" : "Retired"}</StatusBadge></div>
             <dl className="grid gap-5 border-y border-border py-5 text-sm sm:grid-cols-2">
-              <ReferralDetail label="Business line" value={LINE_LABEL[viewRule.business_line] ?? viewRule.business_line} />
+              <ReferralDetail label="Department" value={LINE_LABEL[viewRule.business_line] ?? viewRule.business_line} />
               <ReferralDetail label="Last updated" value={formatDate(viewRule.updated_at)} />
               <ReferralDetail label="History" value={viewRule.is_referenced ? "Used by existing referrals" : "Not used by a referral yet"} />
             </dl>
@@ -419,9 +443,9 @@ export function ReferralsView() {
             <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-text-secondary">Payout amount · {viewPayout.currency}</p><p className="mt-1 text-3xl font-semibold tabular-nums text-brand-link">{formatPaise(viewPayout.amount_paise)}</p></div><StatusBadge tone={ACTIVITY_STATUS_META[viewPayout.status]?.tone ?? "neutral"}>{ACTIVITY_STATUS_META[viewPayout.status]?.label ?? viewPayout.status}</StatusBadge></div>
             <p className="break-words text-sm leading-6">{viewPayout.description}</p>
             <dl className="grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-2">
-              <ReferralDetail label="Business line" value={LINE_LABEL[viewPayout.business_line] ?? viewPayout.business_line} />
+              <ReferralDetail label="Department" value={LINE_LABEL[viewPayout.business_line] ?? viewPayout.business_line} />
               <ReferralDetail label="Created" value={formatDate(viewPayout.created_at)} />
-              <ReferralDetail label="Reference" value={viewPayout.id} />
+              <ReferralDetail label="Receipt number" value={`TXN-${viewPayout.id}`} />
             </dl>
           </div> : null}
         </DialogContent>
@@ -439,6 +463,8 @@ export function ReferralsView() {
             <div className="min-h-0 overflow-y-auto py-2">
               <div className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-5">
                 <ReferralConfigForm
+                  liveRules={liveRules}
+                  onConflict={reload}
                   onDirtyChange={setCreateDirty}
                   onCreated={() => {
                     setCreateDirty(false);

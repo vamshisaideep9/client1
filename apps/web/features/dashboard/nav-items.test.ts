@@ -13,6 +13,7 @@ import type {
 
 import {
   NAV_ITEMS,
+  canReviewCampaigns,
   findDashboardRouteRule,
   getDashboardPathLine,
   getNavigationSections,
@@ -62,6 +63,19 @@ function dashboardPageRoutes(
 }
 
 describe("role-aware dashboard navigation", () => {
+  it("groups personal pages in My Info according to role", () => {
+    for (const role of ["employee", "telecaller", "sub_admin", "client", "agent", "admin"] as const) {
+      const access = context(role, "loans");
+      const section = getNavigationSections(access).find((group) => group.key === "my-info");
+      const staff = ["employee", "telecaller", "sub_admin"].includes(role);
+      expect(section?.label).toBe("My Info");
+      expect(section?.items.map((item) => item.label).sort()).toEqual(
+        staff ? ["Attendance", "My Profile", "Payroll"] : ["Payroll"]
+      );
+      expect(isDashboardPathAllowed("/dashboard/my-profile", access)).toBe(staff);
+    }
+  });
+
   it("uses one canonical icon for concepts repeated across role dashboards", () => {
     const iconsFor = (href: string) =>
       NAV_ITEMS.filter((item) => item.href === href).map((item) => item.icon);
@@ -95,6 +109,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
 
     expect(navKeys(context("client", null, "real_estate"))).toEqual([
@@ -108,6 +123,7 @@ describe("role-aware dashboard navigation", () => {
       "client-transactions",
       "client-referrals",
       "client-calculators",
+      "my-pay",
     ]);
   });
 
@@ -115,6 +131,7 @@ describe("role-aware dashboard navigation", () => {
     expect(navKeys(context("agent", "loans"))).toEqual([
       "home",
       "agent-leads",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -124,6 +141,7 @@ describe("role-aware dashboard navigation", () => {
       "home",
       "agent-leads",
       "agent-listings",
+      "my-pay",
       "agent-earnings",
       "agent-transactions",
       "my-contests",
@@ -131,24 +149,30 @@ describe("role-aware dashboard navigation", () => {
     ]);
     expect(navKeys(context("telecaller", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "real_estate"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -157,24 +181,30 @@ describe("role-aware dashboard navigation", () => {
   it("uses the selected line for dual-line Telecaller and Officer navigation", () => {
     expect(navKeys(context("telecaller", "both", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "telecaller-leads",
       "telecaller-calculators",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "both", "loans"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
     expect(navKeys(context("employee", "both", "real_estate"))).toEqual([
       "home",
-      "staff-attendance",
       "employee-tasks",
       "employee-vehicle-arrangements",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "my-contests",
       "my-analytics",
     ]);
@@ -183,11 +213,13 @@ describe("role-aware dashboard navigation", () => {
   it("makes the supported Sub Admin surfaces reachable without Client items", () => {
     expect(navKeys(context("sub_admin"))).toEqual([
       "home",
-      "staff-attendance",
       "sub-admin-listings",
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-referral-rules",
       "commission-rates",
@@ -199,11 +231,13 @@ describe("role-aware dashboard navigation", () => {
 
     expect(navKeys(context("sub_admin", null, "loans", undefined, ["payout_requests"]))).toEqual([
       "home",
-      "staff-attendance",
       "sub-admin-listings",
       "sub-admin-listing-submit",
       "sub-admin-contests",
       "attendance-management",
+      "my-profile",
+      "staff-attendance",
+      "my-pay",
       "sub-admin-finance",
       "sub-admin-payouts",
       "sub-admin-referral-rules",
@@ -288,6 +322,8 @@ describe("role-aware dashboard navigation", () => {
       "admin-contests",
       "admin-agents",
       "admin-support-tickets",
+      "my-pay",
+      "payment-runs",
       "commission-rates",
       "admin-payouts",
       "admin-commissions",
@@ -295,6 +331,7 @@ describe("role-aware dashboard navigation", () => {
       "admin-referral-payouts",
       "admin-referral-rules",
       "campaign-approvals",
+      "team-banners",
       "admin-broadcast",
       "admin-analytics",
     ]);
@@ -446,5 +483,50 @@ describe("dashboard direct-route UX access", () => {
     expect(navKeys(context("admin"))).not.toContain("admin-operational-records");
     expect(isDashboardPathAllowed("/dashboard/operations", context("admin"))).toBe(true);
     expect(isDashboardPathAllowed("/dashboard/operations", context("sub_admin"))).toBe(false);
+  });
+});
+
+describe("team banner navigation (round 5)", () => {
+  const route = "/dashboard/team-banners";
+  const scoped = (grants: { assignment: string; business_line: string; actions: string[] }[], status = "active") =>
+    ({ ...context("sub_admin"), subAdminAccess: { status, version: 1, grants } }) as DashboardAccessContext;
+
+  it("shows Team banners to the Main Admin and to every Additional Admin, grants or not", () => {
+    expect(navKeys(context("admin"))).toContain("team-banners");
+    const additional = { ...context("admin"), adminGrants: [{ action: "admin_teams.list", scope: "platform" }] };
+    expect(navKeys(additional)).toContain("team-banners");
+    expect(isDashboardPathAllowed(route, additional)).toBe(true);
+    // Their review tab lives on Campaign approvals, which they may now open.
+    expect(isDashboardPathAllowed("/dashboard/campaign-approvals", additional)).toBe(true);
+    expect(navKeys(additional)).toContain("campaign-approvals");
+  });
+
+  it("shows Team banners only to a Sub Admin with a live Team Manager or RM grant", () => {
+    const manager = scoped([{ assignment: "team_manager", business_line: "loans", actions: ["view"] }]);
+    const rm = scoped([{ assignment: "relationship_manager", business_line: "real_estate", actions: ["view"] }]);
+    const media = scoped([{ assignment: "media_sub_admin", business_line: "loans", actions: ["view"] }]);
+    const suspended = scoped([{ assignment: "team_manager", business_line: "loans", actions: ["view"] }], "inactive");
+    for (const access of [manager, rm]) {
+      expect(navKeys(access)).toContain("team-banners");
+      expect(isDashboardPathAllowed(route, access)).toBe(true);
+    }
+    for (const access of [media, suspended, context("sub_admin")]) {
+      expect(navKeys(access)).not.toContain("team-banners");
+      expect(isDashboardPathAllowed(route, access)).toBe(false);
+    }
+  });
+
+  it("never offers authoring to Telecallers, Officers, Agents or Clients", () => {
+    for (const access of [context("telecaller", "loans"), context("employee", "both"), context("agent", "loans"), context("client", "loans")]) {
+      expect(navKeys(access)).not.toContain("team-banners");
+      expect(isDashboardPathAllowed(route, access)).toBe(false);
+    }
+  });
+
+  it("keeps banner and offer review behind a campaign grant", () => {
+    expect(canReviewCampaigns(null)).toBe(true);
+    expect(canReviewCampaigns(undefined)).toBe(true);
+    expect(canReviewCampaigns([{ action: "banners.approve_banner", scope: "platform" }])).toBe(true);
+    expect(canReviewCampaigns([{ action: "admin_teams.list", scope: "platform" }])).toBe(false);
   });
 });

@@ -32,22 +32,32 @@ export function optionLabel(options: readonly FilterOption[], value: string): st
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
+/** The chosen values of a single or multiple select, without blanks and "all". */
+export function selectedValues(value: string | readonly string[] | null | undefined): string[] {
+  const values = Array.isArray(value) ? (value as readonly string[]) : value ? [value as string] : [];
+  return values.filter((item) => item && item !== ALL_FILTER);
+}
+
 /**
  * The chip for a select filter, or null while it is unfiltered. The chip names
  * the field because the value alone ("Hot", "Busy") is ambiguous out of context.
+ * Several values read as the first plus a count: "Product: Personal loan +1".
+ * Removing the chip clears the whole field.
  */
 export function selectFilterChip(
   id: string,
   label: string,
-  value: string | undefined,
+  value: string | readonly string[] | undefined,
   options: readonly FilterOption[] | Readonly<Record<string, string>>,
   onRemove: () => void,
 ): ActiveFilterChip | null {
-  if (!value || value === ALL_FILTER) return null;
+  const values = selectedValues(value);
+  if (values.length === 0) return null;
   const list = Array.isArray(options)
     ? (options as readonly FilterOption[])
     : optionsFromLabels(options as Readonly<Record<string, string>>);
-  return { id, label: `${label}: ${optionLabel(list, value)}`, onRemove };
+  const more = values.length > 1 ? ` +${values.length - 1}` : "";
+  return { id, label: `${label}: ${optionLabel(list, values[0])}${more}`, onRemove };
 }
 
 /** The chip for a free-text filter, or null while it is blank. */

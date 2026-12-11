@@ -49,20 +49,30 @@ type FilterKey =
 /**
  * Optional role filters; the API rejects a filter that doesn't apply to the
  * caller's role or line, or one the Admin's field rules hide (CS-023). Amounts
- * are rupees as typed.
+ * are rupees as typed. Lead, product and status filters are lists (the
+ * contract's repeatable parameters): values of one filter are alternatives.
  */
 export type StaffAnalyticsFilterValues = {
   [K in FilterKey]?: K extends "amount_min" | "amount_max" ? string : NonNullable<AnalyticsQuery[K]>;
 };
+
+/** Adds each filter; a list becomes one repeated parameter per distinct value. */
+export function appendAnalyticsFilters(params: URLSearchParams, filters: StaffAnalyticsFilterValues): void {
+  for (const [key, value] of Object.entries(filters) as [string, string | readonly string[] | undefined][]) {
+    if (Array.isArray(value)) {
+      for (const item of new Set(value)) if (item) params.append(key, item);
+    } else if (value) {
+      params.set(key, String(value));
+    }
+  }
+}
 
 export function buildMyAnalyticsQuery(
   range: { dateFrom: string; dateTo: string },
   filters: StaffAnalyticsFilterValues = {},
 ): string {
   const params = new URLSearchParams({ date_from: range.dateFrom, date_to: range.dateTo });
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, String(value));
-  }
+  appendAnalyticsFilters(params, filters);
   return params.toString();
 }
 

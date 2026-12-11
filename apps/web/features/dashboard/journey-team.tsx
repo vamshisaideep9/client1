@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import Link from "next/link";
 import { UserRound, Headset } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,25 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "./dashboard-ui";
 import { FetchError } from "./fetch-error";
-import { getJourneyContacts, type JourneyContacts } from "@/lib/journey-contacts";
+import { getJourneyContacts } from "@/lib/journey-contacts";
 
 export function JourneyTeam({ line }: { line: "loans" | "real_estate" }) {
-  const [data, setData] = useState<JourneyContacts | null>(null);
-  const [error, setError] = useState<{ status: number | null; message: string } | null>(null);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setData(null); setError(null);
-    void getJourneyContacts(line).then((result) => {
-      if (!active) return;
-      if (result.ok) setData(result.data);
-      else setError({ status: result.status, message: result.error });
-    });
-    return () => { active = false; };
-  }, [line, revision]);
+  const { data, error, errorStatus, retry } = useWorkspaceRead(() => getJourneyContacts(line), [line]);
   return <DashboardPage>
     <DashboardHeader title={line === "loans" ? "My Loan Officer" : "My Agent"} description="Your introducing agent and assigned staff, with their responsibilities shown separately." />
-    {error ? <FetchError status={error.status} message={error.message} onRetry={() => setRevision((value) => value + 1)} /> : !data ? <Skeleton className="h-56 rounded-xl" /> : <div className="grid gap-5 md:grid-cols-2">
+    {error ? <FetchError status={errorStatus} message={error} onRetry={retry} /> : !data ? <Skeleton className="h-56 rounded-xl" /> : <div className="grid gap-5 md:grid-cols-2">
       {([
         ["Introduced by", data.introducing_agent, "No active introducing agent is linked to this enquiry."],
         [line === "loans" ? "Assigned loan officer" : "Assigned property coordinator", data.assigned_staff, "Staff assignment is pending. Our team will assign someone when capacity is available."],

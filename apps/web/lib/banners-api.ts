@@ -44,8 +44,12 @@ export async function submitBanner(id: string): Promise<ApiResponse<Banner>> {
   });
 }
 
-export async function approveBanner(id: string): Promise<ApiResponse<Banner>> {
-  return apiRequest<Banner>(`/api/v1/banners/${id}/approve`, {
+export async function editPendingBanner(id: string, payload: Schemas["PendingBannerUpdate"]): Promise<ApiResponse<Banner>> {
+  return apiRequest<Banner>(`/api/v1/banners/${id}/review`, { method: "PATCH", body: payload });
+}
+
+export async function approveBanner(id: string, version: number): Promise<ApiResponse<Banner>> {
+  return apiRequest<Banner>(`/api/v1/banners/${id}/approve?expected_version=${version}`, {
     method: "POST",
   });
 }

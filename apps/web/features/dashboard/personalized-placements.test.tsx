@@ -96,3 +96,72 @@ describe("DashboardBannerCard", () => {
     }
   });
 });
+
+// Round 5, item 3: video on the signed-in Client/Agent dashboard banner.
+const VIDEO_URL = "http://localhost:9000/task-documents/public/campaign-media/11111111-1111-4111-8111-111111111111/video.mp4";
+const POSTER = "/banner-templates/dashboard/loan-progress.webp";
+
+describe("DashboardBannerCard video", () => {
+  it("fills the card with an uploaded MP4 that plays once to the end, muted, with no copy over it", () => {
+    const markup = renderToStaticMarkup(
+      <DashboardBannerCard banner={{ ...BANNER, banner_type: "default", subtitle: "Visible only on image cards", image_url: POSTER, video_url: VIDEO_URL }} />,
+    );
+    expect(markup).toContain('data-banner-media="video"');
+    expect(markup).toContain('data-banner-video="upload"');
+    expect(markup).toContain(`src="${VIDEO_URL}"`);
+    expect(markup).toContain(`poster="${POSTER}"`);
+    // Full-bleed: the video covers the whole card.
+    expect(markup).toContain("absolute inset-0 h-full w-full object-cover");
+    expect(markup).toContain("aspect-video w-full");
+    expect(markup).toContain("muted");
+    expect(markup).toContain("playsInline");
+    // Plays to the end: never looped. Autoplay is decided after mount and
+    // skipped for reduced motion or Save-Data, so it is never in the markup.
+    expect(markup).not.toMatch(/\sloop[\s=>]/);
+    expect(markup).not.toMatch(/\sautoplay[\s=>]/i);
+    // A keyboard-reachable pause/play control (WCAG 2.2.2).
+    expect(markup).toContain('aria-label="Play video: Finish your KYC"');
+    // No text overlay; the title remains for assistive tech only.
+    expect(markup).toContain('<h2 class="sr-only">Finish your KYC</h2>');
+    expect(markup).not.toContain("Visible only on image cards");
+    expect(markup).not.toContain("Next step");
+    // The campaign link stays reachable as a labelled icon.
+    expect(markup).toContain('href="/dashboard/settings"');
+    expect(markup).toContain('<span class="sr-only">Continue</span>');
+  });
+
+  it("uses the click-to-play YouTube facade, with the watch link when there is no destination", () => {
+    const markup = renderToStaticMarkup(
+      <DashboardBannerCard banner={{ ...BANNER, deep_link: null, cta_label: null, youtube_video_id: "dQw4w9WgXcQ" }} />,
+    );
+    expect(markup).toContain('data-banner-video="youtube"');
+    expect(markup).toContain('aria-label="Play video: Finish your KYC"');
+    // Nothing loads from YouTube until the viewer presses play.
+    expect(markup).not.toContain("<iframe");
+    expect(markup).toContain("/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    expect(markup).toContain('href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"');
+    expect(markup).toContain("Watch on YouTube");
+  });
+
+  it("falls back to the image card for an unsafe video URL or a malformed YouTube id", () => {
+    for (const video of [
+      { video_url: "https://evil.example/video.mp4" },
+      { youtube_video_id: 'x"><script>' },
+    ]) {
+      const markup = renderToStaticMarkup(<DashboardBannerCard banner={{ ...BANNER, ...video }} />);
+      expect(markup).not.toContain("data-banner-video");
+      expect(markup).not.toContain("evil.example");
+      expect(markup).not.toContain("<script>");
+      expect(markup).toContain('<h2 class="max-w-2xl text-xl font-semibold sm:text-2xl">Finish your KYC</h2>');
+    }
+  });
+
+  it("keeps the CMS preview inert", () => {
+    const markup = renderToStaticMarkup(
+      <DashboardBannerCard banner={{ ...BANNER, video_url: VIDEO_URL }} interactive={false} />,
+    );
+    expect(markup).toContain('data-banner-video="upload"');
+    expect(markup).toContain("disabled");
+    expect(markup).not.toContain("<a ");
+  });
+});
