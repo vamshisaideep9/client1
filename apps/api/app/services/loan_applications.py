@@ -11,8 +11,11 @@ on_hold/rejected reachable as a side-branch from any non-terminal status and
 on_hold resumable to any _ORDER status or rejected. Admin obeys the exact
 same machine as Telecaller in this slice (platform override means "acts on
 any application", not "may skip the rules") — moving a terminal application
-backward would collide with the one-active-application-per-client partial
-unique index (2b3c4d5e6f7a), so that's deferred rather than solved here.
+backward would collide with the one-active-application-per-loan-type partial
+unique index (f227a2b3c4db), so that's deferred rather than solved here. That
+index treats DISBURSED as finished, so the one remaining way back into the
+active set (disbursed -> on hold) is refused with ActiveApplicationOfSameType
+when the Client already has a newer active application of the same type.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -31,6 +35,7 @@ from app.models.profile import ClientProfile
 from app.schemas.loans import LoanApplicationProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
+from app.services.financial_products import is_active_per_type_violation
 from app.services.loan_config import is_bank_available
 from app.services.notification_links import loan_application_href
 from app.services.notifications import emit_notification
@@ -92,6 +97,12 @@ class TerminalApplication(Exception):
 
 class InvalidStatusTransition(Exception):
     """Raised on a backward move or any move out of a terminal status."""
+
+
+class ActiveApplicationOfSameType(Exception):
+    """Raised when a disbursed application would become active again (on hold)
+    while the Client already has another active application of its loan type,
+    which the per-loan-type partial unique index (f227a2b3c4db) forbids."""
 
 
 class StatusReasonRequired(Exception):
@@ -259,7 +270,16 @@ async def apply_progress_update(
 
     # Relationship assignment (bank) synchronizes its foreign key on flush;
     # compare after that synchronization so a bank-only command cannot evade audit.
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        # A disbursed loan no longer counts as active, so putting it on hold
+        # can collide with a newer active application of the same loan type.
+        # Nothing has been committed yet; any other integrity error propagates.
+        await db.rollback()
+        if not is_active_per_type_violation(exc):
+            raise
+        raise ActiveApplicationOfSameType from exc
     changed_fields = sorted(
         field for field in tracked_fields if getattr(application, field) != previous_values[field]
     )

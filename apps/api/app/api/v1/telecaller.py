@@ -48,6 +48,7 @@ from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import lead_products
 from app.services.lead_signals import facets, lead_signals, transaction_summary
 from app.services.loan_applications import (
+    ActiveApplicationOfSameType,
     BankNotAvailableForLoanType,
     SanctionTermsRequired,
     StatusReasonRequired,
@@ -573,6 +574,12 @@ async def update_loan_application_progress(
     except BankNotAvailableForLoanType as exc:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "This bank does not offer that loan type."
+        ) from exc
+    except ActiveApplicationOfSameType as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The Client has another active application for this loan type, so this "
+            "disbursed application can't be put back in progress.",
         ) from exc
 
     txns_by_application = await list_txns_for_applications(db, [application.id])

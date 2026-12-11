@@ -134,6 +134,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/dashboard/financial-product-form.tsx": "composite",
   "features/analytics/staff-analytics-filter-bar.tsx": "filter",
   "features/dashboard/long-note-field.tsx": "composite",
+  // Round 5 item 15: chooses which open loan application new media attaches to.
+  "features/dashboard/media-target-field.tsx": "composite",
   "features/employee/employee-task-detail-view.tsx": "mutation",
   "features/employee/employee-task-document-panel.tsx": "mutation",
   "features/employee/employee-task-feedback-panel.tsx": "mutation",

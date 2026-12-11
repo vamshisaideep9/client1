@@ -7,9 +7,11 @@ client's own rows, a line staff member's own line, or Admin/Sub Admin
 POST /applications (migration 8b9c1d2e3f4a) is client self-service only: it
 resolves/creates the client's loans lead (the lead spine every application
 must hang off of, see services.leads.resolve_loans_lead), then inserts the
-application stamped with the caller's own client_profile_uuid. The DB's
-partial-unique index allows only one non-terminal application per client
-profile; a second attempt surfaces as 409, not a raw integrity error.
+application stamped with the caller's own client_profile_uuid. A Client may
+hold one active application per loan type (anything not closed, rejected or
+disbursed; partial-unique index from migration f227a2b3c4db). A second one of
+the same type is refused with a 409 naming the product, before the lead is
+touched, and a concurrent duplicate surfaces as the same 409.
 """
 
 from __future__ import annotations
@@ -332,10 +334,10 @@ async def create_loan_application(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    except financial_products.ActiveLoanApplicationExists:
+    except financial_products.ActiveLoanApplicationExists as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="You already have an active loan application in progress.",
+            detail=f"You already have an active {exc.product_label} application in progress.",
         ) from None
     except financial_products.ProviderOfferUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
