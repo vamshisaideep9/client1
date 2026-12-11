@@ -12,8 +12,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -88,14 +87,14 @@ async def _seed_task(
         return str(task.id)
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "loans", "platform_scope": "false"}
     )
 
@@ -109,7 +108,7 @@ async def test_list_unassigned_tasks(client: AsyncClient) -> None:
 
     res = await client.get(
         "/api/v1/admin/tasks?status_filter=unassigned",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     ids = [row["id"] for row in res.json()]
@@ -135,7 +134,7 @@ async def test_list_tasks_filters_property_visits_and_rejects_invalid_filters(
         status="assigned",
         task_type="document_collection",
     )
-    headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     response = await client.get(
         "/api/v1/admin/tasks?task_type_filter=property_visit&limit=50",
@@ -159,7 +158,7 @@ async def test_non_admin_cannot_list_tasks(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
 
     res = await client.get(
-        "/api/v1/admin/tasks", headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+        "/api/v1/admin/tasks", headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     )
     assert res.status_code == 403
 
@@ -175,7 +174,7 @@ async def test_admin_task_assignment_endpoint_is_removed(client: AsyncClient) ->
     res = await client.post(
         f"/api/v1/admin/tasks/{task_id}/assign",
         json={"employee_profile_uuid": employee_uuid},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 404, res.text
 
@@ -190,7 +189,7 @@ async def test_list_employees_returns_active_employees_only(client: AsyncClient)
 
     res = await client.get(
         "/api/v1/admin/employees",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     ids = [row["id"] for row in res.json()]
@@ -209,7 +208,7 @@ async def test_list_employees_filters_by_business_line(client: AsyncClient) -> N
 
     res = await client.get(
         "/api/v1/admin/employees?business_line=loans",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     ids = [row["id"] for row in res.json()]
@@ -225,7 +224,7 @@ async def test_non_admin_cannot_list_employees(client: AsyncClient) -> None:
 
     res = await client.get(
         "/api/v1/admin/employees",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 403
 
@@ -239,7 +238,7 @@ async def test_list_employees_role_param_returns_telecallers(client: AsyncClient
 
     res = await client.get(
         "/api/v1/admin/employees?role=telecaller",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     ids = [row["id"] for row in res.json()]
@@ -256,7 +255,7 @@ async def test_list_employees_default_role_unchanged(client: AsyncClient) -> Non
 
     res = await client.get(
         "/api/v1/admin/employees",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     ids = [row["id"] for row in res.json()]
@@ -278,12 +277,12 @@ async def test_list_employees_role_param_rejects_platform_scoped_roles(
 
     res = await client.get(
         "/api/v1/admin/employees?role=sub_admin",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 422, res.text
 
     res = await client.get(
         "/api/v1/admin/employees?role=admin",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 422, res.text

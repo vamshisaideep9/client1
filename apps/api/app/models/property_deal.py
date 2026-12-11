@@ -10,15 +10,17 @@ lead-ownership, never shown to the client). Terms are informational-only
 concept here the way loans has one.
 """
 
+import builtins
 import enum
 import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Numeric, Text, text
 from sqlalchemy.dialects.postgresql import ENUM, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.record_reference import format_deal_ref
 from app.db.base import Base
 from app.models.profile import ClientProfile
 from app.models.property import Property
@@ -48,6 +50,14 @@ class PropertyDeal(Base):
     __tablename__ = "property_deals"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Human-readable reference number (``deal_ref`` below), assigned by the
+    # property_deals_deal_number_seq default and immutable (trigger).
+    deal_number: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        unique=True,
+        server_default=text("nextval('property_deals_deal_number_seq'::regclass)"),
+    )
     lead_uuid: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("leads.id"), nullable=False
     )
@@ -90,3 +100,9 @@ class PropertyDeal(Base):
     property: Mapped["Property"] = relationship("Property")
     client_profile: Mapped["ClientProfile"] = relationship("ClientProfile")
     site_visit: Mapped[Optional["SiteVisit"]] = relationship("SiteVisit")
+
+    # ``builtins.property``: the ``property`` relationship above shadows the name.
+    @builtins.property
+    def deal_ref(self) -> str:
+        """``RE-00000123``: for the owning client and staff who can read it."""
+        return format_deal_ref(self.deal_number)

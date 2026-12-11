@@ -185,6 +185,7 @@ class LocationCaptureRequest(BaseModel):
 
 
 class AuthenticatedBannerRead(BaseModel):
+    ends_at: datetime | None = None
     id: UUID
     banner_type: BannerType
     title: str
@@ -195,6 +196,7 @@ class AuthenticatedBannerRead(BaseModel):
 
 
 class AuthenticatedOfferRead(BaseModel):
+    ends_at: datetime | None = None
     id: UUID
     title: str
     description: str | None

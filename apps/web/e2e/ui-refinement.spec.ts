@@ -516,7 +516,7 @@ test("carousel autoplay pauses for keyboard, hover and reduced motion", async ({
 });
 
 for (const role of ["client", "admin", "sub_admin", "agent", "employee", "telecaller"] as const) {
-  test(`${role} dashboards omit published and fallback promotional banners`, async ({ page, baseURL }) => {
+  test(`${role} dashboards respect campaign placement`, async ({ page, baseURL }) => {
     await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
     for (const line of ["loans", "real_estate"]) {
       await mockMobileApi(page, role, line);
@@ -529,8 +529,9 @@ for (const role of ["client", "admin", "sub_admin", "agent", "employee", "teleca
         await page.goto("/dashboard", { waitUntil: "networkidle" });
         const main = page.locator("#dashboard-main-content");
         await expect(main.locator("h1")).toBeVisible();
-        await expect(main).not.toContainText(/Synthetic dashboard campaign|Turn every conversation into progress|Help buyers find the right property|Your financial journey, in one place|Your property journey starts here/);
-        await expect(main.getByRole("region", { name: "Dashboard highlights" })).toHaveCount(0);
+        await expect(main.getByRole("heading", { name: "Synthetic dashboard campaign" })).toHaveCount(role === "client" && published ? 1 : 0);
+        await expect(main).not.toContainText(/Turn every conversation into progress|Help buyers find the right property|Your financial journey, in one place|Your property journey starts here/);
+        await expect(main.getByRole("region", { name: "Dashboard highlights" })).toHaveCount(role === "client" && published ? 1 : 0);
       }
     }
   });

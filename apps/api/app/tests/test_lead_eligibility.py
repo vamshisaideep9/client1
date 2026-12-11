@@ -34,7 +34,7 @@ from app.services.eligibility import (
     referral_eligibility,
 )
 from app.services.lead_intake_attempts import mobile_fingerprint, mobile_last4, record_attempt
-from conftest import PASSWORD, full_registration, unique_mobile
+from conftest import PASSWORD, full_registration, legacy_staff_token, unique_mobile
 
 _CONFLICT_DETAIL = "This mobile number is already linked to an existing enquiry."
 
@@ -673,7 +673,7 @@ async def test_attempts_are_erased_with_the_owners_account(client: AsyncClient) 
         reason=EligibilityReason.ALREADY_LINKED,
     )
     _, admin_mobile = await full_registration(client)
-    admin_token = create_access_token(
+    admin_token = await legacy_staff_token(
         {
             "sub": await _auth_user_uuid(admin_mobile),
             "role": "admin",

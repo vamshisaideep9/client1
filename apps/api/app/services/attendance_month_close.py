@@ -15,11 +15,15 @@ from app.models.attendance import (
     AttendanceRequest,
     AttendanceRolloverState,
 )
-from app.models.profile import ProfileStatus, StaffProfile, StaffRole
+from app.models.payment_run import PaymentRun
+from app.models.profile import ProfileStatus, StaffProfile, StaffRole, SubAdminAccessProfile
 from app.models.user import User, UserStatus
 from app.schemas.attendance import AttendanceMonthAction, AttendanceMonthRead, AttendanceMonthTotal
 from app.services import attendance as clock
 from app.services.attendance_leave_policy import next_month
+from app.services.sub_admin_access import read_access
+
+LINE_LABELS = {"loans": "Loans", "real_estate": "Real Estate"}
 
 
 def bounds(month: date) -> tuple[date, date]:
@@ -52,6 +56,15 @@ async def _totals(db: AsyncSession, start: date, end: date) -> list[AttendanceMo
                 func.coalesce(func.sum(AttendanceDay.lop_units), 0).label("lop_units"),
                 func.count().filter(AttendanceDay.late).label("late_days"),
                 func.count().filter(AttendanceDay.status == "absent").label("absences"),
+                # Code AL: a login the system closed at midnight (see attendance_codes).
+                func.count()
+                .filter(
+                    AttendanceDay.status.in_(("absent", "on_leave")),
+                    AttendanceDay.check_in.is_not(None),
+                    AttendanceDay.check_out.is_(None),
+                    AttendanceDay.system_check_out.is_not(None),
+                )
+                .label("auto_logouts"),
             )
             .where(AttendanceDay.day.between(start, end))
             .group_by(line)
@@ -173,13 +186,107 @@ async def _check_ready(db: AsyncSession, start: date, end: date) -> None:
         raise clock.AttendanceError("Attendance rollover is still completing dates in this month.")
 
 
+async def payroll_lines(db: AsyncSession, actor: CurrentUser) -> frozenset[str] | None:
+    """None for a platform Admin; otherwise the live Account Manager payroll lines (CS-032)."""
+    profile = await clock.lock_actor(db, actor)
+    if profile.role == StaffRole.ADMIN:
+        return None
+    if profile.role != StaffRole.SUB_ADMIN:
+        raise clock.AttendanceForbidden("Only Admins and Account Managers can close attendance.")
+    access = read_access(
+        await db.get(SubAdminAccessProfile, profile.id, with_for_update={"read": True})
+    )
+    lines = access.lines_for("account_manager", "payroll") if access else frozenset()
+    if not lines:
+        raise clock.AttendanceForbidden(
+            "Closing attendance needs the Account Manager payroll grant."
+        )
+    return lines
+
+
+async def affected_lines(db: AsyncSession, start: date, end: date) -> set[str]:
+    """Departments whose staff are employed or have attendance in the month.
+
+    The close is month-wide, so an Account Manager may act only when they hold
+    the payroll grant for every one of these departments.
+    """
+    employed = await db.scalars(
+        select(AttendanceEmployment.business_line)
+        .where(
+            AttendanceEmployment.start_day <= end,
+            or_(AttendanceEmployment.end_day.is_(None), AttendanceEmployment.end_day >= start),
+        )
+        .distinct()
+    )
+    recorded = await db.scalars(
+        select(AttendanceDay.business_line)
+        .where(
+            AttendanceDay.day.between(start, end),
+            AttendanceDay.business_line.in_(("loans", "real_estate")),
+        )
+        .distinct()
+    )
+    return set(employed) | set(recorded)
+
+
+def _outside(lines: frozenset[str], affected: set[str]) -> str | None:
+    other = sorted(affected - lines)
+    if not other:
+        return None
+    names = " and ".join(LINE_LABELS[line] for line in other)
+    return (
+        f"This month also covers {names} attendance. An Admin or an Account Manager "
+        "for every department in the month must close or reopen it."
+    )
+
+
+async def payroll_locked(db: AsyncSession, month: date) -> bool:
+    return (
+        await db.scalar(
+            select(PaymentRun.id)
+            .where(
+                PaymentRun.category == "salary",
+                PaymentRun.month == month,
+                PaymentRun.supplemental.is_(False),
+                PaymentRun.state.in_(("submitted", "approved")),
+            )
+            .limit(1)
+        )
+    ) is not None
+
+
+async def view(actor: CurrentUser, month: date) -> AttendanceMonthRead:
+    """Month report for Admins, or for an Account Manager limited to their departments."""
+    start, end = bounds(month)
+    async with db_session.AsyncSessionLocal() as db:
+        lines = await payroll_lines(db, actor)
+        result = await report(db, month)
+        if lines is not None:
+            result.totals = [t for t in result.totals if t.business_line in lines]
+            for revision in result.revisions:
+                revision.totals = [t for t in revision.totals if t.business_line in lines]
+            if blocker := _outside(lines, await affected_lines(db, start, end)):
+                result.can_close = False
+                result.close_blocker = result.close_blocker or blocker
+        await db.rollback()
+        return result
+
+
 async def change(
     actor: CurrentUser, month: date, values: AttendanceMonthAction, *, reopening: bool
 ) -> AttendanceMonthRead:
     start, end = bounds(month)
     async with db_session.AsyncSessionLocal() as db:
-        await clock.lock_actor(db, actor)
+        lines = await payroll_lines(db, actor)
         await db.execute(select(func.pg_advisory_xact_lock(ATTENDANCE_POLICY_LOCK)))
+        if lines is not None:
+            if blocker := _outside(lines, await affected_lines(db, start, end)):
+                raise clock.AttendanceForbidden(blocker)
+            if reopening and await payroll_locked(db, month):
+                raise clock.AttendanceError(
+                    "Payroll for this month is submitted or approved. Ask an Admin to reopen "
+                    "attendance; corrections then use a supplemental payroll."
+                )
         now = clock.utc_now()
         revisions = await _revisions(db, month)
         current = revisions[0] if revisions else None
@@ -218,5 +325,9 @@ async def change(
         )
         await db.flush()
         result = await report(db, month)
+        if lines is not None:
+            result.totals = [t for t in result.totals if t.business_line in lines]
+            for revision in result.revisions:
+                revision.totals = [t for t in revision.totals if t.business_line in lines]
         await db.commit()
         return result

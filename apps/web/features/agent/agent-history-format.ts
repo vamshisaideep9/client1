@@ -51,6 +51,8 @@ export type HistoryRequest = {
   kind: HistoryRequestKind;
   title: string;
   detail: string | null;
+  /** The record's own reference (`LN-`, `CC-`/`IN-`, `RE-`), when it has one. */
+  reference: string | null;
   status: string;
   at: string;
 };
@@ -74,6 +76,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
         ]
           .filter(Boolean)
           .join(" · ") || null,
+      reference: a.application_ref ?? null,
       status: a.status,
       at: a.opened_at,
     })),
@@ -82,6 +85,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "service_enquiry" as const,
       title: s.product_label ?? "Request",
       detail: s.product_category ? humanizeStatus(s.product_category) : null,
+      reference: s.enquiry_ref ?? null,
       status: s.status,
       at: s.submitted_at,
     })),
@@ -97,6 +101,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
         ]
           .filter(Boolean)
           .join(" · ") || null,
+      reference: d.deal_ref ?? null,
       status: d.status,
       at: d.opened_at,
     })),
@@ -105,6 +110,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "property_enquiry" as const,
       title: q.title,
       detail: [q.locality, q.city].filter(Boolean).join(", ") || null,
+      reference: null,
       status: q.status,
       at: q.created_at,
     })),
@@ -113,6 +119,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "site_visit" as const,
       title: v.title,
       detail: `Visit ${formatWhen(`${v.preferred_date}T06:30:00Z`)} · ${humanizeStatus(v.preferred_time_slot)}`,
+      reference: null,
       status: v.status,
       at: v.created_at,
     })),
