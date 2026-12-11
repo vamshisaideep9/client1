@@ -42,6 +42,7 @@ from app.models.notification import NotificationType
 from app.models.profile import ClientProfile, StaffProfile
 from app.models.task import Task, TaskDocument
 from app.services.audit_log import record as record_audit
+from app.services.notification_links import task_href
 from app.services.notifications import emit_notification
 
 _SUBQUERY_CAP = 200
@@ -292,7 +293,7 @@ async def set_verification(
         document.review_note = review_note
         subject_uuid = document.task_uuid
         notify_target = await _resolve_task_notify_target(db, document.task_uuid)
-        notify_href = "/dashboard/tasks"
+        notify_href = task_href(document.task_uuid)
     else:
         document = await db.scalar(
             select(LoanDocument)

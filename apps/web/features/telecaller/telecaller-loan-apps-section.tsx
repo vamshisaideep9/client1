@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import type { ApiResponse } from "@/lib/api/client";
@@ -106,10 +107,13 @@ function TransactionHistory({ application }: { application: TelecallerLoanApplic
 
 export function TelecallerLoanAppsSection({
   applications,
+  readOnly = false,
   onAddTxn,
   onUpdateApp,
 }: {
   applications: TelecallerLoanApplication[];
+  /** The lead is closed: show the record, offer no progress or new entries. */
+  readOnly?: boolean;
   onAddTxn: (applicationId: string, payload: LoanTxnCreate) => Promise<ApiResponse<unknown>>;
   onUpdateApp: (
     applicationId: string,
@@ -130,7 +134,11 @@ export function TelecallerLoanAppsSection({
   return (
     <DashboardPanel
       title={applications.length === 1 ? "Loan application" : "Loan applications"}
-      description="Review the application, update its progress, and record complete transaction history."
+      description={
+        readOnly
+          ? "Application details and transaction history. This lead is closed."
+          : "Review the application, update its progress, and record complete transaction history."
+      }
     >
       <div className="space-y-6">
         {applications.map((application) => (
@@ -138,6 +146,7 @@ export function TelecallerLoanAppsSection({
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/25 px-4 py-3.5 sm:px-5">
               <div>
                 <h3 className="font-semibold text-text-primary">{application.loan_type_name}</h3>
+                <RecordRefText value={application.application_ref} className="block" />
                 <p className="mt-0.5 text-sm text-text-secondary">
                   {application.bank_name ?? "Bank not assigned"}
                   {application.amount_requested
@@ -168,31 +177,33 @@ export function TelecallerLoanAppsSection({
                 </details>
               ) : null}
 
-              <section aria-labelledby={`progress-heading-${application.id}`} className="space-y-3">
-                <div>
-                  <h3 id={`progress-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
-                    Application progress
-                  </h3>
-                  <p className="mt-0.5 text-xs leading-5 text-text-secondary">
-                    Move the application forward or record approved lending terms.
-                  </p>
-                </div>
-                <LoanProgressForm
-                  application={{
-                    id: application.id,
-                    loan_type_id: application.loan_type_id,
-                    status: application.status,
-                    status_reason: application.status_reason ?? null,
-                    amount_sanctioned: application.amount_sanctioned ?? null,
-                    bank_id: application.bank_id ?? null,
-                    interest_rate: application.interest_rate ?? null,
-                    processing_fee: application.processing_fee ?? null,
-                    fee_outcome: application.fee_outcome ?? null,
-                    closed_at: application.closed_at ?? null,
-                  }}
-                  onUpdate={onUpdateApp}
-                />
-              </section>
+              {readOnly ? null : (
+                <section aria-labelledby={`progress-heading-${application.id}`} className="space-y-3">
+                  <div>
+                    <h3 id={`progress-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
+                      Application progress
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-5 text-text-secondary">
+                      Move the application forward or record approved lending terms.
+                    </p>
+                  </div>
+                  <LoanProgressForm
+                    application={{
+                      id: application.id,
+                      loan_type_id: application.loan_type_id,
+                      status: application.status,
+                      status_reason: application.status_reason ?? null,
+                      amount_sanctioned: application.amount_sanctioned ?? null,
+                      bank_id: application.bank_id ?? null,
+                      interest_rate: application.interest_rate ?? null,
+                      processing_fee: application.processing_fee ?? null,
+                      fee_outcome: application.fee_outcome ?? null,
+                      closed_at: application.closed_at ?? null,
+                    }}
+                    onUpdate={onUpdateApp}
+                  />
+                </section>
+              )}
 
               <section aria-labelledby={`history-heading-${application.id}`} className="space-y-3 border-t border-border pt-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -204,12 +215,14 @@ export function TelecallerLoanAppsSection({
                       Immutable snapshots entered by the assigned Telecaller.
                     </p>
                   </div>
-                  <AddTxnDialog
-                    applicationId={application.id}
-                    loanTypeName={application.loan_type_name}
-                    defaultBankName={application.bank_name}
-                    onAdd={onAddTxn}
-                  />
+                  {readOnly ? null : (
+                    <AddTxnDialog
+                      applicationId={application.id}
+                      loanTypeName={application.loan_type_name}
+                      defaultBankName={application.bank_name}
+                      onAdd={onAddTxn}
+                    />
+                  )}
                 </div>
                 <TransactionHistory application={application} />
               </section>

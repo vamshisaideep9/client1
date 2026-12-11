@@ -10,6 +10,7 @@ import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { PropertySelect } from "@/features/real-estate/property-select";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import {
   PropertyDealProgressControls,
   STATUS_LABEL,
@@ -92,9 +93,12 @@ export function TelecallerPropertyDealsSection({
   onCreateDeal,
   onUpdateDeal,
   showCreate = true,
+  readOnly = false,
 }: {
   leadId: string;
   showCreate?: boolean;
+  /** The lead is closed: show each deal, offer no progress or new deal. */
+  readOnly?: boolean;
   deals: TelecallerPropertyDeal[];
   onCreateDeal: (propertyId: string) => Promise<ApiResponse<unknown>>;
   onUpdateDeal: (
@@ -113,20 +117,23 @@ export function TelecallerPropertyDealsSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium text-text-primary">{deal.property_title}</p>
+                  <RecordRefText value={deal.deal_ref} className="block" />
                   <p className="text-sm text-text-secondary">{deal.property_location}</p>
                 </div>
                 <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>
               </div>
-              <PropertyDealProgressControls
-                deal={deal}
-                onUpdate={(payload) => onUpdateDeal(deal.id, payload)}
-              />
+              {readOnly ? null : (
+                <PropertyDealProgressControls
+                  deal={deal}
+                  onUpdate={(payload) => onUpdateDeal(deal.id, payload)}
+                />
+              )}
             </div>
           ))}
         </div>
       )}
 
-      {showCreate ? <CreateDealForm leadId={leadId} onCreate={onCreateDeal} /> : null}
+      {showCreate && !readOnly ? <CreateDealForm leadId={leadId} onCreate={onCreateDeal} /> : null}
     </DashboardPanel>
   );
 }

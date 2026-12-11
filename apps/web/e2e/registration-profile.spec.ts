@@ -73,6 +73,7 @@ test("registration saves Salaried and a manually searched location", async ({ pa
       body: JSON.stringify(authTokens),
     });
   });
+  await page.route("**/api/v1/loans/applications", route => route.fulfill({ json: { applications: [] } }));
   await page.route("**/api/v1/auth/me", async (route) => {
     if (route.request().method() === "PATCH") {
       savedProfile = route.request().postDataJSON() as Record<string, unknown>;
@@ -92,6 +93,8 @@ test("registration saves Salaried and a manually searched location", async ({ pa
         income_amount_minor: savedProfile?.income_amount_minor ?? null,
         income_period: savedProfile?.income_period ?? null,
         occupation: null,
+        date_of_birth: savedProfile?.date_of_birth ?? null,
+        marital_status: savedProfile?.marital_status ?? null,
         location: savedProfile?.location ?? null,
         profiles: [],
       }),
@@ -174,6 +177,8 @@ test("registration saves Salaried and a manually searched location", async ({ pa
     (response) =>
       response.url().endsWith("/api/v1/auth/me") && response.request().method() === "PATCH",
   );
+  await page.getByText("Add a payment destination (optional)").click();
+  await expect(page.getByRole("button", { name: "Submit for verification" })).toBeVisible();
   await page.getByRole("button", { name: "Save and continue" }).click();
   const saveResponse = await saveResponsePromise;
   expect(saveResponse.ok(), await saveResponse.text()).toBeTruthy();
@@ -188,4 +193,21 @@ test("registration saves Salaried and a manually searched location", async ({ pa
     location: "Kondapur, Hyderabad, Telangana",
   });
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Welcome, Browser Profile" })).toBeVisible();
+  await page.goto("/dashboard/settings");
+  const birth = page.getByLabel("Date of birth", { exact: true });
+  const marital = page.getByLabel("Marital status", { exact: true });
+  await birth.fill("1991-12-08");
+  await marital.selectOption("single");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect.poll(() => savedProfile?.date_of_birth).toBe("1991-12-08");
+  await expect.poll(() => savedProfile?.marital_status).toBe("single");
+  await page.reload();
+  await expect(birth).toHaveValue("1991-12-08");
+  await expect(marital).toHaveValue("single");
+  await birth.fill("");
+  await marital.selectOption("");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect.poll(() => savedProfile?.date_of_birth).toBeNull();
+  await expect.poll(() => savedProfile?.marital_status).toBeNull();
 });

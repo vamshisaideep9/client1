@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.urls import is_safe_https_url
 from app.models.offer import OfferStatus
+from app.schemas.media_window import MediaWindow
 from app.schemas.personalization import AudienceRules, audience_rules_valid_for_offer
 
 _DISCOUNT_TYPES = ("percentage", "flat", "cashback-tie")
@@ -29,7 +30,7 @@ def _validate_partner_url(value: str | None) -> str | None:
     return value
 
 
-class OfferCreate(BaseModel):
+class OfferCreate(MediaWindow):
     business_line: str = Field(pattern="^(loans|real_estate|both)$")
     title: str = Field(min_length=1, max_length=500)
     description: str | None = Field(default=None, max_length=2000)
@@ -44,8 +45,6 @@ class OfferCreate(BaseModel):
     media_asset_id: UUID | None = None
     audience_rules: AudienceRules = Field(default_factory=AudienceRules)
     priority: int = Field(default=0, ge=0, le=2_147_483_647)
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
 
     _redemption_url_is_safe = field_validator("redemption_url")(_validate_partner_url)
     _terms_url_is_safe = field_validator("terms_url")(_validate_partner_url)
@@ -63,12 +62,10 @@ class OfferCreate(BaseModel):
             raise ValueError("discount_value cannot exceed 100 for a percentage offer.")
         if not audience_rules_valid_for_offer(self.audience_rules):
             raise ValueError("Choose at least one dashboard audience role.")
-        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
-            raise ValueError("ends_at must be after starts_at.")
         return self
 
 
-class OfferUpdate(BaseModel):
+class OfferUpdate(MediaWindow):
     expected_version: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=500)
     description: str | None = Field(default=None, max_length=2000)
@@ -83,8 +80,6 @@ class OfferUpdate(BaseModel):
     media_asset_id: UUID | None = None
     audience_rules: AudienceRules | None = None
     priority: int | None = Field(default=None, ge=0, le=2_147_483_647)
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
 
     _redemption_url_is_safe = field_validator("redemption_url")(_validate_partner_url)
     _terms_url_is_safe = field_validator("terms_url")(_validate_partner_url)
@@ -139,6 +134,8 @@ class OfferRead(BaseModel):
     audience_rules: AudienceRules
     priority: int
     status: OfferStatus
+    creator_name: str | None = None
+    submitted_at: datetime | None = None
     created_by_uuid: UUID
     review_note: str | None
     reviewed_by_uuid: UUID | None

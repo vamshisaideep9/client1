@@ -8,6 +8,9 @@
  * `bg-realestate-soft`, `font-heading`, etc.
  * ------------------------------------------------------------------ */
 @theme {
+  --color-brown-100: #efe4d8;
+  --color-brown-900: #523829;
+  --color-brown-950: #38251a;
   --font-display: "Newsreader", serif;
   --font-heading: "Space Grotesk", sans-serif;
   --font-body: "Inter", sans-serif;

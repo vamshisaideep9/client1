@@ -21,6 +21,8 @@ from app.schemas.telecaller import (
     InterestLevelLiteral,
     LeadActivityRead,
     LeadFacets,
+    LeadLifecycleRead,
+    LeadOfficerRead,
     LeadReferrerRead,
     LeadRequestSummary,
     LeadTransactionSummary,
@@ -179,6 +181,18 @@ class TeamLeadRow(BaseModel):
     assigned_to: TeamAssignee | None = None
     signals: TeamLeadSignals = Field(default_factory=TeamLeadSignals)
     hidden_fields: list[str] = Field(default_factory=list)
+    # Round 4 lead list filters: Agent resubmissions, when the Agent's window
+    # ended, moves to a Telecaller after a hand-over, and the lead's current
+    # Officer (name and staff code only, through lead_list_officers).
+    resubmit_count: int = 0
+    last_resubmitted_at: datetime | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
+    # Round 5 (items 11, 12): which status changes the lifecycle rules allow
+    # now; a closed lead is read-only.
+    lifecycle: LeadLifecycleRead | None = None
 
 
 class TeamTaskRow(BaseModel):

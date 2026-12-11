@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration
 
 
@@ -65,6 +66,7 @@ async def _select_as(
     role: str = "client",
     business_line: str = "",
     platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list[dict]:
     """Open a fresh connection, drop to api_user, set the RLS context, list rows."""
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
@@ -98,6 +100,8 @@ async def _select_as(
                     "ps": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM site_visits"))
             keys = list(result.keys())
             rows = [dict(zip(keys, row, strict=True)) for row in result.fetchall()]
@@ -187,7 +191,7 @@ async def test_admin_platform_scope_sees_all(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     visit_id = await _seed_site_visit(uid)
 
-    rows = await _select_as(role="admin", platform_scope="true")
+    rows = await _select_as(role="admin", platform_scope="true", as_main_admin=True)
     assert uuid.UUID(visit_id) in [r["id"] for r in rows]
 
 

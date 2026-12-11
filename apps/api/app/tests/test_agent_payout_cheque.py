@@ -322,7 +322,7 @@ async def test_payout_maker_view_is_gated_and_audited(
     # A maker asking for their own cheque is refused.
     own = await client.get(
         f"/api/v1/payouts/recipients/{auth_uuid}/cancelled-cheque",
-        headers=_headers(_admin_token(auth_uuid)),
+        headers=_headers(await _admin_token(auth_uuid)),
     )
     assert own.status_code == 403, own.text
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useMe } from "@/features/dashboard/me-provider";
+
 import * as React from "react";
 import { RealEstateHomeSkeleton } from "./home-skeleton";
 import Link from "next/link";
@@ -67,6 +69,8 @@ function BrowseCta() {
 // grid or filter engine of its own; Home still fetches the property catalog
 // only to power those suggestions, never to browse it.
 export function RealEstateHome() {
+  const { me } = useMe();
+  const name = [me?.firstName.trim(), me?.lastName.trim()].filter(Boolean).join(" ");
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [suggestionsOpen, setSuggestionsOpen] = React.useState(false);
@@ -129,7 +133,7 @@ export function RealEstateHome() {
   return (
     <DashboardPage>
       <DashboardHeader
-        title="Your property journey"
+        title={name ? `Welcome, ${name}` : "Welcome"}
         description="Track what you've saved and asked about, and pick up your search."
         actions={<BrowseCta />}
       />

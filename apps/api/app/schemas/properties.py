@@ -24,10 +24,21 @@ from app.models.property import (
     ReraVerificationStatus,
 )
 from app.schemas.listing_links import StoredListingLinks
+from app.schemas.media_window import MediaWindow
 from app.schemas.property_details import PropertyStructuredDetails, SaleType
 
 
+class PropertyMediaSchedule(MediaWindow):
+    key: str
+    label: str
+
+
+class PropertyMediaScheduleWrite(MediaWindow):
+    expected: MediaWindow
+
+
 class PropertyMediaRead(BaseModel):
+    ends_at: datetime | None = None
     kind: Literal["image", "panorama"]
     url: str
     content_type: str
@@ -47,6 +58,8 @@ class PropertyRead(BaseModel):
     available_from: date | None
     listing_links: StoredListingLinks
     meta: str | None
+    cover_visible: bool = True
+    cover_ends_at: datetime | None = None
     image: str | None
     media_urls: list[str] = Field(default_factory=list)
     media: list[PropertyMediaRead] = Field(default_factory=list)
@@ -147,6 +160,8 @@ class PublicPropertyRead(BaseModel):
     developer_name: str | None = None
     price_display: str
     meta: str | None
+    cover_visible: bool = True
+    cover_ends_at: datetime | None = None
     image: str | None
     media_urls: list[str] = Field(default_factory=list)
     media: list[PropertyMediaRead] = Field(default_factory=list)
@@ -192,6 +207,8 @@ class PublicPropertyDetailRead(BaseModel):
     available_from: date | None
     listing_links: StoredListingLinks
     meta: str | None
+    cover_visible: bool = True
+    cover_ends_at: datetime | None = None
     image: str | None
     media_urls: list[str] = Field(default_factory=list)
     media: list[PropertyMediaRead] = Field(default_factory=list)

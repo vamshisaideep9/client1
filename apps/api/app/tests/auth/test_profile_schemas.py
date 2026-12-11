@@ -61,6 +61,8 @@ def test_optional_profile_normalizes_text_and_email() -> None:
             "income_period": "monthly",
         },
         {"income_amount_minor": 0},
+        {"date_of_birth": "2999-09-01"},
+        {"marital_status": "unknown"},
         {"occupation": "   "},
         {"location": "   "},
     ],

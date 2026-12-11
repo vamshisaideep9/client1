@@ -140,17 +140,19 @@ async def test_due_working_lead_returns_to_pool_with_audit_and_notifications(
                 Notification.type == NotificationType.AGENT_LEAD_EXPIRED,
             )
         )
-        telecaller_notice = await db.scalar(
-            select(func.count())
-            .select_from(Notification)
-            .where(
-                Notification.user_uuid == telecaller.auth_user_uuid,
-                Notification.type == NotificationType.LEAD_RELEASED,
+        telecaller_hrefs = (
+            await db.scalars(
+                select(Notification.href).where(
+                    Notification.user_uuid == telecaller.auth_user_uuid,
+                    Notification.type == NotificationType.LEAD_RELEASED,
+                )
             )
-        )
+        ).all()
     assert audit_count == 1
     assert agent_notice == 1
-    assert telecaller_notice == 1
+    # Round 5 (item 10): the lead's own page, which tells the Telecaller it is
+    # no longer assigned to them.
+    assert telecaller_hrefs == [f"/dashboard/leads/{lead_id}"]
 
     await expire_agent_leads()
     async with _session_mod.AsyncSessionLocal() as db:
