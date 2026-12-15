@@ -193,6 +193,11 @@ class AuthenticatedBannerRead(BaseModel):
     cta_label: str | None
     deep_link: str | None
     image_url: str | None
+    # Dashboard video, same shape as PublicBannerRead: an 11-character YouTube
+    # id (the web app builds the privacy-enhanced embed itself) or the direct
+    # URL of a processed public MP4. Never the storage key or asset id.
+    youtube_video_id: str | None = None
+    video_url: str | None = None
 
 
 class AuthenticatedOfferRead(BaseModel):
