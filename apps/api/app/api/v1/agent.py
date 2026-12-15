@@ -121,6 +121,8 @@ def _to_agent_lead_read(
         resubmittable=is_agent_lead_resubmittable(lead),
         resubmit_count=lead.resubmit_count,
         last_resubmitted_at=lead.last_resubmitted_at,
+        reassign_count=lead.reassign_count,
+        last_reassigned_at=lead.last_reassigned_at,
         expires_at=lead.expires_at,
         expired_at=lead.agent_expired_at,
         created_at=lead.created_at,

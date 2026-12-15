@@ -119,11 +119,154 @@ async function mockWorkspace(page: Page) {
   return posted;
 }
 
-async function openLead(page: Page, baseURL: string, width = 1440) {
+async function openLead(page: Page, baseURL: string, width = 1440, leadId = LEAD_ID) {
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL }]);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`/dashboard/leads/${LEAD_ID}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`/dashboard/leads/${leadId}`, { waitUntil: "domcontentloaded" });
 }
+
+// --- Round 5 (items 11, 12): lead lifecycle rules ---------------------------
+
+const RULES_LEAD = "60000000-0000-4000-8000-000000000021";
+const RULES_APP = "61000000-0000-4000-8000-000000000021";
+const CLOSED_TEXT = "This lead is closed. It can't be changed or reopened.";
+const NOT_INTERESTED =
+  "The last call was Not interested — keep following up; this lead can't be closed or converted.";
+const OPEN_WORK = "LN-00000012 is still in progress. Finish or close it first.";
+
+type Lifecycle = {
+  read_only: boolean;
+  status_choices: { status: string; allowed: boolean; reason: string | null }[];
+};
+
+function rulesLead(status: string, lifecycle: Lifecycle, lastDisposition = "connected") {
+  return {
+    id: RULES_LEAD,
+    lead_ref: "LD-00000021",
+    name: "Meena Iyer",
+    mobile: "+919812345678",
+    business_line: "loans",
+    status,
+    requirement: null,
+    last_disposition: lastDisposition,
+    next_follow_up_at: null,
+    created_at: "2026-10-01T09:00:00Z",
+    updated_at: "2026-12-10T09:00:00Z",
+    latest_request: {
+      kind: "loan_application",
+      id: RULES_APP,
+      title: "Home Loan",
+      status: "disbursed",
+      applied_at: "2026-10-05T05:15:00Z",
+    },
+    activities: [{ ...call("r1", "Client said no for now", null), disposition: lastDisposition }],
+    loan_applications: [application(RULES_APP, "Home Loan", "disbursed", "2026-10-05T05:15:00Z")],
+    financial_enquiries: [],
+    property_enquiries: [],
+    site_visits: [],
+    property_deals: [],
+    tasks: [],
+    lifecycle,
+  };
+}
+
+async function mockRulesLead(
+  page: Page,
+  lead: ReturnType<typeof rulesLead>,
+  patchReply: { status: number; json: unknown } = { status: 200, json: lead },
+) {
+  await mockMobileApi(page, "telecaller");
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  await page.route(`**/api/v1/telecaller/leads/${RULES_LEAD}**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET") {
+      writes.push({ method: request.method(), path, body: request.postDataJSON() });
+      return route.fulfill(patchReply);
+    }
+    if (path.endsWith("/client-history")) {
+      return route.fulfill({ json: { business_line: "loans", leads: [] } });
+    }
+    return route.fulfill({ json: lead });
+  });
+  return writes;
+}
+
+test("a closed lead is read-only for its telecaller", async ({ page, baseURL }, testInfo) => {
+  const writes = await mockRulesLead(page, rulesLead("closed", { read_only: true, status_choices: [] }));
+  await openLead(page, baseURL!, 1440, RULES_LEAD);
+
+  await expect(page.getByTestId("lead-closed-notice")).toHaveText(CLOSED_TEXT);
+  // The record stays readable…
+  await expect(page.getByRole("heading", { name: "Home Loan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Full call log" })).toBeVisible();
+  // …but nothing on it can change.
+  await expect(page.getByRole("group", { name: "Change lead status" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Log a call" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Log call" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Raise field task" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Application progress" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add transaction" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Field tasks" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("closed-lead-1440.png"), fullPage: true });
+  expect(writes).toEqual([]);
+});
+
+test("a Not interested lead keeps Close and Convert disabled with the reason", async ({ page, baseURL }, testInfo) => {
+  const writes = await mockRulesLead(
+    page,
+    rulesLead(
+      "working",
+      {
+        read_only: false,
+        status_choices: [
+          { status: "converted", allowed: false, reason: NOT_INTERESTED },
+          { status: "closed", allowed: false, reason: NOT_INTERESTED },
+        ],
+      },
+      "not_interested",
+    ),
+  );
+  await openLead(page, baseURL!, 1440, RULES_LEAD);
+
+  const group = page.getByRole("group", { name: "Change lead status" });
+  await expect(group.getByRole("button", { name: "Working" })).toHaveAttribute("aria-pressed", "true");
+  for (const name of ["Converted", "Closed"]) {
+    const button = group.getByRole("button", { name });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAccessibleDescription(NOT_INTERESTED);
+  }
+  await expect(page.getByTestId("lead-status-reason")).toHaveText(NOT_INTERESTED);
+  await group.getByRole("button", { name: "Closed" }).click({ force: true });
+  // Calls can still be logged for follow-up.
+  await expect(page.getByRole("button", { name: "Log call" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("not-interested-lead-1440.png") });
+  expect(writes).toEqual([]);
+});
+
+test("a converted lead offers only Close and shows why closing was refused", async ({ page, baseURL }) => {
+  const writes = await mockRulesLead(
+    page,
+    rulesLead("converted", {
+      read_only: false,
+      status_choices: [{ status: "closed", allowed: true, reason: null }],
+    }),
+    { status: 409, json: { detail: OPEN_WORK } },
+  );
+  await openLead(page, baseURL!, 1440, RULES_LEAD);
+
+  const group = page.getByRole("group", { name: "Change lead status" });
+  await expect(group.getByRole("button")).toHaveText(["Converted", "Closed"]);
+  await group.getByRole("button", { name: "Closed" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toEqual({
+    method: "PATCH",
+    path: `/api/v1/telecaller/leads/${RULES_LEAD}`,
+    body: { status: "closed" },
+  });
+  const statusPanel = page.locator("section", { has: page.getByRole("heading", { name: "Lead status" }) });
+  await expect(statusPanel.getByRole("alert")).toHaveText(OPEN_WORK);
+});
 
 test("a returning client's applications are worked separately", async ({ page, baseURL }) => {
   const posted = await mockWorkspace(page);
@@ -196,4 +339,183 @@ test("the workspace fits a 360px phone", async ({ page, baseURL }, testInfo) => 
   await expect(page.locator("#lead-call-about")).toContainText("Home Loan");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: testInfo.outputPath("workspace-360.png"), fullPage: true });
+});
+
+// --- Round 5 (item 5): a property deal from start to end -------------------
+
+const RE_LEAD = "60000000-0000-4000-8000-000000000031";
+const RE_DEAL = "62000000-0000-4000-8000-000000000031";
+const RE_VISIT = "63000000-0000-4000-8000-000000000031";
+
+function realEstateLead() {
+  return {
+    id: RE_LEAD,
+    lead_ref: "LD-00000031",
+    name: "Kiran Rao",
+    mobile: "+919900112233",
+    business_line: "real_estate",
+    status: "working",
+    requirement: null,
+    last_disposition: "connected",
+    next_follow_up_at: null,
+    created_at: "2026-10-01T09:00:00Z",
+    updated_at: "2026-12-10T09:00:00Z",
+    latest_request: {
+      kind: "property_deal",
+      id: RE_DEAL,
+      title: "Skyline Heights",
+      status: "booked",
+      applied_at: "2026-11-01T05:00:00Z",
+    },
+    activities: [],
+    loan_applications: [],
+    financial_enquiries: [],
+    property_enquiries: [],
+    site_visits: [],
+    property_deals: [
+      {
+        id: RE_DEAL,
+        deal_ref: "RE-00000031",
+        property_title: "Skyline Heights",
+        property_location: "Kondapur, Hyderabad",
+        price_quoted: "9500000.00",
+        booking_amount: "250000.00",
+        status: "booked",
+        site_visit_uuid: RE_VISIT,
+        opened_at: "2026-11-01T05:00:00Z",
+        closed_at: null,
+      },
+    ],
+    tasks: [],
+    lifecycle: { read_only: false, status_choices: [] },
+  };
+}
+
+const RE_DEAL_DETAIL = {
+  id: RE_DEAL,
+  deal_ref: "RE-00000031",
+  lead_uuid: RE_LEAD,
+  status: "booked",
+  opened_at: "2026-11-01T05:00:00Z",
+  closed_at: null,
+  price_quoted: "9500000.00",
+  booking_amount: "250000.00",
+  listing: {
+    id: "64000000-0000-4000-8000-000000000031",
+    title: "Skyline Heights",
+    location: "Kondapur, Hyderabad",
+    type: "Apartment",
+    price_display: "₹95 L",
+    listing_intent: "sale",
+    category: "apartments",
+    property_subtype: null,
+    bhk: 3,
+    area_sqft: 1650,
+    furnishing: "semi",
+    construction_status: "ready",
+    developer_name: null,
+    meta: null,
+    cover_image_url: null,
+  },
+  enquiries: [],
+  site_visits: [
+    {
+      id: RE_VISIT,
+      property_ref: "64000000-0000-4000-8000-000000000031",
+      title: "Skyline Heights",
+      locality: "Kondapur",
+      city: "Hyderabad",
+      preferred_date: "2026-11-05",
+      preferred_time_slot: "morning",
+      status: "done",
+      created_at: "2026-10-30T05:00:00Z",
+      pickup: {
+        status: "completed",
+        scheduled_at: "2026-11-05T04:00:00Z",
+        completed_at: "2026-11-05T05:30:00Z",
+        cancelled_at: null,
+      },
+    },
+  ],
+  timeline: [
+    { from_status: null, status: "new", at: "2026-11-01T05:00:00Z", actor_role: "telecaller", source: "live" },
+    {
+      from_status: "new",
+      status: "site_visit_done",
+      at: "2026-11-05T09:00:00Z",
+      actor_role: "telecaller",
+      source: "live",
+    },
+    {
+      from_status: "site_visit_done",
+      status: "booked",
+      at: "2026-11-09T09:00:00Z",
+      actor_role: "admin",
+      reason: "Token paid at the site office",
+      source: "live",
+    },
+  ],
+  tasks: [],
+  activities: [
+    {
+      ...call("re1", "Confirmed the booking date", { kind: "property_deal", id: RE_DEAL }),
+      lead_uuid: RE_LEAD,
+    },
+  ],
+};
+
+async function mockRealEstateLead(page: Page, detail: { status: number; json: unknown }) {
+  await mockMobileApi(page, "telecaller", "real_estate");
+  const dealReads: string[] = [];
+  await page.route(`**/api/v1/telecaller/leads/${RE_LEAD}**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/client-history")) {
+      return route.fulfill({ json: { business_line: "real_estate", leads: [] } });
+    }
+    return route.fulfill({ json: realEstateLead() });
+  });
+  await page.route(`**/api/v1/telecaller/property-deals/${RE_DEAL}`, (route) => {
+    dealReads.push(route.request().method());
+    return route.fulfill(detail);
+  });
+  return dealReads;
+}
+
+test("View full deal opens the deal from start to end", async ({ page, baseURL }, testInfo) => {
+  const dealReads = await mockRealEstateLead(page, { status: 200, json: RE_DEAL_DETAIL });
+  await openLead(page, baseURL!, 1440, RE_LEAD);
+
+  const trigger = page.getByRole("button", { name: "View full deal" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Skyline Heights · full deal" });
+  await expect(dialog).toBeVisible();
+  for (const name of ["Property", "Enquiry & site visits", "Stage timeline", "Money", "Tasks", "Calls"]) {
+    await expect(dialog.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await expect(dialog.getByText("Pickup completed")).toBeVisible();
+  const stages = dialog.getByRole("list", { name: "Stage timeline" }).getByRole("listitem");
+  await expect(stages).toHaveCount(3);
+  await expect(stages.nth(0)).toContainText("New");
+  await expect(stages.nth(2)).toContainText("Booked");
+  await expect(stages.nth(2)).toContainText("Reason: Token paid at the site office");
+  await expect(dialog.getByText("₹95,00,000")).toBeVisible();
+  await expect(dialog.getByText("Confirmed the booking date")).toBeVisible();
+  // Read-only: nothing in the dialog changes the deal.
+  await expect(dialog.getByRole("button", { name: /Update|Save/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("full-deal-1440.png") });
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(dealReads.every((method) => method === "GET")).toBe(true);
+});
+
+test("View full deal says when the deal is no longer available", async ({ page, baseURL }) => {
+  await mockRealEstateLead(page, { status: 404, json: { detail: "Property deal not found." } });
+  await openLead(page, baseURL!, 1440, RE_LEAD);
+
+  await page.getByRole("button", { name: "View full deal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Skyline Heights · full deal" });
+  await expect(dialog.getByText("This deal is no longer available.")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Stage timeline" })).toHaveCount(0);
 });

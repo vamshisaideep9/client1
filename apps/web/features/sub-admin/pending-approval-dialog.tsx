@@ -5,7 +5,7 @@ import { Maximize2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { EMPTY_FILTERS, FilterBar, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { EMPTY_FILTERS, FilterBar, SHARED_LINE_OPTIONS, type FilterBarValue } from "@/features/dashboard/filter-bar";
 import type { PendingApprovalItem } from "@/lib/sub-admin-api";
 
 import { PANEL_DIALOG_WIDE_CLASS } from "@/features/dashboard/workspace-dialog";
@@ -28,7 +28,7 @@ export function PendingApprovalDialog({ items }: { items: PendingApprovalItem[] 
           <DialogContent showCloseButton={false} className={PANEL_DIALOG_WIDE_CLASS}>
             <CmsWorkspaceHeader title="Waiting on Admin" description={`Filter all ${items.length} approval items currently loaded for your work.`} />
             <div className="min-h-0 space-y-4 overflow-y-auto pt-1">
-              <FilterBar value={filters} onChange={setFilters} searchLabel="Search approval items" searchPlaceholder="Title" showStatus={false} kindLabel="Review type" kindOptions={[{ value: "banner", label: "Banner" }, { value: "property_submission", label: "Property listing" }]} note="Filters apply to the approval items already loaded for your role." />
+              <FilterBar value={filters} onChange={setFilters} searchLabel="Search approval items" searchPlaceholder="Title" lineOptions={SHARED_LINE_OPTIONS} showStatus={false} kindLabel="Review type" kindOptions={[{ value: "banner", label: "Banner" }, { value: "property_submission", label: "Property listing" }]} note="Filters apply to the approval items already loaded for your role." />
               <p className="text-sm text-text-secondary">{filtered.length} {filtered.length === 1 ? "item" : "items"} shown</p>
               <PendingApprovalList items={filtered} emptyMessage="No loaded items match these filters." />
             </div>

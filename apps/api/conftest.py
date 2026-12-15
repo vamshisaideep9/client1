@@ -1,4 +1,4 @@
-"""Top-level pytest fixtures and shared helpers — app lifespan + test DB/Redis."""
+"""Top-level pytest fixtures and shared helpers â€” app lifespan + test DB/Redis."""
 
 from __future__ import annotations
 
@@ -6,12 +6,13 @@ import contextlib
 import os
 import uuid
 from collections.abc import AsyncIterator
+from contextvars import ContextVar
 
 import pytest
 import pytest_asyncio
 import redis.asyncio as aioredis
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -20,7 +21,7 @@ from app.main import app
 from app.scripts.seed_helpers import dev_indian_mobile
 
 # ---------------------------------------------------------------------------
-# NullPool patch — must run before any test touches the DB
+# NullPool patch â€” must run before any test touches the DB
 # ---------------------------------------------------------------------------
 
 
@@ -103,7 +104,7 @@ def _patch_db_null_pool() -> None:
     )
     _session_mod.AsyncSessionLocal = null_pool_sessionmaker
     # leads.py, notifications.py and payments.py each did `from app.db.session
-    # import AsyncSessionLocal`, binding the original at import time — rebind their
+    # import AsyncSessionLocal`, binding the original at import time â€” rebind their
     # copies too so lead capture, notification emission and payout writes use the
     # NullPool engine in tests.
     original_leads = _leads_mod.AsyncSessionLocal
@@ -145,12 +146,12 @@ PASSWORD = "Test@1234"
 
 
 def unique_mobile() -> str:
-    """E.164 Indian mobile — unique per call, avoids cross-test DB collisions."""
+    """E.164 Indian mobile â€” unique per call, avoids cross-test DB collisions."""
     return dev_indian_mobile()
 
 
 def unique_email() -> str:
-    """Unique email — avoids cross-test UNIQUE collisions on auth_users.email."""
+    """Unique email â€” avoids cross-test UNIQUE collisions on auth_users.email."""
     return f"test_{uuid.uuid4().hex[:12]}@example.com"
 
 
@@ -182,15 +183,15 @@ async def live_app():
     """
     if not await _redis_reachable():
         # In CI the services are declared, so an unreachable Redis means the wiring
-        # is broken — fail loudly instead of silently skipping the whole suite (the
+        # is broken â€” fail loudly instead of silently skipping the whole suite (the
         # bug that let the RLS / refresh-rotation tests pass without ever running).
         if os.environ.get("CI"):
             pytest.fail(
-                "Redis unreachable under CI — integration tests must run, not skip. "
+                "Redis unreachable under CI â€” integration tests must run, not skip. "
                 "Check the service containers and REDIS_URL.",
                 pytrace=False,
             )
-        pytest.skip("Redis not reachable — start Docker stack to run integration tests")
+        pytest.skip("Redis not reachable â€” start Docker stack to run integration tests")
 
     redis_client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
     app.state.redis = redis_client
@@ -202,15 +203,89 @@ async def live_app():
             del app.state.redis
 
 
+_legacy_profile_ids: ContextVar[list[uuid.UUID] | None] = ContextVar(
+    "legacy_fixture_profile_ids", default=None
+)
+
+
+async def mark_pre_rollout_admin(db, staff_id: uuid.UUID) -> None:
+    """Represent a pre-migration Admin in integration tests of existing operations."""
+    await db.execute(
+        text("UPDATE admin_authorities SET legacy=true WHERE staff_id=:id"), {"id": staff_id}
+    )
+
+
+async def legacy_staff_token(claims: dict) -> str:
+    """Model an existing staff session for pre-cutover integration scenarios."""
+    import app.db.session as database
+    from app.core.security import create_access_token
+    from app.models.profile import ProfileScope, ProfileStatus, StaffProfile, StaffRole
+
+    role = claims["role"]
+    if role not in {"admin", "sub_admin"} or (
+        role == "admin" and claims.get("platform_scope") != "true"
+    ):
+        return create_access_token(claims)
+
+    async with database.AsyncSessionLocal() as db:
+        profile = await db.scalar(
+            select(StaffProfile)
+            .where(
+                StaffProfile.auth_user_uuid == uuid.UUID(str(claims["sub"])),
+                StaffProfile.role == role,
+            )
+            .order_by(StaffProfile.created_at.desc())
+            .limit(1)
+        )
+        if profile is None:
+            profile = StaffProfile(
+                auth_user_uuid=uuid.UUID(str(claims["sub"])),
+                role=StaffRole(role),
+                scope=ProfileScope.PLATFORM,
+                status=ProfileStatus.ACTIVE,
+                staff_code=f"FIX-{uuid.uuid4().hex[:12]}",
+            )
+            db.add(profile)
+            await db.flush()
+            tracked = _legacy_profile_ids.get()
+            if tracked is not None:
+                tracked.append(profile.id)
+        if role == "admin":
+            await mark_pre_rollout_admin(db, profile.id)
+        bound = {
+            **claims,
+            "staff_profile_uuid": str(profile.id),
+            "staff_session_version": profile.staff_session_version,
+        }
+        await db.commit()
+        return create_access_token(bound)
+
+
 @pytest_asyncio.fixture
 async def client(live_app):
-    """Integration-test client — requires running Docker services (Redis + Postgres).
+    """Integration-test client â€” requires running Docker services (Redis + Postgres).
     Tests skip automatically when services are unavailable."""
-    async with AsyncClient(
-        transport=ASGITransport(app=live_app),
-        base_url="https://test",
-    ) as ac:
-        yield ac
+    import app.db.session as database
+    from app.models.profile import ProfileStatus, StaffProfile
+
+    created: list[uuid.UUID] = []
+    token = _legacy_profile_ids.set(created)
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=live_app),
+            base_url="https://test",
+        ) as ac:
+            yield ac
+    finally:
+        _legacy_profile_ids.reset(token)
+        if created:
+            async with database.AsyncSessionLocal() as db:
+                await db.execute(
+                    update(StaffProfile)
+                    .where(StaffProfile.id.in_(created))
+                    .values(status=ProfileStatus.SUSPENDED)
+                )
+                await db.commit()
 
 
 @pytest_asyncio.fixture
@@ -226,7 +301,7 @@ async def active_property_id() -> str:
             title="Canonical 3BHK Villa",
             type="Villa",
             location="Verified Locality, Verified City",
-            price_display="₹1.2 Cr",
+            price_display="â‚¹1.2 Cr",
             category="villas",
             city="Verified City",
             locality="Verified Locality",
@@ -293,7 +368,7 @@ async def isolated_active_employees() -> AsyncIterator[None]:
 
 
 # ---------------------------------------------------------------------------
-# Shared async helpers — imported by test files
+# Shared async helpers â€” imported by test files
 # ---------------------------------------------------------------------------
 
 
@@ -316,7 +391,7 @@ async def initiate_and_get_otp(
     resp = await client.post("/api/v1/auth/register/initiate", json=body)
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    # Mock mode (no voice/email creds) → no channel delivered, OTP returned as hint.
+    # Mock mode (no voice/email creds) â†’ no channel delivered, OTP returned as hint.
     assert data["delivery_channel"] == "none"
     otp: str = data["otp_hint"]
     assert len(otp) == 6

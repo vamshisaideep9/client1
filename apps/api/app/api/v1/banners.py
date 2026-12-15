@@ -24,6 +24,7 @@ from app.core.deps import (
     require_platform_admin,
     require_sub_admin,
 )
+from app.db import session as db_session
 from app.db.session import get_db
 from app.models.audit_log import AuditAction
 from app.models.banner import Banner, BannerPlacement, BannerStatus, BannerTemplate
@@ -38,6 +39,7 @@ from app.schemas.banners import (
     BannerTemplateListResponse,
     BannerTemplateRead,
     BannerUpdate,
+    PendingBannerUpdate,
     RejectRequest,
     youtube_id_or_none,
 )
@@ -46,6 +48,7 @@ from app.schemas.personalization import (
     audience_rules_valid_for_banner,
 )
 from app.services import pincodes as pincode_service
+from app.services.admin_powers import allowed_lines
 from app.services.audit_log import record as record_audit
 from app.services.banners import (
     IMAGE_MAX_BYTES,
@@ -73,6 +76,7 @@ from app.services.campaign_media import (
     asset_image_url,
     resolve_campaign_asset,
 )
+from app.services.campaign_review import enrich_review_details
 
 media_view = require_assignment("media_sub_admin", "view", include_admin=True)
 media_edit = require_assignment("media_sub_admin", "edit")
@@ -123,13 +127,13 @@ async def _resolve_video_asset(
     placement: BannerPlacement,
 ) -> CampaignMediaAsset | None:
     """A banner video must be an active, processed `banner_video` asset for
-    this line, on a public placement. Raises 422 otherwise."""
+    this line, on a placement that shows video. Raises 422 otherwise."""
     if asset_id is None:
         return None
     if placement not in campaign_artwork.VIDEO_PLACEMENTS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Dashboard banners cannot carry a video.",
+            detail="This placement cannot carry a video.",
         )
     try:
         return await resolve_campaign_asset(
@@ -197,13 +201,19 @@ async def create_banner(
         business_line=payload.business_line,
         placement=payload.placement,
     )
+    youtube_id = youtube_id_or_none(payload.youtube_url)
+    if youtube_id is not None and payload.placement not in campaign_artwork.VIDEO_PLACEMENTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="This placement cannot carry a video.",
+        )
     values = payload.model_dump(exclude={"audience_rules", "youtube_url"})
     values["media_asset_id"] = template.media_asset_id if template else payload.media_asset_id
     if template is not None:
         values["image_key"] = None
     if media_asset is not None:
         values["image_key"] = media_asset.image_ref
-    values["youtube_video_id"] = youtube_id_or_none(payload.youtube_url)
+    values["youtube_video_id"] = youtube_id
     values["video_key"] = video_asset.image_ref if video_asset else None
     values["audience_rules"] = await _stored_audience_rules(db, payload.audience_rules)
     values["category_key"] = template.category_key if template else None
@@ -333,7 +343,10 @@ async def list_banners(
     if status_filter is not None:
         stmt = stmt.where(Banner.status == status_filter)
     rows = (await db.execute(stmt)).scalars().all()
-    return BannerListResponse(banners=[_read(r) for r in rows])
+    records = [_read(r) for r in rows]
+    if current_user.role == "admin":
+        await enrich_review_details(db, records, AuditAction.BANNER_SUBMITTED)
+    return BannerListResponse(banners=records)
 
 
 @router.get("/{banner_id}", response_model=BannerRead)
@@ -348,7 +361,10 @@ async def get_banner(
     if banner is None:
         # 404, never 403: an RLS-filtered row is indistinguishable from missing.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Banner not found.")
-    return _read(banner)
+    result = _read(banner)
+    if current_user.role == "admin":
+        await enrich_review_details(db, [result], AuditAction.BANNER_SUBMITTED)
+    return result
 
 
 @router.patch("/{banner_id}", response_model=BannerRead)
@@ -380,6 +396,34 @@ async def update_banner(
             status_code=status.HTTP_409_CONFLICT,
             detail="This campaign changed after you opened it. Refresh before saving.",
         )
+    return await _save_banner_edit(db, current_user, banner, payload)
+
+
+@router.patch("/{banner_id}/review", response_model=BannerRead)
+async def edit_pending(
+    banner_id: UUID,
+    payload: PendingBannerUpdate,
+    current_user: CurrentUser = Depends(require_admin),
+) -> BannerRead:
+    permitted = allowed_lines(current_user, "banners.approve")
+    async with db_session.AsyncSessionLocal() as db:
+        stmt = select(Banner).where(Banner.id == banner_id, Banner.removed_at.is_(None))
+        if permitted is not None:
+            visible = permitted | ({"both"} if {"loans", "real_estate"} <= permitted else set())
+            stmt = stmt.where(Banner.business_line.in_(visible))
+        banner = await db.scalar(stmt.with_for_update())
+        if banner is None:
+            raise HTTPException(404, "Banner not found.")
+        if banner.status != BannerStatus.PENDING_APPROVAL:
+            raise HTTPException(409, "Only banners awaiting approval can be edited here.")
+        result = await _save_banner_edit(db, current_user, banner, payload)
+        await enrich_review_details(db, [result], AuditAction.BANNER_SUBMITTED)
+        return result
+
+
+async def _save_banner_edit(
+    db: AsyncSession, current_user: CurrentUser, banner: Banner, payload: BannerUpdate
+) -> BannerRead:
     prospective_template_id = (
         payload.template_id if "template_id" in payload.model_fields_set else banner.template_id
     )
@@ -392,7 +436,7 @@ async def update_banner(
     prospective_media_asset_id = (
         payload.media_asset_id
         if "media_asset_id" in payload.model_fields_set
-        else banner.media_asset_id
+        else (None if banner.template_id else banner.media_asset_id)
     )
     try:
         template, _, _ = await validate_banner_configuration(
@@ -463,7 +507,7 @@ async def update_banner(
     if youtube_id is not None and banner.placement not in campaign_artwork.VIDEO_PLACEMENTS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Dashboard banners cannot carry a video.",
+            detail="This placement cannot carry a video.",
         )
     values = payload.model_dump(
         exclude_unset=True, exclude={"audience_rules", "expected_version", "youtube_url"}
@@ -489,6 +533,8 @@ async def update_banner(
         values["image_key"] = None
     for field, value in values.items():
         setattr(banner, field, value)
+    if banner.starts_at and banner.ends_at and banner.ends_at <= banner.starts_at:
+        raise HTTPException(422, "End must be after start.")
     banner.category_key = template.category_key if template else None
     try:
         rules = AudienceRules.model_validate(banner.audience_rules)
@@ -615,7 +661,12 @@ async def remove(
     payload: RejectRequest,
     current_user: CurrentUser = Depends(require_platform_admin),
 ) -> BannerRead:
-    banner = await remove_banner(banner_id, current_user.id, payload.note)
+    banner = await remove_banner(
+        banner_id,
+        current_user.id,
+        payload.note,
+        permitted_lines=allowed_lines(current_user, "banners.remove"),
+    )
     if banner is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Banner not found.")
     return _read(banner)
@@ -698,11 +749,20 @@ async def create_replacement(
 @router.post("/{banner_id}/approve", response_model=BannerRead)
 async def approve(
     banner_id: UUID,
+    expected_version: int,
     current_user: CurrentUser = Depends(require_admin),
-    db: AsyncSession = Depends(get_db),
 ) -> BannerRead:
     try:
-        banner = await approve_banner(banner_id, current_user.id)
+        banner = await approve_banner(
+            banner_id,
+            current_user.id,
+            permitted_lines=allowed_lines(current_user, "banners.approve"),
+            expected_version=expected_version,
+        )
+    except BannerChanged as exc:
+        raise HTTPException(
+            409, "This banner changed. Review the latest version before approval."
+        ) from exc
     except BannerAlreadyReviewed as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -731,7 +791,12 @@ async def reject(
     db: AsyncSession = Depends(get_db),
 ) -> BannerRead:
     try:
-        banner = await reject_banner(banner_id, current_user.id, payload.note)
+        banner = await reject_banner(
+            banner_id,
+            current_user.id,
+            payload.note,
+            permitted_lines=allowed_lines(current_user, "banners.reject"),
+        )
     except BannerAlreadyReviewed as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

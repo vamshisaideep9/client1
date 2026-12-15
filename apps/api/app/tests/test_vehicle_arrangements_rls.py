@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration, unique_mobile
 
 
@@ -61,6 +62,7 @@ async def _select_as(
     business_line: str = "",
     staff_profile_uuid: str = "",
     platform_scope: str = "line",
+    as_main_admin: bool = False,
 ) -> list[str]:
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
     engine = create_async_engine(
@@ -94,6 +96,8 @@ async def _select_as(
                     "scope": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             rows = await conn.execute(text("SELECT id FROM vehicle_arrangements"))
             return [str(row[0]) for row in rows]
     finally:
@@ -159,5 +163,8 @@ async def test_owner_assignee_and_platform_admin_visibility(
         == []
     )
     assert arrangement_id in await _select_as(
-        user_uuid=str(uuid.uuid4()), role="admin", platform_scope="true"
+        user_uuid=str(uuid.uuid4()),
+        role="admin",
+        platform_scope="true",
+        as_main_admin=True,
     )

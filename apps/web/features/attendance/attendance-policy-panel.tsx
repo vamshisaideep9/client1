@@ -266,7 +266,7 @@ export function AttendancePolicyPanel() {
           <select id="holiday-calendar" className="min-h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={line} disabled={holidayBusy} onChange={(event) => {
             setCalendarLoading(true); setHolidayMessage(""); setLine(event.target.value as AttendanceLine | "");
           }}>
-            <option value="">All staff</option><option value="loans">Loans</option><option value="real_estate">Real estate</option>
+            <option value="">All staff</option><option value="loans">Loans</option><option value="real_estate">Real Estate</option>
           </select>
         </div>
         <form onSubmit={(event) => void saveHoliday(event)} className="flex flex-wrap items-end gap-3">

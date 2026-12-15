@@ -4,6 +4,7 @@ import * as React from "react";
 import { IndianRupee } from "lucide-react";
 
 import { LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
@@ -104,7 +105,7 @@ export function CommissionPayoutGroups({ onCreated, revision }: { onCreated: () 
   const groupName = group ? group.agent_name ?? group.agent_code : "";
 
   return (
-    <DashboardPanel title="Pending commission payouts" description="Select commissions for one Agent and business line." bodyClassName="space-y-3">
+    <DashboardPanel title="Pending commission payouts" description="Select commissions for one Agent and department." bodyClassName="space-y-3">
       {group ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-semibold">{groupName} · {lineLabel(group.business_line)}</h3>
@@ -125,17 +126,23 @@ export function CommissionPayoutGroups({ onCreated, revision }: { onCreated: () 
                   <li key={row.id}>
                     <label className="flex min-h-12 items-center gap-3 py-2">
                       <Checkbox
-                        aria-label={`${label} · ${row.deal_uuid}`}
+                        aria-label={`${label} · ${row.record_ref ?? row.deal_uuid}`}
                         checked={checked}
                         disabled={!checked && selected.length >= SELECTION_LIMIT}
                         onCheckedChange={(value) => changeSelection(row, value === true)}
                       />
                       <span className="min-w-0 flex-1 text-sm">
                         {commissionLabel(row)}
+                        {row.record_ref ? (
+                          <span className="block"><RecordRefText value={row.record_ref} /></span>
+                        ) : null}
                         {row.lead_ref ? (
                           <span className="block"><LeadRefText value={row.lead_ref} /></span>
                         ) : null}
-                        <span className="block break-all text-xs text-text-secondary">{formatDate(row.created_at)} · Deal {row.deal_uuid}</span>
+                        <span className="block break-all text-xs text-text-secondary">
+                          {formatDate(row.created_at)}
+                          {row.record_ref ? null : ` · Deal ${row.deal_uuid}`}
+                        </span>
                       </span>
                       <span className="shrink-0 text-sm font-semibold tabular-nums">{formatPaise(row.agreed_amount_paise)}</span>
                     </label>

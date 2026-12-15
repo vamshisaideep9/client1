@@ -27,6 +27,11 @@ from sqlalchemy.orm import aliased
 
 import app.db.session as db_session
 from app.core.lead_reference import format_lead_ref, format_optional_lead_ref
+from app.core.record_reference import (
+    format_application_ref,
+    format_deal_ref,
+    format_deal_type_ref,
+)
 from app.models.commission import Commission, CommissionStatus
 from app.models.commission_rate import CommissionRateStatus, ProductCommissionRate
 from app.models.lead import Lead
@@ -127,6 +132,7 @@ def _loan_eligible_deal(r) -> EligibleDeal:  # noqa: ANN001 — a SQLAlchemy Row
         agent_name=r.agent_name,
         lead_uuid=r.lead_uuid,
         lead_ref=format_lead_ref(r.lead_number),
+        record_ref=format_application_ref(r.application_number),
         eligible_since=r.eligible_since,
         loan_type_id=r.loan_type_id,
         product_label=r.product_label,
@@ -155,6 +161,7 @@ async def list_eligible_deals(
     loan_stmt = (
         select(
             LoanApplication.id.label("deal_uuid"),
+            LoanApplication.application_number,
             LoanApplication.business_line,
             Lead.origin_agent_profile_uuid.label("agent_profile_uuid"),
             AgentProfile.agent_code,
@@ -199,6 +206,7 @@ async def list_eligible_deals(
     deal_stmt = (
         select(
             PropertyDeal.id.label("deal_uuid"),
+            PropertyDeal.deal_number,
             PropertyDeal.business_line,
             Lead.origin_agent_profile_uuid.label("agent_profile_uuid"),
             AgentProfile.agent_code,
@@ -236,6 +244,7 @@ async def list_eligible_deals(
             agent_name=r.agent_name,
             lead_uuid=r.lead_uuid,
             lead_ref=format_lead_ref(r.lead_number),
+            record_ref=format_deal_ref(r.deal_number),
             eligible_since=r.eligible_since,
         )
         for r in deal_rows
@@ -375,6 +384,15 @@ async def cancel_commission(
     )
 
 
+def commission_record_number():  # noqa: ANN201 — a SQL column expression
+    """The commission's loan application or property deal number. Needs outer
+    joins to ``LoanApplication`` and ``PropertyDeal`` on the commission; under
+    RLS a record the caller cannot read yields null."""
+    return func.coalesce(LoanApplication.application_number, PropertyDeal.deal_number).label(
+        "record_number"
+    )
+
+
 def _deal_fields(commission: Commission) -> tuple[str, uuid.UUID]:
     if commission.loan_application_uuid is not None:
         return "loan_application", commission.loan_application_uuid
@@ -386,6 +404,7 @@ def _row_to_read(
     agent_code: str,
     agent_name: str | None,
     lead_number: int | None = None,
+    record_number: int | None = None,
 ) -> CommissionRead:
     deal_type, deal_uuid = _deal_fields(commission)
     return CommissionRead(
@@ -397,6 +416,7 @@ def _row_to_read(
         deal_type=deal_type,
         deal_uuid=deal_uuid,
         lead_ref=format_optional_lead_ref(lead_number),
+        record_ref=format_deal_type_ref(deal_type, record_number),
         agreed_amount_paise=commission.agreed_amount_paise,
         status=commission.status,
         payout_uuid=commission.payout_uuid,
@@ -440,17 +460,22 @@ async def list_for_admin(
             AgentProfile.agent_code,
             _name_expr(User).label("agent_name"),
             Lead.lead_number,
+            commission_record_number(),
         )
         .join(AgentProfile, AgentProfile.id == Commission.agent_profile_uuid)
         .join(User, User.id == Commission.agent_auth_user_uuid)
         .outerjoin(Lead, Lead.id == Commission.lead_uuid)
+        .outerjoin(LoanApplication, LoanApplication.id == Commission.loan_application_uuid)
+        .outerjoin(PropertyDeal, PropertyDeal.id == Commission.property_deal_uuid)
         .where(*filters)
         .order_by(Commission.created_at.desc(), Commission.id.desc())
         .limit(limit)
         .offset(offset)
     )
     rows = (await db.execute(stmt)).all()
-    return [_row_to_read(c, code, name, number) for c, code, name, number in rows], total
+    return [
+        _row_to_read(c, code, name, number, record) for c, code, name, number, record in rows
+    ], total
 
 
 async def get_for_admin(db: AsyncSession, commission_id: uuid.UUID) -> CommissionRead | None:
@@ -463,17 +488,20 @@ async def get_for_admin(db: AsyncSession, commission_id: uuid.UUID) -> Commissio
             AgentProfile.agent_code,
             _name_expr(User).label("agent_name"),
             Lead.lead_number,
+            commission_record_number(),
         )
         .join(AgentProfile, AgentProfile.id == Commission.agent_profile_uuid)
         .join(User, User.id == Commission.agent_auth_user_uuid)
         .outerjoin(Lead, Lead.id == Commission.lead_uuid)
+        .outerjoin(LoanApplication, LoanApplication.id == Commission.loan_application_uuid)
+        .outerjoin(PropertyDeal, PropertyDeal.id == Commission.property_deal_uuid)
         .where(Commission.id == commission_id)
     )
     row = (await db.execute(stmt)).first()
     if row is None:
         return None
-    commission, agent_code, agent_name, lead_number = row
-    return _row_to_read(commission, agent_code, agent_name, lead_number)
+    commission, agent_code, agent_name, lead_number, record_number = row
+    return _row_to_read(commission, agent_code, agent_name, lead_number, record_number)
 
 
 # The Agent's own commission history moved to services/agent_dashboard.py
