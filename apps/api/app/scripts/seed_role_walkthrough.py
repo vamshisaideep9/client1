@@ -94,7 +94,6 @@ from app.models.user import User, UserStatus
 from app.schemas.attendance import (
     LOP_LEAVE_TYPE,
     AttendanceAdjustmentInput,
-    AttendanceCorrectionInput,
     AttendanceDecisionInput,
     AttendanceEmploymentInput,
     AttendanceLeaveInput,
@@ -814,7 +813,7 @@ PUNCHES = {
     "EE": (time(9, 20), time(17, 0)),
     "HD": (time(9, 20), time(13, 45)),
     "AL": (time(9, 30), None),
-    "FIX": (time(9, 28), time(16, 5)),  # corrected later to a full day
+    "FIX": (time(9, 28), time(16, 5)),  # a wrong logout, regularized as a missed punch
 }
 # Working-day ordinal in the month for each exception code.
 ORDINALS = {"LT": 2, "EE": 3, "HD": 4, "A": 5, "AL": 6, "CL": 7, "SL": 8, "LOP": 9, "OD": 10}
@@ -839,7 +838,7 @@ def codes_for(key: str, month: date) -> set[str]:
 class RequestPlan:
     name: str
     key: str
-    kind: str  # on_duty | correction | late_waiver | early_exit | holiday_work | comp_off
+    kind: str  # on_duty | missed_punch | late_waiver | early_exit | holiday_work | comp_off
     month: date
     outcome: str  # approved | rejected | pending
     sunday: int = 0  # the n-th Sunday for holiday work and comp-off
@@ -847,7 +846,7 @@ class RequestPlan:
 
 REQUESTS = (
     RequestPlan("OD approved", "tc-loans-2", "on_duty", PAY_MONTHS[0], "approved"),
-    RequestPlan("Correction approved", "of-loans-2", "correction", PAY_MONTHS[0], "approved"),
+    RequestPlan("Missed punch approved", "of-loans-2", "missed_punch", PAY_MONTHS[0], "approved"),
     RequestPlan("WOH approved", "of-loans-1", "holiday_work", PAY_MONTHS[1], "approved", 2),
     RequestPlan("Comp-off approved", "of-loans-1", "comp_off", PAY_MONTHS[1], "approved", 2),
     RequestPlan("OD approved", "of-real_estate-1", "on_duty", PAY_MONTHS[1], "approved"),
@@ -858,7 +857,7 @@ REQUESTS = (
     RequestPlan(
         "Early exit waiver rejected", "of-real_estate-2", "early_exit", PAY_MONTHS[2], "rejected"
     ),
-    RequestPlan("Correction rejected", "tc-loans-1", "correction", PAY_MONTHS[2], "rejected"),
+    RequestPlan("Missed punch rejected", "tc-loans-1", "missed_punch", PAY_MONTHS[2], "rejected"),
     RequestPlan("WOH approved", "tc-loans-1", "holiday_work", AUGUST, "approved", 5),
     RequestPlan("Comp-off pending", "tc-loans-1", "comp_off", AUGUST, "pending", 5),
 )
@@ -894,7 +893,7 @@ def day_plan(key: str, month: date, weekly_off: list[int]) -> dict[date, str]:
     if month == DECEMBER:
         plan = {}
         if key == "of-loans-1":
-            plan[date(2026, 12, 2)] = "FIX"  # pending correction
+            plan[date(2026, 12, 2)] = "FIX"  # pending missed punch
         if key == "tc-real_estate-1":
             plan[date(2026, 12, 3)] = "OD"  # pending on duty
         return plan
@@ -908,7 +907,7 @@ def day_plan(key: str, month: date, weekly_off: list[int]) -> dict[date, str]:
             continue
         if request.kind == "on_duty":
             plan[work[ORDINALS["OD"] - 1]] = "OD"
-        elif request.kind == "correction":
+        elif request.kind == "missed_punch":
             plan[work[FIX_ORDINAL - 1]] = "FIX"
         elif request.kind == "holiday_work":
             sunday = nth_weekly_off(month, weekly_off, request.sunday)
@@ -1163,15 +1162,13 @@ async def seed_attendance_days(ctx: Ctx) -> None:
 
 
 async def _request_exists(who: Who, plan: RequestPlan, day: date) -> AttendanceRequest | None:
-    kind = {"correction": "correction"}.get(plan.kind, "adjustment")
     async with database.AsyncSessionLocal() as db:
         query = select(AttendanceRequest).where(
             AttendanceRequest.staff_profile_id == who.profile_id,
-            AttendanceRequest.kind == kind,
+            AttendanceRequest.kind == "adjustment",
+            AttendanceRequest.adjustment_type == plan.kind,
             AttendanceRequest.start_day == day,
         )
-        if kind == "adjustment":
-            query = query.where(AttendanceRequest.adjustment_type == plan.kind)
         return await db.scalar(query.order_by(AttendanceRequest.created_at.desc()).limit(1))
 
 
@@ -1201,7 +1198,7 @@ def _request_day(plan: RequestPlan, key: str, weekly_off: list[int]) -> date | N
     work = working_days(plan.month, weekly_off)
     if plan.kind == "on_duty":
         return work[ORDINALS["OD"] - 1]
-    if plan.kind == "correction":
+    if plan.kind == "missed_punch":
         return work[FIX_ORDINAL - 1]
     if plan.kind == "late_waiver":
         return work[ORDINALS["LT"] - 1]
@@ -1222,25 +1219,18 @@ async def run_request(ctx: Ctx, plan: RequestPlan) -> None:
         raise clock.AttendanceError("No weekly off falls in this month.")
     existing = await _request_exists(who, plan, day)
     if existing is None:
-        if plan.kind == "correction":
-            values = AttendanceCorrectionInput(
-                day=day,
-                check_in=at(day, time(9, 28)),
-                check_out=at(day, time(18, 35)),
-                reason="Forgot to log out on time; worked the full shift",
-            )
-        else:
-            values = AttendanceAdjustmentInput(
-                day=day,
-                adjustment_type=plan.kind,
-                reason={
-                    "on_duty": "Client visit outside the office",
-                    "late_waiver": "Traffic diversion on the outer ring road",
-                    "early_exit": "Left early for a family matter",
-                    "holiday_work": "Month-end document collection on a weekly off",
-                    "comp_off": "Compensatory day off for weekly-off work",
-                }[plan.kind],
-            )
+        values = AttendanceAdjustmentInput(
+            day=day,
+            adjustment_type=plan.kind,
+            reason={
+                "missed_punch": "Logout recorded early by mistake; worked the full shift",
+                "on_duty": "Client visit outside the office",
+                "late_waiver": "Traffic diversion on the outer ring road",
+                "early_exit": "Left early for a family matter",
+                "holiday_work": "Month-end document collection on a weekly off",
+                "comp_off": "Compensatory day off for weekly-off work",
+            }[plan.kind],
+        )
         existing = await attendance_requests.submit(who.actor, values)
     if plan.outcome != "pending" and existing.status == "pending":
         await _decide(ctx, who, existing, plan.outcome)
@@ -1261,9 +1251,9 @@ async def seed_attendance_requests(ctx: Ctx) -> None:
 
 
 async def seed_december_requests(ctx: Ctx) -> None:
-    """Open items in the current month: pending correction and OD, leave of each kind."""
+    """Open items in the current month: pending missed punch and OD, leave of each kind."""
     plans = (
-        ("Correction pending", "of-loans-1", "correction", date(2026, 12, 2), None, None),
+        ("Missed punch pending", "of-loans-1", "missed_punch", date(2026, 12, 2), None, None),
         ("OD pending", "tc-real_estate-1", "on_duty", date(2026, 12, 3), None, None),
         ("Casual leave approved", "tc-loans-2", "leave", date(2026, 12, 7), "casual", "approved"),
         (
@@ -1290,11 +1280,10 @@ async def seed_december_requests(ctx: Ctx) -> None:
                 )
                 policy = await clock.require_policy(db, day)
             if existing is None:
-                if kind == "correction":
-                    values = AttendanceCorrectionInput(
+                if kind == "missed_punch":
+                    values = AttendanceAdjustmentInput(
                         day=day,
-                        check_in=at(day, time(9, 28)),
-                        check_out=at(day, time(18, 35)),
+                        adjustment_type="missed_punch",
                         reason="Logged out early by mistake",
                     )
                 elif kind == "on_duty":

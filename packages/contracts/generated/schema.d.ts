@@ -2446,23 +2446,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/corrections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Request Correction */
-        post: operations["request_correction_api_v1_attendance_corrections_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/attendance/employment/reviewers": {
         parameters: {
             query?: never;
@@ -10224,7 +10207,7 @@ export interface components {
              * Adjustment Type
              * @enum {string}
              */
-            adjustment_type: "late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off";
+            adjustment_type: "late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch";
             /**
              * Day
              * Format: date
@@ -10400,30 +10383,10 @@ export interface components {
             /** Leave Types */
             leave_types: components["schemas"]["AttendanceLeaveTypeRead"][];
         };
-        /** AttendanceCorrectionInput */
-        AttendanceCorrectionInput: {
-            /**
-             * Check In
-             * Format: date-time
-             */
-            check_in: string;
-            /**
-             * Check Out
-             * Format: date-time
-             */
-            check_out: string;
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Reason */
-            reason: string;
-        };
         /** AttendanceDayRead */
         AttendanceDayRead: {
             /** Adjustments */
-            adjustments?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off")[];
+            adjustments?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch")[];
             /** Afternoon Covered */
             afternoon_covered?: boolean | null;
             /** Calendar Status */
@@ -10839,7 +10802,7 @@ export interface components {
         /** AttendanceRequestRead */
         AttendanceRequestRead: {
             /** Adjustment Type */
-            adjustment_type?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off") | null;
+            adjustment_type?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch") | null;
             /** Approved Units */
             approved_units: {
                 [key: string]: number;
@@ -26147,39 +26110,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceCodesRead"];
-                };
-            };
-        };
-    };
-    request_correction_api_v1_attendance_corrections_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttendanceCorrectionInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendanceRequestRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

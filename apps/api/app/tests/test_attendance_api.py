@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select, text
 
 import app.db.session as db_session
-from app.models.attendance import AttendancePolicy
+from app.models.attendance import AttendancePolicy, AttendanceRequest
 from app.models.audit_log import AuditAction, AuditLog
 from app.models.profile import StaffRole
 from app.models.staff_team import StaffTeam
@@ -149,7 +149,9 @@ async def test_attendance_clock_review_roster_and_export(client, monkeypatch):
         {"leave_type": "casual_leave", "allocated_units": 3, "used_units": 0, "paid": True}
     ]
 
-    corrected = await client.post(
+    # Round 5: punch corrections are no longer submitted (Attendance
+    # Regularization replaces them), but one submitted earlier is still decided.
+    retired = await client.post(
         f"{BASE}/corrections",
         headers=headers(token),
         json={
@@ -159,8 +161,25 @@ async def test_attendance_clock_review_roster_and_export(client, monkeypatch):
             "reason": "Clock correction",
         },
     )
-    assert corrected.status_code == 201, corrected.text
-    decision_url = f"{BASE}/requests/{corrected.json()['id']}/decision"
+    assert retired.status_code in (404, 405), retired.text
+    async with db_session.AsyncSessionLocal() as db:
+        earlier = AttendanceRequest(
+            staff_profile_id=staff.id,
+            requester_id=user.id,
+            kind="correction",
+            status="pending",
+            start_day=day,
+            end_day=day,
+            reason="Clock correction",
+            requested_check_in=checked_in,
+            requested_check_out=checked_out - timedelta(minutes=30),
+            created_at=checked_out,
+            approved_units={},
+            decisions=[],
+        )
+        db.add(earlier)
+        await db.commit()
+    decision_url = f"{BASE}/requests/{earlier.id}/decision"
     assert (await client.post(decision_url, headers=headers(manager), json=body)).status_code == 404
     response = await client.post(decision_url, headers=headers(admin), json=body)
     assert response.status_code == 200, response.text

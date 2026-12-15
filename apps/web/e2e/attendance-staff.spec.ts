@@ -103,6 +103,16 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await dialog.getByRole("button", { name: "Submit request" }).click();
   await expect(dialog).toBeHidden();
   expect(leave).toMatchObject({ start_day: day, end_day: day, leave_type: "annual", half_day: true });
+  // Without the session clock, Attendance Regularization offers only a missed or wrong punch: a date and a reason.
+  await page.getByRole("button", { name: "Attendance Regularization" }).click();
+  const regularization = page.getByRole("dialog", { name: "Attendance Regularization" });
+  await expect(regularization.getByLabel("Request type")).toHaveCount(0);
+  await expect(regularization.getByText("Request type: Missed/wrong punch")).toBeVisible();
+  await expect(regularization.getByText(/login or logout was missed or recorded wrongly/)).toBeVisible();
+  await expect(regularization.getByLabel("Work date")).toHaveAttribute("max", day);
+  await expect(regularization.locator("input[type=datetime-local], input[type=time]")).toHaveCount(0);
+  await regularization.getByRole("button", { name: "Cancel" }).click();
+  await expect(regularization).toBeHidden();
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page.getByText("Try again.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-chimes", "523,659,");
@@ -222,7 +232,9 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   const sunday = calendar.getByRole("button", { name: /^15 Nov 2026/ });
   await sunday.click();
   const compOff = page.getByRole("dialog", { name: "Requests for 15 Nov 2026" });
-  await expect(compOff.getByLabel("Request type")).toHaveValue("comp_off");
+  // A weekly off offers no missed or wrong punch, so comp-off is the only type.
+  await expect(compOff.getByText("Request type: Comp-off")).toBeVisible();
+  await expect(compOff.getByLabel("Request type")).toHaveCount(0);
   await expect(compOff.getByLabel("Work date")).toHaveValue("2026-11-15");
   const dayOff = compOff.getByLabel("Day off (optional)");
   await expect(dayOff).toHaveAttribute("min", "2026-11-16");
@@ -238,11 +250,38 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   await expect(sunday).toBeFocused();
   await expect(page.getByText("Request submitted.")).toBeVisible();
 
+  // An auto-logout day: a missed or wrong punch first, with a date and a reason and no times.
+  await calendar.getByRole("button", { name: /^19 Nov 2026: Auto logout/ }).click();
+  const autoLogout = page.getByRole("dialog", { name: "Requests for 19 Nov 2026" });
+  await expect(autoLogout.getByLabel("Request type")).toHaveValue("missed_punch");
+  await expect(autoLogout.getByRole("option", { name: "Missed/wrong punch" })).toHaveCount(1);
+  await expect(autoLogout.getByText(/Approval marks the day present/)).toBeVisible();
+  await expect(autoLogout.getByLabel("Work date")).toHaveValue("2026-11-19");
+  await expect(autoLogout.locator("input[type=datetime-local], input[type=time]")).toHaveCount(0);
+  await autoLogout.getByLabel("Reason").fill("Worked the full day; the logout was missed");
+  await autoLogout.getByRole("button", { name: "Submit request" }).click();
+  await expect(autoLogout).toBeHidden();
+  expect(regularizations.at(-1)).toEqual({ day: "2026-11-19", adjustment_type: "missed_punch", reason: "Worked the full day; the logout was missed" });
+
+  // One "Attendance Regularization" button lists every type, missed or wrong punch first.
+  await page.getByRole("button", { name: "Attendance Regularization" }).click();
+  const regularization = page.getByRole("dialog", { name: "Attendance Regularization" });
+  await expect(regularization.getByLabel("Request type").locator("option")).toHaveText(["Missed/wrong punch", "Late waiver", "Early exit", "On duty", "Work on holiday", "Comp-off"]);
+  await expect(regularization.getByLabel("Request type")).toHaveValue("missed_punch");
+  await expect(regularization.locator("input[type=datetime-local], input[type=time]")).toHaveCount(0);
+  await expect(regularization.getByLabel("Work date")).toHaveAttribute("max", "2026-11-21");
+  await page.screenshot({ path: info.outputPath("attendance-regularization-dialog-390.png") });
+  await regularization.getByLabel("Work date").fill("2026-11-18");
+  await regularization.getByLabel("Reason").fill("Login was recorded wrongly");
+  await regularization.getByRole("button", { name: "Submit request" }).click();
+  await expect(regularization).toBeHidden();
+  expect(regularizations.at(-1)).toEqual({ day: "2026-11-18", adjustment_type: "missed_punch", reason: "Login was recorded wrongly" });
+
   // Another Sunday: work on holiday first, never comp-off.
   await calendar.getByRole("button", { name: /^8 Nov 2026/ }).click();
   const weekOff = page.getByRole("dialog", { name: "Requests for 8 Nov 2026" });
-  await expect(weekOff.getByLabel("Request type")).toHaveValue("holiday_work");
-  await expect(weekOff.getByRole("option", { name: "Comp-off" })).toHaveCount(0);
+  await expect(weekOff.getByText("Request type: Work on holiday")).toBeVisible();
+  await expect(weekOff.getByText(/Comp-off/)).toHaveCount(0);
   await weekOff.getByRole("button", { name: "Cancel" }).click();
 
   // Keyboard: a late day offers a late waiver.
@@ -251,6 +290,8 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   const lateDay = page.getByRole("dialog", { name: "Requests for 20 Nov 2026" });
   await expect(lateDay.getByRole("option", { name: "Late waiver" })).toHaveCount(1);
   await expect(lateDay.getByRole("option", { name: "Leave" })).toHaveCount(0);
+  // Already present: a late login needs a late waiver, not a missed punch.
+  await expect(lateDay.getByRole("option", { name: "Missed/wrong punch" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(lateDay).toBeHidden();
 

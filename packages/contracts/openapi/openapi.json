@@ -7302,7 +7302,8 @@
               "early_exit",
               "on_duty",
               "holiday_work",
-              "comp_off"
+              "comp_off",
+              "missed_punch"
             ],
             "title": "Adjustment Type",
             "type": "string"
@@ -7729,40 +7730,6 @@
         "title": "AttendanceCodesRead",
         "type": "object"
       },
-      "AttendanceCorrectionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "check_in": {
-            "format": "date-time",
-            "title": "Check In",
-            "type": "string"
-          },
-          "check_out": {
-            "format": "date-time",
-            "title": "Check Out",
-            "type": "string"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 500,
-            "minLength": 3,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "day",
-          "check_in",
-          "check_out",
-          "reason"
-        ],
-        "title": "AttendanceCorrectionInput",
-        "type": "object"
-      },
       "AttendanceDayRead": {
         "properties": {
           "adjustments": {
@@ -7772,7 +7739,8 @@
                 "early_exit",
                 "on_duty",
                 "holiday_work",
-                "comp_off"
+                "comp_off",
+                "missed_punch"
               ],
               "type": "string"
             },
@@ -8936,7 +8904,8 @@
                   "early_exit",
                   "on_duty",
                   "holiday_work",
-                  "comp_off"
+                  "comp_off",
+                  "missed_punch"
                 ],
                 "type": "string"
               },
@@ -50764,52 +50733,6 @@
           }
         ],
         "summary": "Get Codes",
-        "tags": [
-          "attendance"
-        ]
-      }
-    },
-    "/api/v1/attendance/corrections": {
-      "post": {
-        "operationId": "request_correction_api_v1_attendance_corrections_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AttendanceCorrectionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttendanceRequestRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Request Correction",
         "tags": [
           "attendance"
         ]

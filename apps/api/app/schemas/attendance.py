@@ -5,7 +5,6 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -28,7 +27,13 @@ AttendanceStatus = Literal[
     "week_off",
 ]
 RequestStatus = Literal["pending", "approved", "rejected", "cancelled"]
-AttendanceAdjustment = Literal["late_waiver", "early_exit", "on_duty", "holiday_work", "comp_off"]
+# Attendance Regularization request types (client feedback round 5). A missed
+# or wrong punch replaces the earlier punch correction: approval marks the day
+# present and never changes its recorded punches. Correction rows from before
+# round 5 keep ``kind="correction"`` and can still be decided and undone.
+AttendanceAdjustment = Literal[
+    "late_waiver", "early_exit", "on_duty", "holiday_work", "comp_off", "missed_punch"
+]
 LeaveSession = Literal["morning", "afternoon"]
 AttendanceLeaveCode = Literal["CL", "SL"]
 # The fixed day codes, in legend order (client feedback round 4). A day shows
@@ -219,19 +224,6 @@ class AttendanceDayRead(BaseModel):
     @classmethod
     def adjustment_names(cls, value):
         return sorted(value) if isinstance(value, dict) else value
-
-
-class AttendanceCorrectionInput(AttendanceInput):
-    day: date
-    check_in: AwareDatetime
-    check_out: AwareDatetime
-    reason: Reason
-
-    @model_validator(mode="after")
-    def ordered(self):
-        if self.check_out <= self.check_in:
-            raise ValueError("Check-out must be after check-in.")
-        return self
 
 
 class AttendanceLeaveInput(AttendanceInput):

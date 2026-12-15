@@ -7,7 +7,6 @@ export type AttendanceDay = Schema["AttendanceDayRead"];
 export type AttendanceRequest = Schema["AttendanceRequestRead"];
 export type AttendanceMine = Schema["MyAttendanceRead"];
 export type AttendanceLeave = Schema["AttendanceLeaveInput"];
-export type AttendanceCorrection = Schema["AttendanceCorrectionInput"];
 export type AttendanceAdjustment = Schema["AttendanceAdjustmentInput"];
 export type AttendanceDecision = Schema["AttendanceDecisionInput"];
 export type AttendanceReview = Schema["AttendanceReviewRead"];
@@ -115,10 +114,7 @@ export function requestAttendanceLeave(body: AttendanceLeave) {
   return apiRequest<AttendanceRequest>(`${ATTENDANCE_API}/leave`, { method: "POST", body });
 }
 
-export function requestAttendanceCorrection(body: AttendanceCorrection) {
-  return apiRequest<AttendanceRequest>(`${ATTENDANCE_API}/corrections`, { method: "POST", body });
-}
-
+/** An Attendance Regularization, including a missed/wrong punch (day and reason only). */
 export function requestAttendanceAdjustment(body: AttendanceAdjustment) {
   return apiRequest<AttendanceRequest>(`${ATTENDANCE_API}/regularizations`, { method: "POST", body });
 }
