@@ -232,6 +232,14 @@ class AuditAction(enum.StrEnum):
     SALARY_ADVANCE_REQUEST_APPROVED = "salary_advance_request_approved"
     SALARY_ADVANCE_REQUEST_REJECTED = "salary_advance_request_rejected"
     SALARY_ADVANCE_REQUEST_CANCELLED = "salary_advance_request_cancelled"
+    # Round 5 item 2 team banners (migration f234a2b3c4e2), written by
+    # services/team_banners.py against the banner: the creator kind, status and
+    # version; creation by a Main or Additional Admin records auto_approved.
+    TEAM_BANNER_CREATED = "team_banner_created"
+    TEAM_BANNER_UPDATED = "team_banner_updated"
+    TEAM_BANNER_WITHDRAWN = "team_banner_withdrawn"
+    TEAM_BANNER_APPROVED = "team_banner_approved"
+    TEAM_BANNER_REJECTED = "team_banner_rejected"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

@@ -7433,6 +7433,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Team Banner */
+        post: operations["create_team_banner_api_v1_team_banners_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Banner Feed
+         * @description The caller's live team banners: display fields and 300-second media links.
+         */
+        get: operations["team_banner_feed_api_v1_team_banners_feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Team Banner Media */
+        post: operations["confirm_team_banner_media_api_v1_team_banners_media_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/media/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Team Banner Upload Url */
+        post: operations["team_banner_upload_url_api_v1_team_banners_media_upload_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Team Banners */
+        get: operations["my_team_banners_api_v1_team_banners_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Banner Options
+         * @description The kinds of banner the caller may create and whether they review.
+         */
+        get: operations["team_banner_options_api_v1_team_banners_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Banner Review Queue */
+        get: operations["team_banner_review_queue_api_v1_team_banners_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Team Banner */
+        patch: operations["update_team_banner_api_v1_team_banners__banner_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Team Banner */
+        post: operations["approve_team_banner_api_v1_team_banners__banner_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Team Banner */
+        post: operations["reject_team_banner_api_v1_team_banners__banner_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Team Banner */
+        post: operations["withdraw_team_banner_api_v1_team_banners__banner_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/telecaller/home": {
         parameters: {
             query?: never;
@@ -11194,7 +11387,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled";
+        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -15779,7 +15972,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "lead_updated" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed";
+        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "lead_updated" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed" | "team_banner_submitted" | "team_banner_reviewed";
         /** OfferCreate */
         OfferCreate: {
             audience_rules?: components["schemas"]["AudienceRules"];
@@ -20303,6 +20496,394 @@ export interface components {
              * Format: uuid
              */
             staff_profile_uuid: string;
+        };
+        /** TeamBannerCreate */
+        TeamBannerCreate: {
+            /** As Kind */
+            as_kind?: ("team_manager" | "relationship_manager") | null;
+            /** Audience Roles */
+            audience_roles?: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Body */
+            body?: string | null;
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /** Cta Label */
+            cta_label?: string | null;
+            /** Cta Path */
+            cta_path?: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Image Media Id */
+            image_media_id?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Team Ids */
+            team_ids?: string[] | null;
+            /** Title */
+            title: string;
+            /** Video Media Id */
+            video_media_id?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** TeamBannerDecision */
+        TeamBannerDecision: {
+            /** Expected Version */
+            expected_version: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** TeamBannerFeed */
+        TeamBannerFeed: {
+            /** Items */
+            items: components["schemas"]["TeamBannerFeedItem"][];
+            /** Media Expires In */
+            media_expires_in: number;
+        };
+        /**
+         * TeamBannerFeedItem
+         * @description Display fields only: never the creator or the audience.
+         */
+        TeamBannerFeedItem: {
+            /** Body */
+            body: string | null;
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerKindOption */
+        TeamBannerKindOption: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Lines */
+            lines: ("loans" | "real_estate")[] | null;
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][];
+        };
+        /** TeamBannerMediaConfirm */
+        TeamBannerMediaConfirm: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+        };
+        /** TeamBannerMediaRead */
+        TeamBannerMediaRead: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "video/mp4";
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video";
+            /** Media Expires In */
+            media_expires_in: number;
+            /** Preview Url */
+            preview_url: string;
+            /** Width */
+            width: number | null;
+        };
+        /**
+         * TeamBannerOptions
+         * @description What the caller may author and review, from their live hierarchy.
+         */
+        TeamBannerOptions: {
+            /** Can Review */
+            can_review: boolean;
+            /** Kinds */
+            kinds: components["schemas"]["TeamBannerKindOption"][];
+        };
+        /**
+         * TeamBannerRead
+         * @description A banner as its creator or a reviewer sees it.
+         */
+        TeamBannerRead: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Body */
+            body: string | null;
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Creator Kind
+             * @enum {string}
+             */
+            creator_kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Media Id */
+            image_media_id: string | null;
+            /** Media Expires In */
+            media_expires_in: number;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "approved" | "rejected" | "withdrawn";
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /** Video Media Id */
+            video_media_id: string | null;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerReviewItem */
+        TeamBannerReviewItem: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Body */
+            body: string | null;
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creator Code */
+            creator_code: string;
+            /**
+             * Creator Kind
+             * @enum {string}
+             */
+            creator_kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Creator Name */
+            creator_name: string | null;
+            /** Creator Role Label */
+            creator_role_label: string;
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Media Id */
+            image_media_id: string | null;
+            /** Media Expires In */
+            media_expires_in: number;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "approved" | "rejected" | "withdrawn";
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /** Video Media Id */
+            video_media_id: string | null;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerTeam */
+        TeamBannerTeam: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TeamBannerUpdate
+         * @description Edit a pending banner. Only the fields sent change; sending any media
+         *     field replaces the media (send exactly one of the three).
+         */
+        TeamBannerUpdate: {
+            /** Audience Roles */
+            audience_roles?: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Body */
+            body?: string | null;
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /** Cta Label */
+            cta_label?: string | null;
+            /** Cta Path */
+            cta_path?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Image Media Id */
+            image_media_id?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Team Ids */
+            team_ids?: string[] | null;
+            /** Title */
+            title?: string | null;
+            /** Video Media Id */
+            video_media_id?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** TeamBannerUploadRequest */
+        TeamBannerUploadRequest: {
+            /** Byte Size */
+            byte_size: number;
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "video/mp4";
+        };
+        /** TeamBannerUploadResponse */
+        TeamBannerUploadResponse: {
+            /** Expires In */
+            expires_in: number;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Max Bytes */
+            max_bytes: number;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Upload Url */
+            upload_url: string;
+        };
+        /** TeamBannerVersion */
+        TeamBannerVersion: {
+            /** Expected Version */
+            expected_version: number;
         };
         /**
          * TeamEligibleResponse
@@ -36781,6 +37362,325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupportTicketRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_team_banner_api_v1_team_banners_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_banner_feed_api_v1_team_banners_feed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerFeed"];
+                };
+            };
+        };
+    };
+    confirm_team_banner_media_api_v1_team_banners_media_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerMediaConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerMediaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_banner_upload_url_api_v1_team_banners_media_upload_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_team_banners_api_v1_team_banners_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"][];
+                };
+            };
+        };
+    };
+    team_banner_options_api_v1_team_banners_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerOptions"];
+                };
+            };
+        };
+    };
+    team_banner_review_queue_api_v1_team_banners_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerReviewItem"][];
+                };
+            };
+        };
+    };
+    update_team_banner_api_v1_team_banners__banner_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_team_banner_api_v1_team_banners__banner_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_team_banner_api_v1_team_banners__banner_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_team_banner_api_v1_team_banners__banner_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
                 };
             };
             /** @description Validation Error */

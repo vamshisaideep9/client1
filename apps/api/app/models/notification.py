@@ -74,6 +74,11 @@ class NotificationType(enum.StrEnum):
     # Admins), or was approved / rejected (the proposing Sub Admin).
     COMMISSION_RATE_SUBMITTED = "commission_rate_submitted"
     COMMISSION_RATE_REVIEWED = "commission_rate_reviewed"
+    # Round 5 item 2 team banners: a Team Manager or Relationship Manager banner
+    # awaits review (the supervising Admin and the Main Admin), or was approved
+    # or rejected (its creator).
+    TEAM_BANNER_SUBMITTED = "team_banner_submitted"
+    TEAM_BANNER_REVIEWED = "team_banner_reviewed"
 
 
 PRIVATE_PREVIEW_TYPES = {

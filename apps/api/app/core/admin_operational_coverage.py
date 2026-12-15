@@ -493,6 +493,49 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
             " BANNER_TEMPLATE_VERSIONED."
         ),
     ),
+    "team_banners": _entry(
+        domain="Hierarchy-targeted internal team banners and their approval",
+        view_mode=AdminViewMode.FULL,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.WORKFLOW_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=("/api/v1/team-banners",),
+        ui_surfaces=("/dashboard/team-banners", "/dashboard/campaign-approvals"),
+        rls_expectation=(
+            "RLS is enabled with no api_user table grants. The team banner service authors,"
+            " lists and decides banners on an owner session after re-reading the caller's"
+            " live hierarchy; viewers read only through the SECURITY DEFINER"
+            " team_banner_feed function, which returns display fields for the session's"
+            " own audience."
+        ),
+        audit_expectation="Creation, edits, withdrawal, approval and rejection are audited.",
+        rationale=(
+            "Main Admin and Additional Admin banners go live on creation; Team Manager and"
+            " Relationship Manager banners wait for the supervising Additional Admin or the"
+            " Main Admin, never the creator."
+        ),
+    ),
+    "team_banner_media": _entry(
+        domain="Private team banner uploads (images and MP4 videos)",
+        sensitivity=(DataSensitivity.PRIVATE_MEDIA, DataSensitivity.STORAGE_KEY),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.SERVICE_MANAGED,
+        update_coverage=CoverageState.PROTECTED,
+        audit_coverage=CoverageState.PROTECTED,
+        api_surfaces=("/api/v1/team-banners/media",),
+        ui_surfaces=("/dashboard/team-banners",),
+        rls_expectation=(
+            "RLS is enabled with no api_user table grants. Only the uploader confirms an"
+            " upload, and a banner may use only active media its creator uploaded."
+        ),
+        audit_expectation="Uploads are not audited; the banner that uses them is.",
+        rationale=(
+            "Objects live under the private prefix and are served only as short-lived"
+            " signed links to the banner's audience, its creator and its reviewers."
+        ),
+    ),
     "campaign_media_assets": _entry(
         domain="Reusable public campaign artwork and provenance",
         view_mode=AdminViewMode.MINIMIZED,

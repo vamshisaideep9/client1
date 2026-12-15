@@ -52,6 +52,11 @@ DENY_ALL_TABLES: dict[str, str] = {
     "salary_advance_requests": (
         "Staff advance requests are read and decided only through the finance service."
     ),
+    "team_banners": (
+        "Authored and reviewed through the team banner service; viewers read only "
+        "through the team_banner_feed function."
+    ),
+    "team_banner_media": "Private uploads managed only by the team banner service.",
     "staff_statutory_profiles": "PAN ciphertext and statutory identifiers are finance only.",
     "staff_personal_details": "Only the owning employee can access private HR contact details.",
     "media_publication_clock": _CURSOR_REASON,
