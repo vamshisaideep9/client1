@@ -11,6 +11,7 @@ Slices:
   - PRs: [upstream #464](https://github.com/brollysolutions/client1/pull/464) and [mirror #162](https://github.com/vamshisaideep9/client1/pull/162), both against `main`; implementation commit 36a032c5.
 - S1b `fix/round6-1b-banner-classification` — **in review**. Upstream `main` failed the business-line classification contract because round 5's team banner tables had no entry. `team_banners` is now global content: a NULL line, which only Main Admin and Admin banners may use, shows on both lines, and otherwise the banner keeps its one line. `team_banner_media` is derived, because an upload reaches people only through the banner that uses it. The Admin coverage ledger already listed both tables, and the platform-scope policy ledger needed no change.
   - API evidence: on PostgreSQL (`f234a2b3c4e2`), the classification contract, Admin coverage contract, Admin operational records and platform-scope RLS files gave 1 failed and 32 passed before the fix, and 33 passed, exit 0, after it. `ruff check` and `ruff format --check` exit 0. No migration, contract or web change.
+  - PRs: [upstream #465](https://github.com/brollysolutions/client1/pull/465) and [mirror #163](https://github.com/vamshisaideep9/client1/pull/163), both against `main`; implementation commit 04aa2cf7.
 
 Next priority: S2 `feat/round6-2-future-holiday-work` (work on a future holiday or weekly off).
 
