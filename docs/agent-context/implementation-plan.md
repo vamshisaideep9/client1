@@ -1,5 +1,27 @@
 # Living implementation plan
 
+**Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
+- Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.
+- Team banners follow a creator → audience hierarchy. Admin banners go live directly; Team Manager and RM banners need Admin approval.
+- Video is allowed on team banners and on Client/Agent dashboard banners.
+- Closed leads are final. A lead whose latest call is "Not interested" cannot be closed or converted.
+- "Attendance Regularization" replaces "correction", with no time edits.
+- Loans are limited to one active application per loan type; a disbursed loan counts as finished.
+
+Slices:
+- S1 `fix/round5-1-attendance-current-month` (item 6) — **in review**. A staff member's own attendance now opens on the current IST month; reviewer views are unchanged. Evidence: web lint, typecheck and 1,378 unit tests pass (including new IST month-boundary tests); `e2e/attendance-staff.spec.ts` 6/6 against `next dev`.
+- S2 contest field errors (item 4) — next priority.
+- S3 staff hierarchy (item 9) — planned.
+- S4 attendance regularization (items 7, 8) — planned.
+- S5 loan per type (item 15) — planned.
+- S6 lead notification links (item 10) — planned.
+- S7 lead closure rules (items 11, 12) — planned.
+- S8 team lead applications (item 13) — planned.
+- S9 telecaller deal detail (item 5) — planned.
+- S10 advance requests (item 1) — planned.
+- S11 dashboard banner video (item 3) — planned.
+- S12–S13 team banners API and web (items 2, 3) — planned.
+
 **Live leads and notifications — in review.** Open lead lists, details, follow-ups, task attachments, journey records and notification views reconcile their authorized API data every second while visible and online. Successful edits also wake other tabs on the same origin. Department and recipient changes invalidate stale reads. Chromium covered cross-session updates, draft preservation, row navigation and access removal after reassignment. Next priority is the Linux release gate. [Upstream review](https://github.com/brollysolutions/client1/pull/450) and [mirror review](https://github.com/vamshisaideep9/client1/pull/148).
 
 **Scheduled media, client profiles and campaign review.** Implemented on `feat/staff-my-info`. Chromium exercised four public banner placements, both client dashboard lines and a playing video expiring independently. A native PostgreSQL, Redis and scheduler run observed both banner boundaries within one second on an open page. Main Admin publication, asset deletion protection and pending-banner edit permissions have database coverage. Next priority is the Linux release gate and review of both migrations. [Upstream review](https://github.com/brollysolutions/client1/pull/450) and [mirror review](https://github.com/vamshisaideep9/client1/pull/148).
