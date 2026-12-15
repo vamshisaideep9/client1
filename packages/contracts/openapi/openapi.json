@@ -8616,6 +8616,35 @@
         "title": "AttendanceInboxRead",
         "type": "object"
       },
+      "AttendanceLatePenaltyRule": {
+        "additionalProperties": false,
+        "description": "Loss of pay for unwaived late logins in a calendar month (client feedback\nround 6). The first ``free`` late logins cost nothing, the next ones cost\n``steps`` in order, and every later one costs ``then``. Amounts are in\nquarter days. A late day takes the rule of the policy version in force on\nthat day, while late logins are counted across the whole month.",
+        "properties": {
+          "free": {
+            "default": 3,
+            "title": "Free",
+            "type": "integer"
+          },
+          "steps": {
+            "default": [
+              4,
+              2
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "then": {
+            "default": 1,
+            "title": "Then",
+            "type": "integer"
+          }
+        },
+        "title": "AttendanceLatePenaltyRule",
+        "type": "object"
+      },
       "AttendanceLeaveBadge": {
         "description": "A badge for approved leave of any type: CL and SL as before, others a\ncode of at most three letters derived from the leave type, with its\nfull label.",
         "properties": {
@@ -8970,6 +8999,17 @@
             "title": "Half Day Minutes",
             "type": "integer"
           },
+          "late_penalty_rule": {
+            "$ref": "#/components/schemas/AttendanceLatePenaltyRule",
+            "default": {
+              "free": 3,
+              "steps": [
+                4,
+                2
+              ],
+              "then": 1
+            }
+          },
           "leave_quotas": {
             "maxProperties": 12,
             "patternProperties": {
@@ -9070,6 +9110,17 @@
             "minimum": 1.0,
             "title": "Half Day Minutes",
             "type": "integer"
+          },
+          "late_penalty_rule": {
+            "$ref": "#/components/schemas/AttendanceLatePenaltyRule",
+            "default": {
+              "free": 3,
+              "steps": [
+                4,
+                2
+              ],
+              "then": 1
+            }
           },
           "leave_quotas": {
             "maxProperties": 12,

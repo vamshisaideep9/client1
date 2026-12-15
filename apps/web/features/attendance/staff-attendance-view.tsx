@@ -29,6 +29,7 @@ import {
 } from "./attendance-display";
 import { AttendanceLegend } from "./attendance-legend";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
+import { AttendancePolicyRulesPanel } from "./attendance-policy-rules-panel";
 import { prepareAttendanceChime } from "./attendance-chime";
 import { PUNCH_TIMEOUT_MESSAGE, punchBoundaries, punchOutcome, punchPhase, type PunchPhase } from "./attendance-punch";
 import {
@@ -292,6 +293,7 @@ export function StaffAttendanceView() {
                 </ul>
               ) : <p className="mt-3 text-sm text-text-secondary">No requests for this month.</p>}
             </DashboardPanel>
+            <AttendancePolicyRulesPanel policy={payload.policy} />
             {request ? <AttendanceRequestDialog entry={request.entry} date={request.date} trigger={request.trigger} payload={payload} month={month}
               close={() => setRequest(null)}
               saved={(day, certificate) => { setMonth(day.slice(0, 7)); setMessage(certificate ? "Request submitted. Upload the required medical certificate below." : "Request submitted."); refresh(); }} /> : null}

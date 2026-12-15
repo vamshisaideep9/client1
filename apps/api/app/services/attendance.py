@@ -35,6 +35,7 @@ from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
 from app.schemas.attendance import LOP_LEAVE_TYPE, AttendancePolicyInput, AttendancePolicyState
 from app.services.attendance_sessions import (
+    DEFAULT_LATE_PENALTY_RULE,
     IST,
     late_login,
     late_penalty_units,
@@ -97,6 +98,33 @@ async def policy_for(db: AsyncSession, day: date) -> AttendancePolicy | None:
         .order_by(AttendancePolicy.effective_from.desc(), AttendancePolicy.version.desc())
         .limit(1)
     )
+
+
+async def policy_periods(db: AsyncSession, start: date, end: date) -> list[AttendancePolicy]:
+    """The versions in force on some day from ``start`` to ``end``, in order.
+    Each one governs from its ``effective_from`` until the next one starts;
+    on a shared start date the higher version wins, as in ``policy_for``."""
+    periods = [policy] if (policy := await policy_for(db, start)) else []
+    for policy in await db.scalars(
+        select(AttendancePolicy)
+        .where(AttendancePolicy.effective_from > start, AttendancePolicy.effective_from <= end)
+        .order_by(AttendancePolicy.effective_from, AttendancePolicy.version)
+    ):
+        if periods and periods[-1].effective_from == policy.effective_from:
+            periods[-1] = policy
+        else:
+            periods.append(policy)
+    return periods
+
+
+def policy_in_force(periods: list[AttendancePolicy], day: date) -> AttendancePolicy | None:
+    """The version from ``policy_periods`` that governs ``day``."""
+    current = None
+    for policy in periods:
+        if policy.effective_from > day:
+            break
+        current = policy
+    return current
 
 
 async def require_policy(db: AsyncSession, day: date) -> AttendancePolicy:
@@ -300,6 +328,9 @@ async def configure_policy(
             values_dict["monthly_leave_rules"] = previous_rules
         if "certificate_retention_days" not in values.model_fields_set:
             values_dict["certificate_retention_days"] = previous_retention
+        previous_late_rule = latest.late_penalty_rule if latest else DEFAULT_LATE_PENALTY_RULE
+        if "late_penalty_rule" not in values.model_fields_set:
+            values_dict["late_penalty_rule"] = previous_late_rule
         rules = values_dict["monthly_leave_rules"]
         retention = values_dict["certificate_retention_days"]
         if (
@@ -345,8 +376,20 @@ async def configure_policy(
                 return await day_without_clock(db, row.day, new, row.business_line)
 
             await require_days_off_kept(db, [AttendanceDay.day >= effective_from], still_off)
+        # A changed late-login rule needs no recalculation of recorded loss of
+        # pay: a revision starts tomorrow at the earliest, and only a login
+        # already made can be late. Closed months end before today, so they
+        # never change; later late logins pay by the version in force that day.
+        if latest is not None and effective_from <= today:
+            raise AttendanceError("A policy revision must start after today.")
         db.add(new)
-        await audit(db, actor, "configure_policy", detail={"version": new.version})
+        detail = {"version": new.version, "effective_from": effective_from.isoformat()}
+        if new.late_penalty_rule != previous_late_rule:
+            detail["late_penalty_rule"] = {
+                "before": previous_late_rule,
+                "after": new.late_penalty_rule,
+            }
+        await audit(db, actor, "configure_policy", detail=detail)
         await db.commit()
         return await policy_state(db, can_configure_leave_rules=admin.is_primary_admin)
 
@@ -728,10 +771,24 @@ async def unpaid_leave_units(db: AsyncSession, rows: list[AttendanceDay]) -> dic
     return {day: sum(owner in unpaid for owner in values) for day, values in owners.items()}
 
 
+def late_rule_on(periods: list[AttendancePolicy], day: date) -> dict:
+    """The late-login rule of the policy version in force on ``day`` (round 6)."""
+    policy = policy_in_force(periods, day)
+    return policy.late_penalty_rule if policy is not None else DEFAULT_LATE_PENALTY_RULE
+
+
 async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date) -> None:
     """Call while holding the same staff lock used for punches and approvals.
     Loss of pay is the uncovered and late-penalty quarters outside leave, plus
-    every quarter of approved loss-of-pay leave."""
+    every quarter of approved loss-of-pay leave.
+
+    Unwaived late logins are counted across the whole calendar month, and each
+    one costs what the late-login rule of the policy version in force on its
+    day says for its place in that count (client feedback round 6). A month
+    with a new version from the 16th counts every late login from the 1st,
+    and a late login from the 16th pays by the new rule. A version never takes
+    effect on or before the day it is saved, so an earlier late day keeps the
+    rule it was calculated with, closed or reopened."""
     start = day.replace(day=1)
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     await db.flush()
@@ -749,12 +806,13 @@ async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date
         )
     )
     unpaid = await unpaid_leave_units(db, rows)
+    periods = await policy_periods(db, start, end - DAY)
     ordinal = 0
     for row in rows:
         penalty = 0
         if row.late and "late_waiver" not in row.adjustments:
             ordinal += 1
-            penalty = late_penalty_units(ordinal)
+            penalty = late_penalty_units(ordinal, late_rule_on(periods, row.day))
         if row.uncovered_units is None:
             row.lop_units = None
         else:

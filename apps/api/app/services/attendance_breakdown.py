@@ -104,8 +104,12 @@ async def breakdown(
     )
     result.closed = bool(await attendance.closed_months(db, month, month))
     balances = await attendance_requests.balances(db, staff.id, last)
+    periods = await attendance.policy_periods(db, month, last)
+    rule_periods = [(p.effective_from, p.late_penalty_rule) for p in periods if p.session_clock]
     if first > end:
-        result.summary = monthly_summary(result, {}, {}, balances, [], set())
+        result.summary = monthly_summary(
+            result, {}, {}, balances, [], set(), rule_periods=rule_periods
+        )
         result.issue = "Not on payroll in this month."
         return result
     result.employment_start, result.employment_end = first, end
@@ -124,6 +128,9 @@ async def breakdown(
     ).all()
     rows = [row for row, _ in entries]
     session_days = {row.day for row, session_clock in entries if session_clock}
+    # The late-login rule of the version in force on each day (round 6), the
+    # same rule that set the day's recorded loss of pay.
+    late_rules = {day: attendance.late_rule_on(periods, day) for day in session_days}
     losses = {row.day: row.lop_units for row in rows}
     loss = {day: units for day, units in losses.items() if first <= day <= end}
     fixed, result.issue = prorate(month, first, end, rates[staff.id], loss)
@@ -180,7 +187,14 @@ async def breakdown(
     ):
         raise HTTPException(404, UNAVAILABLE)
     result.summary = monthly_summary(
-        result, {row.day: row for row in rows}, reads, balances, requests, session_days
+        result,
+        {row.day: row for row in rows},
+        reads,
+        balances,
+        requests,
+        session_days,
+        late_rules,
+        rule_periods,
     )
     return result
 
