@@ -1,4 +1,8 @@
-"""Minimal Agent activity for explicitly assigned Relationship Managers."""
+"""Minimal Agent and Client activity for explicitly assigned Relationship
+Managers. Agents are assigned in the Sub Admin access editor (round 3);
+Clients are assigned per department automatically or by the Main Admin
+(round 4, slice 11). Everything is read through confined SECURITY DEFINER
+functions; anything not assigned to the caller reads as not found."""
 
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -11,6 +15,7 @@ from app.core.deps import CurrentUser, require_assignment, require_platform_admi
 from app.db.session import get_db
 from app.models.profile import AgentProfile, ProfileStatus
 from app.models.user import User, UserStatus
+from app.schemas.client_relationships import RelationshipClientList, RelationshipClientRecords
 from app.schemas.sub_admin_access import (
     AccessLine,
     RelationshipActivity,
@@ -18,6 +23,7 @@ from app.schemas.sub_admin_access import (
     RelationshipAgent,
     RelationshipLead,
 )
+from app.services import client_relationships
 from app.services.admin import is_primary_admin
 from app.services.sub_admin_access import relationship_leads
 
@@ -96,6 +102,59 @@ async def relationship_selected_agents(
         .order_by(AgentProfile.agent_code)
     )
     return rows.mappings().all()
+
+
+@router.get("/clients", response_model=RelationshipClientList)
+async def list_relationship_clients(
+    _: Reader,
+    db: DB,
+    response: Response,
+    search: Annotated[str | None, Query(max_length=100)] = None,
+    line: AccessLine | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+):
+    """The caller's assigned Clients: name, customer code, mobile, department,
+    record counts and the latest status. Search matches name, customer code or
+    mobile."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await client_relationships.list_clients(
+        db, search=(search or "").strip() or None, line=line, limit=limit, offset=offset
+    )
+
+
+async def _require_client(db: DB, client_id: UUID, action: str) -> None:
+    if not await client_relationships.can_access(db, client_id, action):
+        raise HTTPException(404, detail="Assigned client not found.")
+
+
+@router.get("/clients/{client_id}/records", response_model=RelationshipClientRecords)
+async def list_relationship_client_records(client_id: UUID, _: Reader, db: DB, response: Response):
+    """One assigned Client's leads, loan applications, property deals,
+    enquiries and referrals, read-only: reference, status, product and dates.
+    No KYC, documents, PAN, bank details or form answers."""
+    response.headers["Cache-Control"] = "private, no-store"
+    result = await client_relationships.client_records(db, client_id)
+    if result is None:
+        raise HTTPException(404, detail="Assigned client not found.")
+    return result
+
+
+@router.get("/clients/{client_id}/activity", response_model=list[RelationshipActivity])
+async def list_relationship_client_activity(client_id: UUID, _: Reader, db: DB, response: Response):
+    await _require_client(db, client_id, "view")
+    response.headers["Cache-Control"] = "private, no-store"
+    return await client_relationships.list_notes(db, client_id)
+
+
+@router.post("/clients/{client_id}/notes", response_model=RelationshipActivity, status_code=201)
+async def add_relationship_client_note(
+    client_id: UUID, payload: RelationshipActivityInput, user: Writer, db: DB
+):
+    await _require_client(db, client_id, "follow_up")
+    return await client_relationships.add_note(
+        db, client_profile_id=client_id, staff_profile_id=user.staff_profile_uuid, payload=payload
+    )
 
 
 @router.get("", response_model=list[RelationshipAgent])

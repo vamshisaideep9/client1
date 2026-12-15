@@ -3,7 +3,7 @@
 import Image from "next/image";
 import * as React from "react";
 import { ClipboardList, Download, FileText, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useWorkspaceMediaRead } from "@/lib/use-workspace-media-read";
 
 import { ViewDocumentButton } from "@/components/documents/document-viewer";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,6 @@ import { formatMobile } from "@/lib/phone";
 import {
   listAdminTaskFeedbackMedia,
   type AdminTask,
-  type TaskFeedbackMedia,
 } from "@/lib/admin-api";
 
 import { useAdminTasksQueue } from "./use-admin-tasks";
@@ -85,31 +84,16 @@ export function TasksQueueView() {
   const [filters, setFilters] = React.useState<FilterBarValue>(EMPTY_FILTERS);
   const [sort, setSort] = React.useState<SortState>({ key: "due_at", dir: "asc" });
   const [activeId, setActiveId] = React.useState<string | null>(null);
-  const [feedback, setFeedback] = React.useState<TaskFeedbackMedia[]>([]);
-  const [feedbackLoading, setFeedbackLoading] = React.useState(false);
 
   const active = React.useMemo(
     () => tasks.find((task) => task.id === activeId) ?? null,
     [activeId, tasks],
   );
 
-  React.useEffect(() => {
-    let activeRequest = true;
-    if (!active || active.task_type !== "property_visit") {
-      setFeedback([]);
-      return;
-    }
-    setFeedbackLoading(true);
-    void listAdminTaskFeedbackMedia(active.id).then((result) => {
-      if (!activeRequest) return;
-      setFeedback(result.ok ? result.data : []);
-      setFeedbackLoading(false);
-      if (!result.ok) toast.error("Couldn't load feedback", { description: result.error });
-    });
-    return () => {
-      activeRequest = false;
-    };
-  }, [active]);
+  const feedbackRead = useWorkspaceMediaRead(
+    listAdminTaskFeedbackMedia, active?.id, active?.task_type === "property_visit",
+  );
+  const feedback = feedbackRead.data ?? [];
 
   const filtered = React.useMemo(() => {
     const rows = tasks.filter((task) => {
@@ -346,7 +330,9 @@ export function TasksQueueView() {
                           Private attachments from the assigned Officer, retained for 90 days
                           after closure.
                         </p>
-                        {feedbackLoading ? (
+                        {feedbackRead.error ? (
+                          <p role="alert" className="text-sm text-destructive">{feedbackRead.error}</p>
+                        ) : feedbackRead.status === "loading" ? (
                           <div className="flex justify-center py-10">
                             <Loader2 className="h-6 w-6 animate-spin" aria-label="Loading feedback" />
                           </div>

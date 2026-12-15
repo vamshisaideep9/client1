@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LEAD_SIGNAL_FILTERS } from "@/features/telecaller/lead-signal-filters";
-import { withDefaultProduct } from "@/features/dashboard/product-specialty";
+import { defaultProductIds } from "@/features/dashboard/product-specialty";
 import type { EmployeeTask } from "@/lib/employee-api";
 
 import { employeeSignalValues, filterTasksByLeadSignals } from "./employee-task-filters";
@@ -46,17 +46,19 @@ describe("Officer task product filter", () => {
   });
 
   it("matches the stored product first, then the lead's applications", () => {
-    const byProduct = (loanTypeId: string) =>
-      filterTasksByLeadSignals(tasks, { ...DEFAULT_LEAD_SIGNAL_FILTERS, loanTypeId }).map((t) => t.id);
+    const byProduct = (...loanTypeIds: string[]) =>
+      filterTasksByLeadSignals(tasks, { ...DEFAULT_LEAD_SIGNAL_FILTERS, loanTypeIds }).map((t) => t.id);
     expect(byProduct(INSURANCE)).toEqual(["insured"]);
     expect(byProduct(HOME)).toEqual(["applied"]);
-    expect(byProduct("all")).toEqual(["insured", "applied", "unknown"]);
+    // Several products are alternatives.
+    expect(byProduct(INSURANCE, HOME)).toEqual(["insured", "applied"]);
+    expect(byProduct()).toEqual(["insured", "applied", "unknown"]);
   });
 
   it("defaults a specialist to their product without overriding a choice", () => {
-    const preset = withDefaultProduct(DEFAULT_LEAD_SIGNAL_FILTERS, INSURANCE);
+    const preset = { ...DEFAULT_LEAD_SIGNAL_FILTERS, loanTypeIds: defaultProductIds(INSURANCE) };
     expect(filterTasksByLeadSignals(tasks, preset).map((t) => t.id)).toEqual(["insured"]);
-    const cleared = { ...preset, loanTypeId: "all" };
+    const cleared = { ...preset, loanTypeIds: [] };
     expect(filterTasksByLeadSignals(tasks, cleared)).toHaveLength(3);
   });
 });

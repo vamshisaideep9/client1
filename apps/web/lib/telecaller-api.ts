@@ -11,6 +11,8 @@ type Schemas = components["schemas"];
 export type TelecallerLead = Schemas["TelecallerLeadRead"];
 export type TelecallerLeadDetail = Schemas["TelecallerLeadDetailRead"];
 export type TelecallerLeadUpdate = Schemas["TelecallerLeadUpdate"];
+export type LeadLifecycle = Schemas["LeadLifecycleRead"];
+export type LeadStatusChoice = Schemas["LeadStatusChoice"];
 export type LeadActivity = Schemas["LeadActivityRead"];
 export type LeadActivityCreate = Schemas["LeadActivityCreate"];
 export type TelecallerHome = Schemas["TelecallerHomeResponse"];
@@ -21,6 +23,10 @@ export type LoanApplicationProgressUpdate = Schemas["LoanApplicationProgressUpda
 export type Task = Schemas["TaskRead"];
 export type TaskCreate = Schemas["TaskCreate"];
 export type TelecallerPropertyDeal = Schemas["TelecallerPropertyDealRead"];
+export type TelecallerPropertyDealDetail = Schemas["TelecallerPropertyDealDetailRead"];
+export type DealStage = Schemas["DealStageRead"];
+export type DealSiteVisit = Schemas["DealSiteVisitRead"];
+export type DealTask = Schemas["DealTaskRead"];
 export type PropertyDealCreate = Schemas["PropertyDealCreate"];
 export type PropertyDealProgressUpdate = Schemas["PropertyDealProgressUpdate"];
 export type LeadRequestSummary = Schemas["LeadRequestSummary"];
@@ -107,6 +113,13 @@ export async function createPropertyDeal(
     method: "POST",
     body: payload,
   });
+}
+
+/** One deal from start to end (read-only; 404 when the lead is no longer yours). */
+export async function getTelecallerPropertyDeal(
+  dealId: string,
+): Promise<ApiResponse<TelecallerPropertyDealDetail>> {
+  return apiRequest<TelecallerPropertyDealDetail>(`/api/v1/telecaller/property-deals/${dealId}`);
 }
 
 export async function updatePropertyDealProgress(

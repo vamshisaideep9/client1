@@ -44,7 +44,7 @@ async function createForm(page: Page) {
   await page.getByLabel(/^Mobile number/).fill("9812345678");
   await page.getByLabel(/^Email/).fill("synthetic@example.test");
   await choose(page, /^Role/, "Telecaller");
-  await choose(page, /^Business line/, "Loans");
+  await choose(page, /^Department/, "Loans");
 }
 
 test("Admin provisions a specialty and keeps form values after a save error", async ({ page }, info) => {
@@ -70,15 +70,15 @@ test("role and line changes clear a hidden specialty, and Officers can specialis
   await page.route("**/api/v1/admin/users/create", async (route) => { body = route.request().postDataJSON(); await route.fulfill({ status: 503, json: { detail: "Synthetic retry" } }); });
   await createForm(page);
   await choose(page, "Product specialty (optional)", "Home Loan");
-  await choose(page, /^Business line/, "Real Estate");
+  await choose(page, /^Department/, "Real Estate");
   await expect(page.getByLabel("Product specialty (optional)")).toHaveCount(0);
-  await choose(page, /^Business line/, "Loans");
+  await choose(page, /^Department/, "Loans");
   await expect(page.getByLabel("Product specialty (optional)")).toContainText("No specialty");
   await choose(page, "Product specialty (optional)", "Personal Loan");
   // Changing the role clears the line and the specialty; Officers can specialise too.
   await choose(page, /^Role/, "Officer");
   await expect(page.getByLabel("Product specialty (optional)")).toHaveCount(0);
-  await choose(page, /^Business line/, "Loans");
+  await choose(page, /^Department/, "Loans");
   await expect(page.getByLabel("Product specialty (optional)")).toContainText("No specialty");
   await choose(page, "Product specialty (optional)", "Term Insurance");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
@@ -277,7 +277,7 @@ test("the staffing page's Add Officer link prefills a product specialist", async
   await setup(page, "admin");
   await page.goto(`/dashboard/users?role=employee&product=${INSURANCE}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByLabel(/^Role/)).toContainText("Officer");
-  await expect(page.getByLabel(/^Business line/)).toContainText("Loans");
+  await expect(page.getByLabel(/^Department/)).toContainText("Loans");
   await expect(page.getByLabel("Product specialty (optional)")).toContainText("Term Insurance");
   await expect(page).toHaveURL(/\/dashboard\/users$/);
 });

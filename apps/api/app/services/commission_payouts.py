@@ -8,10 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
 from app.core.lead_reference import format_optional_lead_ref
+from app.core.record_reference import format_deal_type_ref
 from app.models.commission import Commission, CommissionPayoutItem, CommissionStatus
 from app.models.lead import Lead
+from app.models.loan import LoanApplication
 from app.models.payout import PayoutType
 from app.models.profile import AgentProfile
+from app.models.property_deal import PropertyDeal
 from app.models.user import User
 from app.schemas.commissions import (
     CommissionPayoutGroup,
@@ -19,8 +22,12 @@ from app.schemas.commissions import (
     CommissionPayoutRequest,
     CoveredCommission,
 )
-from app.services import payments
-from app.services.commissions import CommissionAlreadyResolved, CommissionNotFound
+from app.services import payments, tds
+from app.services.commissions import (
+    CommissionAlreadyResolved,
+    CommissionNotFound,
+    commission_record_number,
+)
 
 
 async def create_for_commissions(
@@ -29,30 +36,27 @@ async def create_for_commissions(
     *,
     maker_uuid: UUID,
     maker_role: str,
+    permitted_lines: set[str] | None,
     bulk: bool,
 ) -> UUID:
     """Claim all selected sources in the same transaction as the payout."""
     async with db_session.AsyncSessionLocal() as db, db.begin():
-        rows = (
-            await db.scalars(
-                select(Commission)
-                .where(
-                    Commission.id.in_(ids),
-                    Commission.status == CommissionStatus.PENDING,
-                    Commission.payout_uuid.is_(None),
-                )
-                .order_by(Commission.id)
-                .with_for_update()
-            )
-        ).all()
+        sources = select(Commission).where(Commission.id.in_(ids))
+        if permitted_lines is not None:
+            sources = sources.where(Commission.business_line.in_(permitted_lines))
+        rows = (await db.scalars(sources.order_by(Commission.id).with_for_update())).all()
         if len(rows) != len(ids):
-            found = await db.scalar(
-                select(func.count()).select_from(Commission).where(Commission.id.in_(ids))
-            )
-            if found != len(ids):
-                raise CommissionNotFound("One or more commissions were not found.")
+            raise CommissionNotFound("One or more commissions were not found.")
+        if any(
+            row.status != CommissionStatus.PENDING or row.payout_uuid is not None for row in rows
+        ):
             raise CommissionAlreadyResolved("A selected commission is not awaiting payout.")
 
+        from app.services.payment_reservations import reserved
+
+        for row in rows:
+            if await reserved(db, f"commission:{row.id}"):
+                raise CommissionAlreadyResolved("A selected commission belongs to a payment run.")
         first = rows[0]
         for row in rows:
             if (
@@ -67,12 +71,20 @@ async def create_for_commissions(
         # PostgreSQL orders UUIDs consistently across all overlapping requests.
         # Keep the single-route key so legacy retries use the same natural key.
         digest = sha256(b"".join(row.id.bytes for row in rows)).hexdigest()[:59]
+        withholding = await tds.withhold(
+            db,
+            first.agent_auth_user_uuid,
+            first.business_line,
+            PayoutType.COMMISSION,
+            sum(row.agreed_amount_paise for row in rows),
+        )
         payout = await payments.prepare_payout(
             db,
             recipient_user_uuid=first.agent_auth_user_uuid,
             payout_type=PayoutType.COMMISSION,
             business_line=first.business_line,
-            amount_paise=sum(row.agreed_amount_paise for row in rows),
+            amount_paise=withholding.net,
+            withholding=withholding,
             destination_type=request.destination_type,
             destination=request.destination.model_dump(),
             idempotency_key=f"comb-{digest}" if bulk else f"com-{first.id.hex}",
@@ -135,9 +147,12 @@ async def list_items(db: AsyncSession, payout_id: UUID) -> list[CoveredCommissio
             Commission.property_deal_uuid,
             CommissionPayoutItem.amount_paise,
             Lead.lead_number,
+            commission_record_number(),
         )
         .join(CommissionPayoutItem, CommissionPayoutItem.commission_uuid == Commission.id)
         .outerjoin(Lead, Lead.id == Commission.lead_uuid)
+        .outerjoin(LoanApplication, LoanApplication.id == Commission.loan_application_uuid)
+        .outerjoin(PropertyDeal, PropertyDeal.id == Commission.property_deal_uuid)
         .where(CommissionPayoutItem.payout_uuid == payout_id)
         .order_by(Commission.created_at, Commission.id)
     )
@@ -147,6 +162,10 @@ async def list_items(db: AsyncSession, payout_id: UUID) -> list[CoveredCommissio
             deal_type="loan_application" if row.loan_application_uuid else "property_deal",
             deal_uuid=row.loan_application_uuid or row.property_deal_uuid,
             lead_ref=format_optional_lead_ref(row.lead_number),
+            record_ref=format_deal_type_ref(
+                "loan_application" if row.loan_application_uuid else "property_deal",
+                row.record_number,
+            ),
             amount_paise=row.amount_paise,
         )
         for row in rows
