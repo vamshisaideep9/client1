@@ -29,6 +29,7 @@ import {
   DashboardPanel,
 } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import {
   apiIssuesToFieldErrors,
@@ -240,6 +241,14 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
       <DashboardPage className="space-y-5">
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Skeleton className="h-48 rounded-2xl" />
+      </DashboardPage>
+    );
+  }
+
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <DashboardPage>
+        <NoLongerAssigned record="lead" listHref={backHref} />
       </DashboardPage>
     );
   }

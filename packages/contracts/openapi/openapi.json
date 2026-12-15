@@ -22415,6 +22415,7 @@
           "support_ticket_received",
           "lead_assigned",
           "lead_released",
+          "lead_updated",
           "agent_lead_expired",
           "agent_lead_expiry_reminder",
           "task_assigned",

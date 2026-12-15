@@ -29,6 +29,9 @@ class NotificationType(enum.StrEnum):
     SUPPORT_TICKET_RECEIVED = "support_ticket_received"
     LEAD_ASSIGNED = "lead_assigned"
     LEAD_RELEASED = "lead_released"
+    # Round 5: a manager changed a lead the recipient still holds (status edit
+    # or note). Not LEAD_ASSIGNED, which drives the "new lead" toast.
+    LEAD_UPDATED = "lead_updated"
     AGENT_LEAD_EXPIRED = "agent_lead_expired"
     AGENT_LEAD_EXPIRY_REMINDER = "agent_lead_expiry_reminder"
     TASK_ASSIGNED = "task_assigned"

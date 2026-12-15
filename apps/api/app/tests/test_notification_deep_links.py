@@ -4,11 +4,17 @@ The link helper is checked for every audience, and each producer that names a
 lead or task is run against in-memory stand-ins with ``emit_notification``
 recorded, so the stored href is asserted per recipient.  The database-backed
 suites (sticky resubmit, loan and property-deal progress, support tickets,
-document review) assert the same links end to end.
+document review, ``test_lead_notification_links_api``) assert the same links
+end to end.
+
+Round 5 (client item 10): a lead or task notification opens that record for
+everyone, including the person who lost it, and never a list.  A source scan
+over every producer in ``app`` keeps it that way.
 """
 
 from __future__ import annotations
 
+import ast
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,6 +25,7 @@ import pytest
 
 from app.core.navigation import notification_path_or_none
 from app.models.lead import Lead, LeadStatus
+from app.models.notification import NotificationType
 from app.models.profile import ProfileStatus, StaffProfile, StaffRole
 from app.models.staff_team import TeamMemberRole
 from app.models.task import Task, TaskStatus
@@ -32,6 +39,26 @@ TEAM_ID = uuid.UUID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")
 
 # apps/web/app/(app)/dashboard, when the web app sits beside the API checkout.
 _DASHBOARD = Path(__file__).resolve().parents[3] / "web" / "app" / "(app)" / "dashboard"
+# apps/api/app
+_APP = Path(__file__).resolve().parents[1]
+
+# Pages that list records rather than open one.
+_LIST_HREFS = {
+    links.LEADS_LIST,
+    links.ADMIN_LEADS_LIST,
+    links.TEAM_PAGE,
+    links.TASKS_LIST,
+}
+_LIST_NAMES = {"LEADS_LIST", "ADMIN_LEADS_LIST", "TEAM_PAGE", "TASKS_LIST"}
+# Notifications about one particular lead (or an Officer's task from a lead).
+_LEAD_OR_TASK_TYPES = {
+    NotificationType.LEAD_ASSIGNED.name,
+    NotificationType.LEAD_RELEASED.name,
+    NotificationType.LEAD_UPDATED.name,
+    NotificationType.AGENT_LEAD_EXPIRED.name,
+    NotificationType.AGENT_LEAD_EXPIRY_REMINDER.name,
+    NotificationType.TASK_ASSIGNED.name,
+}
 
 
 def _assert_valid(href: str) -> None:
@@ -226,7 +253,7 @@ async def test_admin_manual_assignment_links_the_lead(recorder: _Recorder) -> No
     assert recorder.href_for(telecaller.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
 
 
-async def test_admin_reassignment_links_new_holder_and_lists_for_previous(
+async def test_admin_reassignment_links_the_lead_for_new_and_previous_holder(
     recorder: _Recorder,
 ) -> None:
     from app.services.leads import release_lead_from_telecaller
@@ -248,8 +275,35 @@ async def test_admin_reassignment_links_new_holder_and_lists_for_previous(
         actor_role="admin",
     )
     assert recorder.href_for(target.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
-    # The previous Telecaller lost the lead: their list, not a 404 page.
-    assert recorder.href_for(previous.auth_user_uuid) == "/dashboard/leads"
+    # Round 5: the previous Telecaller lost the lead, and still gets its page,
+    # which tells them it is no longer assigned to them.
+    assert recorder.href_for(previous.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
+    assert [call["notification_type"] for call in recorder.calls] == [
+        NotificationType.LEAD_RELEASED,
+        NotificationType.LEAD_ASSIGNED,
+    ]
+
+
+async def test_admin_release_to_the_queue_links_the_lead(recorder: _Recorder) -> None:
+    from app.services.leads import release_lead_from_telecaller
+
+    previous = _telecaller()
+    db = _FakeDb(
+        {
+            (Lead, LEAD_ID): _lead(LeadStatus.WORKING, previous.id),
+            (StaffProfile, previous.id): previous,
+        }
+    )
+    await release_lead_from_telecaller(
+        db,
+        LEAD_ID,
+        telecaller_staff_profile_uuid=None,
+        release_reason="Back to the queue",
+        actor_uuid=uuid.uuid4(),
+        actor_role="admin",
+    )
+    assert recorder.href_for(previous.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
+    assert recorder.calls[0]["notification_type"] is NotificationType.LEAD_RELEASED
 
 
 async def test_agent_expiry_jobs_link_the_lead(recorder: _Recorder) -> None:
@@ -267,8 +321,9 @@ async def test_agent_expiry_jobs_link_the_lead(recorder: _Recorder) -> None:
     )
     assert recorder.href_for(agent) == f"/dashboard/leads/{LEAD_ID}"
     assert recorder.href_for(reminded) == f"/dashboard/leads/{LEAD_ID}"
-    # The lead went back to the open pool, out of this Telecaller's reach.
-    assert recorder.href_for(telecaller) == "/dashboard/leads"
+    # The lead went back to the open pool, out of this Telecaller's reach; its
+    # page says so (round 5).
+    assert recorder.href_for(telecaller) == f"/dashboard/leads/{LEAD_ID}"
 
 
 async def test_employee_assignment_links_the_task(recorder: _Recorder) -> None:
@@ -277,17 +332,18 @@ async def test_employee_assignment_links_the_task(recorder: _Recorder) -> None:
         notify_employee_assignments,
     )
 
-    officer, driver_officer, legacy = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    officer, driver_officer = uuid.uuid4(), uuid.uuid4()
     await notify_employee_assignments(
         [
             EmployeeAssignmentNotice(officer, "field task", "loans", work_id=TASK_ID),
             EmployeeAssignmentNotice(driver_officer, "vehicle pickup", "real_estate"),
-            EmployeeAssignmentNotice(legacy, "field task", "loans"),
         ]
     )
     assert recorder.href_for(officer) == f"/dashboard/tasks/{TASK_ID}"
     assert recorder.href_for(driver_officer) == "/dashboard/vehicle-arrangements"
-    assert recorder.href_for(legacy) == "/dashboard/tasks"
+    # Round 5: a field-task notice cannot fall back to the list.
+    with pytest.raises(ValueError):
+        EmployeeAssignmentNotice(uuid.uuid4(), "field task", "loans")
 
 
 def _team(member_role: TeamMemberRole) -> SimpleNamespace:
@@ -303,7 +359,7 @@ def _patch_team(monkeypatch: pytest.MonkeyPatch, team: SimpleNamespace, member: 
     monkeypatch.setattr("app.services.team_manager._reassign_in_db", _noop)
 
 
-async def test_team_manager_lead_move_links_new_holder(
+async def test_team_manager_lead_move_links_the_lead_for_both_holders(
     recorder: _Recorder, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.services import team_manager
@@ -325,10 +381,10 @@ async def test_team_manager_lead_move_links_new_holder(
         db, TEAM_ID, uuid.uuid4(), LEAD_ID, target.id, actor_uuid=uuid.uuid4(), actor_role="x"
     )
     assert recorder.href_for(target.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
-    assert recorder.href_for(previous.auth_user_uuid) == "/dashboard/leads"
+    assert recorder.href_for(previous.auth_user_uuid) == f"/dashboard/leads/{LEAD_ID}"
 
 
-async def test_team_manager_task_move_links_new_holder(
+async def test_team_manager_task_move_links_the_task_for_both_holders(
     recorder: _Recorder, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.services import team_manager
@@ -351,7 +407,7 @@ async def test_team_manager_task_move_links_new_holder(
         db, TEAM_ID, uuid.uuid4(), TASK_ID, target.id, actor_uuid=uuid.uuid4(), actor_role="x"
     )
     assert recorder.href_for(target.auth_user_uuid) == f"/dashboard/tasks/{TASK_ID}"
-    assert recorder.href_for(previous.auth_user_uuid) == "/dashboard/tasks"
+    assert recorder.href_for(previous.auth_user_uuid) == f"/dashboard/tasks/{TASK_ID}"
 
 
 async def test_team_manager_edits_link_the_record(
@@ -439,3 +495,111 @@ async def test_team_manager_edits_link_the_record(
     ]
     for href in hrefs:
         _assert_valid(href)
+    # Round 5: a manager's status edit or note on a lead is an update, not a
+    # new assignment (LEAD_ASSIGNED raises the "new lead assigned" toast).
+    assert [call["notification_type"] for call in recorder.calls] == [
+        NotificationType.LEAD_UPDATED,
+        NotificationType.LEAD_UPDATED,
+        NotificationType.TASK_ASSIGNED,
+        NotificationType.TASK_ASSIGNED,
+        NotificationType.TASK_ASSIGNED,
+    ]
+
+
+# --- Every producer, by source -----------------------------------------------------
+
+
+def _kwarg(call: ast.Call, *names: str) -> ast.expr | None:
+    return next((kw.value for kw in call.keywords if kw.arg in names), None)
+
+
+def _callee(call: ast.Call) -> str | None:
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def _lead_or_task_type(node: ast.expr) -> set[str]:
+    return {
+        sub.attr
+        for sub in ast.walk(node)
+        if isinstance(sub, ast.Attribute)
+        and isinstance(sub.value, ast.Name)
+        and sub.value.id == "NotificationType"
+        and sub.attr in _LEAD_OR_TASK_TYPES
+    }
+
+
+def _list_links(node: ast.expr) -> list[str]:
+    """Every list destination anywhere in an href expression, branches included."""
+    found = []
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name) and sub.id in _LIST_NAMES:
+            found.append(sub.id)
+        elif isinstance(sub, ast.Attribute) and sub.attr in _LIST_NAMES:
+            found.append(sub.attr)
+        elif (
+            isinstance(sub, ast.Constant)
+            and isinstance(sub.value, str)
+            and sub.value.split("?")[0].rstrip("/") in _LIST_HREFS
+        ):
+            found.append(sub.value)
+    return found
+
+
+def _lead_and_task_producers() -> list[tuple[str, int, set[str], list[str]]]:
+    """(file, line, types, list links) for each notification about a lead or task.
+
+    Covers ``emit_notification(...)`` and direct ``Notification(...)`` rows in
+    services, jobs and routes.  Seed scripts write synthetic rows that name no
+    particular lead, and tests are not producers.
+    """
+    producers = []
+    for path in sorted(_APP.rglob("*.py")):
+        relative = path.relative_to(_APP).as_posix()
+        if relative.startswith(("tests/", "scripts/")):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call) or _callee(call) not in {
+                "emit_notification",
+                "Notification",
+            }:
+                continue
+            kind = _kwarg(call, "notification_type", "type")
+            if kind is None or not (types := _lead_or_task_type(kind)):
+                continue
+            href = _kwarg(call, "href")
+            # A lead or task notification without a link opens nothing: flag it too.
+            found = _list_links(href) if href is not None else ["<no href>"]
+            producers.append((relative, call.lineno, types, found))
+    return producers
+
+
+def test_the_source_scan_finds_every_known_lead_and_task_producer() -> None:
+    # Guards the scan below against passing because it matched nothing.
+    by_file: dict[str, set[str]] = {}
+    for relative, _, types, _ in _lead_and_task_producers():
+        by_file.setdefault(relative, set()).update(types)
+    assert by_file["services/leads.py"] >= {"LEAD_ASSIGNED", "LEAD_RELEASED"}
+    assert by_file["services/team_manager.py"] >= {
+        "LEAD_ASSIGNED",
+        "LEAD_RELEASED",
+        "LEAD_UPDATED",
+        "TASK_ASSIGNED",
+    }
+    assert by_file["jobs/expire_agent_leads.py"] >= {"AGENT_LEAD_EXPIRED", "LEAD_RELEASED"}
+    assert by_file["jobs/remind_agent_lead_expiry.py"] >= {"AGENT_LEAD_EXPIRY_REMINDER"}
+    assert by_file["services/employee_assignment.py"] >= {"TASK_ASSIGNED"}
+
+
+def test_no_lead_or_task_notification_links_a_list() -> None:
+    offenders = [
+        f"{relative}:{line} {sorted(types)} -> {found}"
+        for relative, line, types, found in _lead_and_task_producers()
+        if found
+    ]
+    assert offenders == []

@@ -67,13 +67,7 @@ from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
-from app.services.notification_links import (
-    LEADS_LIST,
-    TASKS_LIST,
-    LinkAudience,
-    lead_href,
-    task_href,
-)
+from app.services.notification_links import LinkAudience, lead_href, task_href
 from app.services.notifications import emit_notification
 from app.services.staff_analytics import (
     AnalyticsWindow,
@@ -822,7 +816,8 @@ async def reassign_lead(
             notification_type=NotificationType.LEAD_RELEASED,
             title="Lead reassigned",
             body=f"Your manager moved a {lead.business_line} lead to a teammate.",
-            href=LEADS_LIST,  # moved away from them: the list, not a page they lost
+            # The lead's page says it is no longer assigned to them (item 10).
+            href=lead_href(LinkAudience.TELECALLER, lead.id),
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
@@ -888,7 +883,8 @@ async def reassign_task(
             notification_type=NotificationType.TASK_ASSIGNED,
             title="Task reassigned",
             body=f"Your manager moved a {task.business_line} task to a teammate.",
-            href=TASKS_LIST,  # moved away from them: the list, not a page they lost
+            # The task's page says it is no longer assigned to them (item 10).
+            href=task_href(task.id),
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
@@ -962,7 +958,7 @@ async def set_lead_status(
     if recipient is not None:
         await emit_notification(
             user_uuid=recipient,
-            notification_type=NotificationType.LEAD_ASSIGNED,
+            notification_type=NotificationType.LEAD_UPDATED,
             title="Lead updated by your manager",
             body=f"Your manager marked a {line} lead as {status}.",
             href=lead_href(LinkAudience.TELECALLER, lead.id),
@@ -1099,7 +1095,7 @@ async def add_note(
         await emit_notification(
             user_uuid=recipient,
             notification_type=(
-                NotificationType.LEAD_ASSIGNED if lead_id else NotificationType.TASK_ASSIGNED
+                NotificationType.LEAD_UPDATED if lead_id else NotificationType.TASK_ASSIGNED
             ),
             title="Note from your manager",
             body=f"Your manager added a note on a {line} {subject_word}.{follow_up}",

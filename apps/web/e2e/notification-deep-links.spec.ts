@@ -5,7 +5,8 @@ import { mockMobileApi } from "./helpers/mobile-fixtures";
 // Synthetic fixtures only. Client feedback round 4, slice 4: a notification
 // opens the record it is about. The Admin bell opens the lead's details on
 // Lead assignments (`?lead=<id>`); a Telecaller's bell and home preview open
-// the lead's own page.
+// the lead's own page. Round 5 (item 10): a released lead's notification opens
+// that lead too, and its page says it is no longer assigned (403 and 404 alike).
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.setTimeout(120_000);
 
@@ -13,10 +14,10 @@ const LEAD = "91000000-0000-4000-8000-000000000001";
 const OTHER = "91000000-0000-4000-8000-000000000002";
 const NOTE = "92000000-0000-4000-8000-000000000001";
 
-function notification(href: string) {
+function notification(href: string, type = "lead_assigned") {
   return {
     id: NOTE,
-    type: "lead_assigned",
+    type,
     title: "Lead needs a look",
     body: "Open the lead for its details.",
     href,
@@ -25,13 +26,13 @@ function notification(href: string) {
   };
 }
 
-async function routeNotifications(page: Page, href: string) {
+async function routeNotifications(page: Page, href: string, type = "lead_assigned") {
   await page.route("**/api/v1/notifications", (route) =>
-    route.fulfill({ json: { notifications: [notification(href)] } }),
+    route.fulfill({ json: { notifications: [notification(href, type)] } }),
   );
   await page.route("**/api/v1/notifications/unread-count", (route) => route.fulfill({ json: { count: 1 } }));
   await page.route(`**/api/v1/notifications/${NOTE}/read`, (route) =>
-    route.fulfill({ json: { ...notification(href), read_at: "2026-12-03T10:05:00Z" } }),
+    route.fulfill({ json: { ...notification(href, type), read_at: "2026-12-03T10:05:00Z" } }),
   );
 }
 
@@ -159,6 +160,49 @@ test("a Telecaller's home notification preview is clickable", async ({ page, bas
   await expect(link).toHaveAttribute("href", `/dashboard/leads/${LEAD}`, { timeout: 60_000 });
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/dashboard/leads/${LEAD}$`), { timeout: 60_000 });
+});
+
+test("a released lead's notification opens its page, which says it is no longer assigned", async ({
+  page,
+  baseURL,
+}) => {
+  await mockMobileApi(page, "telecaller", "loans");
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await routeNotifications(page, `/dashboard/leads/${LEAD}`, "lead_released");
+  // The Telecaller's own endpoint no longer returns the lead.
+  await page.route(`**/api/v1/telecaller/leads/${LEAD}`, (route) =>
+    route.fulfill({ status: 404, json: { detail: "Lead not found." } }),
+  );
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await page.goto("/dashboard/notifications", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /^Notifications, 1 unread/ }).click({ timeout: 60_000 });
+  await page.getByRole("dialog").getByRole("link", { name: /Lead needs a look/ }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/dashboard/leads/${LEAD}$`), { timeout: 60_000 });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "This lead is no longer assigned to you." }),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Lead not found.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  const back = page.getByRole("link", { name: "Back to leads" });
+  await expect(back).toHaveAttribute("href", "/dashboard/leads");
+  await back.click();
+  await expect(page).toHaveURL(/\/dashboard\/leads$/, { timeout: 60_000 });
+});
+
+test("an Agent sees the same state when the lead is refused (403)", async ({ page, baseURL }) => {
+  await mockMobileApi(page, "agent", "loans");
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await page.route(`**/api/v1/agent/leads/${LEAD}`, (route) =>
+    route.fulfill({ status: 403, json: { detail: "Forbidden." } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dashboard/leads/${LEAD}`, { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "This lead is no longer assigned to you." }),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("This account isn't active")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back to leads" })).toHaveAttribute("href", "/dashboard/leads");
 });
 
 test("a support notification opens that ticket", async ({ page, baseURL }) => {
