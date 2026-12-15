@@ -30,17 +30,18 @@ import {
 import { AttendanceLegend } from "./attendance-legend";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
 import { prepareAttendanceChime } from "./attendance-chime";
+import { PUNCH_TIMEOUT_MESSAGE, punchBoundaries, punchOutcome, punchPhase, type PunchPhase } from "./attendance-punch";
 import {
   COMP_OFF_WINDOW_DAYS, REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, leaveGroups,
   requestKindsForDay, requestKindsForEntry, type RequestEntry, type RequestKind,
 } from "./attendance-requests";
 import { useAttendanceState } from "./use-attendance-state";
 
-function usePunchWindow(serverTime: string) {
+/** The punch window's phase now, and a key naming that phase on its IST date. */
+function usePunchWindow(serverTime: string): { phase: PunchPhase; key: string } {
   const observed = Date.parse(serverTime);
   const day = istDay(new Date(observed));
-  const opens = Date.parse(day + "T09:15:00+05:30");
-  const closes = Date.parse(day + "T18:45:00+05:30");
+  const { opens, closes } = punchBoundaries(day);
   const [elapsed, setElapsed] = useState({ observed, ms: 0 });
   const now = observed + (elapsed.observed === observed ? elapsed.ms : 0);
   useEffect(() => {
@@ -50,14 +51,18 @@ function usePunchWindow(serverTime: string) {
     );
     return () => timers.forEach(window.clearTimeout);
   }, [observed, opens, closes]);
-  return { open: now >= opens && now < closes, ended: now >= closes };
+  const phase = punchPhase(day, now);
+  return { phase, key: `${day}:${phase}` };
 }
 
-function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refresh: () => void }) {
+/** Today's Login/Logout, on the Attendance page and the Home "Attendance today" card. */
+export function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // The window phase a press timed out in: the notice lasts only while that phase does.
+  const [timedOut, setTimedOut] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const windowState = usePunchWindow(payload.server_time);
+  const { phase, key: phaseKey } = usePunchWindow(payload.server_time);
   const row = payload.today;
   const running = row?.status === "checked_in";
   useEffect(() => {
@@ -70,19 +75,18 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
     return () => window.clearInterval(timer);
   }, [payload.server_time, row, running]);
   async function punch() {
-    const chime = prepareAttendanceChime(!running);
-    setBusy(true);
+    const sending = phase === "open";
+    // Audio resumes during the press; a timeout sends nothing and plays nothing.
+    const chime = sending ? prepareAttendanceChime(!running) : undefined;
     setMessage("");
-    const response = await setAttendanceClock(!running);
+    setTimedOut(sending ? null : phaseKey);
+    setBusy(sending);
+    const outcome = await punchOutcome(phase, running, setAttendanceClock);
     setBusy(false);
-    const expired = response.ok && running && response.data.system_check_out && !response.data.check_out;
-    chime?.(response.ok && !expired);
-    if (response.ok) {
-      setMessage(expired ? "Your previous shift closed at midnight IST without a logout." : running ? "Attendance logout recorded." : "Attendance login recorded.");
-      refresh();
-    } else {
-      setMessage(response.error);
-    }
+    if (outcome.timeout) return;
+    chime?.(outcome.confirmed);
+    setMessage(outcome.message);
+    if (outcome.recorded) refresh();
   }
 
   if (!payload.policy) return <p className="text-sm text-text-secondary">Admin setup is pending. Attendance will open after the policy is configured.</p>;
@@ -90,6 +94,8 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
   const outsideEmployment = Boolean((payload.employment_start && workDay < payload.employment_start)
     || (payload.employment_end && workDay > payload.employment_end));
   const clockAvailable = running || (!outsideEmployment && !row?.check_in && row?.leave_units !== 2);
+  const timeout = timedOut === phaseKey;
+  const notice = timeout ? PUNCH_TIMEOUT_MESSAGE : message;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -102,13 +108,13 @@ function AttendanceClock({ payload, refresh }: { payload: AttendanceMine; refres
         <div><dt className="text-text-secondary">{row?.system_check_out && !row.original_check_out && row.system_check_out === row.check_out ? "System logout (IST)" : "Logout (IST)"}</dt><dd>{attendanceTime(row?.check_out ?? null)}</dd></div>
         <div><dt className="text-text-secondary">{running ? "Elapsed (estimate)" : "Worked"}</dt><dd>{duration(running ? elapsed : row?.worked_minutes ?? 0)}</dd></div>
       </dl>
-      {clockAvailable ? <Button disabled={busy || !windowState.open} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
-      {clockAvailable && !windowState.open && <p className="text-sm text-text-secondary">
+      {clockAvailable ? <Button disabled={busy} variant={running ? "destructive" : "default"} className={running ? undefined : "bg-green-700 text-white hover:bg-green-800"} onClick={() => void punch()}>{running ? "Logout" : "Login"}</Button> : null}
+      {clockAvailable && phase !== "open" && <p className="text-sm text-text-secondary">
         Attendance opens at 9:15 am and closes at 6:45 pm IST.
-        {running && windowState.ended && " For a missed logout, select the date in Attendance and request an Attendance Regularization."}
+        {running && phase === "after" && " For a missed logout, select the date in Attendance and request an Attendance Regularization."}
       </p>}
       {outsideEmployment && !running ? <p className="text-sm text-text-secondary">This work date is outside your recorded employment period.</p> : null}
-      {message ? <p role="status" className="text-sm text-text-secondary">{message}</p> : null}
+      {notice ? <p role="status" className={cn("text-sm", timeout ? "font-medium text-text-primary" : "text-text-secondary")}>{notice}</p> : null}
     </div>
   );
 }

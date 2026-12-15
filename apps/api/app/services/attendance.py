@@ -69,7 +69,9 @@ def utc_now() -> datetime:
 
 def require_punch_window(now: datetime) -> None:
     if not time(9, 15) <= now.astimezone(IST).time() < time(18, 45):
-        raise AttendanceError("Attendance punches open at 9:15 am and close at 6:45 pm IST.")
+        raise AttendanceError(
+            "Timeout: attendance login opens at 9:15 am and logout closes at 6:45 pm IST."
+        )
 
 
 def work_date(now: datetime) -> date:
