@@ -8,6 +8,7 @@ Slices:
   - Browser evidence: `e2e/attendance-staff.spec.ts` 6/6 passed, exit 0, against `next dev`. The rewritten boundary tests press Login at 9:14:59 (Timeout, no request), then at 9:15 (check-in sent), and Logout at 18:45 (Timeout plus hint, no request). They ran on the installed Chromium headless shell 1248 through a scratch config, because build 1228 for the pinned Playwright 1.61.1 is not installed.
   - API evidence: `ruff check` and `ruff format --check` clean. On PostgreSQL (harness recreated, `alembic upgrade head` to the single head `f234a2b3c4e2`), the six attendance files gave 71 passed and 0 skipped, and `test_attendance_session_clock.py`, which now asserts the new 409 detail at 9:14:59 and 18:45, gave 7 passed, exit 0.
   - No migration, no contract drift, and `pnpm build` not run (known Windows standalone-symlink EPERM; no container build on this low-memory machine).
+  - PRs: [upstream #464](https://github.com/brollysolutions/client1/pull/464) and [mirror #162](https://github.com/vamshisaideep9/client1/pull/162), both against `main`; implementation commit 36a032c5.
 
 Next priority: S2 `feat/round6-2-future-holiday-work` (work on a future holiday or weekly off).
 
