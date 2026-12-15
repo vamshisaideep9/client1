@@ -43,6 +43,7 @@ Slices:
     - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (205 files, 1,567 tests).
     - Chromium against `pnpm dev`: 19/19 in attendance-filters, attendance-management, sub-admin-teams and teams-all-staff. After the 403 fix, teams-all-staff passed 4/4. Another 30/30 passed in staff-specialty, client-relationship-manager and product-dashboards. contests-participant passed 4/4. contact-change failed 2 tests at 1440 px on its first run, a dev-server cold-compile timeout on navigation, then passed 10/10 on a re-run.
     - Not run: `pnpm build` (Windows symlink EPERM) and the full API suite (about 42 minutes).
+  - PRs: [upstream #469](https://github.com/brollysolutions/client1/pull/469) and [mirror #167](https://github.com/vamshisaideep9/client1/pull/167), both against `main`; implementation commit 258751f.
   - Decision to confirm: Officer teams count open tasks, since Officers hold tasks, not leads.
   - Review fix: a delegated Admin holding the Teams grant without `admin.list_users` gets a 403 from the directory. The page now shows "not part of your access" for that 403 instead of "This account isn't active".
   - Pre-existing gap, not changed (non-goal): `admin_teams.get_teams` is registered with line scopes, but it does not call `limit_line`. A delegated Admin granted one department therefore sees every team, and now its open-work counts too.
