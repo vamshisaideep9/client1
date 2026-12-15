@@ -155,6 +155,13 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "task_documents": ClassificationMode.DERIVED,
     "task_feedback_media": ClassificationMode.OPERATIONAL,
     "tasks": ClassificationMode.OPERATIONAL,
+    # Round 5 items 2 and 3: an internal team banner is shown on both lines when
+    # business_line is NULL (Main Admin and Admin banners only, by CHECK), or on
+    # its one line otherwise, like banners and recurring holidays.
+    "team_banners": ClassificationMode.GLOBAL_CONTENT,
+    # A private upload has no line of its own: it reaches people only through
+    # the team banner that uses it, so its scope follows that banner.
+    "team_banner_media": ClassificationMode.DERIVED,
     "transactions": ClassificationMode.OPERATIONAL,
     "vehicle_arrangements": ClassificationMode.FIXED_REAL_ESTATE,
     # Website drafts and permissions hold platform editorial configuration.
