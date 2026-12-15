@@ -210,6 +210,9 @@ class AdminUserRead(BaseModel):
 class AdminUserListResponse(BaseModel):
     users: list[AdminUserRead]
     total: int
+    # True when this Admin's delegated access leaves staff accounts out of the
+    # directory, so a staff-only view can say why it is empty.
+    staff_excluded: bool = False
 
 
 class AdminUserStatusUpdateRequest(BaseModel):

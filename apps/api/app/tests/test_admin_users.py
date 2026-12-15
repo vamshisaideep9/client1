@@ -330,7 +330,7 @@ async def test_user_directory_filters_run_server_side(client: AsyncClient) -> No
         "/api/v1/admin/users", params={"search": "nobody-by-this-name"}, headers=headers
     )
     assert no_match.status_code == 200, no_match.text
-    assert no_match.json() == {"users": [], "total": 0}
+    assert no_match.json() == {"users": [], "total": 0, "staff_excluded": False}
 
 
 @pytest.mark.asyncio

@@ -9,6 +9,10 @@ from pydantic import BaseModel, Field
 class ProfileTeamRead(BaseModel):
     business_line: Literal["loans", "real_estate"]
     name: str
+    # Admin staff directory only (null on the own-profile read): who manages
+    # the team. The profile's own uuid here means the person runs this team.
+    manager_staff_profile_uuid: UUID | None = None
+    manager_name: str | None = None
 
 
 class RoleProfileRead(BaseModel):

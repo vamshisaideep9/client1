@@ -19,6 +19,7 @@ import {
   type AttendanceCodes, type AttendanceReview, type AttendanceDecision, type AttendanceInbox, type AttendanceRequest, type AttendanceRoster,
 } from "@/lib/attendance-api";
 import { getMyTeams, listTeams } from "@/lib/staff-teams-api";
+import { teamOptionLabel } from "@/lib/team-labels";
 import { roleLabel } from "@/lib/role-label";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import {
@@ -151,7 +152,8 @@ export function AttendanceManagementView() {
     void fetchTeams.then((res) => {
       if (!current) return;
       setTeamsFailed(!res.ok);
-      if (res.ok) setTeams(res.data.teams.map((entry) => ({ id: entry.id, name: entry.name })));
+      // "Team · Manager": two teams with similar names stay apart (round 6).
+      if (res.ok) setTeams(res.data.teams.map((entry) => ({ id: entry.id, name: teamOptionLabel(entry) })));
     });
     return () => { current = false; };
   }, [admin, revision, role]);

@@ -1786,7 +1786,9 @@ export interface paths {
          *     Filtering is server-side because the console pages this list: filtering only
          *     the fetched page meant a match on page three was invisible from page one.
          *     Every parameter is optional and omitting all of them preserves the original
-         *     unfiltered behavior.
+         *     unfiltered behavior. `staff_only`, `department`, `product_id` and
+         *     `team_manager` (a Sub Admin's staff profile id) filter staff profiles for
+         *     the Teams page's All staff view; a delegated Admin still gets no staff.
          */
         get: operations["list_users_api_v1_admin_users_get"];
         put?: never;
@@ -9186,6 +9188,11 @@ export interface components {
         };
         /** AdminUserListResponse */
         AdminUserListResponse: {
+            /**
+             * Staff Excluded
+             * @default false
+             */
+            staff_excluded: boolean;
             /** Total */
             total: number;
             /** Users */
@@ -17279,6 +17286,10 @@ export interface components {
              * @enum {string}
              */
             business_line: "loans" | "real_estate";
+            /** Manager Name */
+            manager_name?: string | null;
+            /** Manager Staff Profile Uuid */
+            manager_staff_profile_uuid?: string | null;
             /** Name */
             name: string;
         };
@@ -21130,6 +21141,10 @@ export interface components {
             loan_specialty_id?: string | null;
             /** Loan Specialty Label */
             loan_specialty_label?: string | null;
+            /** Open Leads */
+            open_leads?: number | null;
+            /** Open Tasks */
+            open_tasks?: number | null;
             /** Staff Code */
             staff_code: string;
             /**
@@ -21313,6 +21328,10 @@ export interface components {
             loan_specialty_id?: string | null;
             /** Loan Specialty Label */
             loan_specialty_label?: string | null;
+            /** Open Leads */
+            open_leads?: number | null;
+            /** Open Tasks */
+            open_tasks?: number | null;
             /** Staff Code */
             staff_code: string;
             /**
@@ -26131,6 +26150,10 @@ export interface operations {
                 created_from?: string | null;
                 created_to?: string | null;
                 never_logged_in?: boolean | null;
+                staff_only?: boolean;
+                department?: ("loans" | "real_estate") | null;
+                product_id?: string | null;
+                team_manager?: string | null;
             };
             header?: never;
             path?: never;

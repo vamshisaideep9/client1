@@ -614,6 +614,10 @@ async def list_users(
     created_from: datetime | None = Query(default=None),
     created_to: datetime | None = Query(default=None),
     never_logged_in: bool | None = Query(default=None),
+    staff_only: bool = Query(default=False),
+    department: Literal["loans", "real_estate"] | None = Query(default=None),
+    product_id: UUID | None = Query(default=None),
+    team_manager: UUID | None = Query(default=None),
     current_user: CurrentUser = Depends(require_platform_admin),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserListResponse:
@@ -622,9 +626,12 @@ async def list_users(
     Filtering is server-side because the console pages this list: filtering only
     the fetched page meant a match on page three was invisible from page one.
     Every parameter is optional and omitting all of them preserves the original
-    unfiltered behavior.
+    unfiltered behavior. `staff_only`, `department`, `product_id` and
+    `team_manager` (a Sub Admin's staff profile id) filter staff profiles for
+    the Teams page's All staff view; a delegated Admin still gets no staff.
     """
     response.headers["Cache-Control"] = "private, no-store"
+    exclude_staff = current_user.admin_grants is not None
     users, total = await list_operational_users(
         db,
         limit=limit,
@@ -636,7 +643,11 @@ async def list_users(
         created_from=created_from,
         created_to=created_to,
         never_logged_in=never_logged_in,
-        exclude_staff=current_user.admin_grants is not None,
+        exclude_staff=exclude_staff,
+        staff_only=staff_only,
+        department=department,
+        product_id=product_id,
+        team_manager=team_manager,
     )
     role_profiles = await role_profiles_for_users(db, [user.id for user, _, _ in users])
     managers = await client_relationships.managers_for_profiles(
@@ -660,6 +671,7 @@ async def list_users(
             for user, roles, client_profiles in users
         ],
         total=total,
+        staff_excluded=exclude_staff,
     )
 
 
