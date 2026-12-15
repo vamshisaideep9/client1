@@ -25,6 +25,7 @@ import { AttendanceMonthPanel } from "./attendance-month";
 import { RunReview } from "./run-review";
 import { StatementWorkspace } from "./statement";
 import { TeamRequestsPanel } from "./team-requests";
+import { AdvanceRequestsPanel } from "./advance-request-queue";
 import { FinanceSetup } from "./setup";
 
 function lastMonth() {
@@ -418,6 +419,9 @@ function PaymentWorkspace({
                   month={month}
                   onChanged={() => setRevision((x) => x + 1)}
                 />
+              )}
+              {payroll && prepare && (
+                <AdvanceRequestsPanel line={line} onChanged={() => setRevision((x) => x + 1)} />
               )}
               <DashboardPanel
                 title={payroll ? "Prepare salaries" : "Prepare other payments"}

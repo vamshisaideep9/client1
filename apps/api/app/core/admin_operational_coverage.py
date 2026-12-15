@@ -1008,6 +1008,38 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
         audit_expectation="Recording, cancellation, payment at payroll release and each recovery are audited with the advance id, amounts in paise, months and status.",
         rationale="An Account Manager records an advance that payroll pays once and recovers in monthly installments without exceeding the outstanding balance.",
     ),
+    "salary_advance_requests": _entry(
+        domain="Staff salary advance requests and their Account Manager decision (round 5 S10)",
+        sensitivity=(DataSensitivity.FINANCIAL,),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.WORKFLOW_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=(
+            "/api/v1/finance/advance-requests",
+            "/api/v1/finance/advance-requests/{request_id}/decision",
+            "/api/v1/finance/me/advance-requests",
+            "/api/v1/finance/me/advance-requests/eligibility",
+            "/api/v1/finance/me/advance-requests/{request_id}/cancel",
+        ),
+        ui_surfaces=("/dashboard/payment-runs", "/dashboard/my-pay"),
+        rls_expectation=(
+            "RLS is enabled with no api_user grants or policies (deny-all). The request"
+            " service reads and writes on an owner session after checking the requester's"
+            " own active staff profile or the decider's finance_access payroll grant for the"
+            " row's department."
+        ),
+        audit_expectation=(
+            "Requesting, cancelling, approving and rejecting are audited with the request id,"
+            " amount in paise and months; approval also audits the advance it records."
+        ),
+        rationale=(
+            "Staff ask for up to one month's gross pay repaid over 1-12 months; the"
+            " department's Account Manager decides, never the requester, and approval records"
+            " a salary advance through the payroll service."
+        ),
+    ),
     "salary_advance_recoveries": _entry(
         domain="Advance recoveries applied by approved payroll",
         sensitivity=(DataSensitivity.FINANCIAL,),

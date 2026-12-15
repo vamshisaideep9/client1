@@ -115,6 +115,25 @@ def loan_application_href(application_id: UUID) -> str:
     return _checked(f"/dashboard/loans/{_id(application_id)}", "/dashboard")
 
 
+PAYMENTS_PAGE = "/dashboard/payment-runs"
+MY_PAY_PAGE = "/dashboard/my-pay"
+ADVANCE_LINES = ("loans", "real_estate")
+
+
+def advance_request_queue_href(line: str) -> str:
+    """The Account Manager's (or Admin's) advance requests on the department's
+    salary workspace."""
+    if line not in ADVANCE_LINES:
+        return PAYMENTS_PAGE
+    query = urlencode({"line": line, "area": "salary"})
+    return _checked(f"{PAYMENTS_PAGE}?{query}#advance-requests", PAYMENTS_PAGE)
+
+
+def my_advance_requests_href() -> str:
+    """The staff member's own advance requests on their Payroll page."""
+    return f"{MY_PAY_PAGE}#advance-requests"
+
+
 def support_ticket_href(ticket_id: UUID) -> str:
     """The ticket owner's Support page with that ticket open."""
     return _checked(f"{SUPPORT_PAGE}?{urlencode({'ticket': _id(ticket_id)})}", SUPPORT_PAGE)

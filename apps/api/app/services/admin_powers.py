@@ -153,7 +153,8 @@ register(
     "decide_payroll_request tds_settings tds_rate tds_override gst_rate statement_people "
     "person_statement person_statement_csv managers employees designation salary "
     "beneficiaries verify list_salary_advances record_salary_advance "
-    "cancel_salary_advance read_statutory_profile update_statutory_profile",
+    "cancel_salary_advance read_statutory_profile update_statutory_profile "
+    "list_advance_requests decide_advance_request",
     LINES,
 )
 for transition in ("submit", "return", "approve", "handoff"):
@@ -231,6 +232,10 @@ PERSONAL = {
     "payment_runs.read_my_profile",
     "payment_runs.save_my_profile",
     "payment_runs.read_my_hierarchy",
+    "payment_runs.advance_request_eligibility",
+    "payment_runs.my_advance_requests",
+    "payment_runs.request_salary_advance",
+    "payment_runs.cancel_advance_request",
 }
 
 LOCK = 81435219

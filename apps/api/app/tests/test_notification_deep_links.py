@@ -134,6 +134,8 @@ def test_overlong_or_unsafe_link_falls_back_to_the_list() -> None:
         "support",
         "site-visits",
         "vehicle-arrangements",
+        "payment-runs",
+        "my-pay",
     ],
 )
 def test_every_linked_page_exists_in_the_web_app(route: str) -> None:

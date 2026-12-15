@@ -193,6 +193,27 @@ async def create(db, actor: CurrentUser, line: str, data: SalaryAdvanceInput) ->
     first, last = open_months()
     if not first <= data.paid_month <= last:
         raise HTTPException(422, "Choose a paid month from last month's payroll to a year ahead.")
+    row = await _record(db, actor, line, staff, data)
+    await db.refresh(row)
+    return (await _reads(db, [row]))[0]
+
+
+async def _record(
+    db,
+    actor: CurrentUser,
+    line: str,
+    staff: StaffProfile,
+    data: SalaryAdvanceInput,
+    *,
+    request_id: UUID | None = None,
+) -> SalaryAdvance:
+    """Insert and audit one scheduled advance for a payroll member of ``line``.
+
+    Shared by an Account Manager recording an advance (``create``) and by an
+    approved staff request (``salary_advance_requests.decide``). Each caller
+    checks who may act and which months it may choose; this re-checks that the
+    paying month's payroll is still open.
+    """
     if (await regular_state(db, line, data.paid_month)) in LOCKED_STATES:
         raise conflict("That month's payroll is already submitted. Choose a later month.")
     row = SalaryAdvance(
@@ -209,6 +230,15 @@ async def create(db, actor: CurrentUser, line: str, data: SalaryAdvanceInput) ->
     )
     db.add(row)
     await db.flush()
+    detail = {
+        "staff_profile_id": str(staff.id),
+        "amount_paise": row.amount_paise,
+        "paid_month": row.paid_month.isoformat(),
+        "recovery_start_month": row.recovery_start_month.isoformat(),
+        "installment_paise": row.installment_paise,
+    }
+    if request_id is not None:
+        detail["request_id"] = str(request_id)
     await record(
         db,
         action=AuditAction.SALARY_ADVANCE_CREATED,
@@ -217,16 +247,9 @@ async def create(db, actor: CurrentUser, line: str, data: SalaryAdvanceInput) ->
         actor_uuid=actor.id,
         actor_role=actor.role,
         business_line=line,
-        detail={
-            "staff_profile_id": str(staff.id),
-            "amount_paise": row.amount_paise,
-            "paid_month": row.paid_month.isoformat(),
-            "recovery_start_month": row.recovery_start_month.isoformat(),
-            "installment_paise": row.installment_paise,
-        },
+        detail=detail,
     )
-    await db.refresh(row)
-    return (await _reads(db, [row]))[0]
+    return row
 
 
 async def locked_advance(db, advance_id: UUID) -> SalaryAdvance:
