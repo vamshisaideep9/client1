@@ -7512,7 +7512,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Property Deal Detail
+         * @description The deal from start to end: listing, enquiries and site visits with
+         *     pickup status, stage history, terms, field tasks and calls. Read-only,
+         *     so a closed lead's deal opens too. A deal that is missing or not on a
+         *     lead the caller holds gets the same 404.
+         */
+        get: operations["get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13089,6 +13096,172 @@ export interface components {
             location: string;
             /** Title */
             title: string;
+        };
+        /**
+         * DealPropertySummaryRead
+         * @description The listing a deal is for, as the catalogue shows it.
+         */
+        DealPropertySummaryRead: {
+            /** Area Sqft */
+            area_sqft: number;
+            /** Bhk */
+            bhk: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "houses" | "apartments" | "villas" | "plots" | "commercial";
+            /** Construction Status */
+            construction_status?: string | null;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
+            /** Developer Name */
+            developer_name?: string | null;
+            /** Furnishing */
+            furnishing?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Listing Intent */
+            listing_intent: string;
+            /** Location */
+            location: string;
+            /** Meta */
+            meta?: string | null;
+            /** Price Display */
+            price_display: string;
+            /** Property Subtype */
+            property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** DealSiteVisitRead */
+        DealSiteVisitRead: {
+            /** City */
+            city: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Locality */
+            locality: string;
+            pickup?: components["schemas"]["DealVisitPickupRead"] | null;
+            /**
+             * Preferred Date
+             * Format: date
+             */
+            preferred_date: string;
+            /** Preferred Time Slot */
+            preferred_time_slot: string;
+            /** Property Ref */
+            property_ref: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DealStageRead
+         * @description One stage change. ``actor_role`` is the session role that made it
+         *     (``None`` for system changes and for stages rebuilt from earlier records,
+         *     ``source='backfill'``).
+         */
+        DealStageRead: {
+            /** Actor Role */
+            actor_role?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** From Status */
+            from_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "live" | "backfill";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold";
+        };
+        /** DealTaskRead */
+        DealTaskRead: {
+            /** Assigned Employee Code */
+            assigned_employee_code?: string | null;
+            /** Assigned Employee Name */
+            assigned_employee_name?: string | null;
+            /** Assigned Employee Profile Uuid */
+            assigned_employee_profile_uuid: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            /** Notes */
+            notes: string | null;
+            /** Raised By Telecaller Code */
+            raised_by_telecaller_code?: string | null;
+            /** Raised By Telecaller Name */
+            raised_by_telecaller_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+            /**
+             * Task Type
+             * @enum {string}
+             */
+            task_type: "document_collection" | "property_visit" | "background_check";
+        };
+        /**
+         * DealVisitPickupRead
+         * @description Pickup status and times only: no address, driver, phone or vehicle.
+         */
+        DealVisitPickupRead: {
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "arranged" | "assigned" | "completed" | "cancelled";
         };
         /** DealsReportResponse */
         DealsReportResponse: {
@@ -20761,6 +20934,61 @@ export interface components {
             status_reason?: string | null;
             /** Txns */
             txns: components["schemas"]["LoanTxnRead"][];
+        };
+        /**
+         * TelecallerPropertyDealDetailRead
+         * @description A property deal from start to end for the Telecaller holding its lead.
+         *
+         *     Never carries commission, payout, KYC document or driver data. Money is
+         *     the deal's own quoted price and booking amount, under the Admin's field
+         *     rules.
+         */
+        TelecallerPropertyDealDetailRead: {
+            /** Activities */
+            activities?: components["schemas"]["LeadActivityRead"][];
+            /** Booking Amount */
+            booking_amount?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
+            /** Enquiries */
+            enquiries?: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            listing?: components["schemas"]["DealPropertySummaryRead"] | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Price Quoted */
+            price_quoted?: string | null;
+            /** Site Visits */
+            site_visits?: components["schemas"]["DealSiteVisitRead"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold";
+            /** Status Reason */
+            status_reason?: string | null;
+            /** Tasks */
+            tasks?: components["schemas"]["DealTaskRead"][];
+            /** Timeline */
+            timeline?: components["schemas"]["DealStageRead"][];
         };
         /** TelecallerPropertyDealRead */
         TelecallerPropertyDealRead: {
@@ -36489,6 +36717,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanTxnRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelecallerPropertyDealDetailRead"];
                 };
             };
             /** @description Validation Error */

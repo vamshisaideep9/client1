@@ -36,6 +36,7 @@ from app.schemas.telecaller import (
     TelecallerLeadRead,
     TelecallerLeadUpdate,
     TelecallerLoanApplicationRead,
+    TelecallerPropertyDealDetailRead,
     TelecallerPropertyDealRead,
 )
 from app.services.chat_inquiries import list_chat_inquiries
@@ -110,6 +111,7 @@ from app.services.telecaller import (
     to_activity_read,
     update_lead,
 )
+from app.services.telecaller_deal_detail import load_deal_detail
 
 router = APIRouter()
 
@@ -511,6 +513,31 @@ async def create_property_deal(
         ) from exc
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     return to_property_deal_read(deal, modes)
+
+
+@router.get(
+    "/property-deals/{deal_id}",
+    response_model=TelecallerPropertyDealDetailRead,
+    response_model_exclude_unset=True,
+)
+async def get_property_deal_detail(
+    deal_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(require_telecaller),
+    db: AsyncSession = Depends(get_db),
+) -> TelecallerPropertyDealDetailRead:
+    """The deal from start to end: listing, enquiries and site visits with
+    pickup status, stage history, terms, field tasks and calls. Read-only,
+    so a closed lead's deal opens too. A deal that is missing or not on a
+    lead the caller holds gets the same 404."""
+    response.headers["Cache-Control"] = "private, no-store"
+    staff_profile_uuid = _staff_profile_uuid(current_user)
+    try:
+        deal = await get_deal_for_telecaller(db, deal_id, staff_profile_uuid)
+    except (PropertyDealNotFound, PropertyDealNotRealEstateLine) as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Property deal not found.") from exc
+    modes = await effective_modes(db, FieldTargetRole.TELECALLER)
+    return await load_deal_detail(db, deal, modes)
 
 
 @router.patch(

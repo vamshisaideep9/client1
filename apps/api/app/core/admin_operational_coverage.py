@@ -1192,6 +1192,31 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
         audit_expectation="Every Admin progression and terms command needs append-only business history.",
         rationale="The status machine appends actor, status, and changed-field evidence without logging deal values or client identity.",
     ),
+    "property_deal_status_history": _entry(
+        domain="Real Estate deal stage timeline (round 5 S9)",
+        sensitivity=(DataSensitivity.AUDIT_METADATA,),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.APPEND_ONLY,
+        update_coverage=CoverageState.PROTECTED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=("/api/v1/telecaller/property-deals/{deal_id}",),
+        ui_surfaces=("/dashboard/leads",),
+        rls_expectation=(
+            "RLS is enabled with SELECT only for api_user: the holder of the deal's lead, a"
+            " platform Admin narrowed by delegated_admin_line, or a Team Manager who reaches"
+            " the lead holder. Rows are written only by the SECURITY DEFINER status trigger"
+            " on property_deals, and a guard trigger refuses updates."
+        ),
+        audit_expectation=(
+            "Each row is the append-only record of one status change with the actor role and"
+            " reason; Admin progression of the deal itself stays audited on property_deals."
+        ),
+        rationale=(
+            "The Telecaller's full deal view shows the deal from start to end; the timeline is"
+            " trigger-written so it cannot drift from property_deals."
+        ),
+    ),
     "property_media": _entry(
         domain="Approved property image and panorama media",
         sensitivity=(DataSensitivity.STORAGE_KEY,),

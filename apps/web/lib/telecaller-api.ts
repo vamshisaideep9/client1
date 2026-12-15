@@ -23,6 +23,10 @@ export type LoanApplicationProgressUpdate = Schemas["LoanApplicationProgressUpda
 export type Task = Schemas["TaskRead"];
 export type TaskCreate = Schemas["TaskCreate"];
 export type TelecallerPropertyDeal = Schemas["TelecallerPropertyDealRead"];
+export type TelecallerPropertyDealDetail = Schemas["TelecallerPropertyDealDetailRead"];
+export type DealStage = Schemas["DealStageRead"];
+export type DealSiteVisit = Schemas["DealSiteVisitRead"];
+export type DealTask = Schemas["DealTaskRead"];
 export type PropertyDealCreate = Schemas["PropertyDealCreate"];
 export type PropertyDealProgressUpdate = Schemas["PropertyDealProgressUpdate"];
 export type LeadRequestSummary = Schemas["LeadRequestSummary"];
@@ -109,6 +113,13 @@ export async function createPropertyDeal(
     method: "POST",
     body: payload,
   });
+}
+
+/** One deal from start to end (read-only; 404 when the lead is no longer yours). */
+export async function getTelecallerPropertyDeal(
+  dealId: string,
+): Promise<ApiResponse<TelecallerPropertyDealDetail>> {
+  return apiRequest<TelecallerPropertyDealDetail>(`/api/v1/telecaller/property-deals/${dealId}`);
 }
 
 export async function updatePropertyDealProgress(

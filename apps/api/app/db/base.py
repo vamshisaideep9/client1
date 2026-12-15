@@ -53,7 +53,7 @@ from app.models.tds import PersonGstRate, TdsOverride, TdsRate  # noqa
 from app.models.property import Property, PropertyCatalogType  # noqa
 from app.models.property_submission import PropertySubmission  # noqa
 from app.models.property_media import PropertyMedia, PropertySubmissionMedia  # noqa
-from app.models.property_deal import PropertyDeal  # noqa
+from app.models.property_deal import PropertyDeal, PropertyDealStatusHistory  # noqa
 from app.models.push_subscription import PushSubscription  # noqa
 
 # Banner, Offer, ContentBlock, ReferralBonusConfig predate this import (each

@@ -340,3 +340,182 @@ test("the workspace fits a 360px phone", async ({ page, baseURL }, testInfo) => 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: testInfo.outputPath("workspace-360.png"), fullPage: true });
 });
+
+// --- Round 5 (item 5): a property deal from start to end -------------------
+
+const RE_LEAD = "60000000-0000-4000-8000-000000000031";
+const RE_DEAL = "62000000-0000-4000-8000-000000000031";
+const RE_VISIT = "63000000-0000-4000-8000-000000000031";
+
+function realEstateLead() {
+  return {
+    id: RE_LEAD,
+    lead_ref: "LD-00000031",
+    name: "Kiran Rao",
+    mobile: "+919900112233",
+    business_line: "real_estate",
+    status: "working",
+    requirement: null,
+    last_disposition: "connected",
+    next_follow_up_at: null,
+    created_at: "2026-10-01T09:00:00Z",
+    updated_at: "2026-12-10T09:00:00Z",
+    latest_request: {
+      kind: "property_deal",
+      id: RE_DEAL,
+      title: "Skyline Heights",
+      status: "booked",
+      applied_at: "2026-11-01T05:00:00Z",
+    },
+    activities: [],
+    loan_applications: [],
+    financial_enquiries: [],
+    property_enquiries: [],
+    site_visits: [],
+    property_deals: [
+      {
+        id: RE_DEAL,
+        deal_ref: "RE-00000031",
+        property_title: "Skyline Heights",
+        property_location: "Kondapur, Hyderabad",
+        price_quoted: "9500000.00",
+        booking_amount: "250000.00",
+        status: "booked",
+        site_visit_uuid: RE_VISIT,
+        opened_at: "2026-11-01T05:00:00Z",
+        closed_at: null,
+      },
+    ],
+    tasks: [],
+    lifecycle: { read_only: false, status_choices: [] },
+  };
+}
+
+const RE_DEAL_DETAIL = {
+  id: RE_DEAL,
+  deal_ref: "RE-00000031",
+  lead_uuid: RE_LEAD,
+  status: "booked",
+  opened_at: "2026-11-01T05:00:00Z",
+  closed_at: null,
+  price_quoted: "9500000.00",
+  booking_amount: "250000.00",
+  listing: {
+    id: "64000000-0000-4000-8000-000000000031",
+    title: "Skyline Heights",
+    location: "Kondapur, Hyderabad",
+    type: "Apartment",
+    price_display: "₹95 L",
+    listing_intent: "sale",
+    category: "apartments",
+    property_subtype: null,
+    bhk: 3,
+    area_sqft: 1650,
+    furnishing: "semi",
+    construction_status: "ready",
+    developer_name: null,
+    meta: null,
+    cover_image_url: null,
+  },
+  enquiries: [],
+  site_visits: [
+    {
+      id: RE_VISIT,
+      property_ref: "64000000-0000-4000-8000-000000000031",
+      title: "Skyline Heights",
+      locality: "Kondapur",
+      city: "Hyderabad",
+      preferred_date: "2026-11-05",
+      preferred_time_slot: "morning",
+      status: "done",
+      created_at: "2026-10-30T05:00:00Z",
+      pickup: {
+        status: "completed",
+        scheduled_at: "2026-11-05T04:00:00Z",
+        completed_at: "2026-11-05T05:30:00Z",
+        cancelled_at: null,
+      },
+    },
+  ],
+  timeline: [
+    { from_status: null, status: "new", at: "2026-11-01T05:00:00Z", actor_role: "telecaller", source: "live" },
+    {
+      from_status: "new",
+      status: "site_visit_done",
+      at: "2026-11-05T09:00:00Z",
+      actor_role: "telecaller",
+      source: "live",
+    },
+    {
+      from_status: "site_visit_done",
+      status: "booked",
+      at: "2026-11-09T09:00:00Z",
+      actor_role: "admin",
+      reason: "Token paid at the site office",
+      source: "live",
+    },
+  ],
+  tasks: [],
+  activities: [
+    {
+      ...call("re1", "Confirmed the booking date", { kind: "property_deal", id: RE_DEAL }),
+      lead_uuid: RE_LEAD,
+    },
+  ],
+};
+
+async function mockRealEstateLead(page: Page, detail: { status: number; json: unknown }) {
+  await mockMobileApi(page, "telecaller", "real_estate");
+  const dealReads: string[] = [];
+  await page.route(`**/api/v1/telecaller/leads/${RE_LEAD}**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/client-history")) {
+      return route.fulfill({ json: { business_line: "real_estate", leads: [] } });
+    }
+    return route.fulfill({ json: realEstateLead() });
+  });
+  await page.route(`**/api/v1/telecaller/property-deals/${RE_DEAL}`, (route) => {
+    dealReads.push(route.request().method());
+    return route.fulfill(detail);
+  });
+  return dealReads;
+}
+
+test("View full deal opens the deal from start to end", async ({ page, baseURL }, testInfo) => {
+  const dealReads = await mockRealEstateLead(page, { status: 200, json: RE_DEAL_DETAIL });
+  await openLead(page, baseURL!, 1440, RE_LEAD);
+
+  const trigger = page.getByRole("button", { name: "View full deal" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Skyline Heights · full deal" });
+  await expect(dialog).toBeVisible();
+  for (const name of ["Property", "Enquiry & site visits", "Stage timeline", "Money", "Tasks", "Calls"]) {
+    await expect(dialog.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await expect(dialog.getByText("Pickup completed")).toBeVisible();
+  const stages = dialog.getByRole("list", { name: "Stage timeline" }).getByRole("listitem");
+  await expect(stages).toHaveCount(3);
+  await expect(stages.nth(0)).toContainText("New");
+  await expect(stages.nth(2)).toContainText("Booked");
+  await expect(stages.nth(2)).toContainText("Reason: Token paid at the site office");
+  await expect(dialog.getByText("₹95,00,000")).toBeVisible();
+  await expect(dialog.getByText("Confirmed the booking date")).toBeVisible();
+  // Read-only: nothing in the dialog changes the deal.
+  await expect(dialog.getByRole("button", { name: /Update|Save/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("full-deal-1440.png") });
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(dealReads.every((method) => method === "GET")).toBe(true);
+});
+
+test("View full deal says when the deal is no longer available", async ({ page, baseURL }) => {
+  await mockRealEstateLead(page, { status: 404, json: { detail: "Property deal not found." } });
+  await openLead(page, baseURL!, 1440, RE_LEAD);
+
+  await page.getByRole("button", { name: "View full deal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Skyline Heights · full deal" });
+  await expect(dialog.getByText("This deal is no longer available.")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Stage timeline" })).toHaveCount(0);
+});

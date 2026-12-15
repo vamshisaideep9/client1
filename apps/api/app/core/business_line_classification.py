@@ -128,6 +128,8 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "properties": ClassificationMode.FIXED_REAL_ESTATE,
     "property_catalog_types": ClassificationMode.PLATFORM_CONFIG,
     "property_deals": ClassificationMode.FIXED_REAL_ESTATE,
+    # Round 5 item 5: each stage change of a property deal, copied from the deal.
+    "property_deal_status_history": ClassificationMode.FIXED_REAL_ESTATE,
     "property_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submission_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submissions": ClassificationMode.FIXED_REAL_ESTATE,
