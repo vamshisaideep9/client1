@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,25 +15,17 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMetric } from "@/features/analytics/analytics-format";
-import {
-  AnalyticsLoading,
-  AnalyticsReport,
-} from "@/features/analytics/staff-analytics-view";
-import {
-  DashboardHeader,
-  DashboardPage,
-  DashboardPanel,
-} from "@/features/dashboard/dashboard-ui";
+import { AnalyticsLoading, AnalyticsReport } from "@/features/analytics/staff-analytics-view";
+import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { UUID_PATTERN, choiceCodec, detailHref, patternCodec, type UrlSchema } from "@/features/dashboard/url-filters";
+import { useLinkedRecord } from "@/features/dashboard/linked-record";
+import { useUrlFilters } from "@/features/dashboard/use-url-filters";
 import { productDashboardHref } from "@/features/products/product-coverage";
-import {
-  formatRangeLabel,
-  resolveRangePreset,
-  type DateRangeValue,
-} from "@/lib/analytics-range";
+import { formatRangeLabel, resolveRangePreset, type DateRangeValue } from "@/lib/analytics-range";
 import {
   getMyTeams,
   getTeamOverview,
@@ -45,10 +38,17 @@ import {
 
 import { TeamContestsPanel } from "@/features/contests/team-contests-panel";
 
-import { TeamAnalyticsFilterBar, useHiddenFilters, useTeamAnalyticsRequest } from "./team-analytics-filter-bar";
+import {
+  TeamAnalyticsFilterBar,
+  useHiddenFilters,
+  useTeamAnalyticsRequest,
+} from "./team-analytics-filter-bar";
 import { filterMembersBySpecialty, memberSpecialtyOptions } from "./member-specialty";
+import { TeamPayrollPanel } from "./team-payroll";
+import { DEFAULT_TEAM_WORK_URL_STATE, TEAM_WORK_URL_SCHEMA, type TeamWorkUrlState } from "./team-work-filters";
 import { TeamWorkList } from "./team-work-list";
 import { useLoad } from "./use-load";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 /** A member's product specialty; on a Loans team it opens that product's dashboard. */
 function SpecialtyChip({ member }: { member: StaffTeam["members"][number] }) {
@@ -66,10 +66,16 @@ function SpecialtyChip({ member }: { member: StaffTeam["members"][number] }) {
 
 function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverview }) {
   const columns = overview.members[0]?.kpis ?? overview.totals;
-  const href = (memberId: string) => `/dashboard/team/${team.id}/members/${memberId}`;
+  // The member page's "My team" link returns to this view (validated there).
+  const searchParams = useSearchParams();
+  const href = (memberId: string) =>
+    detailHref(`/dashboard/team/${team.id}/members/${memberId}`, "/dashboard/team", searchParams.toString());
   const loans = team.business_line === "loans";
   const [specialty, setSpecialty] = React.useState("all");
-  const specialtyOptions = React.useMemo(() => memberSpecialtyOptions(overview.members), [overview.members]);
+  const specialtyOptions = React.useMemo(
+    () => memberSpecialtyOptions(overview.members),
+    [overview.members],
+  );
   const members = loans ? filterMembersBySpecialty(overview.members, specialty) : overview.members;
 
   if (overview.members.length === 0) {
@@ -99,7 +105,9 @@ function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverv
         </div>
       ) : null}
       {members.length === 0 ? (
-        <p className="py-6 text-center text-sm text-text-secondary">No members with this specialty.</p>
+        <p className="py-6 text-center text-sm text-text-secondary">
+          No members with this specialty.
+        </p>
       ) : null}
       {/* Phones: one card per member. */}
       <ul className="space-y-3 md:hidden" aria-label="Team members">
@@ -127,7 +135,9 @@ function MembersTable({ team, overview }: { team: StaffTeam; overview: TeamOverv
                 {kpis.map((kpi) => (
                   <div key={kpi.key} className="min-w-0">
                     <dt className="truncate text-xs text-text-secondary">{kpi.label}</dt>
-                    <dd className="tabular-nums text-text-primary">{formatMetric(kpi.value, kpi.unit)}</dd>
+                    <dd className="tabular-nums text-text-primary">
+                      {formatMetric(kpi.value, kpi.unit)}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -206,7 +216,7 @@ function TeamOverviewPanel({ team }: { team: StaffTeam }) {
   const [filters, setFilters] = React.useState<TeamAnalyticsFilters>({});
   const [hidden, reportHidden] = useHiddenFilters();
   const { context, sent } = useTeamAnalyticsRequest(team, filters, hidden);
-  const { state, retry } = useLoad(
+  const { state, retry } = useWorkspaceRead(
     () => getTeamOverview(team.id, range, sent),
     [team.id, range, sent],
   );
@@ -247,12 +257,37 @@ function TeamOverviewPanel({ team }: { team: StaffTeam }) {
   );
 }
 
+const TEAM_SECTIONS = ["overview", "work", "payroll"] as const;
+type TeamSection = (typeof TEAM_SECTIONS)[number];
+type MyTeamUrlState = TeamWorkUrlState & { team: string; section: TeamSection };
+
+const DEFAULT_MY_TEAM_URL_STATE: MyTeamUrlState = { ...DEFAULT_TEAM_WORK_URL_STATE, team: "", section: "overview" };
+
+/** `/dashboard/team?team=<id>&section=work&…`, the work list's own filters included so a team switch clears them. */
+const MY_TEAM_URL_SCHEMA: UrlSchema<MyTeamUrlState> = {
+  ...TEAM_WORK_URL_SCHEMA,
+  team: { key: "team", codec: patternCodec(UUID_PATTERN) },
+  section: { key: "section", codec: choiceCodec(TEAM_SECTIONS) },
+};
+
 export function MyTeamView() {
   const { state, retry } = useLoad(getMyTeams, []);
   const teams = state.status === "ready" ? state.data.teams : null;
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const [section, setSection] = React.useState<"overview" | "work">("overview");
-  const team = teams?.find((candidate) => candidate.id === selected) ?? teams?.[0] ?? null;
+  // The chosen team and section live in the URL (round 4) with the work
+  // list's filters; another team starts from its own unfiltered work.
+  const [view, updateView] = useUrlFilters(MY_TEAM_URL_SCHEMA, DEFAULT_MY_TEAM_URL_STATE);
+  const section = view.section;
+  const setSelected = (id: string) => updateView({ ...DEFAULT_TEAM_WORK_URL_STATE, team: id, section });
+  const setSection = (next: TeamSection) => updateView({ section: next });
+  const team = teams?.find((candidate) => candidate.id === view.team) ?? teams?.[0] ?? null;
+  // A notification link (`?lead=` / `?task=`, round 4) opens that work's
+  // details, which live on the Work tab.
+  const [linkedLeadId] = useLinkedRecord("lead");
+  const [linkedTaskId] = useLinkedRecord("task");
+  const linked = linkedLeadId ?? linkedTaskId;
+  React.useEffect(() => {
+    if (linked && section !== "work") updateView({ section: "work" });
+  }, [linked, section, updateView]);
 
   return (
     <DashboardPage>
@@ -295,16 +330,23 @@ export function MyTeamView() {
             </p>
           </div>
           <TeamContestsPanel teamName={team.name} />
-          <Tabs value={section} onValueChange={(value) => setSection(value as "overview" | "work")}>
+          <Tabs
+            value={section}
+            onValueChange={(value) => setSection(value as TeamSection)}
+          >
             <TabsList aria-label="Team sections">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="work">Work</TabsTrigger>
+              <TabsTrigger value="payroll">Payroll</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="mt-5">
               <TeamOverviewPanel key={team.id} team={team} />
             </TabsContent>
             <TabsContent value="work" className="mt-5">
               <TeamWorkList key={team.id} team={team} />
+            </TabsContent>
+            <TabsContent value="payroll" className="mt-5">
+              <TeamPayrollPanel key={team.id} teamId={team.id} />
             </TabsContent>
           </Tabs>
         </div>

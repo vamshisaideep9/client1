@@ -20,6 +20,8 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { ListPagination, useListPagination } from "@/features/dashboard/list-pagination";
 import { STATUS_STYLES, formatDate } from "@/features/dashboard/loan-format";
+import { MediaTargetField, MediaTargetIntro } from "@/features/dashboard/media-target-field";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { DOC_TYPE_LABEL, DOC_TYPE_OPTIONS, type DocTypeValue } from "@/lib/doc-types";
 import { groupLoanMedia, LOAN_CAMERA_ACCEPT, LOAN_MEDIA_ACCEPT } from "@/lib/loan-media";
 import { cn } from "@/lib/utils";
@@ -36,7 +38,9 @@ export function DocumentsView() {
   const {
     documents,
     applications,
-    activeApplication,
+    uploadTargets,
+    uploadTarget,
+    selectUploadTarget,
     status,
     error,
     retry,
@@ -92,13 +96,16 @@ export function DocumentsView() {
     <div className="space-y-6">
       <DashboardPanel title="Add loan media" description="Files remain private to your loan workflow and authorized reviewers.">
         <div id="add-loan-media">
-        {activeApplication ? (
+        {uploadTarget ? (
           <>
-            <p className="mt-1 text-sm text-text-secondary">
-              Attach to {activeApplication.loanTypeLabel}. Images and PDFs can be up to 5 MiB;
-              MP4 videos can be up to 20 MiB and 1 minute. Limit 12 files, including 2 videos.
-            </p>
+            <MediaTargetIntro targets={uploadTargets} target={uploadTarget} />
             <div className="mt-4 flex flex-wrap items-end gap-3">
+              <MediaTargetField
+                targets={uploadTargets}
+                target={uploadTarget}
+                onSelect={selectUploadTarget}
+                disabled={uploading}
+              />
               <div className="w-52">
                 <label htmlFor="loan-doc-type" className="mb-1.5 block text-xs font-medium text-text-secondary">
                   Media type
@@ -195,6 +202,7 @@ export function DocumentsView() {
                     <h2 id={headingId} className="font-semibold text-text-primary">
                       {application?.loanTypeLabel ?? "Loan application"}
                     </h2>
+                    <RecordRefText value={application?.applicationRef} className="block" />
                     <p className="mt-0.5 text-xs text-text-secondary">
                       {application ? `Applied ${formatDate(application.openedOn)}` : "Application details unavailable"}
                       {` · ${group.documents.length} ${group.documents.length === 1 ? "file" : "files"}`}

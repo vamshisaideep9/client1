@@ -221,6 +221,19 @@ async def finalize(
             # decide_winners never exceeds the cap; refuse rather than owe more.
             raise ContestBudgetExceeded("The prizes would exceed the budget cap.")
 
+        other_recipients = {row.recipient_user_uuid for row in rows if row.recipient_user_uuid} - {
+            row.recipient_user_uuid for row in winners
+        }
+        session.add_all(
+            Notification(
+                user_uuid=user_id,
+                type=NotificationType.CONTEST_UPDATED,
+                title="Contest results available",
+                body=f"The results for {contest.title} are final.",
+                href=f"/dashboard/contests?contest={contest.id}",
+            )
+            for user_id in other_recipients
+        )
         contest.status = ContestStatus.FINALIZED.value
         contest.finalized_by_uuid = actor_uuid
         contest.finalized_at = now
@@ -270,6 +283,10 @@ async def _prize_row(
         raise ContestNotFound("Result not found.")
     if contest.status != ContestStatus.FINALIZED.value:
         raise ContestPrizeError("Prizes are paid only after the winners are confirmed.")
+    from app.services.payment_reservations import reserved
+
+    if row.staff_profile_uuid and await reserved(session, f"award:{row.id}"):
+        raise ContestPrizeError("This prize is included in payroll.")
     if not row.won or (row.prize_paise <= 0 and row.item_prize is None):
         raise ContestPrizeError("This result has no prize.")
     if row.payment_status != ContestPaymentStatus.UNPAID.value or row.payout_uuid is not None:

@@ -23,6 +23,17 @@ describe("CMS previews", () => {
     expect(withoutVideo).not.toContain("Watch on YouTube");
   });
 
+  it("previews a dashboard video banner with the production card", () => {
+    const youtube = renderToStaticMarkup(<BannerPreview context="dashboard" placement="dashboard" banner={{ banner_type: "default", title: "Dashboard tour", subtitle: null, cta_label: null, deep_link: null, youtube_video_id: "dQw4w9WgXcQ" }} />);
+    expect(youtube).toContain('aria-label="Dashboard highlights"');
+    expect(youtube).toContain('data-banner-video="youtube"');
+    expect(youtube).toContain("Watch on YouTube");
+    // Interaction stays disabled in the preview.
+    expect(youtube).not.toContain("<a ");
+    const upload = renderToStaticMarkup(<BannerPreview context="dashboard" placement="dashboard" banner={{ banner_type: "default", title: "Dashboard tour", subtitle: null, cta_label: null, deep_link: null, video_url: "http://localhost:9000/task-documents/public/campaign-media/11111111-1111-4111-8111-111111111111/video.mp4" }} />);
+    expect(upload).toContain('data-banner-video="upload"');
+  });
+
   it("renders a dashboard-only partner coupon presentation", () => {
     const markup = renderToStaticMarkup(<OfferPreview offer={{ title: "Fee waiver", description: "Save on processing", discount_type: "percentage", discount_value: "10", code: "SAVE10", partner_name: "Example Bank", image_url: "/banner-templates/homepage/loans.webp" }} />);
     expect(markup).toContain("10% off");

@@ -13,7 +13,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: "contacts", title: "Who is helping with my enquiry?", answer: "An introducing agent and an assigned officer have different responsibilities. After registration, your contact page shows the introducing agent when attribution is active, plus assigned staff when available. Registration does not mean an application is approved. If staff assignment is pending, use Support for help.", href: "/dashboard/support", action: "Contact support", roles: ["client", "agent"] },
   { id: "referrals", title: "Share a referral and track rewards", answer: "Eligible clients can copy their referral code or share their registration link on WhatsApp. Track conversion and reward status in Referrals. A reward depends on the configured eligibility and completion rules; sharing a code alone does not create a payment. Agents earn commissions through their agent workflow.", href: "/dashboard/referrals", action: "Open referrals", roles: ["client"] },
   { id: "agent-leads", title: "Introduce a lead and follow registration", answer: "Open Leads, introduce the person using their correct mobile number, and share the registration link. Open the lead to see registration, operational status and the attribution deadline. Follow the displayed edit permissions; registering an account and assigning staff are separate events.", href: "/dashboard/leads", action: "Open leads", roles: ["agent"] },
-  { id: "calls", title: "Follow up with assigned leads", answer: "Open an assigned lead to review its details, place a call or open WhatsApp, and record the outcome. Keep application, property-deal and task updates in the relevant section. You can only work on records made available to your role and business line.", href: "/dashboard/leads", action: "Open assigned leads", roles: ["telecaller"] },
+  { id: "calls", title: "Follow up with assigned leads", answer: "Open an assigned lead to review its details, place a call or open WhatsApp, and record the outcome. Keep application, property-deal and task updates in the relevant section. You can only work on records made available to your role and department.", href: "/dashboard/leads", action: "Open assigned leads", roles: ["telecaller"] },
   { id: "tasks", title: "Complete field work or reopen a cancelled task", answer: "Open Tasks, select your assignment and start work. Record notes and the required outcome before completion. If you cancelled a task by mistake, choose Reopen task and explain why. It returns to Assigned with its documents and notes retained. Completed tasks remain locked, and document approval remains an administrator responsibility.", href: "/dashboard/tasks", action: "Open tasks", roles: ["employee"] },
   { id: "approvals", title: "Review operational queues", answer: "Use the Admin overview to find pending reviews and assignment gaps. Open a queue item for complete details and use the available review actions. Mobile-number changes require independent identity review and final approval; financial approvals retain their existing separation of duties.", href: "/dashboard", action: "Open overview", roles: ["admin"] },
   { id: "campaigns", title: "Prepare and review campaigns", answer: "Prepare content, choose its intended audience, artwork and internal destination, then follow the submission and review workflow. Type a slash in a destination field to browse suggestions. A preview is not evidence that a campaign is published or eligible to appear.", href: "/dashboard/banners", action: "Open banners", roles: ["sub_admin", "admin"] },
@@ -38,7 +38,7 @@ export const START_STEPS: Record<UserRole | "visitor", { title: string; text: st
     { title: "Follow leads and earnings", text: "Open a lead for progress and check commission updates.", href: "/dashboard/earnings" },
   ],
   telecaller: [
-    { title: "Check assigned leads", text: "Start with the leads available in your business line.", href: "/dashboard/leads" },
+    { title: "Check assigned leads", text: "Start with the leads available in your department.", href: "/dashboard/leads" },
     { title: "Record follow-up", text: "Open a lead, contact the person and save the outcome.", href: "/dashboard/leads" },
     { title: "Review your day", text: "Use your overview to prioritize the next action.", href: "/dashboard" },
   ],
@@ -54,7 +54,7 @@ export const START_STEPS: Record<UserRole | "visitor", { title: string; text: st
   ],
   admin: [
     { title: "Review the overview", text: "Check pending approvals and staff-capacity gaps.", href: "/dashboard" },
-    { title: "Review people and access", text: "Keep roles and business-line access accurate.", href: "/dashboard/users" },
+    { title: "Review people and access", text: "Keep roles and department access accurate.", href: "/dashboard/users" },
     { title: "Resolve support requests", text: "Open full ticket details and number-change reviews.", href: "/dashboard/support-tickets" },
   ],
 };

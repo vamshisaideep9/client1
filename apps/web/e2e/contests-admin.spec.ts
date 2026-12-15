@@ -162,6 +162,72 @@ test("a Sub Admin drafts a contest, sees the at-most rule and submits it", async
   await expectNoHorizontalOverflow(page);
 });
 
+test("server rule errors show under their inputs; only the rest reach the toast", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "sub_admin");
+  const located = {
+    status: 422,
+    json: {
+      detail: [
+        { loc: ["body", "budget_cap_paise"], msg: "The budget cap is below a single prize.", type: "value_error" },
+        {
+          loc: ["body", "criteria", "loans", "case_amount_max_paise"],
+          msg: "The per-case maximum amount is below the minimum.",
+          type: "value_error",
+        },
+      ],
+    },
+  };
+  const formLevel = {
+    status: 422,
+    json: { detail: [{ loc: ["body", "criteria"], msg: "Contest criteria require an explicit version.", type: "value_error" }] },
+  };
+  let posts = 0;
+  await page.route("**/api/v1/loans/banks", (route) => route.fulfill({ json: { banks: [] } }));
+  await page.route("**/api/v1/contests**", async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname === "/api/v1/contests" && method === "GET") {
+      return route.fulfill({ json: { contests: [], total: 0 } });
+    }
+    if (url.pathname === "/api/v1/contests" && method === "POST") {
+      posts += 1;
+      return route.fulfill(posts === 1 ? located : formLevel);
+    }
+    return route.fallback();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contests", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "New contest" }).click();
+  const dialog = page.getByRole("dialog", { name: "New contest" });
+  await dialog.getByLabel("Title").fill("December disbursals");
+  await dialog.getByLabel("Each case at most").fill("100");
+  await dialog.getByLabel("Cases, at least").fill("1");
+  await dialog.getByLabel("Prize per winner").fill("10000");
+  await dialog.getByLabel("Budget cap (optional)").fill("5000");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+
+  const caseMax = dialog.getByLabel("Each case at most");
+  const cap = dialog.getByLabel("Budget cap (optional)");
+  await expect(caseMax).toHaveAttribute("aria-invalid", "true");
+  await expect(caseMax).toHaveAccessibleDescription("The per-case maximum amount is below the minimum.");
+  await expect(cap).toHaveAttribute("aria-invalid", "true");
+  await expect(cap).toHaveAccessibleDescription("The budget cap is below a single prize.");
+  await expect(dialog.getByText("The budget cap is below a single prize.")).toBeVisible();
+  await expect(caseMax).toBeFocused();
+  await expect(page.getByText("Could not save the contest")).toHaveCount(0);
+
+  // Editing an input clears its error; an error with no input goes to the toast.
+  await caseMax.fill("200");
+  await expect(caseMax).not.toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Could not save the contest")).toBeVisible();
+  await expect(page.getByText("Contest criteria require an explicit version.")).toBeVisible();
+  await expect(cap).not.toHaveAttribute("aria-invalid", "true");
+  expect(posts).toBe(2);
+});
+
 test("the Admin approves, confirms winners and pays or records prizes", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
   await mockMobileApi(page, "admin");

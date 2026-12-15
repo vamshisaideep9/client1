@@ -17,7 +17,8 @@ from sqlalchemy import select, text
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
-from conftest import full_registration
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 _URL = "/api/v1/content-blocks"
 
@@ -32,14 +33,14 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -75,7 +76,7 @@ async def _create(client: AsyncClient, headers: dict, **overrides) -> dict:
 async def test_sub_admin_create_starts_draft(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    body = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    body = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
     assert body["status"] == "draft"
     assert body["created_by_uuid"] == uid
 
@@ -88,7 +89,7 @@ async def test_create_without_business_line_is_global(client: AsyncClient) -> No
     payload = _payload()
     del payload["business_line"]
     res = await client.post(
-        _URL, json=payload, headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+        _URL, json=payload, headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     )
     assert res.status_code == 201, res.text
     assert res.json()["business_line"] is None
@@ -99,7 +100,9 @@ async def test_create_without_body_is_allowed(client: AsyncClient) -> None:
     """A block can be drafted before its copy is written."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    body = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"}, body=None)
+    body = await _create(
+        client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}, body=None
+    )
     assert body["body"] is None
 
 
@@ -107,7 +110,7 @@ async def test_create_without_body_is_allowed(client: AsyncClient) -> None:
 async def test_duplicate_slug_is_conflict(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     slug = _unique_slug()
     await _create(client, headers, slug=slug)
 
@@ -120,7 +123,7 @@ async def test_duplicate_slug_across_lines_still_conflicts(client: AsyncClient) 
     """Slug is globally unique — not namespaced per business_line."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     slug = _unique_slug()
     await _create(client, headers, slug=slug, business_line="loans")
 
@@ -137,7 +140,7 @@ async def test_invalid_slug_is_validation_error(client: AsyncClient) -> None:
     res = await client.post(
         _URL,
         json=_payload(slug="Not A Slug!"),
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -149,7 +152,7 @@ async def test_empty_title_is_validation_error(client: AsyncClient) -> None:
     res = await client.post(
         _URL,
         json=_payload(title=""),
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -176,7 +179,7 @@ async def test_platform_admin_can_create_content(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
-        _URL, json=_payload(), headers={"Authorization": f"Bearer {_admin_token(uid)}"}
+        _URL, json=_payload(), headers={"Authorization": f"Bearer {await _admin_token(uid)}"}
     )
     assert res.status_code == 201, res.text
 
@@ -185,9 +188,9 @@ async def test_platform_admin_can_create_content(client: AsyncClient) -> None:
 async def test_admin_can_list(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    created = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    created = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await main_admin_token()}"})
     assert res.status_code == 200, res.text
     assert created["id"] in [b["id"] for b in res.json()["content_blocks"]]
 
@@ -197,7 +200,7 @@ async def test_telecaller_list_is_empty(client: AsyncClient) -> None:
     """RLS denial by absence — the route is reachable, the rows are not."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    await _create(client, {"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
 
     token = create_access_token(
         {"sub": uid, "role": "telecaller", "business_line": "loans", "platform_scope": "false"}
@@ -216,7 +219,7 @@ async def test_telecaller_list_is_empty(client: AsyncClient) -> None:
 async def test_publish_then_archive(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
 
     res = await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
@@ -254,7 +257,7 @@ async def test_publish_then_archive(client: AsyncClient) -> None:
 async def test_draft_can_archive_without_publishing(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
 
     res = await client.post(f"{_URL}/{block['id']}/archive", headers=headers)
@@ -266,7 +269,7 @@ async def test_draft_can_archive_without_publishing(client: AsyncClient) -> None
 async def test_publish_without_body_is_rejected(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers, body=None)
 
     res = await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
@@ -277,7 +280,7 @@ async def test_publish_without_body_is_rejected(client: AsyncClient) -> None:
 async def test_publish_with_whitespace_only_body_is_rejected(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers, body="   \n  ")
 
     res = await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
@@ -289,7 +292,7 @@ async def test_archived_cannot_be_republished(client: AsyncClient) -> None:
     """Archived is terminal — forward-only, no un-archive."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
     await client.post(f"{_URL}/{block['id']}/archive", headers=headers)
 
@@ -301,7 +304,7 @@ async def test_archived_cannot_be_republished(client: AsyncClient) -> None:
 async def test_publish_twice_is_conflict(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
     await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
 
@@ -314,14 +317,14 @@ async def test_advance_by_non_owner_sub_admin_is_forbidden(client: AsyncClient) 
     """Shared visibility, owner-scoped write — 403, not 404."""
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    block = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"})
+    block = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"})
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
 
     res = await client.post(
         f"{_URL}/{block['id']}/publish",
-        headers={"Authorization": f"Bearer {_sub_admin_token(other_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"},
     )
     assert res.status_code == 403, res.text
 
@@ -332,7 +335,7 @@ async def test_advance_unknown_id_is_not_found(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
         f"{_URL}/{uuid.uuid4()}/publish",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 404, res.text
 
@@ -346,7 +349,7 @@ async def test_advance_unknown_id_is_not_found(client: AsyncClient) -> None:
 async def test_edit_draft(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
 
     res = await client.patch(f"{_URL}/{block['id']}", json={"title": "Rewritten"}, headers=headers)
@@ -371,7 +374,7 @@ async def test_edit_published_in_place(client: AsyncClient) -> None:
     """No approval gate on this table, so live copy is editable without a round trip."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
     await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
 
@@ -387,7 +390,7 @@ async def test_edit_published_in_place(client: AsyncClient) -> None:
 async def test_edit_cannot_blank_published_body(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
     await client.post(f"{_URL}/{block['id']}/publish", headers=headers)
 
@@ -399,7 +402,7 @@ async def test_edit_cannot_blank_published_body(client: AsyncClient) -> None:
 async def test_edit_archived_is_conflict(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
     await client.post(f"{_URL}/{block['id']}/archive", headers=headers)
 
@@ -411,7 +414,7 @@ async def test_edit_archived_is_conflict(client: AsyncClient) -> None:
 async def test_edit_by_non_owner_is_forbidden(client: AsyncClient) -> None:
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    block = await _create(client, {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"})
+    block = await _create(client, {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"})
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
@@ -419,7 +422,7 @@ async def test_edit_by_non_owner_is_forbidden(client: AsyncClient) -> None:
     res = await client.patch(
         f"{_URL}/{block['id']}",
         json={"title": "Hijacked"},
-        headers={"Authorization": f"Bearer {_sub_admin_token(other_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"},
     )
     assert res.status_code == 403, res.text
 
@@ -429,7 +432,7 @@ async def test_slug_is_not_editable(client: AsyncClient) -> None:
     """slug is create-only — a public lookup handle must stay stable."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
 
     res = await client.patch(
@@ -443,7 +446,7 @@ async def test_slug_is_not_editable(client: AsyncClient) -> None:
 async def test_business_line_is_not_editable(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers, business_line="loans")
 
     res = await client.patch(
@@ -462,7 +465,7 @@ async def test_business_line_is_not_editable(client: AsyncClient) -> None:
 async def test_get_detail(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     block = await _create(client, headers)
 
     res = await client.get(f"{_URL}/{block['id']}", headers=headers)
@@ -475,7 +478,7 @@ async def test_get_detail_unknown_id_is_not_found(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
     res = await client.get(
-        f"{_URL}/{uuid.uuid4()}", headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+        f"{_URL}/{uuid.uuid4()}", headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     )
     assert res.status_code == 404
 
@@ -484,7 +487,7 @@ async def test_get_detail_unknown_id_is_not_found(client: AsyncClient) -> None:
 async def test_list_status_filter(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     draft = await _create(client, headers)
     published = await _create(client, headers)
     await client.post(f"{_URL}/{published['id']}/publish", headers=headers)
