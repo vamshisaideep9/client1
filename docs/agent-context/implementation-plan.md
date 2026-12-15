@@ -19,6 +19,7 @@ Slices:
   - API evidence on PostgreSQL (`f234a2b3c4e2`, single head; no migration): the eight attendance files gave 78 passed, exit 0. The eight payroll and payment-run files gave 61 passed, exit 0. The new `test_work_on_holiday_requested_ahead` covers submit, the 422, two-stage approval, H/SUN before work, the comp-off refusals, the three calendar guards plus the service weekly-off guard, cancelling before the day, Login/Logout to WOH, a partial shift, today's approval and the employment period. `ruff check` and `ruff format --check` exit 0.
   - Web evidence: `pnpm lint` exit 0, `pnpm typecheck` exit 0, `pnpm test --maxWorkers=2` 201 files / 1,539 tests passed, exit 0. `e2e/attendance-staff.spec.ts` 7/7 passed, exit 0, against `next dev` on the installed headless shell 1248 (scratch config, as S1). `pnpm build` not run (Windows standalone-symlink EPERM).
   - Contracts: `generate-openapi.sh` and `generate-client.sh` exit 0 with no content drift.
+  - PRs: [upstream #466](https://github.com/brollysolutions/client1/pull/466) and [mirror #164](https://github.com/vamshisaideep9/client1/pull/164), both against `main`; implementation commit 7723559f.
 
 Next priority: S3 `feat/round6-3-lop-rules-and-policy-page` (late-login LOP rule and the staff policy panel).
 
