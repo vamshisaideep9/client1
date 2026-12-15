@@ -18710,6 +18710,28 @@
         "title": "LeadFacets",
         "type": "object"
       },
+      "LeadLifecycleRead": {
+        "description": "What may change on the lead now, computed by the server (round 5,\nitems 11 and 12) so screens never re-implement the rules.",
+        "properties": {
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "status_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeadStatusChoice"
+            },
+            "title": "Status Choices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "read_only"
+        ],
+        "title": "LeadLifecycleRead",
+        "type": "object"
+      },
       "LeadLoanFacet": {
         "description": "One loan application on the lead: product, lender and stage (labels\nincluded, so a filter can offer a product or bank no longer in the\nactive catalogue).",
         "properties": {
@@ -18868,6 +18890,41 @@
           "applied_at"
         ],
         "title": "LeadRequestSummary",
+        "type": "object"
+      },
+      "LeadStatusChoice": {
+        "description": "One status the lead may move to from its current status, and whether\nthe lifecycle rules allow it right now (services/lead_lifecycle.py).",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "working",
+              "converted",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "allowed"
+        ],
+        "title": "LeadStatusChoice",
         "type": "object"
       },
       "LeadTransactionItem": {
@@ -35172,6 +35229,16 @@
             "title": "Lead Ref",
             "type": "string"
           },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadLifecycleRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mobile": {
             "title": "Mobile",
             "type": "string"
@@ -36608,6 +36675,16 @@
             "pattern": "^LD-\\d{8,}$",
             "title": "Lead Ref",
             "type": "string"
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadLifecycleRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "loan_applications": {
             "default": [],

@@ -50,6 +50,29 @@ TaskStatusLiteral = Literal[
 # A telecaller may only move a lead through these; new/assigned/released are
 # system- or Admin-owned (design doc §4.1).
 TelecallerLeadStatusLiteral = Literal["working", "converted", "closed"]
+
+
+class LeadStatusChoice(BaseModel):
+    """One status the lead may move to from its current status, and whether
+    the lifecycle rules allow it right now (services/lead_lifecycle.py)."""
+
+    status: TelecallerLeadStatusLiteral
+    allowed: bool
+    # Why the move is refused now (the latest call was Not interested, or an
+    # application or deal is still open); null when allowed.
+    reason: str | None = None
+
+
+class LeadLifecycleRead(BaseModel):
+    """What may change on the lead now, computed by the server (round 5,
+    items 11 and 12) so screens never re-implement the rules."""
+
+    # A closed lead is final: no status change, call, task, deal or edit.
+    read_only: bool
+    # Moves from the current status, in display order; empty when closed.
+    status_choices: list[LeadStatusChoice] = []
+
+
 CallDispositionLiteral = Literal[
     "connected",
     "no_answer",
@@ -429,6 +452,7 @@ class TelecallerLeadDetailRead(TelecallerLeadRead):
     property_deals: list[TelecallerPropertyDealRead] = []
     tasks: list[TaskRead] = []
     manager_notes: list[ManagerNoteRead] = []
+    lifecycle: LeadLifecycleRead | None = None
 
 
 class ClientHistoryLead(BaseModel):

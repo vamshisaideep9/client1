@@ -93,9 +93,12 @@ export function TelecallerPropertyDealsSection({
   onCreateDeal,
   onUpdateDeal,
   showCreate = true,
+  readOnly = false,
 }: {
   leadId: string;
   showCreate?: boolean;
+  /** The lead is closed: show each deal, offer no progress or new deal. */
+  readOnly?: boolean;
   deals: TelecallerPropertyDeal[];
   onCreateDeal: (propertyId: string) => Promise<ApiResponse<unknown>>;
   onUpdateDeal: (
@@ -119,16 +122,18 @@ export function TelecallerPropertyDealsSection({
                 </div>
                 <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>
               </div>
-              <PropertyDealProgressControls
-                deal={deal}
-                onUpdate={(payload) => onUpdateDeal(deal.id, payload)}
-              />
+              {readOnly ? null : (
+                <PropertyDealProgressControls
+                  deal={deal}
+                  onUpdate={(payload) => onUpdateDeal(deal.id, payload)}
+                />
+              )}
             </div>
           ))}
         </div>
       )}
 
-      {showCreate ? <CreateDealForm leadId={leadId} onCreate={onCreateDeal} /> : null}
+      {showCreate && !readOnly ? <CreateDealForm leadId={leadId} onCreate={onCreateDeal} /> : null}
     </DashboardPanel>
   );
 }

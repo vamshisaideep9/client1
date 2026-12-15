@@ -21,6 +21,7 @@ from app.schemas.telecaller import (
     InterestLevelLiteral,
     LeadActivityRead,
     LeadFacets,
+    LeadLifecycleRead,
     LeadOfficerRead,
     LeadReferrerRead,
     LeadRequestSummary,
@@ -189,6 +190,9 @@ class TeamLeadRow(BaseModel):
     reassign_count: int = 0
     last_reassigned_at: datetime | None = None
     officer: LeadOfficerRead | None = None
+    # Round 5 (items 11, 12): which status changes the lifecycle rules allow
+    # now; a closed lead is read-only.
+    lifecycle: LeadLifecycleRead | None = None
 
 
 class TeamTaskRow(BaseModel):
