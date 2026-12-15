@@ -27,6 +27,9 @@ vi.mock("@/features/dashboard/personalized-placements", () => ({
     <div data-placements={businessLine} data-show-banners={String(showBanners)} />
   ),
 }));
+vi.mock("@/features/dashboard/team-banner-carousel", () => ({
+  TeamBannerCarousel: () => <div data-team-banners="" />,
+}));
 const { stub } = vi.hoisted(() => ({ stub: () => null }));
 vi.mock("@/features/agent/agent-home", () => ({ AgentHome: stub }));
 vi.mock("@/features/telecaller/telecaller-home", () => ({ TelecallerHome: stub }));
@@ -63,5 +66,20 @@ describe("dashboard banners by role", () => {
   it("keeps staff workspaces to offers only", () => {
     expect(renderFor("telecaller")).toContain('data-show-banners="false"');
     expect(renderFor("employee")).toContain('data-show-banners="false"');
+  });
+});
+
+// Round 5, items 2 and 3: team banners show on staff and Agent homes; the API
+// decides each viewer's audience. Clients never see them.
+describe("team banner carousel by role", () => {
+  it("shows the carousel on Telecaller, Officer, Agent, Sub Admin and Admin homes", () => {
+    for (const role of ["telecaller", "employee", "agent", "sub_admin", "admin"]) {
+      expect(renderFor(role)).toContain("data-team-banners");
+    }
+  });
+
+  it("keeps it off the Client home", () => {
+    expect(renderFor("client")).not.toContain("data-team-banners");
+    expect(renderFor("client", "real_estate")).not.toContain("data-team-banners");
   });
 });

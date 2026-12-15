@@ -181,6 +181,12 @@ export const FORM_SURFACE_REGISTRY = {
   "features/sub-admin/referral-config-form.tsx": "mutation",
   "features/sub-admin/relationship-clients.tsx": "mutation",
   "features/sub-admin/relationships-view.tsx": "mutation",
+  // Round 5 items 2 and 3: team banners. The form creates or edits a banner,
+  // the media field supplies its image, MP4 or YouTube link, and reviewers
+  // approve or reject with a note.
+  "features/team-banners/team-banner-form.tsx": "mutation",
+  "features/team-banners/team-banner-media-field.tsx": "composite",
+  "features/team-banners/team-banner-review.tsx": "mutation",
   "features/team/team-analytics-filter-bar.tsx": "filter",
   "features/team/my-team-view.tsx": "filter",
   "features/team/team-work-list.tsx": "mutation",
