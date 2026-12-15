@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { AttendanceDay, AttendanceMine } from "@/lib/attendance-api";
 import {
-  REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, leaveGroups, missedPunchFits, policyWeekday, requestKindsForDay,
-  requestKindsForEntry, type DayRequestContext,
+  REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, holidayWorkDateProblem, leaveGroups, missedPunchFits, policyWeekday,
+  requestKindsForDay, requestKindsForEntry, type DayCalendar, type DayRequestContext, type HolidayWorkDateContext,
 } from "./attendance-requests";
 
 const TODAY = "2026-11-21";
@@ -30,11 +30,20 @@ describe("requests offered for a calendar day", () => {
     expect(kinds).not.toContain("holiday_work");
   });
 
-  it("offers work on holiday for past or current days off, not working days or the future", () => {
+  it("offers work on holiday for any day off, also ahead, never for a working day", () => {
     expect(requestKindsForDay({ ...base, date: "2026-11-15", calendar: "week_off" })).toEqual(["holiday_work"]);
     expect(requestKindsForDay({ ...base, date: "2026-11-14", calendar: "holiday" })).toContain("holiday_work");
     expect(requestKindsForDay({ ...base, date: "2026-11-20", calendar: "working" })).not.toContain("holiday_work");
-    expect(requestKindsForDay({ ...base, date: "2026-11-29", calendar: "week_off" })).toEqual([]);
+    // Round 6: a weekly off or holiday ahead can have its work approved before the day.
+    expect(requestKindsForDay({ ...base, date: "2026-11-29", calendar: "week_off" })).toEqual(["holiday_work"]);
+    expect(requestKindsForDay({ ...base, date: "2026-12-25", calendar: "holiday" })).toEqual(["holiday_work"]);
+    expect(requestKindsForDay({ ...base, date: "2026-11-24", calendar: "working" })).not.toContain("holiday_work");
+    // Approved ahead and not worked yet: not offered again, and no comp-off before the shift.
+    const ahead = day({ day: "2026-11-29", status: "week_off", calendar_status: "week_off", adjustments: ["holiday_work"] });
+    expect(requestKindsForDay({ ...base, date: "2026-11-29", calendar: "week_off", day: ahead })).toEqual([]);
+    // Without the session clock or outside employment, nothing.
+    expect(requestKindsForDay({ ...base, sessionClock: false, date: "2026-11-29", calendar: "week_off" })).toEqual([]);
+    expect(requestKindsForDay({ ...base, date: "2026-11-29", calendar: "week_off", employmentEnd: "2026-11-28" })).toEqual([]);
   });
 
   it("offers regularizations for the past, leave and on duty for the future", () => {
@@ -90,6 +99,49 @@ describe("requests offered for a calendar day", () => {
     expect(requestKindsForEntry("leave", ["2026-11-15"])).toEqual(["leave"]);
     expect(REQUEST_KIND_LABELS.missed_punch).toBe("Missed/wrong punch");
     expect(Object.keys(REQUEST_KIND_LABELS)).not.toContain("correction");
+  });
+
+  it("opens only work on holiday from its own button, and nothing without the session clock", () => {
+    expect(requestKindsForEntry("holiday_work", [])).toEqual(["holiday_work"]);
+    expect(requestKindsForEntry("holiday_work", ["2026-11-15"])).toEqual(["holiday_work"]);
+    expect(requestKindsForEntry("holiday_work", [], false)).toEqual([]);
+    expect(REQUEST_KIND_LABELS.holiday_work).toBe("Work on holiday");
+  });
+});
+
+describe("work on holiday date", () => {
+  const check = (date: string, calendar: DayCalendar | null, extra: Partial<HolidayWorkDateContext> = {}) =>
+    holidayWorkDateProblem({ date, calendar, ...extra });
+
+  it("accepts a holiday or weekly off, past, today or ahead", () => {
+    expect(check("2026-11-29", "week_off")).toBeNull();
+    expect(check("2026-12-25", "holiday")).toBeNull();
+    expect(check("2026-11-15", "week_off")).toBeNull();
+  });
+
+  it("refuses a working day, an empty date and dates outside employment", () => {
+    expect(check("2026-11-24", "working")).toBe("This is a working day. Choose a holiday or weekly off.");
+    expect(check("", null)).toBe("Choose the holiday or weekly off.");
+    expect(check("2026-11-29", "week_off", { employmentEnd: "2026-11-28" })).toBe("Choose a date within your employment period.");
+    expect(check("2026-11-01", "week_off", { employmentStart: "2026-11-02" })).toBe("Choose a date within your employment period.");
+  });
+
+  it("refuses a day whose work is already approved", () => {
+    const approved = day({ day: "2026-11-29", calendar_status: "week_off", adjustments: ["holiday_work"] });
+    expect(check("2026-11-29", "week_off", { day: approved })).toBe("Work on this day is already approved.");
+  });
+
+  it("leaves a date in an unread month to the API", () => {
+    expect(check("2027-01-05", null)).toBeNull();
+  });
+
+  it("reads the date's calendar day from that month's attendance", () => {
+    const december = {
+      days: [], holidays: [{ day: "2026-12-25", name: "Christmas" }], policy: { weekly_off: [6] },
+    } as unknown as Pick<AttendanceMine, "days" | "holidays" | "policy">;
+    expect(check("2026-12-25", dayCalendar("2026-12-25", december))).toBeNull();
+    expect(check("2026-12-27", dayCalendar("2026-12-27", december))).toBeNull();
+    expect(check("2026-12-24", dayCalendar("2026-12-24", december))).toBe("This is a working day. Choose a holiday or weekly off.");
   });
 });
 

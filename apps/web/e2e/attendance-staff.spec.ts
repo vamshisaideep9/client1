@@ -113,6 +113,8 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await expect(regularization.locator("input[type=datetime-local], input[type=time]")).toHaveCount(0);
   await regularization.getByRole("button", { name: "Cancel" }).click();
   await expect(regularization).toBeHidden();
+  // Work on holiday needs the session clock, so it has no button here.
+  await expect(page.getByRole("button", { name: "Work on holiday" })).toHaveCount(0);
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page.getByText("Try again.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-chimes", "523,659,");
@@ -327,6 +329,96 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   await expect(page.getByText("1 day shows AL.")).toBeVisible();
   await expect(calendar.locator("[data-match=false]")).toHaveCount(29);
   await calendar.screenshot({ path: info.outputPath("attendance-calendar-filtered-390.png") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("the Work on holiday button requests work on a holiday or weekly off ahead", async ({ page, baseURL }, info) => {
+  test.setTimeout(150_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const november = myAttendance();
+  // 29 Nov (Sunday) already has work approved ahead: not worked yet, so it keeps SUN.
+  november.days.push(staffDay("2026-11-29", {
+    status: "week_off", calendar_status: "week_off", source: "correction", check_in: null, check_out: null,
+    worked_minutes: 0, morning_covered: null, afternoon_covered: null, adjustments: ["holiday_work"], code: "SUN", codes: ["SUN"],
+  }));
+  november.holidays = [{ day: "2026-11-26", name: "Founders day" }] as never[];
+  const december = { ...myAttendance(), days: [], comp_off_days: [], holidays: [{ day: "2026-12-25", name: "Christmas" }] };
+  const sent: Record<string, unknown>[] = [];
+  const monthsRead: string[] = [];
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/regularizations")) {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      if (body.day === "2026-12-27") return route.fulfill({ status: 422, json: { detail: "Work on holiday can be requested ahead only for a holiday or weekly off." } });
+      return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: body.day, end_day: body.day } });
+    }
+    const month = url.searchParams.get("month");
+    if (month) monthsRead.push(`${url.searchParams.get("year")}-${month}`);
+    return route.fulfill({ json: month === "12" ? december : november });
+  });
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Month", { exact: true }).fill("2026-11");
+  const calendar = page.getByRole("group", { name: "Attendance calendar" });
+  // The approved Sunday ahead shows SUN with a note, not WOH.
+  const approved = calendar.getByRole("button", { name: /^29 Nov 2026: Weekly off, work on holiday approved/ });
+  await expect(approved).toBeVisible({ timeout: 25_000 });
+  await expect(approved).toContainText("WOH approved");
+  await expect(approved.getByTitle("Work on holiday")).toHaveCount(0);
+
+  // A holiday ahead, chosen in the calendar, offers work on holiday.
+  await calendar.getByRole("button", { name: /^26 Nov 2026/ }).click();
+  const holiday = page.getByRole("dialog", { name: "Requests for 26 Nov 2026" });
+  await expect(holiday.getByText("Request type: Work on holiday")).toBeVisible();
+  await holiday.getByRole("button", { name: "Cancel" }).click();
+
+  // Leave and regularizations has a third button.
+  const panelButtons = page.getByRole("button", { name: /^(Request leave|Attendance Regularization|Work on holiday)$/ });
+  await expect(panelButtons).toHaveText(["Request leave", "Attendance Regularization", "Work on holiday"]);
+  const open = page.getByRole("button", { name: "Work on holiday", exact: true });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Work on holiday" });
+  await expect(dialog.getByText(/one ahead/).first()).toBeVisible();
+  const field = dialog.getByLabel("Holiday or weekly off");
+  await expect(field).not.toHaveAttribute("max", /./);
+  await dialog.getByLabel("Reason").fill("Year-end document drive");
+
+  // A working day is refused under the field, and nothing is sent.
+  await field.fill("2026-11-24");
+  const error = dialog.locator("#holiday-work-day-error");
+  await expect(error).toHaveText("This is a working day. Choose a holiday or weekly off.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(field).toBeFocused();
+  expect(sent).toEqual([]);
+  // A day whose work is already approved is refused too.
+  await field.fill("2026-11-29");
+  await expect(error).toHaveText("Work on this day is already approved.");
+
+  // A holiday in another month is checked against that month's calendar, then sent.
+  await field.fill("2026-12-25");
+  await expect.poll(() => monthsRead).toContain("2026-12");
+  await expect(error).toHaveText("");
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await page.screenshot({ path: info.outputPath("attendance-work-on-holiday-390.png") });
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual([{ day: "2026-12-25", adjustment_type: "holiday_work", reason: "Year-end document drive" }]);
+  await expect(page.getByText("Request submitted.")).toBeVisible();
+  await expect(open).toBeFocused();
+
+  // The API still decides: its refusal shows under the date field.
+  await page.getByLabel("Month", { exact: true }).fill("2026-11");
+  await open.click();
+  await dialog.getByLabel("Holiday or weekly off").fill("2026-12-27");
+  await dialog.getByLabel("Reason").fill("Year-end document drive");
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(dialog.locator("#holiday-work-day-error")).toHaveText("Work on holiday can be requested ahead only for a holiday or weekly off.");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByLabel("Holiday or weekly off")).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 

@@ -3,6 +3,8 @@
 Client feedback round 4. Each day shows at most one fixed code (``AttendanceCode``)
 and a badge for each type of approved leave on it. The fixed code follows one
 priority: CO, WOH, OD, nothing for an open login, SUN, H, AL, A, EE, SD, LT, HD, P.
+WOH needs worked minutes: work on a holiday approved ahead (client feedback
+round 6) keeps H or SUN until the day is worked.
 AL (auto logout) is a working day with a login that the system closed at
 midnight; it stays an absence for leave, loss of pay and payroll, and is only
 distinguished here.
@@ -114,7 +116,9 @@ def status_code(day: Any) -> AttendanceCode | None:
     adjustments = day.adjustments or ()
     if "comp_off" in adjustments:
         return "CO"
-    if "holiday_work" in adjustments:
+    # Work on a holiday approved ahead (round 6) shows only once worked: until
+    # then the day stays H or SUN, and an open login has no code yet.
+    if "holiday_work" in adjustments and day.worked_minutes:
         return "WOH"
     if "on_duty" in adjustments:
         return "OD"

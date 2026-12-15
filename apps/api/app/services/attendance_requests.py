@@ -206,8 +206,10 @@ async def submit(
                 certificate_retention_days=policy.certificate_retention_days if required else None,
             )
         elif isinstance(values, AttendanceAdjustmentInput):
+            # On duty and (round 6) work on a holiday or weekly off can be
+            # requested ahead; the other regularizations need the day done.
             if values.day < first_day or (
-                values.day > today and values.adjustment_type != "on_duty"
+                values.day > today and values.adjustment_type not in ("on_duty", "holiday_work")
             ):
                 raise clock.AttendanceInvalid("Choose an eligible work date.")
             policy = await clock.require_policy(db, values.day)
@@ -215,6 +217,12 @@ async def submit(
             # A missed/wrong punch also regularizes days under the earlier clock.
             if not policy.session_clock and not missed_punch:
                 raise clock.AttendanceError("Regularization opens with the session clock.")
+            if values.adjustment_type == "holiday_work" and values.day > today:
+                refusal = await attendance_adjustments.holiday_work_ahead_refusal(
+                    db, profile.id, values.day, calendar_line
+                )
+                if refusal is not None:
+                    raise refusal
             if missed_punch:
                 problem = await attendance_adjustments.missed_punch_problem(
                     db,

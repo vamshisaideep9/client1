@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AttendanceBreakdownDialog } from "@/features/payments/attendance-breakdown";
@@ -19,20 +19,20 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { ListLoadingState } from "@/features/dashboard/list-states";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import {
-  cancelAttendanceRequest, requestAttendanceAdjustment,
+  cancelAttendanceRequest, getMyAttendance, requestAttendanceAdjustment,
   requestAttendanceLeave, setAttendanceClock, type AttendanceDay, type AttendanceLeave, type AttendanceMine,
 } from "@/lib/attendance-api";
 import { cn } from "@/lib/utils";
 import {
   ATTENDANCE_CODES, ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceLegend, attendanceTime, dayCodes,
-  currentMonth, duration, istDay, leaveLabel, monthDays, requestLabel, type AttendanceBadge,
+  currentMonth, duration, holidayWorkApproved, istDay, leaveLabel, monthDays, requestLabel, type AttendanceBadge,
 } from "./attendance-display";
 import { AttendanceLegend } from "./attendance-legend";
 import { AttendanceCertificateControl } from "./attendance-certificate-control";
 import { prepareAttendanceChime } from "./attendance-chime";
 import { PUNCH_TIMEOUT_MESSAGE, punchBoundaries, punchOutcome, punchPhase, type PunchPhase } from "./attendance-punch";
 import {
-  COMP_OFF_WINDOW_DAYS, REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, leaveGroups,
+  COMP_OFF_WINDOW_DAYS, REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, holidayWorkDateProblem, leaveGroups,
   requestKindsForDay, requestKindsForEntry, type RequestEntry, type RequestKind,
 } from "./attendance-requests";
 import { useAttendanceState } from "./use-attendance-state";
@@ -211,11 +211,13 @@ export function StaffAttendanceView() {
                 {Array.from({ length: firstWeekday }, (_, index) => <span key={index} aria-hidden />)}
                 {calendar.map((date) => {
                   const entry = dates.get(date);
-                  const status = entry ? ATTENDANCE_STATUS[entry.status] : holidayDates.get(date) ?? "—";
+                  const ahead = entry ? holidayWorkApproved(entry) : false;
+                  const status = ahead ? "WOH approved" : entry ? ATTENDANCE_STATUS[entry.status] : holidayDates.get(date) ?? "—";
                   const badges = calendarBadges(date, entry, payload);
                   const shown = matches(badges.map(({ code }) => code));
                   const isToday = date === today;
-                  const meaning = [...badges.map(({ label }) => label), ...(entry && badges.length ? [] : [entry ? status : holidayDates.get(date) ?? "Nothing recorded"])];
+                  const meaning = [...badges.map(({ label }) => label), ...(entry && badges.length ? [] : [entry ? status : holidayDates.get(date) ?? "Nothing recorded"]),
+                    ...(ahead ? ["work on holiday approved"] : [])];
                   return <button key={date} type="button" aria-haspopup="dialog" aria-current={isToday ? "date" : undefined}
                     aria-label={`${attendanceDate(date)}${isToday ? ", today" : ""}: ${[...new Set(meaning)].join(", ")}`}
                     data-match={shown ? undefined : "false"}
@@ -245,7 +247,7 @@ export function StaffAttendanceView() {
                   <ul aria-label="Daily attendance history" className="divide-y divide-border">
                     {shownDays.map((day) => (
                       <li key={day.day} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                        <span>{attendanceDate(day.day)} · {dayCodes(day).length ? `${dayCodes(day).join(" ")} · ` : ""}{ATTENDANCE_STATUS[day.status]}{day.lop_units ? ` · ${day.lop_units / 4} day LOP` : ""}</span>
+                        <span>{attendanceDate(day.day)} · {dayCodes(day).length ? `${dayCodes(day).join(" ")} · ` : ""}{ATTENDANCE_STATUS[day.status]}{holidayWorkApproved(day) ? " · Work on holiday approved" : ""}{day.lop_units ? ` · ${day.lop_units / 4} day LOP` : ""}</span>
                         <span className="text-text-secondary">{attendanceTime(day.check_in)} – {attendanceTime(day.check_out ?? day.system_check_out ?? null)}{day.system_check_out && !day.check_out ? " (system)" : ""} · {duration(day.worked_minutes)}</span>
                       </li>
                     ))}
@@ -258,6 +260,8 @@ export function StaffAttendanceView() {
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={(event) => setRequest({ entry: "leave", trigger: event.currentTarget })} disabled={!leaveChoices.paid.length && !leaveChoices.unpaid.length}>Request leave</Button>
                   <Button variant="outline" onClick={(event) => setRequest({ entry: "regularization", trigger: event.currentTarget })}>Attendance Regularization</Button>
+                  {/* Work on holiday needs the session clock, like the API. */}
+                  {payload.policy.session_clock ? <Button variant="outline" onClick={(event) => setRequest({ entry: "holiday_work", trigger: event.currentTarget })}>Work on holiday</Button> : null}
                 </div>
               ) : <p className="text-sm text-text-secondary">Leave and regularizations open after Admin setup.</p>}
               {/* Loss-of-pay leave (paid: false) has no balance to show here. */}
@@ -288,7 +292,7 @@ export function StaffAttendanceView() {
                 </ul>
               ) : <p className="mt-3 text-sm text-text-secondary">No requests for this month.</p>}
             </DashboardPanel>
-            {request ? <AttendanceRequestDialog entry={request.entry} date={request.date} trigger={request.trigger} payload={payload}
+            {request ? <AttendanceRequestDialog entry={request.entry} date={request.date} trigger={request.trigger} payload={payload} month={month}
               close={() => setRequest(null)}
               saved={(day, certificate) => { setMonth(day.slice(0, 7)); setMessage(certificate ? "Request submitted. Upload the required medical certificate below." : "Request submitted."); refresh(); }} /> : null}
           </>}
@@ -302,7 +306,7 @@ const selectClass = "mt-1 min-h-10 w-full rounded-md border border-input bg-back
 const KIND_HELP: Record<RequestKind, string> = {
   missed_punch: "For a working day when your login or logout was missed or recorded wrongly. Approval marks the day present. Your recorded times stay as they are, and a late login still needs a late waiver.",
   comp_off: "Your approved work on this holiday earns a paid day off. Choose the day off, or leave it empty to take the next scheduled working day.",
-  holiday_work: "Ask for your work on this holiday or weekly off to be approved. Once it is approved you can request a comp-off for it.",
+  holiday_work: "Ask for work on a holiday or weekly off to be approved: one you worked, today, or one ahead. Work approved ahead counts once you log in and out that day, and a comp-off for it needs a full shift.",
   late_waiver: "Ask for the late login on this day to be excused.",
   early_exit: "Ask for the early exit on this day to be excused.",
   leave: "Choose the days and leave type to send for review.",
@@ -314,13 +318,17 @@ const KIND_HELP: Record<RequestKind, string> = {
  * early exit, on duty, work on holiday, comp-off). Opened from a calendar
  * `date`, it offers only the requests that make sense for that day (see
  * `requestKindsForDay`) with the date filled in; opened from the "Request
- * leave" or "Attendance Regularization" button (`entry`), it asks for the date.
+ * leave", "Attendance Regularization" or "Work on holiday" button (`entry`),
+ * it asks for the date. A work-on-holiday date is checked against that
+ * month's calendar (`month` is the one `payload` covers; others are read
+ * when chosen), and the API still decides.
  */
-export function AttendanceRequestDialog({ entry = "leave", date, trigger, payload, close, saved }: {
+export function AttendanceRequestDialog({ entry = "leave", date, trigger, payload, month, close, saved }: {
   entry?: RequestEntry;
   date?: string;
   trigger?: HTMLElement;
   payload: AttendanceMine;
+  month?: string;
   close: () => void;
   saved: (day: string, certificate: boolean) => void;
 }) {
@@ -344,7 +352,32 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
   const balance = unpaid ? null : balanceText(payload, leaveType);
   const leaveStart = date && date > today ? date : today;
   const title = date ? `Requests for ${attendanceDate(date)}`
-    : entry === "leave" ? "Request leave" : "Attendance Regularization";
+    : entry === "leave" ? "Request leave" : entry === "holiday_work" ? "Work on holiday" : "Attendance Regularization";
+  // Work on holiday without a calendar date: the date is chosen and checked here.
+  const pickingHolidayWork = kind === "holiday_work" && !date;
+  const [workDate, setWorkDate] = useState("");
+  const [dateError, setDateError] = useState("");
+  const dateInput = useRef<HTMLInputElement>(null);
+  const [calendars, setCalendars] = useState<Record<string, AttendanceMine>>(() => (month ? { [month]: payload } : {}));
+  const workMonth = workDate.slice(0, 7);
+  const monthCalendar = workMonth ? calendars[workMonth] : undefined;
+  useEffect(() => {
+    if (!pickingHolidayWork || workMonth.length !== 7 || calendars[workMonth]) return;
+    let active = true;
+    // An unread month leaves the check to the API.
+    void getMyAttendance(workMonth).then((response) => {
+      if (active && response.ok) setCalendars((known) => ({ ...known, [workMonth]: response.data }));
+    });
+    return () => { active = false; };
+  }, [pickingHolidayWork, workMonth, calendars]);
+  const holidayWorkProblem = () => holidayWorkDateProblem({
+    date: workDate,
+    calendar: workDate && monthCalendar ? dayCalendar(workDate, monthCalendar) : null,
+    day: monthCalendar?.days.find((day) => day.day === workDate),
+    employmentStart: payload.employment_start, employmentEnd: payload.employment_end,
+  });
+  const shownDateError = dateError || (pickingHolidayWork && workDate ? holidayWorkProblem() ?? "" : "");
+  const showDateError = (problem: string) => { setDateError(problem); dateInput.current?.focus(); };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -353,9 +386,12 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     const field = (name: string) => String(form.get(name) ?? "");
     const reason = field("reason").trim();
     const leaveSession = field("leave_session") as NonNullable<AttendanceLeave["leave_session"]> | "";
+    const dateProblem = pickingHolidayWork ? holidayWorkProblem() : null;
+    if (dateProblem) { showDateError(dateProblem); return; }
     if (reason.length < 3) { setError("Enter a reason of at least three characters."); return; }
     setBusy(true);
     setError("");
+    setDateError("");
     const response = kind === "leave" ? await requestAttendanceLeave({
       start_day: field("start"), end_day: field("end"), half_day: form.has("half") || Boolean(leaveSession),
       leave_type: leaveType, reason, leave_session: leaveSession || null,
@@ -365,7 +401,10 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     });
     setBusy(false);
     if (!response.ok) {
-      setError(response.status === 409 || response.status === 422 ? `This request could not be sent: ${response.error}` : response.error);
+      const refused = response.status === 409 || response.status === 422;
+      // A refused work-on-holiday request is about its date: say so under the field.
+      if (refused && pickingHolidayWork) showDateError(response.error);
+      else setError(refused ? `This request could not be sent: ${response.error}` : response.error);
       return;
     }
     saved(response.data.start_day, Boolean(response.data.certificate_required));
@@ -388,7 +427,7 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
         {!kind ? <>
           <p className="text-sm text-text-secondary">
             {!payload.policy ? "Requests open after Admin setup."
-              : "Leave is for today or later, regularizations are for today or earlier, and a comp-off needs approved work on a holiday first."}
+              : "Leave is for today or later. Work on holiday is for a holiday or weekly off, also ahead. Other regularizations are for today or earlier (on duty also ahead), and a comp-off needs a full shift of approved work on a holiday first."}
           </p>
           <DialogFooter><Button variant="outline" type="button" onClick={close}>Close</Button></DialogFooter>
         </> : <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -435,7 +474,15 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
               <p id="comp-off-end-help" className="mt-1 text-xs text-text-secondary">
                 A scheduled working day within {COMP_OFF_WINDOW_DAYS} days after the holiday. Leave it empty to take the next working day.
               </p></div>
-          </> : dayField("regularization-day", kind === "on_duty" ? undefined : today)}
+          </> : pickingHolidayWork ? <div><Label htmlFor="holiday-work-day">Holiday or weekly off</Label>
+            <Input ref={dateInput} id="holiday-work-day" name="day" type="date" required value={workDate}
+              min={payload.employment_start ?? undefined} max={payload.employment_end ?? undefined}
+              aria-invalid={shownDateError ? true : undefined}
+              aria-describedby={shownDateError ? "holiday-work-day-help holiday-work-day-error" : "holiday-work-day-help"}
+              onChange={(event) => { setWorkDate(event.target.value); setDateError(""); }} />
+            <p id="holiday-work-day-help" className="mt-1 text-xs text-text-secondary">A past day off you worked, today, or a holiday or weekly off ahead.</p>
+            <p id="holiday-work-day-error" aria-live="polite" className={shownDateError ? "mt-1 text-sm text-destructive" : "sr-only"}>{shownDateError}</p>
+          </div> : dayField("regularization-day", kind === "on_duty" || kind === "holiday_work" ? undefined : today)}
           <div><Label htmlFor="attendance-reason">Reason</Label><Textarea id="attendance-reason" name="reason" maxLength={500} required /></div>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>

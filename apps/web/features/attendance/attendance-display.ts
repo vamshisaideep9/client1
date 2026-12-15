@@ -164,7 +164,8 @@ export const LEAVE_LEGEND: AttendanceBadge[] = [
  */
 export function fallbackCode(day: AttendanceDay): AttendanceFixedCode | null {
   if (day.adjustments?.includes("comp_off")) return "CO";
-  if (day.adjustments?.includes("holiday_work")) return "WOH";
+  // Work on a holiday approved ahead shows WOH only once the day is worked.
+  if (day.adjustments?.includes("holiday_work") && day.worked_minutes > 0) return "WOH";
   if (day.adjustments?.includes("on_duty")) return "OD";
   if (day.status === "checked_in" || day.status === "missing_checkout") return null;
   if (day.calendar_status === "week_off" || day.status === "week_off") return "SUN";
@@ -177,6 +178,16 @@ export function fallbackCode(day: AttendanceDay): AttendanceFixedCode | null {
   if (day.status === "half_day") return "HD";
   if (day.status === "present") return "P";
   return null;
+}
+
+/**
+ * Work on a holiday or weekly off approved ahead and not worked yet (client
+ * feedback round 6). The day keeps its H or SUN code until it is worked; the
+ * calendar notes the approval beside it.
+ */
+export function holidayWorkApproved(day: AttendanceDay): boolean {
+  return Boolean(day.adjustments?.includes("holiday_work") && !day.adjustments.includes("comp_off")
+    && day.worked_minutes === 0 && day.status !== "checked_in");
 }
 
 /** Leave badges from the API (every approved leave type), CL and SL first. */
