@@ -9858,7 +9858,8 @@
           "team_banner_updated",
           "team_banner_withdrawn",
           "team_banner_approved",
-          "team_banner_rejected"
+          "team_banner_rejected",
+          "staff_overview_viewed"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -32821,6 +32822,622 @@
         "title": "StaffNominee",
         "type": "object"
       },
+      "StaffOverview": {
+        "properties": {
+          "advances": {
+            "items": {
+              "$ref": "#/components/schemas/SalaryAdvanceRead"
+            },
+            "title": "Advances",
+            "type": "array"
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffOverviewAttendance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffOverviewDestination"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hierarchy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyHierarchy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leave": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceBalance"
+            },
+            "title": "Leave",
+            "type": "array"
+          },
+          "payslips": {
+            "items": {
+              "$ref": "#/components/schemas/StaffOverviewPayslip"
+            },
+            "title": "Payslips",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/StaffOverviewProfile"
+          },
+          "salary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffOverviewSalary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statutory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatutoryProfileRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileTeamRead"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffOverviewWork"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "StaffOverview",
+        "type": "object"
+      },
+      "StaffOverviewAttendance": {
+        "description": "This IST month so far: the same figures as the attendance calculation.",
+        "properties": {
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "closed": {
+            "default": false,
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCodeSummary"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
+          "issue": {
+            "default": "",
+            "title": "Issue",
+            "type": "string"
+          },
+          "lop_days": {
+            "title": "Lop Days",
+            "type": "number"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_days": {
+            "title": "Paid Days",
+            "type": "number"
+          },
+          "payable_days": {
+            "title": "Payable Days",
+            "type": "integer"
+          },
+          "working_days": {
+            "title": "Working Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "working_days",
+          "payable_days",
+          "lop_days",
+          "paid_days"
+        ],
+        "title": "StaffOverviewAttendance",
+        "type": "object"
+      },
+      "StaffOverviewDestination": {
+        "description": "The payroll payment destination, masked as Finance sees it.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PayoutDestination"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "business_line",
+          "method",
+          "hint",
+          "verified"
+        ],
+        "title": "StaffOverviewDestination",
+        "type": "object"
+      },
+      "StaffOverviewPayslip": {
+        "description": "An issued payslip; ``run_id`` opens its payment run for an Admin.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "deductions_paise": {
+            "title": "Deductions Paise",
+            "type": "integer"
+          },
+          "gross_paise": {
+            "title": "Gross Paise",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "title": "Issued At",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "net_paise": {
+            "title": "Net Paise",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "month",
+          "business_line",
+          "net_paise",
+          "gross_paise",
+          "deductions_paise",
+          "status",
+          "issued_at"
+        ],
+        "title": "StaffOverviewPayslip",
+        "type": "object"
+      },
+      "StaffOverviewProfile": {
+        "properties": {
+          "account_created_at": {
+            "format": "date-time",
+            "title": "Account Created At",
+            "type": "string"
+          },
+          "account_status": {
+            "enum": [
+              "active",
+              "suspended",
+              "pending_password_reset",
+              "soft_deleted"
+            ],
+            "title": "Account Status",
+            "type": "string"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "contact_hidden": {
+            "default": false,
+            "title": "Contact Hidden",
+            "type": "boolean"
+          },
+          "date_of_joining": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Joining"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "employment_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment End"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
+          "payroll_department": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payroll Department"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          },
+          "profile_status": {
+            "enum": [
+              "active",
+              "inactive",
+              "pending",
+              "suspended"
+            ],
+            "title": "Profile Status",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "sub_admin",
+              "telecaller",
+              "employee"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_id",
+          "user_id",
+          "first_name",
+          "last_name",
+          "staff_code",
+          "role",
+          "role_label",
+          "profile_status",
+          "account_status",
+          "account_created_at"
+        ],
+        "title": "StaffOverviewProfile",
+        "type": "object"
+      },
+      "StaffOverviewSalary": {
+        "description": "The salary structure in force today and its standing deductions.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/StaffOverviewSalaryComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "esi_bps": {
+            "default": 0,
+            "title": "Esi Bps",
+            "type": "integer"
+          },
+          "esi_paise": {
+            "default": 0,
+            "title": "Esi Paise",
+            "type": "integer"
+          },
+          "gratuity_paise": {
+            "default": 0,
+            "title": "Gratuity Paise",
+            "type": "integer"
+          },
+          "gst_bps": {
+            "default": 0,
+            "title": "Gst Bps",
+            "type": "integer"
+          },
+          "monthly_gross_paise": {
+            "title": "Monthly Gross Paise",
+            "type": "integer"
+          },
+          "professional_tax_paise": {
+            "default": 0,
+            "title": "Professional Tax Paise",
+            "type": "integer"
+          },
+          "provident_fund_paise": {
+            "default": 0,
+            "title": "Provident Fund Paise",
+            "type": "integer"
+          },
+          "tds_bps": {
+            "default": 0,
+            "title": "Tds Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "effective_from",
+          "business_line",
+          "components",
+          "monthly_gross_paise"
+        ],
+        "title": "StaffOverviewSalary",
+        "type": "object"
+      },
+      "StaffOverviewSalaryComponent": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "monthly_paise": {
+            "title": "Monthly Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "monthly_paise"
+        ],
+        "title": "StaffOverviewSalaryComponent",
+        "type": "object"
+      },
+      "StaffOverviewWork": {
+        "description": "Open work that stays with the person: leads for a Telecaller, tasks for\nan Officer, by the statuses a team manager sees and moves.",
+        "properties": {
+          "by_department": {
+            "items": {
+              "$ref": "#/components/schemas/StaffOverviewWorkLine"
+            },
+            "title": "By Department",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "leads",
+              "tasks"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "total"
+        ],
+        "title": "StaffOverviewWork",
+        "type": "object"
+      },
+      "StaffOverviewWorkLine": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "business_line",
+          "count"
+        ],
+        "title": "StaffOverviewWorkLine",
+        "type": "object"
+      },
       "StaffPersonalDetails": {
         "additionalProperties": false,
         "properties": {
@@ -50795,6 +51412,55 @@
           }
         ],
         "summary": "Get Sub Admin Dashboard History",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/staff/{staff_id}/overview": {
+      "get": {
+        "description": "Everything an Admin may see about one staff member, read-only (round 6).\n\nPlatform Admin only. A delegated Admin needs the ``admin.staff_overview``\ngrant and sees only staff wholly inside its departments, without contact\ndetails. An unknown or out-of-scope id is a 404. Every read is audited.",
+        "operationId": "staff_overview_api_v1_admin_staff__staff_id__overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Staff Overview",
         "tags": [
           "admin"
         ]

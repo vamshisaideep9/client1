@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerBusinessLineGetter, registerTokenGetter } from "@/lib/api/client";
 
-import { getOperationalUsers } from "./admin-users-api";
+import { getOperationalUsers, getStaffOverview } from "./admin-users-api";
 
 function fakeResponse(): Response {
   return {
@@ -60,5 +60,23 @@ describe("Admin user directory query", () => {
       offset: "0",
       business_line: "loans",
     });
+  });
+});
+
+describe("Staff overview read", () => {
+  it("asks for one staff member's overview by id, encoded", async () => {
+    registerTokenGetter(() => "admin-token");
+    const fetchMock = vi.fn(async (_url: string, _options?: RequestInit) => fakeResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getStaffOverview("30000000-0000-4000-8000-000000000003");
+    await getStaffOverview("../users");
+
+    const first = new URL(String(fetchMock.mock.calls[0][0]), "http://api.test");
+    expect(first.pathname).toBe("/api/v1/admin/staff/30000000-0000-4000-8000-000000000003/overview");
+    expect(first.search).toBe("");
+    expect(fetchMock.mock.calls[0][1]?.method ?? "GET").toBe("GET");
+    // A path-like id stays inside the overview route.
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v1/admin/staff/..%2Fusers/overview");
   });
 });

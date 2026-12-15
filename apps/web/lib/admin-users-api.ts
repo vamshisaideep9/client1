@@ -5,6 +5,16 @@ import { apiRequest, type ApiResponse } from "@/lib/api/client";
 type Schemas = components["schemas"];
 export type AdminUser = Schemas["AdminUserRead"];
 
+export type StaffOverview = Schemas["StaffOverview"];
+
+/**
+ * One staff member's read-only overview (round 6). Every read is audited, so
+ * callers fetch it once per page view rather than polling.
+ */
+export async function getStaffOverview(staffId: string): Promise<ApiResponse<StaffOverview>> {
+  return apiRequest<StaffOverview>(`/api/v1/admin/staff/${encodeURIComponent(staffId)}/overview`);
+}
+
 export async function setStaffLoanSpecialty(id: string, body: Schemas["StaffSpecialtyUpdateRequest"]) {
   return apiRequest<Schemas["RoleProfileRead"][]>(`/api/v1/admin/users/${id}/loan-specialty`, { method: "PATCH", body });
 }

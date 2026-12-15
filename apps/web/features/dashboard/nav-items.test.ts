@@ -530,3 +530,28 @@ describe("team banner navigation (round 5)", () => {
     expect(canReviewCampaigns([{ action: "admin_teams.list", scope: "platform" }])).toBe(false);
   });
 });
+
+describe("staff overview route (round 6)", () => {
+  const route = "/dashboard/staff/30000000-0000-4000-8000-000000000003";
+
+  it("opens for the Main Admin and for an Additional Admin with the overview grant only", () => {
+    expect(isDashboardPathAllowed(route, context("admin"))).toBe(true);
+    const granted = { ...context("admin"), adminGrants: [{ action: "admin.staff_overview", scope: "loans" }] };
+    expect(isDashboardPathAllowed(route, granted)).toBe(true);
+    const other = { ...context("admin"), adminGrants: [{ action: "admin.list_users", scope: "platform" }] };
+    expect(isDashboardPathAllowed(route, other)).toBe(false);
+  });
+
+  it("stays closed to Sub Admins, staff, Agents and Clients", () => {
+    for (const access of [
+      context("sub_admin"),
+      { ...context("sub_admin"), managesTeam: true },
+      context("telecaller", "loans"),
+      context("employee", "both"),
+      context("agent", "loans"),
+      context("client", "loans"),
+    ]) {
+      expect(isDashboardPathAllowed(route, access)).toBe(false);
+    }
+  });
+});

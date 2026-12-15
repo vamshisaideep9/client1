@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue"
 import { getOperationalUsers, type AdminUser } from "@/lib/admin-users-api";
 import type { StaffTeam } from "@/lib/staff-teams-api";
 import { departmentLabel, productLabel } from "@/lib/team-labels";
+import { staffOverviewHref } from "@/features/admin/staff-overview/staff-overview";
 
 import {
   DEFAULT_ALL_STAFF_FILTERS,
@@ -53,6 +55,32 @@ function PerProfile({ user, render }: { user: AdminUser; render: (index: number)
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "Back" from a staff overview returns to this tab. */
+const ALL_STAFF_BACK = "/dashboard/teams?view=staff";
+
+/**
+ * Opens one staff profile's read-only overview. The API decides whether this
+ * Admin may read it (a delegated Admin needs the overview grant).
+ */
+export function ViewDetailsLink({ user, index, back }: { user: AdminUser; index: number; back: string }) {
+  const profiles = staffProfiles(user);
+  const profile = profiles[index];
+  if (!profile) return null;
+  const name = `${user.first_name} ${user.last_name}`.trim() || "this staff member";
+  return (
+    <Link
+      href={staffOverviewHref(profile.profile_uuid, back)}
+      className="text-sm font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      View details
+      <span className="sr-only">
+        {" "}for {name}
+        {profiles.length > 1 ? ` (${profile.code})` : ""}
+      </span>
+    </Link>
   );
 }
 
@@ -185,6 +213,17 @@ export function AllStaffPanel({ teams }: { teams: readonly StaffTeam[] }) {
       header: "Status",
       render: (user) => (
         <StatusBadge tone={STATUS_TONE[user.status] ?? "neutral"}>{user.status.replaceAll("_", " ")}</StatusBadge>
+      ),
+    },
+    {
+      key: "details",
+      header: "Details",
+      align: "right",
+      render: (user) => (
+        <PerProfile
+          user={user}
+          render={(index) => <ViewDetailsLink user={user} index={index} back={ALL_STAFF_BACK} />}
+        />
       ),
     },
   ];

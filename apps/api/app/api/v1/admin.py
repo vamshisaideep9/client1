@@ -15,7 +15,7 @@ business line before this change.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -29,6 +29,7 @@ from app.core.client_ip import get_client_ip
 from app.core.deps import CurrentUser, get_cache, require_platform_admin
 from app.core.lead_reference import lead_number_filter
 from app.core.record_reference import application_number_filter, deal_number_filter
+from app.db import session as database
 from app.db.session import get_db
 from app.models.audit_log import AuditAction
 from app.models.profile import (
@@ -112,6 +113,7 @@ from app.schemas.product_dashboards import ProductStaffingResponse
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.property_deals import PropertyDealProgressUpdate
 from app.schemas.staff_invites import StaffInviteLinkRead
+from app.schemas.staff_overview import StaffOverview
 from app.schemas.sub_admin_access import (
     AgentRelationshipManagerRead,
     AgentRelationshipManagerUpdate,
@@ -125,6 +127,7 @@ from app.schemas.support_tickets import (
     SupportTicketAdvanceRequest,
 )
 from app.services import agent_invites, client_relationships, contact_change, staff_invites, storage
+from app.services import staff_overview as staff_overview_service
 from app.services.account_deletion import (
     AccountAlreadyDeleted,
     AccountNotFound,
@@ -1173,6 +1176,29 @@ async def list_employees(
         )
         for profile, user in rows
     ]
+
+
+async def _finance_session(response: Response) -> AsyncIterator[AsyncSession]:
+    """The owner session the payroll reads need (their tables are deny-all for
+    api_user). The staff overview service applies the department rule itself."""
+    response.headers["Cache-Control"] = "private, no-store"
+    async with database.AsyncSessionLocal() as db, db.begin():
+        yield db
+
+
+@router.get("/staff/{staff_id}/overview", response_model=StaffOverview)
+async def staff_overview(
+    staff_id: UUID,
+    current_user: CurrentUser = Depends(require_platform_admin),
+    db: AsyncSession = Depends(_finance_session, scope="function"),
+) -> StaffOverview:
+    """Everything an Admin may see about one staff member, read-only (round 6).
+
+    Platform Admin only. A delegated Admin needs the ``admin.staff_overview``
+    grant and sees only staff wholly inside its departments, without contact
+    details. An unknown or out-of-scope id is a 404. Every read is audited.
+    """
+    return await staff_overview_service.overview(db, current_user, staff_id)
 
 
 def admin_lead_list_filters(

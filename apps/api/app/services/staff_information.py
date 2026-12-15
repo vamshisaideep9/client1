@@ -37,11 +37,13 @@ from app.services.audit_log import record
 from app.services.statutory_profiles import read_model
 
 
-def _department_lines(actor, staff, employment, team_lines) -> set[str]:
-    """The departments a staff member belongs to (My Profile and My Hierarchy)."""
+def _department_lines(access, staff, employment, team_lines) -> set[str]:
+    """The departments a staff member belongs to (My Profile, My Hierarchy and
+    the Admin staff overview). ``access`` is that person's own Sub Admin access,
+    or None."""
     lines = set(team_lines)
-    if actor.sub_admin_access and actor.sub_admin_access.status == "active":
-        lines.update(grant.business_line for grant in actor.sub_admin_access.grants)
+    if access and access.status == "active":
+        lines.update(grant.business_line for grant in access.grants)
     if staff.business_line == "both":
         lines.update(("loans", "real_estate"))
     elif staff.business_line:
@@ -123,7 +125,7 @@ async def my_staff_profile(db, actor, changes: StaffPersonalDetails | None = Non
             )
         ).all()
     )
-    lines = _department_lines(actor, staff, employment, reporting)
+    lines = _department_lines(actor.sub_admin_access, staff, employment, reporting)
     departments = []
     for line in sorted(lines):
         team, manager = reporting.get(line, (None, None))
@@ -211,9 +213,8 @@ async def _active_people(db, ids) -> dict:
     return {row.id: row for row in rows}
 
 
-async def _managed_teams(db, actor, me_id) -> list[HierarchyTeam]:
+async def _managed_teams(db, access, me_id) -> list[HierarchyTeam]:
     """Non-archived teams the Sub Admin manages on lines their grant shows."""
-    access = actor.sub_admin_access
     lines = None if access is None else access.lines_for("team_manager", "view")
     if lines is not None and not lines:
         return []
@@ -263,9 +264,8 @@ async def _managed_teams(db, actor, me_id) -> list[HierarchyTeam]:
     ]
 
 
-async def _relationship_agents(db, actor) -> dict[str, list[HierarchyAgent]]:
-    """Active Agents on the caller's own Relationship Manager grant, per line."""
-    access = actor.sub_admin_access
+async def _relationship_agents(db, access) -> dict[str, list[HierarchyAgent]]:
+    """Active Agents on the Sub Admin's own Relationship Manager grant, per line."""
     if access is None or access.status != "active":
         return {}
     agents = {}
@@ -355,6 +355,29 @@ async def my_hierarchy(db, actor) -> MyHierarchy:
     if found is None:
         raise HTTPException(403, "Staff profile unavailable.")
     staff, name = found
+    # Same roster rule as Admin supervision (overview and the RLS read policy on
+    # sub_admin_supervision): Main Admin, or an Admin on reviewed grants with
+    # roster viewing. This session bypasses RLS, so the rule is applied here.
+    roster = staff.role == StaffRole.ADMIN and (
+        staff.is_primary_admin
+        or (
+            actor.admin_grants is not None
+            and any(grant.action == "staff.view" for grant in actor.admin_grants)
+        )
+    )
+    return await staff_hierarchy(db, staff, name, actor.sub_admin_access, roster=roster)
+
+
+async def staff_hierarchy(db, staff, name: str, access, *, roster: bool) -> MyHierarchy:
+    """The reporting chain, teams and supervised people of one staff profile.
+
+    Shared by My Hierarchy (the caller's own profile) and the Admin staff
+    overview (round 6 S5), whose service authorizes the Admin and the target
+    first. ``access`` is that person's own Sub Admin access (None for legacy
+    access and other roles); ``roster`` lists the Sub Admins an Admin
+    supervises. Runs on the finance session, so it reads only from ``staff``.
+    """
+    me_id = staff.id
     admin = staff.role == StaffRole.ADMIN
     sub_admin = staff.role == StaffRole.SUB_ADMIN
     main = await db.scalar(select(StaffProfile.id).where(StaffProfile.is_primary_admin))
@@ -412,14 +435,14 @@ async def my_hierarchy(db, actor) -> MyHierarchy:
             result.append(HierarchyLevel(relation=relation, **_person(row)))
         return result
 
-    teams = await _managed_teams(db, actor, me_id) if sub_admin else []
-    agents = await _relationship_agents(db, actor) if sub_admin else {}
+    teams = await _managed_teams(db, access, me_id) if sub_admin else []
+    agents = await _relationship_agents(db, access) if sub_admin else {}
     if admin:
         lines: list[str | None] = [None]
     else:
         employment = await db.get(AttendanceEmployment, me_id)
         derived = _department_lines(
-            actor, staff, employment, {*membership, *(team.department for team in teams)}
+            access, staff, employment, {*membership, *(team.department for team in teams)}
         )
         lines = sorted(derived) or [None]
 
@@ -441,16 +464,6 @@ async def my_hierarchy(db, actor) -> MyHierarchy:
                 agents=agents.get(line, []) if line else [],
             )
         )
-    # Same roster rule as Admin supervision (overview and the RLS read policy on
-    # sub_admin_supervision): Main Admin, or an Admin on reviewed grants with
-    # roster viewing. This session bypasses RLS, so the rule is applied here.
-    roster = admin and (
-        staff.is_primary_admin
-        or (
-            actor.admin_grants is not None
-            and any(grant.action == "staff.view" for grant in actor.admin_grants)
-        )
-    )
     return MyHierarchy(
         me=HierarchyPerson(
             name=name,

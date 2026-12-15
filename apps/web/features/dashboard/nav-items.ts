@@ -744,6 +744,8 @@ export const DASHBOARD_ROUTE_RULES: readonly DashboardRouteRule[] = [
   { path: "/dashboard/support-tickets", exact: true, capabilities: ["admin"] },
   { path: "/dashboard/tasks", capabilities: ["employee"] },
   { path: "/dashboard/teams", exact: true, capabilities: ["admin"] },
+  // One staff member's read-only overview, opened from Users & staff and Teams.
+  { path: "/dashboard/staff", capabilities: ["admin"] },
   // Every Sub Admin may open it; without a team the page explains why it is empty.
   { path: "/dashboard/team", capabilities: ["subAdmin"] },
   { path: "/dashboard/transactions", exact: true, capabilities: ["transactions"] },
@@ -815,6 +817,7 @@ const ADMIN_PAGE_POWERS: Record<string, string[]> = {
   "referral-payouts": ["referrals."],
   "document-verification": ["document_verification."],
   teams: ["admin_teams."],
+  staff: ["admin.staff_overview"],
   products: ["product_dashboard.", "admin.get_product_staffing"],
   "contest-approvals": ["contests."],
   contests: ["contests."],

@@ -93,6 +93,8 @@ const ACTION_META: Record<AuditAction, { label: string; icon: LucideIcon; tone: 
   team_banner_withdrawn: { label: "Team banner withdrawn", icon: Archive, tone: "bg-muted text-text-secondary" },
   team_banner_approved: { label: "Team banner approved", icon: BadgeCheck, tone: "bg-success/10 text-success" },
   team_banner_rejected: { label: "Team banner rejected", icon: Ban, tone: "bg-error/10 text-error" },
+  // Round 6 S5: an Admin opened a staff member's overview (a sensitive read).
+  staff_overview_viewed: { label: "Staff overview viewed", icon: ShieldCheck, tone: "bg-warning/10 text-warning" },
   staff_statutory_updated: { label: "Statutory details updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   staff_personal_updated: { label: "Employee personal details updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },
   tds_rate_updated: { label: "TDS rate updated", icon: ShieldCheck, tone: "bg-loans-soft text-brand-link" },

@@ -183,19 +183,35 @@ def income_lines(payout) -> dict:
     }
 
 
+def issued_payslips(user_id):
+    """The payslips of ``user_id``: items of approved salary runs, with the
+    status of their transfer (none for a zero net). Callers add the order."""
+    return (
+        select(PaymentRunItem, PaymentRun, Payout.status)
+        .join(PaymentRun, PaymentRun.id == PaymentRunItem.run_id)
+        .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
+        .where(
+            PaymentRunItem.user_id == user_id,
+            PaymentRun.category == "salary",
+            PaymentRun.state == "approved",
+        )
+    )
+
+
+def issued_at(run) -> datetime:
+    """When a salary run was approved for release: its payslips' issue time."""
+    return datetime.fromisoformat(
+        next(e["at"] for e in run.history if e["action"] == "Approved for release")
+    )
+
+
 async def personal_documents(db, actor):
     name = await person_name(db, actor.id)
     rows = (
         await db.execute(
-            select(PaymentRunItem, PaymentRun, Payout.status)
-            .join(PaymentRun, PaymentRun.id == PaymentRunItem.run_id)
-            .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
-            .where(
-                PaymentRunItem.user_id == actor.id,
-                PaymentRun.category == "salary",
-                PaymentRun.state == "approved",
+            issued_payslips(actor.id).order_by(
+                PaymentRun.month, PaymentRun.updated_at, PaymentRunItem.id
             )
-            .order_by(PaymentRun.month, PaymentRun.updated_at, PaymentRunItem.id)
         )
     ).all()
     result = []
@@ -214,7 +230,6 @@ async def personal_documents(db, actor):
             earnings["Advance"] = earnings.get("Advance", 0) + advance
         lop_days = snap["loss_units"] / 4
         payable = snap.get("payable_days", 0)
-        issued = next(e["at"] for e in run.history if e["action"] == "Approved for release")
         earning_lines, deduction_lines = payslip_lines(snap)
         gross = sum(line.paid for line in earning_lines)
         mode, bank, account = destination_parts(
@@ -248,7 +263,7 @@ async def personal_documents(db, actor):
                 month=run.month,
                 amount_paise=item.amount_paise,
                 status=status or "zero_net",
-                issued_at=datetime.fromisoformat(issued),
+                issued_at=issued_at(run),
                 receipt_number=f"PAY-{item.id}",
                 reference=str(item.id),
                 calendar_days=snap["calendar_days"],

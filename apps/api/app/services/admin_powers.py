@@ -101,6 +101,9 @@ register(
     LINES,
 )
 register("admin", "list_employees", LINES)
+# Round 6 S5: one staff member's read-only overview. Granted per department;
+# the service also limits a delegate to staff wholly inside those departments.
+register("admin", "staff_overview", LINES)
 register("admin", "update_staff_loan_specialty", ("loans",))
 register("contact_change", "list_requests approve reject", PLATFORM)
 register("mobile_change", "list_requests verify_identity complete reject", PLATFORM)

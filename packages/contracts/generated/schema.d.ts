@@ -1634,6 +1634,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/staff/{staff_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Overview
+         * @description Everything an Admin may see about one staff member, read-only (round 6).
+         *
+         *     Platform Admin only. A delegated Admin needs the ``admin.staff_overview``
+         *     grant and sees only staff wholly inside its departments, without contact
+         *     details. An unknown or out-of-scope id is a 404. Every read is audited.
+         */
+        get: operations["staff_overview_api_v1_admin_staff__staff_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/support-tickets": {
         parameters: {
             query?: never;
@@ -11444,7 +11468,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected";
+        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected" | "staff_overview_viewed";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -19537,6 +19561,268 @@ export interface components {
              */
             relationship: "spouse" | "mother" | "father" | "brother" | "son" | "daughter";
         };
+        /** StaffOverview */
+        StaffOverview: {
+            /** Advances */
+            advances?: components["schemas"]["SalaryAdvanceRead"][];
+            attendance?: components["schemas"]["StaffOverviewAttendance"] | null;
+            destination?: components["schemas"]["StaffOverviewDestination"] | null;
+            hierarchy?: components["schemas"]["MyHierarchy"] | null;
+            /** Leave */
+            leave?: components["schemas"]["AttendanceBalance"][];
+            /** Payslips */
+            payslips?: components["schemas"]["StaffOverviewPayslip"][];
+            profile: components["schemas"]["StaffOverviewProfile"];
+            salary?: components["schemas"]["StaffOverviewSalary"] | null;
+            statutory?: components["schemas"]["StatutoryProfileRead"] | null;
+            /** Teams */
+            teams?: components["schemas"]["ProfileTeamRead"][];
+            work?: components["schemas"]["StaffOverviewWork"] | null;
+        };
+        /**
+         * StaffOverviewAttendance
+         * @description This IST month so far: the same figures as the attendance calculation.
+         */
+        StaffOverviewAttendance: {
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /**
+             * Closed
+             * @default false
+             */
+            closed: boolean;
+            /** Codes */
+            codes?: components["schemas"]["AttendanceCodeSummary"][];
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /** Lop Days */
+            lop_days: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Paid Days */
+            paid_days: number;
+            /** Payable Days */
+            payable_days: number;
+            /** Working Days */
+            working_days: number;
+        };
+        /**
+         * StaffOverviewDestination
+         * @description The payroll payment destination, masked as Finance sees it.
+         */
+        StaffOverviewDestination: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Hint */
+            hint: string;
+            method: components["schemas"]["PayoutDestination"];
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * StaffOverviewPayslip
+         * @description An issued payslip; ``run_id`` opens its payment run for an Admin.
+         */
+        StaffOverviewPayslip: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Deductions Paise */
+            deductions_paise: number;
+            /** Gross Paise */
+            gross_paise: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Net Paise */
+            net_paise: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Status */
+            status: string;
+        };
+        /** StaffOverviewProfile */
+        StaffOverviewProfile: {
+            /**
+             * Account Created At
+             * Format: date-time
+             */
+            account_created_at: string;
+            /**
+             * Account Status
+             * @enum {string}
+             */
+            account_status: "active" | "suspended" | "pending_password_reset" | "soft_deleted";
+            /** Business Line */
+            business_line?: ("loans" | "real_estate" | "both") | null;
+            /**
+             * Contact Hidden
+             * @default false
+             */
+            contact_hidden: boolean;
+            /** Date Of Joining */
+            date_of_joining?: string | null;
+            /** Designation */
+            designation?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Employment End */
+            employment_end?: string | null;
+            /** First Name */
+            first_name: string;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Last Name */
+            last_name: string;
+            /** Mobile */
+            mobile?: string | null;
+            /** Payroll Department */
+            payroll_department?: ("loans" | "real_estate") | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Profile Status
+             * @enum {string}
+             */
+            profile_status: "active" | "inactive" | "pending" | "suspended";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "sub_admin" | "telecaller" | "employee";
+            /** Role Label */
+            role_label: string;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * StaffOverviewSalary
+         * @description The salary structure in force today and its standing deductions.
+         */
+        StaffOverviewSalary: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Components */
+            components: components["schemas"]["StaffOverviewSalaryComponent"][];
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /**
+             * Esi Bps
+             * @default 0
+             */
+            esi_bps: number;
+            /**
+             * Esi Paise
+             * @default 0
+             */
+            esi_paise: number;
+            /**
+             * Gratuity Paise
+             * @default 0
+             */
+            gratuity_paise: number;
+            /**
+             * Gst Bps
+             * @default 0
+             */
+            gst_bps: number;
+            /** Monthly Gross Paise */
+            monthly_gross_paise: number;
+            /**
+             * Professional Tax Paise
+             * @default 0
+             */
+            professional_tax_paise: number;
+            /**
+             * Provident Fund Paise
+             * @default 0
+             */
+            provident_fund_paise: number;
+            /**
+             * Tds Bps
+             * @default 0
+             */
+            tds_bps: number;
+        };
+        /** StaffOverviewSalaryComponent */
+        StaffOverviewSalaryComponent: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Monthly Paise */
+            monthly_paise: number;
+        };
+        /**
+         * StaffOverviewWork
+         * @description Open work that stays with the person: leads for a Telecaller, tasks for
+         *     an Officer, by the statuses a team manager sees and moves.
+         */
+        StaffOverviewWork: {
+            /** By Department */
+            by_department?: components["schemas"]["StaffOverviewWorkLine"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "leads" | "tasks";
+            /** Total */
+            total: number;
+        };
+        /** StaffOverviewWorkLine */
+        StaffOverviewWorkLine: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Count */
+            count: number;
+        };
         /** StaffPersonalDetails */
         StaffPersonalDetails: {
             /** Alternative Number */
@@ -25800,6 +26086,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubAdminAccessHistory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_overview_api_v1_admin_staff__staff_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOverview"];
                 };
             };
             /** @description Validation Error */
