@@ -18,7 +18,7 @@ export type AgentRelationshipManager = Schemas["AgentRelationshipManagerRead"];
 export const ASSIGNMENTS = {
   team_manager: { label: "Team Manager", path: "/dashboard/team", actions: ["edit", "review"] },
   media_sub_admin: { label: "Media Sub Admin", path: "/dashboard/campaigns", actions: ["edit"] },
-  account_manager: { label: "Account Manager", path: "/dashboard/finance", actions: ["prepare"] },
+  account_manager: { label: "Account Manager", path: "/dashboard/finance", actions: ["prepare", "payroll"] },
   relationship_manager: { label: "Relationship Manager", path: "/dashboard/relationships", actions: ["follow_up"] },
 } as const satisfies Record<Assignment, { label: string; path: string; actions: readonly AccessAction[] }>;
 
@@ -28,6 +28,7 @@ export const ACTION_LABELS: Record<AccessAction, string> = {
   edit: "Edit",
   review: "Recommend attendance decisions",
   prepare: "Prepare payout requests",
+  payroll: "Access employee payroll",
   follow_up: "Record follow-ups and recommendations",
 };
 

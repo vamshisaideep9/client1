@@ -78,20 +78,24 @@ class ReportFilters:
     rupees: the requested loan amount or the quoted property price. Every
     value is a whitelisted enum, UUID, decimal or a bounded plain string
     compared as a bound parameter, never interpolated.
+
+    Categorical filters are tuples: the values of one filter are alternatives
+    (``loan_status=("sanctioned", "disbursed")`` matches either), different
+    filters must all match, and an empty tuple does not filter.
     """
 
     telecaller_profile_uuids: tuple[UUID, ...] = ()
-    lead_source: LeadSourceValue | None = None
-    lead_status: str | None = None
-    call_status: str | None = None
-    interest: str | None = None
-    loan_status: str | None = None
-    loan_type_id: UUID | None = None
-    bank_id: UUID | None = None
-    deal_status: str | None = None
+    lead_source: tuple[LeadSourceValue, ...] = ()
+    lead_status: tuple[str, ...] = ()
+    call_status: tuple[str, ...] = ()
+    interest: tuple[str, ...] = ()
+    loan_status: tuple[str, ...] = ()
+    loan_type_id: tuple[UUID, ...] = ()
+    bank_id: tuple[UUID, ...] = ()
+    deal_status: tuple[str, ...] = ()
     property_city: str | None = None
-    property_category: str | None = None
-    property_subtype: str | None = None
+    property_category: tuple[str, ...] = ()
+    property_subtype: tuple[str, ...] = ()
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
 
@@ -145,11 +149,11 @@ def _loan_level(filters: ReportFilters) -> list[ColumnElement]:
     """Predicates over one ``LoanApplication`` row."""
     out: list[ColumnElement] = []
     if filters.loan_status:
-        out.append(LoanApplication.status == LoanStatus(filters.loan_status))
+        out.append(LoanApplication.status.in_([LoanStatus(s) for s in filters.loan_status]))
     if filters.loan_type_id:
-        out.append(LoanApplication.loan_type_id == filters.loan_type_id)
+        out.append(LoanApplication.loan_type_id.in_(filters.loan_type_id))
     if filters.bank_id:
-        out.append(LoanApplication.bank_id == filters.bank_id)
+        out.append(LoanApplication.bank_id.in_(filters.bank_id))
     return out + _amount(LoanApplication.amount_requested, filters)
 
 
@@ -158,14 +162,14 @@ def _deal_level(filters: ReportFilters) -> tuple[list[ColumnElement], bool]:
     ``Property`` joined."""
     out: list[ColumnElement] = []
     if filters.deal_status:
-        out.append(PropertyDeal.status == PropertyDealStatus(filters.deal_status))
+        out.append(PropertyDeal.status.in_([PropertyDealStatus(s) for s in filters.deal_status]))
     property_preds: list[ColumnElement] = []
     if filters.property_city:
         property_preds.append(func.lower(Property.city) == filters.property_city.strip().lower())
     if filters.property_category:
-        property_preds.append(Property.category == filters.property_category)
+        property_preds.append(Property.category.in_(filters.property_category))
     if filters.property_subtype:
-        property_preds.append(Property.property_subtype == filters.property_subtype)
+        property_preds.append(Property.property_subtype.in_(filters.property_subtype))
     return out + property_preds + _amount(PropertyDeal.price_quoted, filters), bool(property_preds)
 
 
@@ -216,18 +220,21 @@ def _lead_level_filters(filters: ReportFilters) -> list[ColumnElement]:
     out: list[ColumnElement] = []
     if filters.telecaller_profile_uuids:
         out.append(Lead.assigned_telecaller_profile_uuid.in_(filters.telecaller_profile_uuids))
-    if filters.lead_source == "agent":
-        out.append(Lead.origin == LeadOrigin.AGENT)
-    elif filters.lead_source == "client":
-        out.append(and_(Lead.origin == LeadOrigin.DIRECT, _client_referred()))
-    elif filters.lead_source == "direct":
-        out.append(and_(Lead.origin == LeadOrigin.DIRECT, not_(_client_referred())))
+    sources: list[ColumnElement] = []
+    if "agent" in filters.lead_source:
+        sources.append(Lead.origin == LeadOrigin.AGENT)
+    if "client" in filters.lead_source:
+        sources.append(and_(Lead.origin == LeadOrigin.DIRECT, _client_referred()))
+    if "direct" in filters.lead_source:
+        sources.append(and_(Lead.origin == LeadOrigin.DIRECT, not_(_client_referred())))
+    if sources:
+        out.append(or_(*sources))
     if filters.lead_status:
-        out.append(Lead.status == LeadStatus(filters.lead_status))
+        out.append(Lead.status.in_([LeadStatus(s) for s in filters.lead_status]))
     if filters.call_status:
-        out.append(_latest_call(LeadActivity.disposition) == filters.call_status)
+        out.append(_latest_call(LeadActivity.disposition).in_(filters.call_status))
     if filters.interest:
-        out.append(_latest_call(LeadActivity.interest_level) == filters.interest)
+        out.append(_latest_call(LeadActivity.interest_level).in_(filters.interest))
     return out
 
 

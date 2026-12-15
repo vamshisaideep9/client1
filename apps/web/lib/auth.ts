@@ -71,6 +71,9 @@ export type ClientLineProfile = {
 };
 
 export type Me = {
+  dateOfBirth?: string | null;
+  maritalStatus?: Schemas["MeResponse"]["marital_status"];
+  adminGrants?: Schemas["Grant"][] | null;
   subAdminAccess?: Schemas["SubAdminAccess"] | null;
   roleProfiles?: Schemas["RoleProfileRead"][];
   firstName: string;
@@ -174,6 +177,12 @@ function readClaims(accessToken: string): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+/** UI state key for clearing personal forms when the signed-in person changes. */
+export function sessionSubject(accessToken: string): string | null {
+  const { sub } = readClaims(accessToken);
+  return typeof sub === "string" && sub ? sub : null;
 }
 
 function toAuthTokens(data: Schemas["AuthTokensResponse"]): AuthTokens {
@@ -345,6 +354,7 @@ export async function login(
 
 function mapMe(d: Schemas["MeResponse"]): Me {
   return {
+    adminGrants: d.admin_grants ?? null,
     subAdminAccess: d.sub_admin_access ?? null,
     roleProfiles: d.role_profiles ?? [],
     firstName: d.first_name,
@@ -358,6 +368,8 @@ function mapMe(d: Schemas["MeResponse"]): Me {
     incomeSource: d.income_source ?? null,
     incomeAmountMinor: d.income_amount_minor ?? null,
     incomePeriod: d.income_period ?? null,
+    dateOfBirth: d.date_of_birth ?? null,
+    maritalStatus: d.marital_status ?? null,
     occupation: d.occupation ?? null,
     location: d.location ?? null,
     pincode: d.pincode ?? null,
@@ -389,6 +401,8 @@ export async function updateProfile(input: {
   incomeSource?: IncomeSource | null;
   incomeAmountMinor?: number | null;
   incomePeriod?: IncomePeriod | null;
+  dateOfBirth?: string | null;
+  maritalStatus?: Schemas["MeUpdateRequest"]["marital_status"];
   occupation?: string | null;
   location?: string | null;
   pincode?: string | null;
@@ -407,6 +421,8 @@ export async function updateProfile(input: {
         ? { income_amount_minor: input.incomeAmountMinor }
         : {}),
       ...(input.incomePeriod !== undefined ? { income_period: input.incomePeriod } : {}),
+      ...(input.dateOfBirth !== undefined ? { date_of_birth: input.dateOfBirth } : {}),
+      ...(input.maritalStatus !== undefined ? { marital_status: input.maritalStatus } : {}),
       ...(input.occupation !== undefined ? { occupation: input.occupation } : {}),
       ...(input.location !== undefined ? { location: input.location } : {}),
       ...(input.pincode !== undefined ? { pincode: input.pincode } : {}),

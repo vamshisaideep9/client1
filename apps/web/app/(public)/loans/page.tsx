@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { HeroCarousel } from "@/components/hero-carousel";
+import { LiveBanners } from "@/components/live-banners";
 import { FinancialServicesCatalogue } from "@/components/financial-services-catalogue";
 import { ProductPage } from "@/components/product-page";
 import { TrustStrip } from "@/components/trust-strip";
@@ -98,15 +98,7 @@ export default async function LoansPage({ searchParams }: { searchParams: LoansS
         title={website?.content.title || "Compare loans and credit cards in Hyderabad"}
         intro={website?.content.summary || "11 loan types and credit cards from banks, housing finance companies and NBFCs, free for customers in Hyderabad and Telangana. Share your needs once, and an advisor calls you back and stays with you until the money reaches your account."}
         heroDoodles
-        beforeHero={
-          banners.length > 0 ? (
-            <HeroCarousel
-              banners={banners}
-              variant="section"
-              label="Financial services campaigns"
-            />
-          ) : null
-        }
+        beforeHero={<LiveBanners placement="financial_services" initial={banners} />}
         beforeJourney={
           <>
             <FinancialServicesCatalogue

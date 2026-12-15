@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/logo";
 
@@ -29,10 +30,14 @@ import {
 // Authenticated dashboard shell: every role gets a collapsible desktop rail.
 // Clients start collapsed each session (not remembered across reloads);
 // operational roles start expanded and remember their choice on this device.
-// Every role gets the same mobile drawer and a top bar with line/account
-// utilities.
+// Payments opens with its own collapsed rail. The mobile drawer remains available.
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
+  const payments = usePathname() === "/dashboard/payment-runs";
+  const [paymentRail, setPaymentRail] = React.useState(false);
+  React.useEffect(() => {
+    if (!payments) setPaymentRail(false);
+  }, [payments]);
   const role = session?.role;
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -46,14 +51,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // its width; the expand toggle only applies from lg up.
   const wideEnoughToExpand = useMediaQuery("(min-width: 64rem)");
   const desktopSidebarExpanded =
-    wideEnoughToExpand && isDesktopSidebarExpanded(role, toggledPreference ?? storedPreference);
+    wideEnoughToExpand &&
+    (payments
+      ? paymentRail
+      : isDesktopSidebarExpanded(role, toggledPreference ?? storedPreference));
 
   const toggleRail = React.useCallback(() => {
     const next = !desktopSidebarExpanded;
+    if (payments) {
+      setPaymentRail(next);
+      return;
+    }
     setRailPreference(next);
     storeSidebarPreference(role, next);
-  }, [desktopSidebarExpanded, role]);
+  }, [desktopSidebarExpanded, payments, role]);
 
+  const NavigationBar = payments ? "div" : "header";
   return (
     <MeProvider>
       <LineProvider>
@@ -73,56 +86,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   Skip to main content
                 </a>
-              {/* The grid stretches the rail with the page; only its navigation
+                {/* The grid stretches the rail with the page; only its navigation
                   stays in the viewport. Width and content offset share one track. */}
-              <aside className="relative z-30 hidden min-w-0 bg-dash-rail md:block">
-                <div className="sticky top-0 h-dvh min-h-0">
-                  <AppSidebar
-                    expanded={desktopSidebarExpanded}
-                    onToggle={session && wideEnoughToExpand ? toggleRail : undefined}
-                  />
-                </div>
-              </aside>
+                <aside className="relative z-30 hidden min-w-0 bg-dash-rail md:block">
+                  <div className="sticky top-0 h-dvh min-h-0">
+                    <AppSidebar
+                      expanded={desktopSidebarExpanded}
+                      onToggle={session && wideEnoughToExpand ? toggleRail : undefined}
+                    />
+                  </div>
+                </aside>
 
-              {/* Mobile drawer */}
-              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetContent
-                  side="left"
-                  className="font-geist h-dvh w-64 border-dash-border bg-dash-rail p-0 text-dash-foreground"
-                  closeButtonClassName="z-10 text-dash-foreground hover:bg-dash-rail-hover focus-visible:ring-ring"
-                  onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    mobileTriggerRef.current?.focus();
-                  }}
-                >
-                  <SheetTitle className="sr-only">Workspace</SheetTitle>
-                  <AppSidebar showLabels reserveCloseSpace onNavigate={() => setMobileOpen(false)} />
-                </SheetContent>
-              </Sheet>
-
-              <div className="min-w-0">
-                {/* Top bar */}
-                <header className="sticky top-0 z-20 flex min-h-16 items-center gap-0.5 border-b border-border bg-background px-2 sm:gap-3 sm:px-4 lg:px-6">
-                  <button
-                    ref={mobileTriggerRef}
-                    type="button"
-                    aria-label="Open menu"
-                    onClick={() => setMobileOpen(true)}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-brand-heading transition-[background-color,color,transform] duration-150 ease-out hover:bg-brand-cta-tint active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:scale-100 md:hidden"
+                {/* Mobile drawer */}
+                <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                  <SheetContent
+                    side="left"
+                    className="font-geist h-dvh w-64 border-dash-border bg-dash-rail p-0 text-dash-foreground"
+                    closeButtonClassName="z-10 text-dash-foreground hover:bg-dash-rail-hover focus-visible:ring-ring"
+                    onCloseAutoFocus={(event) => {
+                      event.preventDefault();
+                      mobileTriggerRef.current?.focus();
+                    }}
                   >
-                    <Menu className="h-5 w-5" />
-                  </button>
-                  <Logo variant="symbol" tone="navy" href="/dashboard" className="h-11 w-8 md:hidden" sizes="32px" />
-                  <div className="flex-1" />
-                  <NotificationBell />
-                  <LineSwitcher />
-                  <ProfileMenu />
-                </header>
+                    <SheetTitle className="sr-only">Workspace</SheetTitle>
+                    <AppSidebar
+                      showLabels
+                      reserveCloseSpace
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </SheetContent>
+                </Sheet>
 
-                <main id="dashboard-main-content" tabIndex={-1} className="min-w-0 w-full py-5 sm:py-8">
-                  <DashboardRouteGuard>{children}</DashboardRouteGuard>
-                </main>
-              </div>
+                <div className="min-w-0">
+                  {/* Top bar */}
+                  <NavigationBar
+                    className={
+                      payments
+                        ? "px-2 pt-1 md:hidden print:hidden"
+                        : "sticky top-0 z-20 flex min-h-16 items-center gap-0.5 border-b border-border bg-background px-2 sm:gap-3 sm:px-4 lg:px-6"
+                    }
+                  >
+                    <button
+                      ref={mobileTriggerRef}
+                      type="button"
+                      aria-label="Open menu"
+                      onClick={() => setMobileOpen(true)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-brand-heading transition-[background-color,color,transform] duration-150 ease-out hover:bg-brand-cta-tint active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:scale-100 md:hidden"
+                    >
+                      <Menu className="h-5 w-5" />
+                    </button>
+                    {!payments && (
+                      <>
+                        <Logo
+                          variant="symbol"
+                          tone="navy"
+                          href="/dashboard"
+                          className="h-11 w-8 md:hidden"
+                          sizes="32px"
+                        />
+                        <div className="flex-1" />
+                        <NotificationBell />
+                        <LineSwitcher />
+                        <ProfileMenu />
+                      </>
+                    )}
+                  </NavigationBar>
+
+                  <main
+                    id="dashboard-main-content"
+                    tabIndex={-1}
+                    className="min-w-0 w-full py-5 sm:py-8"
+                  >
+                    <DashboardRouteGuard>{children}</DashboardRouteGuard>
+                  </main>
+                </div>
               </div>
             </NotificationsProvider>
           </LoanCompareProvider>

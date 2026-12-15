@@ -54,13 +54,82 @@ export type LeadSignalValues = {
 
 export type ReferrerSource = "direct" | "agent" | "client";
 
-export type ResubmissionFilter = "all" | "yes" | "no";
+/** A yes / no / either filter over one fact of a lead. */
+export type YesNoFilter = "all" | "yes" | "no";
+export type ResubmissionFilter = YesNoFilter;
 export const RESUBMISSION_OPTIONS = [
   { value: "yes", label: "Resubmitted" },
   { value: "no", label: "Not resubmitted" },
 ];
-export function matchesResubmission(count: number | undefined, filter: ResubmissionFilter): boolean {
-  return filter === "all" || (filter === "yes" ? (count ?? 0) > 0 : (count ?? 0) === 0);
+export function matchesResubmission(count: number | null | undefined, filter: ResubmissionFilter): boolean {
+  return matchesYesNo((count ?? 0) > 0, filter);
+}
+
+export function matchesYesNo(on: boolean, filter: YesNoFilter): boolean {
+  return filter === "all" || (filter === "yes") === on;
+}
+
+/**
+ * Round 4 lead-history filters: Resubmitted (the introducing Agent sent the
+ * lead again after its window ended), Expired (that window ended) and
+ * Reassigned (the lead moved to a Telecaller after a hand-over: an Admin
+ * reassignment, a resubmission returning to its last Telecaller, or a Team
+ * Manager move).
+ */
+export type LeadHistoryFilters = {
+  resubmission: YesNoFilter;
+  expired: YesNoFilter;
+  reassigned: YesNoFilter;
+};
+
+export const DEFAULT_LEAD_HISTORY_FILTERS: LeadHistoryFilters = {
+  resubmission: "all",
+  expired: "all",
+  reassigned: "all",
+};
+
+export const EXPIRED_OPTIONS = [
+  { value: "yes", label: "Expired" },
+  { value: "no", label: "Not expired" },
+];
+
+export const REASSIGNED_OPTIONS = [
+  { value: "yes", label: "Reassigned" },
+  { value: "no", label: "Not reassigned" },
+];
+
+/** The lead-history facts a list row carries. */
+export type LeadHistoryValues = {
+  resubmitCount?: number | null;
+  expiredAt?: string | null;
+  reassignCount?: number | null;
+};
+
+export function matchesLeadHistory(values: LeadHistoryValues, filters: LeadHistoryFilters): boolean {
+  return (
+    matchesResubmission(values.resubmitCount, filters.resubmission) &&
+    matchesYesNo(Boolean(values.expiredAt), filters.expired) &&
+    matchesYesNo((values.reassignCount ?? 0) > 0, filters.reassigned)
+  );
+}
+
+export function leadHistoryFiltersActive(filters: LeadHistoryFilters): boolean {
+  return filters.resubmission !== "all" || filters.expired !== "all" || filters.reassigned !== "all";
+}
+
+/**
+ * People filters (round 4): staff codes of the assigned Telecaller and of the
+ * Officer on the lead's latest open task. Several codes are alternatives.
+ */
+export type LeadPeopleFilters = {
+  telecallerCodes: string[];
+  officerCodes: string[];
+};
+
+export const DEFAULT_LEAD_PEOPLE_FILTERS: LeadPeopleFilters = { telecallerCodes: [], officerCodes: [] };
+
+export function matchesStaffCode(code: string | null | undefined, codes: readonly string[]): boolean {
+  return codes.length === 0 || (code ? codes.includes(code) : false);
 }
 
 export type LeadSignalFilters = {
@@ -70,8 +139,8 @@ export type LeadSignalFilters = {
   interest: "all" | InterestLevel;
   source: "all" | ReferrerSource;
   referredBy: string;
-  /** Loans line: financial product (loan type id) and bank id. */
-  loanTypeId: string;
+  /** Loans line: financial products (any of these loan type ids; empty: every product) and bank id. */
+  loanTypeIds: string[];
   bankId: string;
   /** Real estate line. */
   dealStatus: string;
@@ -95,7 +164,7 @@ export const DEFAULT_LEAD_SIGNAL_FILTERS: LeadSignalFilters = {
   interest: "all",
   source: "all",
   referredBy: "",
-  loanTypeId: "all",
+  loanTypeIds: [],
   bankId: "all",
   dealStatus: "all",
   propertyCategory: "all",
@@ -166,7 +235,7 @@ export function scopedLeadSignalFilters(filters: LeadSignalFilters, scope: LeadS
   const d = DEFAULT_LEAD_SIGNAL_FILTERS;
   if (!scope.loans) {
     next.loanStatus = d.loanStatus;
-    next.loanTypeId = d.loanTypeId;
+    next.loanTypeIds = d.loanTypeIds;
     next.bankId = d.bankId;
   }
   if (!scope.property) {
@@ -195,12 +264,14 @@ export function leadSignalFiltersActive(filters: LeadSignalFilters): boolean {
   return (Object.keys(DEFAULT_LEAD_SIGNAL_FILTERS) as (keyof LeadSignalFilters)[]).some((key) =>
     key === "referredBy"
       ? filters.referredBy.trim() !== ""
-      : filters[key] !== DEFAULT_LEAD_SIGNAL_FILTERS[key],
+      : key === "loanTypeIds"
+        ? filters.loanTypeIds.length > 0
+        : filters[key] !== DEFAULT_LEAD_SIGNAL_FILTERS[key],
   );
 }
 
 function loanFiltered(filters: LeadSignalFilters): boolean {
-  return filters.loanStatus !== "all" || filters.loanTypeId !== "all" || filters.bankId !== "all";
+  return filters.loanStatus !== "all" || filters.loanTypeIds.length > 0 || filters.bankId !== "all";
 }
 
 function dealFiltered(filters: LeadSignalFilters): boolean {
@@ -218,25 +289,28 @@ function txnItemFiltered(filters: LeadSignalFilters): boolean {
 }
 
 /**
- * The product filter matches the lead's stored product first, then a loan
- * application of that product. Bank and loan status still need one
- * application matching every application filter at once.
+ * The product filter (any of the chosen products) matches the lead's stored
+ * product first, then a loan application of one of those products. Bank and
+ * loan status still need one application matching every application filter
+ * at once.
  */
 function matchesLoans(values: LeadSignalValues, filters: LeadSignalFilters): boolean {
-  const storedProduct = filters.loanTypeId !== "all" && values.productId === filters.loanTypeId;
+  const products = filters.loanTypeIds;
+  const productFiltered = products.length > 0;
+  const storedProduct = productFiltered && Boolean(values.productId) && products.includes(values.productId ?? "");
   const applicationFiltered = filters.loanStatus !== "all" || filters.bankId !== "all";
   if (storedProduct && !applicationFiltered) return true;
   const loans = values.facets?.loans;
   if (!loans) {
     // Rows without facets (an older API) can still answer the status filter.
     if (filters.bankId !== "all") return false;
-    if (filters.loanTypeId !== "all" && !storedProduct) return false;
+    if (productFiltered && !storedProduct) return false;
     return filters.loanStatus === "all" || (values.loanStatuses ?? []).includes(filters.loanStatus);
   }
   return loans.some(
     (loan) =>
       (filters.loanStatus === "all" || loan.status === filters.loanStatus) &&
-      (filters.loanTypeId === "all" || storedProduct || loan.loan_type_id === filters.loanTypeId) &&
+      (!productFiltered || storedProduct || products.includes(loan.loan_type_id ?? "")) &&
       (filters.bankId === "all" || loan.bank_id === filters.bankId),
   );
 }
@@ -371,7 +445,7 @@ export function leadSignalActiveCount(filters: LeadSignalFilters, scope: LeadSig
   const f = scopedLeadSignalFilters(filters, scope);
   return [
     f.loanStatus !== "all",
-    f.loanTypeId !== "all",
+    f.loanTypeIds.length > 0,
     f.bankId !== "all",
     f.dealStatus !== "all",
     f.propertyCategory !== "all",
@@ -405,7 +479,7 @@ export function leadSignalChips(
   const txnDates = dateRangeChipText(f.txnFrom, f.txnTo);
   const txnAmount = amountRangeLabel(f.txnAmountMin, f.txnAmountMax);
   return compactChips([
-    selectFilterChip("loanTypeId", "Product", f.loanTypeId, options.loanTypes, () => onChange({ loanTypeId: "all" })),
+    selectFilterChip("loanTypeId", "Product", f.loanTypeIds, options.loanTypes, () => onChange({ loanTypeIds: [] })),
     selectFilterChip("bankId", "Bank", f.bankId, options.banks, () => onChange({ bankId: "all" })),
     selectFilterChip("loanStatus", "Loan status", f.loanStatus, LOAN_STATUS_LABEL, () =>
       onChange({ loanStatus: "all" }),

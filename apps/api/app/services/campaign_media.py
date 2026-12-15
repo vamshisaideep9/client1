@@ -12,6 +12,7 @@ from uuid import UUID
 
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import campaign_artwork
@@ -392,6 +393,12 @@ async def delete_asset(
         detail={"usage_type": asset.usage_type, "managed_object": is_managed_upload},
     )
     await db.delete(asset)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        if getattr(exc.orig.__cause__, "constraint_name", None) != "published_website_asset":
+            raise
+        await db.rollback()
+        raise CampaignMediaInUse from exc
     if is_managed_upload:
         await asyncio.to_thread(storage.delete_object, image_ref)
