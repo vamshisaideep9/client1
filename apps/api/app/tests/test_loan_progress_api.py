@@ -524,9 +524,9 @@ async def test_patch_on_terminal_application_rejected(client: AsyncClient) -> No
 @pytest.mark.asyncio
 async def test_terminal_status_frees_client_to_reapply(client: AsyncClient) -> None:
     """Side effect of closing/rejecting: the partial-unique index
-    (uq_loan_applications_client_profile_active, 2b3c4d5e6f7a) only blocks
-    non-terminal applications — a fresh POST /applications should succeed
-    once the prior one is rejected."""
+    (uq_loan_applications_client_loan_type_active, f227a2b3c4db) only blocks
+    an active application of the same loan type — a fresh POST /applications
+    for that type should succeed once the prior one is rejected."""
     token, mobile = await full_registration(client, lines=["loans"])
     headers = {"Authorization": f"Bearer {token}"}
     payload = await loan_application_payload(client, token)

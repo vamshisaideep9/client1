@@ -23,7 +23,6 @@ from app.schemas.attendance import (
     LOP_LEAVE_TYPE,
     AttendanceAdjustmentInput,
     AttendanceBalance,
-    AttendanceCorrectionInput,
     AttendanceDecisionInput,
     AttendanceLeaveInput,
     AttendanceRequestRead,
@@ -32,11 +31,24 @@ from app.schemas.attendance import (
 from app.services import attendance as clock
 from app.services import attendance_adjustments, attendance_certificates, attendance_leave_policy
 
+# Regularizations whose wording is not their type name with spaces.
+_SUBJECTS = {attendance_adjustments.MISSED_PUNCH: "missed/wrong punch"}
+# Exceptions a legacy punch correction must not change the punches under.
+_PUNCH_LOCKS = {
+    "early_exit",
+    "late_waiver",
+    "holiday_work",
+    "comp_off",
+    attendance_adjustments.MISSED_PUNCH,
+}
+
 
 async def request_subject(db, request: AttendanceRequest, profile: StaffProfile) -> str:
     user = await db.get(User, profile.auth_user_uuid)
     name = " ".join(filter(None, (user.first_name, user.last_name))) if user else ""
-    kind = (request.adjustment_type or request.leave_type or request.kind).replace("_", " ")
+    kind = _SUBJECTS.get(request.adjustment_type) or (
+        request.adjustment_type or request.leave_type or request.kind
+    ).replace("_", " ")
     identity = f"{name} ({profile.staff_code})" if name else profile.staff_code
     return f"{identity}, {kind} for {request.start_day:%d %b %Y}"
 
@@ -133,8 +145,10 @@ async def _comp_off_end_day(
 
 async def submit(
     actor: CurrentUser,
-    values: AttendanceLeaveInput | AttendanceCorrectionInput | AttendanceAdjustmentInput,
+    values: AttendanceLeaveInput | AttendanceAdjustmentInput,
 ) -> AttendanceRequest:
+    """Submit leave or an Attendance Regularization. Punch corrections are no
+    longer submitted (round 5); earlier ones are still decided below."""
     async with db_session.AsyncSessionLocal() as db:
         profile = await clock.lock_actor(db, actor)
         employment = await db.get(AttendanceEmployment, profile.id)
@@ -197,8 +211,20 @@ async def submit(
             ):
                 raise clock.AttendanceInvalid("Choose an eligible work date.")
             policy = await clock.require_policy(db, values.day)
-            if not policy.session_clock:
+            missed_punch = values.adjustment_type == attendance_adjustments.MISSED_PUNCH
+            # A missed/wrong punch also regularizes days under the earlier clock.
+            if not policy.session_clock and not missed_punch:
                 raise clock.AttendanceError("Regularization opens with the session clock.")
+            if missed_punch:
+                problem = await attendance_adjustments.missed_punch_problem(
+                    db,
+                    profile.id,
+                    values.day,
+                    calendar_line if employment or policy.session_clock else None,
+                    now,
+                )
+                if problem is not None:
+                    raise clock.AttendanceError(problem)
             end_day = values.day
             if values.adjustment_type == "comp_off":
                 end_day = await _comp_off_end_day(db, profile.id, values, calendar_line)
@@ -210,23 +236,7 @@ async def submit(
                 reason=values.reason,
             )
         else:
-            if values.day < first_day or values.day > today:
-                raise clock.AttendanceInvalid("Choose an existing work date for your account.")
-            row = await db.get(AttendanceDay, (profile.id, values.day))
-            policy = (
-                await db.get(AttendancePolicy, row.policy_version)
-                if row
-                else await clock.require_policy(db, values.day)
-            )
-            _validate_times(values.day, values.check_in, values.check_out, policy, now)
-            request = AttendanceRequest(
-                kind="correction",
-                start_day=values.day,
-                end_day=values.day,
-                reason=values.reason,
-                requested_check_in=values.check_in,
-                requested_check_out=values.check_out,
-            )
+            raise clock.AttendanceInvalid("Choose leave or an Attendance Regularization.")
         clock.require_employment_days(employment, request.start_day, request.end_day)
         await clock.ensure_period_open(db, request.start_day, request.end_day)
         if not clock.allows_personal_attendance(profile.role, policy):
@@ -263,7 +273,9 @@ async def submit(
             raise clock.AttendanceError("A pending request overlaps these dates.")
         request.staff_profile_id, request.requester_id = profile.id, actor.id
         request.created_at = now
-        request.two_stage = policy.session_clock
+        # Every regularization is two-stage (the database requires it), also a
+        # missed/wrong punch on a day under the earlier clock.
+        request.two_stage = policy.session_clock or request.kind == "adjustment"
         request.business_line = calendar_line if employment or policy.session_clock else None
         db.add(request)
         await db.flush()
@@ -367,8 +379,13 @@ async def _apply_leave(db: AsyncSession, request: AttendanceRequest) -> None:
             if policy.session_clock and row.business_line is None:
                 row.business_line = request.business_line
             sessions = ("morning", "afternoon") if units == 2 else (request.leave_session,)
-            if row.adjustments.get("on_duty") or (
-                (row.leave_units + units == 2) and row.check_in is not None and row.leave_units
+            if (
+                row.adjustments.get("on_duty")
+                or (
+                    row.adjustments.get(attendance_adjustments.MISSED_PUNCH)
+                    and row.leave_units + units == 2
+                )
+                or ((row.leave_units + units == 2) and row.check_in is not None and row.leave_units)
             ):
                 raise clock.AttendanceError("These dates overlap approved leave or recorded work.")
             if units == 2 and row.check_in is not None:
@@ -490,6 +507,7 @@ async def _undo_leave_days(
 
 
 async def _apply_correction(db: AsyncSession, request: AttendanceRequest, now: datetime) -> None:
+    """Approve a punch correction submitted before round 5 (no longer offered)."""
     key = (request.staff_profile_id, request.start_day)
     row = await db.get(AttendanceDay, key)
     policy = (
@@ -518,7 +536,7 @@ async def _apply_correction(db: AsyncSession, request: AttendanceRequest, now: d
     else:
         if row.business_line not in (None, request.business_line):
             raise clock.AttendanceError("This date is recorded in another business line.")
-        if set(row.adjustments) & {"early_exit", "late_waiver", "holiday_work", "comp_off"}:
+        if set(row.adjustments) & _PUNCH_LOCKS:
             raise clock.AttendanceError(
                 "Reverse the approved regularization before changing punches."
             )
@@ -547,7 +565,7 @@ async def _undo_correction(db: AsyncSession, request: AttendanceRequest, now: da
     row = await db.get(AttendanceDay, (request.staff_profile_id, request.start_day))
     if row is None or row.correction_request_id != request.id:
         raise clock.AttendanceError("This correction no longer owns the attendance record.")
-    if set(row.adjustments) & {"early_exit", "late_waiver", "holiday_work", "comp_off"}:
+    if set(row.adjustments) & _PUNCH_LOCKS:
         raise clock.AttendanceError("Reverse the approved regularization before changing punches.")
     before = request.correction_before
     policy = await db.get(AttendancePolicy, row.policy_version)
@@ -782,7 +800,7 @@ async def _decision(
             if request.kind == "leave":
                 await _apply_leave(db, request)
             elif request.kind == "adjustment":
-                await attendance_adjustments.apply(db, request)
+                await attendance_adjustments.apply(db, request, now)
             else:
                 await _apply_correction(db, request, now)
         request.status = status

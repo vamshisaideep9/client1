@@ -764,7 +764,8 @@ export function BannersView({
                           </p>
                         </div>
                       )}
-                      {canEdit && active.placement !== "dashboard" ? (
+                      {/* Every placement, the signed-in dashboard included, may carry one video. */}
+                      {canEdit ? (
                         <div className="space-y-3">
                           <Label htmlFor="review-youtube">YouTube link</Label>
                           <Input id="review-youtube" type="url" value={draft.youtubeUrl} maxLength={300}

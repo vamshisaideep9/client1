@@ -18,6 +18,9 @@ export const FORM_SURFACE_REGISTRY = {
   "features/payments/statutory-details.tsx": "mutation",
   "features/payments/team-requests.tsx": "mutation",
   "features/payments/tds-settings.tsx": "mutation",
+  // Round 5 item 1: staff ask for a salary advance; Account Managers decide.
+  "features/payments/my-advance-requests.tsx": "mutation",
+  "features/payments/advance-request-queue.tsx": "mutation",
   "components/public-property-search.tsx": "filter",
   "features/admin/website-content-editor.tsx": "mutation",
   "features/admin/property-type-editor.tsx": "mutation",
@@ -134,6 +137,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/dashboard/financial-product-form.tsx": "composite",
   "features/analytics/staff-analytics-filter-bar.tsx": "filter",
   "features/dashboard/long-note-field.tsx": "composite",
+  // Round 5 item 15: chooses which open loan application new media attaches to.
+  "features/dashboard/media-target-field.tsx": "composite",
   "features/employee/employee-task-detail-view.tsx": "mutation",
   "features/employee/employee-task-document-panel.tsx": "mutation",
   "features/employee/employee-task-feedback-panel.tsx": "mutation",
@@ -164,6 +169,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/sub-admin/audience-rule-fields.tsx": "composite",
   "features/sub-admin/place-targets.tsx": "composite",
   "features/sub-admin/banner-form.tsx": "mutation",
+  // Round 5 item 3: the banner video fields (YouTube link or MP4) the new-banner form submits.
+  "features/sub-admin/banner-video-fields.tsx": "composite",
   "features/sub-admin/banners-view.tsx": "mutation",
   "features/sub-admin/banner-template-manager.tsx": "mutation",
   "features/sub-admin/campaign-media-picker.tsx": "composite",
@@ -174,6 +181,12 @@ export const FORM_SURFACE_REGISTRY = {
   "features/sub-admin/referral-config-form.tsx": "mutation",
   "features/sub-admin/relationship-clients.tsx": "mutation",
   "features/sub-admin/relationships-view.tsx": "mutation",
+  // Round 5 items 2 and 3: team banners. The form creates or edits a banner,
+  // the media field supplies its image, MP4 or YouTube link, and reviewers
+  // approve or reject with a note.
+  "features/team-banners/team-banner-form.tsx": "mutation",
+  "features/team-banners/team-banner-media-field.tsx": "composite",
+  "features/team-banners/team-banner-review.tsx": "mutation",
   "features/team/team-analytics-filter-bar.tsx": "filter",
   "features/team/my-team-view.tsx": "filter",
   "features/team/team-work-list.tsx": "mutation",

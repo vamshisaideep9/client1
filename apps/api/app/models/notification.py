@@ -29,6 +29,9 @@ class NotificationType(enum.StrEnum):
     SUPPORT_TICKET_RECEIVED = "support_ticket_received"
     LEAD_ASSIGNED = "lead_assigned"
     LEAD_RELEASED = "lead_released"
+    # Round 5: a manager changed a lead the recipient still holds (status edit
+    # or note). Not LEAD_ASSIGNED, which drives the "new lead" toast.
+    LEAD_UPDATED = "lead_updated"
     AGENT_LEAD_EXPIRED = "agent_lead_expired"
     AGENT_LEAD_EXPIRY_REMINDER = "agent_lead_expiry_reminder"
     TASK_ASSIGNED = "task_assigned"
@@ -71,6 +74,11 @@ class NotificationType(enum.StrEnum):
     # Admins), or was approved / rejected (the proposing Sub Admin).
     COMMISSION_RATE_SUBMITTED = "commission_rate_submitted"
     COMMISSION_RATE_REVIEWED = "commission_rate_reviewed"
+    # Round 5 item 2 team banners: a Team Manager or Relationship Manager banner
+    # awaits review (the supervising Admin and the Main Admin), or was approved
+    # or rejected (its creator).
+    TEAM_BANNER_SUBMITTED = "team_banner_submitted"
+    TEAM_BANNER_REVIEWED = "team_banner_reviewed"
 
 
 PRIVATE_PREVIEW_TYPES = {

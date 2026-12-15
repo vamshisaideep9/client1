@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttendanceDay } from "@/lib/attendance-api";
+import type { AttendanceDay, AttendanceRequest } from "@/lib/attendance-api";
 import {
   ADJUSTMENT_LABELS, ATTENDANCE_CODES, CODE_HUES, FIXED_CODE_ORDER, LEAVE_HUES, attendanceBadges, attendanceLegend,
-  cleanCodes, dayCodes, fallbackCode, leaveHue, leaveTone,
+  cleanCodes, currentMonth, dayCodes, fallbackCode, leaveHue, leaveTone, previousMonth, requestLabel,
 } from "./attendance-display";
 
 /** Tailwind hues that read as one colour family; no two fixed codes may share one. */
@@ -153,5 +153,46 @@ describe("day codes", () => {
   it("cleans codes read from a URL", () => {
     expect(cleanCodes([" al", "EE", "AL", "bad code", "LOPX", ""])).toEqual(["AL", "EE"]);
     expect(cleanCodes(Array.from({ length: 60 }, (_, index) => String.fromCharCode(65 + (index % 26)) + String.fromCharCode(65 + Math.floor(index / 26))))).toHaveLength(50);
+  });
+});
+
+describe("request names", () => {
+  const request = (extra: Partial<AttendanceRequest>) => ({
+    id: "r", staff_profile_id: "s", kind: "adjustment", status: "pending", start_day: "2026-11-20", end_day: "2026-11-20",
+    reason: "Punch was missed", leave_type: null, half_day: false, requested_check_in: null, requested_check_out: null,
+    approved_units: {}, decisions: [], created_at: "2026-11-21T04:30:00Z", ...extra,
+  }) as AttendanceRequest;
+
+  it("names a missed or wrong punch and an earlier punch correction", () => {
+    expect(ADJUSTMENT_LABELS.missed_punch).toBe("Missed/wrong punch");
+    expect(requestLabel(request({ adjustment_type: "missed_punch" }))).toBe("Missed/wrong punch");
+    expect(requestLabel(request({
+      kind: "correction", requested_check_in: "2026-11-20T04:00:00Z", requested_check_out: "2026-11-20T12:30:00Z",
+    }))).toBe("Punch correction (earlier)");
+    expect(requestLabel(request({ kind: "leave", leave_type: "lop" }))).toBe("Loss of pay");
+  });
+
+  it("shows a regularized present day as present, or late when the login was late", () => {
+    const regularized: Partial<AttendanceDay> = { status: "present", adjustments: ["missed_punch"], early_exit: false };
+    expect(fallbackCode(day({ ...regularized, check_out: null, system_check_out: "2026-11-20T18:30:00Z" }))).toBe("P");
+    expect(fallbackCode(day({ ...regularized, late: true }))).toBe("LT");
+  });
+});
+
+describe("attendance month defaults", () => {
+  it("uses the current IST month for a staff member's own view", () => {
+    expect(currentMonth(new Date("2026-11-21T04:30:00Z"))).toBe("2026-11");
+  });
+
+  it("follows IST, not UTC, at the month boundary", () => {
+    // 18:30 UTC on 30 Nov is already 00:00 on 1 Dec in IST.
+    expect(currentMonth(new Date("2026-11-30T18:30:00Z"))).toBe("2026-12");
+    expect(currentMonth(new Date("2026-11-30T18:29:59Z"))).toBe("2026-11");
+    expect(previousMonth(new Date("2026-11-30T18:30:00Z"))).toBe("2026-11");
+  });
+
+  it("rolls the year in January", () => {
+    expect(currentMonth(new Date("2027-01-01T00:00:00+05:30"))).toBe("2027-01");
+    expect(previousMonth(new Date("2027-01-01T00:00:00+05:30"))).toBe("2026-12");
   });
 });

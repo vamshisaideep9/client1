@@ -19,6 +19,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -52,6 +53,15 @@ class LoanStatus(enum.StrEnum):
     CLOSED = "closed"
     REJECTED = "rejected"
     ON_HOLD = "on_hold"
+
+
+# One active application per Client profile per loan type (round 5 item 15,
+# migration f227a2b3c4db). A disbursed loan counts as finished here, so it
+# frees its loan type even though the status machine can still move it on.
+LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX = "uq_loan_applications_client_loan_type_active"
+LOAN_APPLICATION_FINISHED_STATUSES = frozenset(
+    {LoanStatus.CLOSED, LoanStatus.REJECTED, LoanStatus.DISBURSED}
+)
 
 
 class FeeOutcome(enum.StrEnum):
@@ -203,6 +213,15 @@ class FinancialProductProviderOffer(Base):
 
 class LoanApplication(Base):
     __tablename__ = "loan_applications"
+    __table_args__ = (
+        Index(
+            LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX,
+            "client_profile_uuid",
+            "loan_type_id",
+            unique=True,
+            postgresql_where=text("status NOT IN ('closed', 'rejected', 'disbursed')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # Human-readable reference number (``application_ref`` below). The

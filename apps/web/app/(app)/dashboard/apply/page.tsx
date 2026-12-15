@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardPageSkeleton } from "@/features/dashboard/dashboard-page-skeleton";
+import { ApplicationInProgressNotice } from "@/features/dashboard/application-in-progress-notice";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { RecordRefBadge } from "@/features/dashboard/record-ref";
@@ -26,15 +27,11 @@ import {
   getLoanApplications,
   getLoanTypes,
   type FinancialProduct,
-  type LoanApplication,
 } from "@/lib/loans";
+import { findInProgressApplicationOfType } from "@/lib/loan-application-rules";
 import { formatLastUpdated } from "@/lib/format";
 
 type PageStatus = "loading" | "ready" | "error";
-
-function findActiveApplication(applications: LoanApplication[]): LoanApplication | null {
-  return applications.find((application) => application.status !== "closed" && application.status !== "rejected") ?? null;
-}
 
 export default function ApplyPage() {
   return (
@@ -56,7 +53,6 @@ function ApplyPageContent() {
   const [reloadKey, setReloadKey] = React.useState(0);
   const [products, setProducts] = React.useState<FinancialProduct[]>([]);
   const applications = useWorkspaceRead(getLoanApplications, []);
-  const activeApplication = applications.data && findActiveApplication(applications.data);
   const [productId, setProductId] = React.useState("");
   const [providerOfferId, setProviderOfferId] = React.useState<string | undefined>();
   const [answers, setAnswers] = React.useState<ProductAnswers>({});
@@ -68,6 +64,12 @@ function ApplyPageContent() {
   const preselectionApplied = React.useRef(false);
 
   const selectedProduct = products.find((product) => product.id === productId) ?? null;
+  // One active application per loan product: only an in-progress application
+  // of this same product blocks the form; other products stay open.
+  const blockingApplication =
+    selectedProduct?.category === "loan" && applications.data
+      ? findInProgressApplicationOfType(applications.data, selectedProduct.id)
+      : null;
 
   const retry = React.useCallback(() => {
     setStatus("loading");
@@ -130,8 +132,8 @@ function ApplyPageContent() {
       toast.error("Check the highlighted fields before submitting.");
       return;
     }
-    if (selectedProduct.category === "loan" && activeApplication) {
-      toast.error("You already have a loan application in progress.");
+    if (blockingApplication) {
+      toast.error(`You already have an active ${blockingApplication.loanTypeLabel} application in progress.`);
       return;
     }
 
@@ -165,7 +167,12 @@ function ApplyPageContent() {
     });
     if (!result.ok) {
       setSubmitting(false);
-      if (result.status === 409) retry();
+      if (result.status === 409) {
+        // A same-product application may have started elsewhere: reread it so
+        // the in-progress notice replaces the form.
+        retry();
+        void applications.retry();
+      }
       toast.error(result.error || "Couldn't submit your application. Please try again.");
       return;
     }
@@ -239,9 +246,11 @@ function ApplyPageContent() {
         <DashboardPanel
           title={selectedProduct.label}
           description={
-            selectedProduct.category === "loan"
-              ? "Complete the application details below."
-              : "Complete the enquiry details below. This request does not enter the loan sanction or disbursal workflow."
+            blockingApplication
+              ? "You already have an application for this product in progress."
+              : selectedProduct.category === "loan"
+                ? "Complete the application details below."
+                : "Complete the enquiry details below. This request does not enter the loan sanction or disbursal workflow."
           }
           action={
             <button
@@ -254,47 +263,51 @@ function ApplyPageContent() {
             </button>
           }
         >
-          <form onSubmit={handleSubmit} noValidate className="grid gap-8">
-            {providerOfferId ? (
-              <div className="rounded-xl border border-brand-cta/30 bg-brand-cta-tint p-4 text-sm text-text-secondary">
-                <p className="font-medium text-text-primary">Provider option selected</p>
-                <p className="mt-1">
-                  We will retain this as your non-binding preference. Final terms and approval
-                  remain subject to provider review; staff assignment is handled separately.
-                </p>
-              </div>
-            ) : null}
-            <p className="text-xs text-text-secondary">
-              Form version {selectedProduct.form_version} · {formatLastUpdated(selectedProduct.last_updated_at)}
-            </p>
-            <FinancialProductFormFields
-              product={selectedProduct}
-              fullName={`${me.firstName} ${me.lastName}`.trim()}
-              mobile={me.mobile}
-              answers={answers}
-              errors={answerErrors}
-              onAnswersChange={(nextAnswers) => {
-                setAnswers(nextAnswers);
-                setAnswerErrors((currentErrors) =>
-                  Object.keys(currentErrors).length === 0
-                    ? currentErrors
-                    : validateProductAnswers(selectedProduct, nextAnswers),
-                );
-              }}
-              disabled={submitting}
-            />
+          {blockingApplication ? (
+            <ApplicationInProgressNotice application={blockingApplication} onChooseAnother={changeProduct} />
+          ) : (
+            <form onSubmit={handleSubmit} noValidate className="grid gap-8">
+              {providerOfferId ? (
+                <div className="rounded-xl border border-brand-cta/30 bg-brand-cta-tint p-4 text-sm text-text-secondary">
+                  <p className="font-medium text-text-primary">Provider option selected</p>
+                  <p className="mt-1">
+                    We will retain this as your non-binding preference. Final terms and approval
+                    remain subject to provider review; staff assignment is handled separately.
+                  </p>
+                </div>
+              ) : null}
+              <p className="text-xs text-text-secondary">
+                Form version {selectedProduct.form_version} · {formatLastUpdated(selectedProduct.last_updated_at)}
+              </p>
+              <FinancialProductFormFields
+                product={selectedProduct}
+                fullName={`${me.firstName} ${me.lastName}`.trim()}
+                mobile={me.mobile}
+                answers={answers}
+                errors={answerErrors}
+                onAnswersChange={(nextAnswers) => {
+                  setAnswers(nextAnswers);
+                  setAnswerErrors((currentErrors) =>
+                    Object.keys(currentErrors).length === 0
+                      ? currentErrors
+                      : validateProductAnswers(selectedProduct, nextAnswers),
+                  );
+                }}
+                disabled={submitting}
+              />
 
-            <div className="grid gap-2">
-              <Button type="submit" disabled={submitting} className="h-12 bg-brand-cta text-base text-white hover:bg-brand-cta-hover focus-visible:ring-ring">
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {submitting
-                  ? "Submitting…"
-                  : selectedProduct.category === "loan"
-                    ? "Submit application"
-                    : "Submit enquiry"}
-              </Button>
-            </div>
-          </form>
+              <div className="grid gap-2">
+                <Button type="submit" disabled={submitting} className="h-12 bg-brand-cta text-base text-white hover:bg-brand-cta-hover focus-visible:ring-ring">
+                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                  {submitting
+                    ? "Submitting…"
+                    : selectedProduct.category === "loan"
+                      ? "Submit application"
+                      : "Submit enquiry"}
+                </Button>
+              </div>
+            </form>
+          )}
         </DashboardPanel>
       ) : null}
     </DashboardPage>

@@ -199,7 +199,7 @@ export function AttendanceManagementView() {
 
   return (
     <DashboardPage>
-      <DashboardHeader title="Staff attendance" description="Review work dates, leave requests and attendance corrections." />
+      <DashboardHeader title="Staff attendance" description="Review work dates, leave requests and attendance regularizations." />
       <Tabs value={mode} onValueChange={updateMode}>
         <TabsList className="h-auto flex-wrap justify-start" aria-label="Attendance views">
           <TabsTrigger value="daily">Daily roster</TabsTrigger>
@@ -480,7 +480,8 @@ function ReviewDialog({ entry: initial, name, admin, close, saved }: {
         <div className="space-y-2 text-sm">
           <p>{attendanceDate(entry.start_day)}{entry.end_day !== entry.start_day ? ` – ${attendanceDate(entry.end_day)}` : ""}</p>
           {entry.kind === "leave" ? <p>{leaveLabel(entry.leave_type ?? "leave")}{entry.leave_session ? ` · ${leaveLabel(entry.leave_session)} half day` : entry.half_day ? " · Half day" : ""}</p>
-            : entry.kind === "correction" ? <p>{attendanceTime(entry.requested_check_in)} – {attendanceTime(entry.requested_check_out)} IST</p> : null}
+            : entry.kind === "correction" ? <p>Requested times: {attendanceTime(entry.requested_check_in)} – {attendanceTime(entry.requested_check_out)} IST</p>
+            : entry.adjustment_type === "missed_punch" ? <p>Approval marks this day present. The recorded login and logout times stay unchanged.</p> : null}
           <p>Submitted {attendanceDate(istDay(new Date(entry.created_at)))} at {attendanceTime(entry.created_at)}</p>
           <p className="[overflow-wrap:anywhere]">{entry.reason}</p>
           {admin && entry.certificate_required ? <AttendanceCertificateControl requestId={entry.id} /> : null}

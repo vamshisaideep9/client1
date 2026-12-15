@@ -113,6 +113,8 @@ def monthly_summary(breakdown, rows, reads, balances, requests, session_days):
                 "approved" if "early_exit" in row.adjustments else early.get(d.day, "no request")
             )
             notes.append(f"Early exit: {decision}")
+        if "missed_punch" in row.adjustments:
+            notes.append("Missed/wrong punch approved: present, punches unchanged")
         if row.morning_covered is not None:
             sessions = int(bool(row.morning_covered)) + int(bool(row.afternoon_covered))
             notes.append(f"{sessions}/2 sessions worked, {row.leave_units / 2:g} day on leave")

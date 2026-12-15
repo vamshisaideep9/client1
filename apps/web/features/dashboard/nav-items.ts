@@ -46,6 +46,9 @@ const CAPABILITIES = {
   // Shown only once /api/v1/manager/teams says the Sub Admin runs a team.
   teamManager: { roles: ["sub_admin"], teamManager: true },
   cms: { roles: ["sub_admin", "admin"] },
+  // Round 5: the Main Admin, Additional Admins, Team Managers and Relationship
+  // Managers author team banners (scopedPathAllowed narrows Sub Admins).
+  teamBanners: { roles: ["admin", "sub_admin"] },
   websiteContent: { roles: ["sub_admin", "admin"] },
   referralRules: { roles: ["sub_admin", "admin"] },
   commissionRates: { roles: ["sub_admin", "admin"] },
@@ -441,6 +444,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     capability: "admin",
     section: "content",
   },
+  {
+    key: "team-banners",
+    label: "Team banners",
+    href: "/dashboard/team-banners",
+    icon: DASHBOARD_ICONS.banners,
+    capability: "teamBanners",
+    section: "content",
+  },
   // Admin operations.
   {
     key: "commission-rates",
@@ -659,6 +670,7 @@ export const DASHBOARD_ROUTE_RULES: readonly DashboardRouteRule[] = [
   { path: "/dashboard/campaigns", exact: true, capabilities: ["cms"] },
   { path: "/dashboard/website-content", exact: true, capabilities: ["websiteContent"] },
   { path: "/dashboard/campaign-approvals", exact: true, capabilities: ["admin"] },
+  { path: "/dashboard/team-banners", exact: true, capabilities: ["teamBanners"] },
   { path: "/dashboard/media-library", exact: true, capabilities: ["subAdmin"] },
   { path: "/dashboard/bookmarks", exact: true, capabilities: ["clientRealEstate"] },
   { path: "/dashboard/broadcast", exact: true, capabilities: ["admin"] },
@@ -814,11 +826,31 @@ const ADMIN_PAGE_POWERS: Record<string, string[]> = {
   transactions: ["transactions."],
 };
 
+// Team banners are a hierarchy power (apps/api/app/services/admin_powers.py
+// HIERARCHY_ENDPOINTS): every Additional Admin authors for, and reviews, the
+// Sub Admins they supervise without a separate grant. Their review lives on
+// Campaign approvals, whose banner and offer tabs still need a campaign grant.
+const ADMIN_HIERARCHY_PAGES = ["team-banners", "campaign-approvals"];
+
+/** Navigation hint: may this Admin see the banner and offer review tabs? */
+export function canReviewCampaigns(adminGrants: DashboardAccessContext["adminGrants"]): boolean {
+  if (adminGrants == null) return true;
+  const powers = ADMIN_PAGE_POWERS["campaign-approvals"];
+  return adminGrants.some(({ action }) => powers.some((power) => action.startsWith(power)));
+}
+
+/** Navigation hint: a Sub Admin with a live Team Manager or Relationship Manager grant. */
+function authorsTeamBanners(access: SubAdminAccess | null | undefined): boolean {
+  return access?.status === "active" && access.grants.some(
+    (grant) => grant.assignment === "team_manager" || grant.assignment === "relationship_manager",
+  );
+}
+
 function scopedPathAllowed(pathname: string, context: DashboardAccessContext): boolean | undefined {
   if (context.role === "admin" && context.adminGrants != null) {
     const page = pathname.split("/")[2] ?? "";
     const shared = ["", "settings", "users", "my-pay", "my-profile", "terms", "cookies", "privacy", "help-center", "get-started", "support"];
-    if (shared.includes(page)) return true;
+    if (shared.includes(page) || ADMIN_HIERARCHY_PAGES.includes(page)) return true;
     const powers = ADMIN_PAGE_POWERS[page] ?? [];
     return context.adminGrants.some(({ action }) => powers.some(power =>
       power.endsWith(".") ? action.startsWith(power) : action === power,
@@ -828,11 +860,15 @@ function scopedPathAllowed(pathname: string, context: DashboardAccessContext): b
   if (pathname === "/dashboard/website-content" || pathname === "/dashboard/my-pay" || pathname === "/dashboard/my-profile") return true;
   if (pathname === "/dashboard/payment-runs") return assignedLines(context.subAdminAccess,"account_manager","view").length > 0;
   const access = context.subAdminAccess;
-  if (!access && !context.subAdminAccessLoading) return pathname === "/dashboard/relationships" ? false : undefined;
+  // Legacy Sub Admins (no access record) hold neither manager assignment.
+  if (!access && !context.subAdminAccessLoading) {
+    return pathname === "/dashboard/relationships" || pathname === "/dashboard/team-banners" ? false : undefined;
+  }
   if (["/dashboard", "/dashboard/settings", "/dashboard/notifications", "/dashboard/support", "/dashboard/get-started", "/dashboard/help-center", "/dashboard/terms", "/dashboard/privacy", "/dashboard/cookies"].includes(pathname)) return true;
   if (access?.status !== "active") return false;
 
   if (pathname === "/dashboard/attendance") return true;
+  if (pathname === "/dashboard/team-banners") return authorsTeamBanners(access);
   if (pathname === "/dashboard/team" || pathname.startsWith("/dashboard/team/")) {
     return assignedLines(access, "team_manager", "view").length > 0;
   }

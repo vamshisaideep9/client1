@@ -48,7 +48,14 @@ from app.schemas.payroll_components import (
     StatutoryProfileRead,
 )
 from app.schemas.payroll_requests import PayrollRequestDecision, PayrollRequestRead, RequestStatus
-from app.schemas.staff_information import MyStaffProfile, StaffPersonalDetails
+from app.schemas.salary_advance_requests import (
+    AdvanceEligibility,
+    AdvanceRequestDecision,
+    AdvanceRequestInput,
+    AdvanceRequestRead,
+    AdvanceRequestStatus,
+)
+from app.schemas.staff_information import MyHierarchy, MyStaffProfile, StaffPersonalDetails
 from app.schemas.sub_admin_access import AccessLine
 from app.services import (
     attendance_breakdown,
@@ -61,10 +68,11 @@ from app.services import (
 from app.services import earnings_statements as statements
 from app.services import payment_runs as runs
 from app.services import payment_setup as setup
+from app.services import salary_advance_requests as advance_requests
 from app.services.finance_access import finance_access
 from app.services.pay_documents import personal_documents
 from app.services.payment_candidates import candidates
-from app.services.staff_information import my_staff_profile
+from app.services.staff_information import my_hierarchy, my_staff_profile
 
 router = APIRouter()
 
@@ -100,6 +108,12 @@ async def save_my_profile(
     data: StaffPersonalDetails, actor: CurrentUser = USER, db: AsyncSession = DB
 ):
     return await my_staff_profile(db, actor, data)
+
+
+@router.get("/me/hierarchy", response_model=MyHierarchy)
+async def read_my_hierarchy(actor: CurrentUser = USER, db: AsyncSession = DB):
+    """The caller's own reporting chain and direct reports; takes no lookup input."""
+    return await my_hierarchy(db, actor)
 
 
 @router.get("/me/documents", response_model=list[PayDocument])
@@ -444,6 +458,60 @@ async def cancel_salary_advance(
 @router.get("/me/advances", response_model=list[SalaryAdvanceRead])
 async def my_salary_advances(actor: CurrentUser = USER, db: AsyncSession = DB):
     return await salary_advances.list_own(db, actor)
+
+
+# Round 5 item 1: staff ask for a salary advance; the department's Account
+# Manager (or a platform Admin) decides. The service re-reads the caller's live
+# staff profile, so these personal routes take no person or department input.
+
+
+@router.get("/me/advance-requests/eligibility", response_model=AdvanceEligibility)
+async def advance_request_eligibility(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await advance_requests.eligibility(db, actor)
+
+
+@router.get("/me/advance-requests", response_model=list[AdvanceRequestRead])
+async def my_advance_requests(actor: CurrentUser = USER, db: AsyncSession = DB):
+    return await advance_requests.list_own(db, actor)
+
+
+@router.post("/me/advance-requests", response_model=AdvanceRequestRead, status_code=201)
+async def request_salary_advance(
+    data: AdvanceRequestInput,
+    tasks: BackgroundTasks,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    return await advance_requests.request(db, actor, data, tasks)
+
+
+@router.post("/me/advance-requests/{request_id}/cancel", response_model=AdvanceRequestRead)
+async def cancel_advance_request(
+    request_id: UUID, actor: CurrentUser = USER, db: AsyncSession = DB
+):
+    return await advance_requests.cancel(db, actor, request_id)
+
+
+@router.get("/advance-requests", response_model=list[AdvanceRequestRead])
+async def list_advance_requests(
+    line: AccessLine,
+    status: AdvanceRequestStatus | None = None,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    await finance_access(db, actor, line, payroll=True)
+    return await advance_requests.queue(db, actor, line, status)
+
+
+@router.post("/advance-requests/{request_id}/decision", response_model=AdvanceRequestRead)
+async def decide_advance_request(
+    request_id: UUID,
+    data: AdvanceRequestDecision,
+    tasks: BackgroundTasks,
+    actor: CurrentUser = USER,
+    db: AsyncSession = DB,
+):
+    return await advance_requests.decide(db, actor, request_id, data, tasks)
 
 
 @router.get("/employees/{staff_id}/statutory", response_model=StatutoryProfileRead)

@@ -5,6 +5,12 @@ or weekly off (WOH) can become a comp-off. The staff member chooses the day
 off, a scheduled working day within 30 days after the day worked (by default
 the next one). Approval marks the worked day comp-off on top of its WOH and
 turns the chosen day into a full paid day off; undoing it restores the WOH.
+
+Missed/wrong punch (client feedback round 5, replacing punch corrections): a
+past or current scheduled working day that is not already present, without
+full-day leave or an open login, becomes present on approval. Its recorded
+punches never change, a late login keeps its late mark (a late waiver excuses
+it), and it works on session-clock and earlier (legacy) policy days alike.
 """
 
 from datetime import date, datetime, timedelta
@@ -18,6 +24,41 @@ from app.services import attendance as clock
 
 COMP_OFF_WINDOW_DAYS = 30
 NO_HOLIDAY_WORK = "Get work on this holiday approved before requesting a comp-off."
+MISSED_PUNCH = "missed_punch"
+
+
+async def missed_punch_problem(
+    db: AsyncSession, staff_id: UUID, day: date, business_line: str | None, now: datetime
+) -> str | None:
+    """Why ``day`` cannot take a missed/wrong punch now, if it cannot. Checked
+    when the request is submitted and again when it is approved."""
+    if day > clock.work_date(now):
+        return "Choose today or an earlier work date."
+    row = await db.get(AttendanceDay, (staff_id, day))
+    if row is not None and row.calendar_status is not None:
+        calendar = row.calendar_status
+    elif row is not None and row.status in ("holiday", "week_off"):
+        calendar = row.status
+    else:
+        policy = (
+            await db.get(AttendancePolicy, row.policy_version)
+            if row is not None
+            else await clock.require_policy(db, day)
+        )
+        calendar = await clock.day_without_clock(db, day, policy, business_line)
+    if calendar != "absent":
+        return "A missed or wrong punch is only for a scheduled working day."
+    if row is None:
+        return None
+    if row.leave_units >= 2:
+        return "This day has approved full-day leave."
+    if MISSED_PUNCH in row.adjustments:
+        return "This day already has an approved missed or wrong punch."
+    if row.status == "checked_in" and now < clock.midnight_after(day):
+        return "You are still logged in on this day. Log out first."
+    if row.status == "present":
+        return "This day is already present. A late login needs a late waiver instead."
+    return None
 
 
 async def comp_off_date(
@@ -93,22 +134,30 @@ def _remove(row: AttendanceDay, category: str, request: AttendanceRequest) -> No
 
 
 def _refresh(row: AttendanceDay, policy: AttendancePolicy) -> None:
+    """Recompute the day's status from its punches, leave and approved
+    exceptions. Recorded punches are read, never changed."""
     if row.check_in is not None:
         if row.check_out is not None or row.system_check_out is not None:
             clock.apply_clock_result(row, policy)
+        elif row.status != "checked_in":
+            # A login without a logout from before the system closed logins.
+            row.status = "present" if clock.credited_present(row) else "missing_checkout"
         return
-    if "on_duty" in row.adjustments:
+    if clock.credited_present(row):
         row.status = "present"
-        row.uncovered_units = 0
+        uncovered = 0
     elif row.leave_units:
         row.status = "on_leave"
-        row.uncovered_units = 2 * (2 - row.leave_units)
+        uncovered = 2 * (2 - row.leave_units)
     else:
         row.status = row.calendar_status or "absent"
-        row.uncovered_units = 4 if row.status == "absent" else 0
+        uncovered = 4 if row.status == "absent" else 0
+    # Loss of pay is counted only by the session clock.
+    if policy.session_clock:
+        row.uncovered_units = uncovered
 
 
-async def apply(db: AsyncSession, request: AttendanceRequest) -> None:
+async def apply(db: AsyncSession, request: AttendanceRequest, now: datetime) -> None:
     day = request.start_day
     key = (request.staff_profile_id, day)
     row = await db.get(AttendanceDay, key)
@@ -118,7 +167,13 @@ async def apply(db: AsyncSession, request: AttendanceRequest) -> None:
         else (await clock.require_policy(db, day))
     )
     category = request.adjustment_type
-    if category == "on_duty" and row is None:
+    if category == MISSED_PUNCH:
+        problem = await missed_punch_problem(
+            db, request.staff_profile_id, day, request.business_line, now
+        )
+        if problem is not None:
+            raise clock.AttendanceError(problem)
+    if category in ("on_duty", MISSED_PUNCH) and row is None:
         calendar = await clock.day_without_clock(db, day, policy, request.business_line)
         row = clock.new_day(
             *key,
@@ -129,12 +184,16 @@ async def apply(db: AsyncSession, request: AttendanceRequest) -> None:
             business_line=request.business_line,
         )
         db.add(row)
-    if row is None or not policy.session_clock:
+    # Only a missed/wrong punch also applies to days under the earlier clock.
+    if row is None or (not policy.session_clock and category != MISSED_PUNCH):
         raise clock.AttendanceError("This exception requires a session-clock attendance day.")
     if row.business_line not in (None, request.business_line):
         raise clock.AttendanceError("This date is recorded in another business line.")
-    if row.business_line is None:
+    if row.business_line is None and policy.session_clock:
         row.business_line = request.business_line
+    if category == MISSED_PUNCH and row.status == "checked_in":
+        # A login left open past midnight closes as the system would have.
+        await clock.close_expired_day(db, row, policy)
     if category == "late_waiver" and not row.late:
         raise clock.AttendanceError("This day has no late mark to excuse.")
     if category == "early_exit":
@@ -156,6 +215,8 @@ async def apply(db: AsyncSession, request: AttendanceRequest) -> None:
         raise clock.AttendanceError(
             "On-duty credit requires a scheduled day without approved leave."
         )
+    if category == "on_duty" and MISSED_PUNCH in row.adjustments:
+        raise clock.AttendanceError("An approved missed or wrong punch already covers this day.")
     if category in ("holiday_work", "comp_off"):
         if row.calendar_status not in ("holiday", "week_off") or not row.worked_minutes:
             raise clock.AttendanceError("Holiday work requires completed attendance on a day off.")
@@ -233,7 +294,14 @@ async def undo(db: AsyncSession, request: AttendanceRequest, now: datetime) -> N
             # Approved before round 4: the comp-off held the worked day's WOH.
             category = "holiday_work"
     _remove(row, category, request)
-    if category == "on_duty" and row.day >= clock.work_date(now) and row.check_in is None:
+    # A row that only held this credit for today or later goes away again.
+    if (
+        category in ("on_duty", MISSED_PUNCH)
+        and row.day >= clock.work_date(now)
+        and row.check_in is None
+        and not row.leave_units
+        and not row.adjustments
+    ):
         await db.delete(row)
         return
     _refresh(row, await db.get(AttendancePolicy, row.policy_version))

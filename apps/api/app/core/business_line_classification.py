@@ -121,6 +121,9 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     # birth date, location) belong to the person, like a payout destination.
     "salary_advances": ClassificationMode.OPERATIONAL,
     "salary_advance_recoveries": ClassificationMode.DERIVED,
+    # Round 5 item 1: a staff request belongs to the department of the salary
+    # structure in effect when it was made; its advance is paid there.
+    "salary_advance_requests": ClassificationMode.OPERATIONAL,
     "staff_statutory_profiles": ClassificationMode.IDENTITY,
     "staff_personal_details": ClassificationMode.IDENTITY,
     "payouts": ClassificationMode.OPERATIONAL,
@@ -128,6 +131,8 @@ TABLE_CLASSIFICATION: dict[str, ClassificationMode] = {
     "properties": ClassificationMode.FIXED_REAL_ESTATE,
     "property_catalog_types": ClassificationMode.PLATFORM_CONFIG,
     "property_deals": ClassificationMode.FIXED_REAL_ESTATE,
+    # Round 5 item 5: each stage change of a property deal, copied from the deal.
+    "property_deal_status_history": ClassificationMode.FIXED_REAL_ESTATE,
     "property_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submission_media": ClassificationMode.FIXED_REAL_ESTATE,
     "property_submissions": ClassificationMode.FIXED_REAL_ESTATE,

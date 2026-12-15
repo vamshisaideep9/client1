@@ -36,6 +36,7 @@ from app.models.site_visit import SiteVisit
 from app.schemas.property_deals import PropertyDealProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
+from app.services.lead_lifecycle import require_open
 from app.services.leads import resolve_realestate_client_profile
 from app.services.notification_links import CLIENT_PROPERTY_DEAL_PAGE
 from app.services.notifications import emit_notification
@@ -140,6 +141,10 @@ def validate_transition(current: PropertyDealStatus, target: PropertyDealStatus)
 
 
 async def create_deal_for_lead(db: AsyncSession, lead: Lead, property_id: UUID) -> PropertyDeal:
+    # A closed lead takes no new deal (round 5, item 11). The lead is not
+    # row-locked here: resolve_realestate_client_profile claims it on its own
+    # owner session, which a lock held by this session would block.
+    require_open(lead)
     if lead.business_line != "real_estate":
         raise LeadNotRealEstateLine
 

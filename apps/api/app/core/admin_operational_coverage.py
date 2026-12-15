@@ -493,6 +493,49 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
             " BANNER_TEMPLATE_VERSIONED."
         ),
     ),
+    "team_banners": _entry(
+        domain="Hierarchy-targeted internal team banners and their approval",
+        view_mode=AdminViewMode.FULL,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.WORKFLOW_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=("/api/v1/team-banners",),
+        ui_surfaces=("/dashboard/team-banners", "/dashboard/campaign-approvals"),
+        rls_expectation=(
+            "RLS is enabled with no api_user table grants. The team banner service authors,"
+            " lists and decides banners on an owner session after re-reading the caller's"
+            " live hierarchy; viewers read only through the SECURITY DEFINER"
+            " team_banner_feed function, which returns display fields for the session's"
+            " own audience."
+        ),
+        audit_expectation="Creation, edits, withdrawal, approval and rejection are audited.",
+        rationale=(
+            "Main Admin and Additional Admin banners go live on creation; Team Manager and"
+            " Relationship Manager banners wait for the supervising Additional Admin or the"
+            " Main Admin, never the creator."
+        ),
+    ),
+    "team_banner_media": _entry(
+        domain="Private team banner uploads (images and MP4 videos)",
+        sensitivity=(DataSensitivity.PRIVATE_MEDIA, DataSensitivity.STORAGE_KEY),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.SERVICE_MANAGED,
+        update_coverage=CoverageState.PROTECTED,
+        audit_coverage=CoverageState.PROTECTED,
+        api_surfaces=("/api/v1/team-banners/media",),
+        ui_surfaces=("/dashboard/team-banners",),
+        rls_expectation=(
+            "RLS is enabled with no api_user table grants. Only the uploader confirms an"
+            " upload, and a banner may use only active media its creator uploaded."
+        ),
+        audit_expectation="Uploads are not audited; the banner that uses them is.",
+        rationale=(
+            "Objects live under the private prefix and are served only as short-lived"
+            " signed links to the banner's audience, its creator and its reviewers."
+        ),
+    ),
     "campaign_media_assets": _entry(
         domain="Reusable public campaign artwork and provenance",
         view_mode=AdminViewMode.MINIMIZED,
@@ -1008,6 +1051,38 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
         audit_expectation="Recording, cancellation, payment at payroll release and each recovery are audited with the advance id, amounts in paise, months and status.",
         rationale="An Account Manager records an advance that payroll pays once and recovers in monthly installments without exceeding the outstanding balance.",
     ),
+    "salary_advance_requests": _entry(
+        domain="Staff salary advance requests and their Account Manager decision (round 5 S10)",
+        sensitivity=(DataSensitivity.FINANCIAL,),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.WORKFLOW_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=(
+            "/api/v1/finance/advance-requests",
+            "/api/v1/finance/advance-requests/{request_id}/decision",
+            "/api/v1/finance/me/advance-requests",
+            "/api/v1/finance/me/advance-requests/eligibility",
+            "/api/v1/finance/me/advance-requests/{request_id}/cancel",
+        ),
+        ui_surfaces=("/dashboard/payment-runs", "/dashboard/my-pay"),
+        rls_expectation=(
+            "RLS is enabled with no api_user grants or policies (deny-all). The request"
+            " service reads and writes on an owner session after checking the requester's"
+            " own active staff profile or the decider's finance_access payroll grant for the"
+            " row's department."
+        ),
+        audit_expectation=(
+            "Requesting, cancelling, approving and rejecting are audited with the request id,"
+            " amount in paise and months; approval also audits the advance it records."
+        ),
+        rationale=(
+            "Staff ask for up to one month's gross pay repaid over 1-12 months; the"
+            " department's Account Manager decides, never the requester, and approval records"
+            " a salary advance through the payroll service."
+        ),
+    ),
     "salary_advance_recoveries": _entry(
         domain="Advance recoveries applied by approved payroll",
         sensitivity=(DataSensitivity.FINANCIAL,),
@@ -1191,6 +1266,31 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
         rls_expectation="Platform Admin can read and progress deals; Client and staff reads remain owner/assignment scoped.",
         audit_expectation="Every Admin progression and terms command needs append-only business history.",
         rationale="The status machine appends actor, status, and changed-field evidence without logging deal values or client identity.",
+    ),
+    "property_deal_status_history": _entry(
+        domain="Real Estate deal stage timeline (round 5 S9)",
+        sensitivity=(DataSensitivity.AUDIT_METADATA,),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.APPEND_ONLY,
+        update_coverage=CoverageState.PROTECTED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=("/api/v1/telecaller/property-deals/{deal_id}",),
+        ui_surfaces=("/dashboard/leads",),
+        rls_expectation=(
+            "RLS is enabled with SELECT only for api_user: the holder of the deal's lead, a"
+            " platform Admin narrowed by delegated_admin_line, or a Team Manager who reaches"
+            " the lead holder. Rows are written only by the SECURITY DEFINER status trigger"
+            " on property_deals, and a guard trigger refuses updates."
+        ),
+        audit_expectation=(
+            "Each row is the append-only record of one status change with the actor role and"
+            " reason; Admin progression of the deal itself stays audited on property_deals."
+        ),
+        rationale=(
+            "The Telecaller's full deal view shows the deal from start to end; the timeline is"
+            " trigger-written so it cannot drift from property_deals."
+        ),
     ),
     "property_media": _entry(
         domain="Approved property image and panorama media",

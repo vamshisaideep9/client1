@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit_log import AuditAction
 from app.models.field_visibility import FieldTargetRole, FieldVisibilityMode
 from app.models.lead import Lead, LeadStatus
-from app.models.lead_activity import LeadActivity
 from app.models.notification import NotificationType
 from app.models.profile import ProfileStatus, StaffProfile
 from app.models.staff_team import StaffTeam, TeamMemberRole, TeamWorkNote
@@ -45,6 +44,7 @@ from app.schemas.staff_teams import (
     StaffTeamRead,
     TeamAssignee,
     TeamLastCall,
+    TeamLeadActivityRead,
     TeamLeadDetailResponse,
     TeamLeadRow,
     TeamLeadSignals,
@@ -63,17 +63,19 @@ from app.schemas.staff_teams import (
 )
 from app.services.audit_log import record as record_audit
 from app.services.field_visibility import effective_modes
+from app.services.lead_lifecycle import (
+    LeadClosedError,
+    check_status_change,
+    is_closed_lead_violation,
+    lifecycles_for,
+    require_open,
+)
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
+from app.services.lead_requests_view import load_lead_requests
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
-from app.services.notification_links import (
-    LEADS_LIST,
-    TASKS_LIST,
-    LinkAudience,
-    lead_href,
-    task_href,
-)
+from app.services.notification_links import LinkAudience, lead_href, task_href
 from app.services.notifications import emit_notification
 from app.services.staff_analytics import (
     AnalyticsWindow,
@@ -88,6 +90,7 @@ from app.services.staff_analytics import (
 from app.services.staff_teams import build_team_reads
 from app.services.telecaller import (
     get_last_activities,
+    list_activities_for_lead,
     request_summaries_for_leads,
     to_activity_read,
 )
@@ -463,6 +466,8 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
     # Lead mobile is locked visible for Telecallers; name and referrer follow
     # the Admin's Telecaller rules.
     hidden = await _hidden_fields(db, team, ("name", "referrer"))
+    # Round 5 (items 11, 12): the status changes the lifecycle rules allow.
+    lifecycles = await lifecycles_for(leads)
     rows: list[TeamLeadRow] = []
     for lead in leads:
         call = last.get(lead.id)
@@ -498,6 +503,7 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
                 reassign_count=lead.reassign_count,
                 last_reassigned_at=lead.last_reassigned_at,
                 officer=officers.get(lead.id),
+                lifecycle=lifecycles[lead.id],
             )
         )
     return rows
@@ -679,15 +685,19 @@ async def lead_detail(
 ) -> TeamLeadDetailResponse:
     team = await _my_team(db, team_id, manager_uuid)
     lead, member = await _team_lead(db, team, lead_id)
-    activities = list(
-        await db.scalars(
-            select(LeadActivity)
-            .where(LeadActivity.lead_uuid == lead.id)
-            .order_by(LeadActivity.created_at.desc())
-        )
-    )
+    # Every call on the lead logged by a member of the team
+    # (lead_activities_team_manager_select), newest first, uncapped like the
+    # Telecaller's own lead page.
+    activities = await list_activities_for_lead(db, lead.id)
     row = (await _lead_rows(db, team, [lead]))[0]
     notes = await work_notes(db, lead_id=lead.id)
+    # Round 5 (item 13): the lead's applications, transactions, enquiries,
+    # visits, deals and field tasks through the Telecaller's own mappers and
+    # field rules, read on this session so the manager policies decide which
+    # rows exist. Read-only: nothing here offers a write path.
+    lead_requests = await load_lead_requests(
+        db, lead, await effective_modes(db, FieldTargetRole(team.member_role))
+    )
     await record_audit(
         db,
         action=AuditAction.TEAM_LEAD_VIEWED,
@@ -705,8 +715,20 @@ async def lead_detail(
     return TeamLeadDetailResponse(
         lead=row,
         assigned_to=member,
-        activities=[to_activity_read(activity) for activity in activities],
+        activities=[
+            TeamLeadActivityRead(
+                **to_activity_read(activity).model_dump(),
+                caller=_assignee(team, activity.telecaller_staff_profile_uuid),
+            )
+            for activity in activities
+        ],
         notes=notes,
+        loan_applications=lead_requests.loan_applications,
+        financial_enquiries=lead_requests.financial_enquiries,
+        property_enquiries=lead_requests.property_enquiries,
+        site_visits=lead_requests.site_visits,
+        property_deals=lead_requests.property_deals,
+        tasks=lead_requests.tasks,
     )
 
 
@@ -822,7 +844,8 @@ async def reassign_lead(
             notification_type=NotificationType.LEAD_RELEASED,
             title="Lead reassigned",
             body=f"Your manager moved a {lead.business_line} lead to a teammate.",
-            href=LEADS_LIST,  # moved away from them: the list, not a page they lost
+            # The lead's page says it is no longer assigned to them (item 10).
+            href=lead_href(LinkAudience.TELECALLER, lead.id),
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
@@ -888,7 +911,8 @@ async def reassign_task(
             notification_type=NotificationType.TASK_ASSIGNED,
             title="Task reassigned",
             body=f"Your manager moved a {task.business_line} task to a teammate.",
-            href=TASKS_LIST,  # moved away from them: the list, not a page they lost
+            # The task's page says it is no longer assigned to them (item 10).
+            href=task_href(task.id),
         )
     await emit_notification(
         user_uuid=target.auth_user_uuid,
@@ -922,6 +946,8 @@ async def _edit_in_db(db: AsyncSession, sql, params: dict) -> object:
         return await db.scalar(sql, params)
     except DBAPIError as exc:
         await db.rollback()
+        if is_closed_lead_violation(exc):
+            raise LeadClosedError from exc
         raise WorkNotEditable from exc
 
 
@@ -943,8 +969,14 @@ async def set_lead_status(
     team = await _my_team(db, team_id, manager_uuid)
     lead, member = await _team_lead(db, team, lead_id)
     previous = lead.status.value
-    if lead.status not in _OPEN_LEAD or status == previous:
+    # Round 5 (items 11, 12): closed is final, a Not interested latest call
+    # blocks converting and closing, open work blocks closing, and a
+    # converted lead can still be closed. The database function re-checks
+    # all of it under a row lock.
+    require_open(lead)
+    if status == previous:
         raise WorkNotEditable
+    await check_status_change(lead, LeadStatus(status))
     line = lead.business_line
     await _edit_in_db(db, _SET_LEAD_STATUS_SQL, {"subject": lead.id, "status": status})
     await record_audit(
@@ -962,7 +994,7 @@ async def set_lead_status(
     if recipient is not None:
         await emit_notification(
             user_uuid=recipient,
-            notification_type=NotificationType.LEAD_ASSIGNED,
+            notification_type=NotificationType.LEAD_UPDATED,
             title="Lead updated by your manager",
             body=f"Your manager marked a {line} lead as {status}.",
             href=lead_href(LinkAudience.TELECALLER, lead.id),
@@ -1059,6 +1091,8 @@ async def add_note(
     team = await _my_team(db, team_id, manager_uuid)
     if lead_id is not None:
         subject, member = await _team_lead(db, team, lead_id)
+        # A closed lead takes no new notes (round 5, item 11).
+        require_open(subject)
     else:
         if payload.follow_up_at is not None:
             raise InvalidFollowUp
@@ -1099,7 +1133,7 @@ async def add_note(
         await emit_notification(
             user_uuid=recipient,
             notification_type=(
-                NotificationType.LEAD_ASSIGNED if lead_id else NotificationType.TASK_ASSIGNED
+                NotificationType.LEAD_UPDATED if lead_id else NotificationType.TASK_ASSIGNED
             ),
             title="Note from your manager",
             body=f"Your manager added a note on a {line} {subject_word}.{follow_up}",

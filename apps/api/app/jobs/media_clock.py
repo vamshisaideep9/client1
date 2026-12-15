@@ -25,6 +25,8 @@ BOUNDARY = text("""
           FROM website_documents d JOIN website_revisions r
           ON r.key=d.key AND r.revision=d.published_revision,
           jsonb_array_elements(r.content->'media') AS placements(w)
+        UNION ALL SELECT unnest(ARRAY[starts_at, ends_at]) FROM team_banners
+          WHERE status = 'approved'
     ) bounds WHERE t > :since
 """)
 

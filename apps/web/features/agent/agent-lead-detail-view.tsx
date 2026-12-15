@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardBackLink, DashboardPage, DashboardHeader, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import { formatMobile } from "@/lib/phone";
 import { agentLeadUpdate } from "@/lib/agent-lead-update";
@@ -95,6 +96,14 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
         <DashboardBackLink href={backHref}>Back to leads</DashboardBackLink>
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-10">
+        <NoLongerAssigned record="lead" listHref={backHref} />
       </div>
     );
   }

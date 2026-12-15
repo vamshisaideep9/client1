@@ -47,13 +47,14 @@ from app.models.payout import Payout  # noqa
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem, SalaryStructure  # noqa
 from app.models.payroll_request import PayrollRequest  # noqa
 from app.models.salary_advance import SalaryAdvance, SalaryAdvanceRecovery  # noqa
+from app.models.salary_advance_request import SalaryAdvanceRequest  # noqa
 from app.models.staff_personal_details import StaffPersonalRecord  # noqa
 from app.models.statutory_profile import StaffStatutoryProfile  # noqa
 from app.models.tds import PersonGstRate, TdsOverride, TdsRate  # noqa
 from app.models.property import Property, PropertyCatalogType  # noqa
 from app.models.property_submission import PropertySubmission  # noqa
 from app.models.property_media import PropertyMedia, PropertySubmissionMedia  # noqa
-from app.models.property_deal import PropertyDeal  # noqa
+from app.models.property_deal import PropertyDeal, PropertyDealStatusHistory  # noqa
 from app.models.push_subscription import PushSubscription  # noqa
 
 # Banner, Offer, ContentBlock, ReferralBonusConfig predate this import (each
@@ -83,3 +84,4 @@ from app.models.pincode import Pincode  # noqa
 from app.models.contest import Contest, ContestResult  # noqa
 from app.models.commission_rate import ProductCommissionRate  # noqa
 from app.models.client_relationship import ClientRelationshipManager  # noqa
+from app.models.team_banner import TeamBanner, TeamBannerMedia  # noqa

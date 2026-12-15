@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.loan import (
+    LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX,
+    LOAN_APPLICATION_FINISHED_STATUSES,
     Bank,
     FinancialProductProviderOffer,
     FinancialServiceEnquiry,
@@ -52,7 +54,11 @@ class InvalidFormAnswers(FinancialProductError):
 
 
 class ActiveLoanApplicationExists(FinancialProductError):
-    pass
+    """The Client already has an active application of this loan type."""
+
+    def __init__(self, product_label: str) -> None:
+        super().__init__(product_label)
+        self.product_label = product_label
 
 
 class ProviderOfferUnavailable(FinancialProductError):
@@ -176,6 +182,33 @@ def _validated_submission(
     return definition, normalized
 
 
+async def has_active_application_of_type(
+    db: AsyncSession, *, client_profile_uuid: UUID, loan_type_id: UUID
+) -> bool:
+    """Whether the Client profile already has an active application of this
+    loan type: anything not closed, rejected or disbursed (round 5 item 15).
+    Mirrors the partial unique index ``LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX``."""
+    found = await db.scalar(
+        select(LoanApplication.id)
+        .where(
+            LoanApplication.client_profile_uuid == client_profile_uuid,
+            LoanApplication.loan_type_id == loan_type_id,
+            LoanApplication.status.not_in(LOAN_APPLICATION_FINISHED_STATUSES),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+def is_active_per_type_violation(exc: IntegrityError) -> bool:
+    """True only for the one-active-application-per-loan-type index; asyncpg's
+    underlying Postgres error names the violated unique index."""
+    return (
+        getattr(exc.orig.__cause__, "constraint_name", None)
+        == LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX
+    )
+
+
 async def create_loan_application(
     db: AsyncSession,
     *,
@@ -191,6 +224,15 @@ async def create_loan_application(
         raise ProductNotFound
     if product.category != ProductCategory.LOAN:
         raise WrongProductCategory("Choose a lending product to create a loan application.")
+    product_label = product.label
+    # Checked before the lead is resolved: resolve_loans_lead commits lead
+    # creation, product and assignment on its own session, so a duplicate must
+    # be refused before any of that happens. The unique index below remains
+    # the authority for a concurrent duplicate.
+    if await has_active_application_of_type(
+        db, client_profile_uuid=client_profile_uuid, loan_type_id=product.id
+    ):
+        raise ActiveLoanApplicationExists(product_label)
 
     definition, normalized = _validated_submission(
         product, form_version=form_version, answers=answers
@@ -199,6 +241,8 @@ async def create_loan_application(
         db, product=product, provider_offer_id=provider_offer_id
     )
     amount_requested = Decimal(str(normalized["requested_amount"]))
+    # Every active application of a Client hangs off the single live loans
+    # lead for their mobile; the lead keeps the first product it learned.
     lead_id = await resolve_loans_lead(mobile, client_profile_uuid, product_id=product.id)
     application = LoanApplication(
         lead_uuid=lead_id,
@@ -215,9 +259,11 @@ async def create_loan_application(
     db.add(application)
     try:
         await db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await db.rollback()
-        raise ActiveLoanApplicationExists from None
+        if not is_active_per_type_violation(exc):
+            raise
+        raise ActiveLoanApplicationExists(product_label) from None
     return application
 
 

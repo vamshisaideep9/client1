@@ -11,10 +11,17 @@ link here, so the route each role uses lives in one place:
   details dialog for ``?lead=<id>`` / ``?task=<id>`` through the team endpoints.
 - Officer: the task's own page, ``/dashboard/tasks/<id>``.
 
-A link is only a destination.  The page it opens still reads the record through
-that role's own endpoint, so a link never grants access: someone who has since
-lost the record (a Telecaller whose lead was moved) gets the list link instead,
-and a stale link shows that page's "not available" state.
+Round 5 (client item 10): every notification about a particular lead opens
+that lead's detail page for the recipient's role, including for someone who
+has lost it (a Telecaller whose lead was moved, released or expired, an Officer
+whose task was moved).  Producers never link a lead or task notification to a
+list.
+
+A link is still only a destination.  The page it opens reads the record through
+that role's own endpoint, so a link never grants access.  When that endpoint
+refuses (403) or does not find (404) the record, the page shows the same "no
+longer assigned to you" state for both, so it never reveals whether the record
+exists.
 
 Every result is a relative path checked by ``notification_path_or_none`` and is
 at most ``MAX_HREF_LENGTH`` characters (the ``notifications.href`` column);
@@ -106,6 +113,39 @@ def loan_application_href(application_id: UUID) -> str:
     """The client's loan application page."""
     # There is no /dashboard/loans index page; the client home lists applications.
     return _checked(f"/dashboard/loans/{_id(application_id)}", "/dashboard")
+
+
+PAYMENTS_PAGE = "/dashboard/payment-runs"
+MY_PAY_PAGE = "/dashboard/my-pay"
+ADVANCE_LINES = ("loans", "real_estate")
+
+
+def advance_request_queue_href(line: str) -> str:
+    """The Account Manager's (or Admin's) advance requests on the department's
+    salary workspace."""
+    if line not in ADVANCE_LINES:
+        return PAYMENTS_PAGE
+    query = urlencode({"line": line, "area": "salary"})
+    return _checked(f"{PAYMENTS_PAGE}?{query}#advance-requests", PAYMENTS_PAGE)
+
+
+def my_advance_requests_href() -> str:
+    """The staff member's own advance requests on their Payroll page."""
+    return f"{MY_PAY_PAGE}#advance-requests"
+
+
+CAMPAIGN_APPROVALS_PAGE = "/dashboard/campaign-approvals"
+TEAM_BANNERS_PAGE = "/dashboard/team-banners"
+
+
+def team_banner_review_href() -> str:
+    """The reviewer's Team banners tab on Campaign approvals."""
+    return _checked(f"{CAMPAIGN_APPROVALS_PAGE}?tab=team-banners", CAMPAIGN_APPROVALS_PAGE)
+
+
+def my_team_banners_href() -> str:
+    """The creator's own Team banners page."""
+    return TEAM_BANNERS_PAGE
 
 
 def support_ticket_href(ticket_id: UUID) -> str:

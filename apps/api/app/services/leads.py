@@ -54,7 +54,7 @@ from app.services.eligibility import EligibilityReason
 from app.services.lead_details import initial_ownership, owner, transfer_unclaimed_to_client
 from app.services.lead_intake_attempts import record_attempt as record_intake_attempt
 from app.services.lead_list_filters import LeadListFilters, lead_list_predicates
-from app.services.notification_links import LEADS_LIST, LinkAudience, lead_href
+from app.services.notification_links import LinkAudience, lead_href
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
@@ -1311,9 +1311,10 @@ async def release_lead_from_telecaller(
                 if new_telecaller is not None
                 else f"A {lead.business_line} lead has been released back to the queue."
             ),
-            # The previous Telecaller no longer holds the lead, so its page
-            # would only say "not found": their list is the useful place.
-            href=LEADS_LIST,
+            # Round 5 (item 10): the lead's own page, which tells the previous
+            # Telecaller it is no longer assigned to them. The page still reads
+            # through their own endpoint, so the link reveals nothing.
+            href=lead_href(LinkAudience.TELECALLER, lead.id),
         )
     if new_telecaller is not None:
         await emit_notification(

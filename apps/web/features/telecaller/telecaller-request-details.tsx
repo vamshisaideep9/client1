@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import { RecordRefText } from "@/features/dashboard/record-ref";
 import type {
   TelecallerFinancialEnquiry,
@@ -45,11 +45,18 @@ export type DetailRequest =
   | { kind: "site_visit"; item: TelecallerSiteVisit };
 
 /** Read-only details for requests that have no pipeline of their own. */
-export function TelecallerRequestDetails({ request }: { request: DetailRequest }) {
+export function TelecallerRequestDetails({
+  request,
+  headingLevel = 2,
+}: {
+  request: DetailRequest;
+  headingLevel?: PanelHeadingLevel;
+}) {
   if (request.kind === "financial_enquiry") {
     const { item } = request;
     return (
       <DashboardPanel
+        headingLevel={headingLevel}
         title={item.product_name}
         description={REQUEST_KIND_LABEL.financial_enquiry}
         action={<Badge variant="secondary">{statusLabel(item.status)}</Badge>}
@@ -72,6 +79,7 @@ export function TelecallerRequestDetails({ request }: { request: DetailRequest }
     const { item } = request;
     return (
       <DashboardPanel
+        headingLevel={headingLevel}
         title={item.title}
         description={`${REQUEST_KIND_LABEL.property_enquiry} · ${item.locality}, ${item.city}`}
         action={<Badge variant="secondary">{statusLabel(item.status)}</Badge>}
@@ -97,6 +105,7 @@ export function TelecallerRequestDetails({ request }: { request: DetailRequest }
   const { item } = request;
   return (
     <DashboardPanel
+      headingLevel={headingLevel}
       title={item.title}
       description={`${REQUEST_KIND_LABEL.site_visit} · ${item.locality}, ${item.city}`}
       action={<Badge variant="secondary">{statusLabel(item.status)}</Badge>}

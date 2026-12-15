@@ -36,6 +36,7 @@ import {
   formatAppliedAt,
   statusLabel,
 } from "@/features/telecaller/telecaller-requests";
+import { LeadClosedNotice } from "@/features/dashboard/lead-closed-notice";
 
 const OWNER_LABEL: Record<string, string> = {
   agent: "Agent",
@@ -106,7 +107,10 @@ export function LeadDetailsDialog({
   const normalizedNotes = notes.trim() || null;
   const nameChanged = details !== null && normalizedName !== details.name;
   const notesChanged = details !== null && normalizedNotes !== (notesFrom(details) || null);
-  const canSave = (nameChanged || notesChanged) && !saving;
+  // Round 5 (item 11): a closed lead is final, Admin included (the server
+  // refuses the edit with 409 and returns no editable fields for it).
+  const readOnly = details?.status === "closed";
+  const canSave = (nameChanged || notesChanged) && !saving && !readOnly;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -144,10 +148,12 @@ export function LeadDetailsDialog({
       )}
       <DialogContent preventOutsideClose className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Correct lead details</DialogTitle>
+          <DialogTitle>{readOnly ? "Lead details" : "Correct lead details"}</DialogTitle>
           <DialogDescription>
-            {leadName ?? details?.name ?? "Unnamed lead"}. Admin corrections keep the original creator ownership and
-            require an audit reason.
+            {leadName ?? details?.name ?? "Unnamed lead"}.{" "}
+            {readOnly
+              ? "Read-only: this lead can no longer be corrected."
+              : "Admin corrections keep the original creator ownership and require an audit reason."}
           </DialogDescription>
         </DialogHeader>
 
@@ -165,6 +171,7 @@ export function LeadDetailsDialog({
         ) : (
           <form onSubmit={save} className="space-y-4">
             <LeadRefBadge value={details.lead_ref} />
+            {readOnly ? <LeadClosedNotice /> : null}
             <section aria-labelledby={`${nameId}-requests`} className="space-y-2">
               <h3 id={`${nameId}-requests`} className="text-sm font-medium text-text-primary">
                 Applications & requests
@@ -202,6 +209,7 @@ export function LeadDetailsDialog({
                 onChange={(event) => setName(event.target.value)}
                 maxLength={100}
                 disabled={saving}
+                readOnly={readOnly}
               />
             </div>
 
@@ -217,36 +225,41 @@ export function LeadDetailsDialog({
                 maxLength={1000}
                 rows={4}
                 disabled={saving}
+                readOnly={readOnly}
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor={reasonId}>Correction reason <RequiredIndicator /></Label>
-              <Textarea
-                id={reasonId}
-                value={reason}
-                onChange={(event) => { setReason(event.target.value); setReasonError(undefined); }}
-                maxLength={500}
-                rows={3}
-                required
-                disabled={saving}
-                placeholder="Record how this correction was verified. Do not include unnecessary personal data."
-                aria-invalid={Boolean(reasonError)}
-                aria-describedby={reasonError ? `${reasonId}-error` : `${reasonId}-help`}
-              />
-              <FieldError id={`${reasonId}-error`}>{reasonError}</FieldError>
-              <p id={`${reasonId}-help`} className="text-xs text-text-secondary">
-                The reason and changed field names are written to the audit log; field values are
-                not copied there.
-              </p>
-            </div>
+            {readOnly ? null : (
+              <div className="space-y-2">
+                <Label htmlFor={reasonId}>Correction reason <RequiredIndicator /></Label>
+                <Textarea
+                  id={reasonId}
+                  value={reason}
+                  onChange={(event) => { setReason(event.target.value); setReasonError(undefined); }}
+                  maxLength={500}
+                  rows={3}
+                  required
+                  disabled={saving}
+                  placeholder="Record how this correction was verified. Do not include unnecessary personal data."
+                  aria-invalid={Boolean(reasonError)}
+                  aria-describedby={reasonError ? `${reasonId}-error` : `${reasonId}-help`}
+                />
+                <FieldError id={`${reasonId}-error`}>{reasonError}</FieldError>
+                <p id={`${reasonId}-help`} className="text-xs text-text-secondary">
+                  The reason and changed field names are written to the audit log; field values are
+                  not copied there.
+                </p>
+              </div>
+            )}
 
-            <DialogFooter>
-              <Button type="submit" disabled={!canSave}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Save correction
-              </Button>
-            </DialogFooter>
+            {readOnly ? null : (
+              <DialogFooter>
+                <Button type="submit" disabled={!canSave}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Save correction
+                </Button>
+              </DialogFooter>
+            )}
           </form>
         )}
       </DialogContent>

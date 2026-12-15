@@ -41,6 +41,7 @@ from app.schemas.staff_teams import (
     TeamWorkUpdateResponse,
 )
 from app.schemas.telecaller import PropertyCategoryLiteral, PropertySubtypeLiteral
+from app.services.lead_lifecycle import LeadLifecycleError
 from app.services.product_dashboard import manager_products, team_scope
 from app.services.staff_analytics import (
     AMOUNT_LIMIT,
@@ -161,6 +162,9 @@ _DealStatus = Literal[
 def _http(exc: Exception) -> HTTPException:
     if isinstance(exc, UnsupportedAnalyticsFilter):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+    if isinstance(exc, LeadLifecycleError):
+        # Round 5 (items 11, 12): closed lead, Not interested call, open work.
+        return HTTPException(status.HTTP_409_CONFLICT, exc.message)
     code, detail = _ERRORS[type(exc)]
     return HTTPException(status_code=code, detail=detail)
 
@@ -445,7 +449,7 @@ async def patch_lead(
             actor_uuid=current_user.id,
             actor_role=current_user.role,
         )
-    except (TeamNotFound, WorkNotFound, WorkNotEditable) as exc:
+    except (TeamNotFound, WorkNotFound, WorkNotEditable, LeadLifecycleError) as exc:
         raise _http(exc) from exc
 
 
@@ -495,7 +499,13 @@ async def post_lead_note(
             actor_role=current_user.role,
             now=datetime.now(UTC),
         )
-    except (TeamNotFound, WorkNotFound, WorkNotEditable, InvalidFollowUp) as exc:
+    except (
+        TeamNotFound,
+        WorkNotFound,
+        WorkNotEditable,
+        InvalidFollowUp,
+        LeadLifecycleError,
+    ) as exc:
         raise _http(exc) from exc
 
 

@@ -36,7 +36,6 @@ from app.models.staff_team import StaffTeam
 from app.schemas.attendance import (
     AttendanceAdjustmentInput,
     AttendanceCodesRead,
-    AttendanceCorrectionInput,
     AttendanceDayRead,
     AttendanceDecisionInput,
     AttendanceEmploymentInput,
@@ -155,11 +154,6 @@ async def check_in(user: Staff):
 @router.post("/check-out", response_model=AttendanceDayRead)
 async def check_out(user: Staff):
     return _day(await attendance.check_clock(user, checking_in=False))
-
-
-@router.post("/corrections", response_model=AttendanceRequestRead, status_code=201)
-async def request_correction(payload: AttendanceCorrectionInput, user: Staff):
-    return await attendance_requests.submit(user, payload)
 
 
 @router.post("/leave", response_model=AttendanceRequestRead, status_code=201)

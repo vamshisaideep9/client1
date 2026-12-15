@@ -29,7 +29,7 @@ from app.models.lead import Lead, LeadStatus
 from app.models.notification import NotificationType
 from app.models.profile import AgentProfile, StaffProfile
 from app.services.audit_log import record
-from app.services.notification_links import LEADS_LIST, LinkAudience, lead_href
+from app.services.notification_links import LinkAudience, lead_href
 from app.services.notifications import emit_notification
 
 logger = logging.getLogger("scheduler")
@@ -173,8 +173,9 @@ async def _notify(expired: _ExpiredLead) -> None:
             notification_type=NotificationType.LEAD_RELEASED,
             title="Lead returned to the open pool",
             body="An assigned lead reached its Agent conversion deadline.",
-            # The lead left this Telecaller for the open pool; its page would 404.
-            href=LEADS_LIST,
+            # The lead left this Telecaller for the open pool; its page says it
+            # is no longer assigned to them (item 10).
+            href=lead_href(LinkAudience.TELECALLER, expired.lead_id),
         )
 
 

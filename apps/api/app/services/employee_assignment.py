@@ -22,11 +22,12 @@ from app.models.profile import ProfileStatus, StaffProfile, StaffRole
 from app.models.task import EmployeeAssignmentCursor, Task, TaskStatus
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
 from app.services.audit_log import record as record_audit
-from app.services.notification_links import TASKS_LIST, task_href
+from app.services.notification_links import task_href
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
 _VALID_LINES = frozenset({"loans", "real_estate"})
+_VEHICLE_PICKUP = "vehicle pickup"
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,12 @@ class EmployeeAssignmentNotice:
     business_line: str
     # The task to open (field tasks); a vehicle pickup has no page of its own.
     work_id: UUID | None = None
+
+    def __post_init__(self) -> None:
+        # Round 5 (item 10): a task notification opens that task, never the
+        # list, so a field-task notice must name its task.
+        if self.work_kind != _VEHICLE_PICKUP and self.work_id is None:
+            raise ValueError("a field-task notice needs the task id")
 
 
 async def _lock_line(db: AsyncSession, business_line: str) -> None:
@@ -178,13 +185,13 @@ async def auto_assign_locked_vehicle(
     )
     await db.flush()
     return EmployeeAssignmentNotice(
-        employee.auth_user_uuid, "vehicle pickup", business_line="real_estate"
+        employee.auth_user_uuid, _VEHICLE_PICKUP, business_line="real_estate"
     )
 
 
 async def notify_employee_assignments(notices: list[EmployeeAssignmentNotice]) -> None:
     for notice in notices:
-        is_vehicle_pickup = notice.work_kind == "vehicle pickup"
+        is_vehicle_pickup = notice.work_kind == _VEHICLE_PICKUP
         await emit_notification(
             user_uuid=notice.user_uuid,
             notification_type=(
@@ -197,9 +204,7 @@ async def notify_employee_assignments(notices: list[EmployeeAssignmentNotice]) -
             href=(
                 "/dashboard/vehicle-arrangements"
                 if is_vehicle_pickup
-                else TASKS_LIST
-                if notice.work_id is None
-                else task_href(notice.work_id)
+                else task_href(notice.work_id)  # type: ignore[arg-type]  # see __post_init__
             ),
         )
 

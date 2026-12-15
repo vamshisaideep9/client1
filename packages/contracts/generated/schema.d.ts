@@ -2446,23 +2446,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/corrections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Request Correction */
-        post: operations["request_correction_api_v1_attendance_corrections_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/attendance/employment/reviewers": {
         parameters: {
             query?: never;
@@ -4366,6 +4349,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/advance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Advance Requests */
+        get: operations["list_advance_requests_api_v1_finance_advance_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/advance-requests/{request_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Advance Request */
+        post: operations["decide_advance_request_api_v1_finance_advance_requests__request_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/advances": {
         parameters: {
             query?: never;
@@ -4549,6 +4566,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/me/advance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Advance Requests */
+        get: operations["my_advance_requests_api_v1_finance_me_advance_requests_get"];
+        put?: never;
+        /** Request Salary Advance */
+        post: operations["request_salary_advance_api_v1_finance_me_advance_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/advance-requests/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Advance Request Eligibility */
+        get: operations["advance_request_eligibility_api_v1_finance_me_advance_requests_eligibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/advance-requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Advance Request */
+        post: operations["cancel_advance_request_api_v1_finance_me_advance_requests__request_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/me/advances": {
         parameters: {
             query?: never;
@@ -4593,6 +4662,26 @@ export interface paths {
         };
         /** Documents */
         get: operations["documents_api_v1_finance_me_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/me/hierarchy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read My Hierarchy
+         * @description The caller's own reporting chain and direct reports; takes no lookup input.
+         */
+        get: operations["read_my_hierarchy_api_v1_finance_me_hierarchy_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7344,6 +7433,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Team Banner */
+        post: operations["create_team_banner_api_v1_team_banners_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Banner Feed
+         * @description The caller's live team banners: display fields and 300-second media links.
+         */
+        get: operations["team_banner_feed_api_v1_team_banners_feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Team Banner Media */
+        post: operations["confirm_team_banner_media_api_v1_team_banners_media_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/media/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Team Banner Upload Url */
+        post: operations["team_banner_upload_url_api_v1_team_banners_media_upload_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Team Banners */
+        get: operations["my_team_banners_api_v1_team_banners_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Banner Options
+         * @description The kinds of banner the caller may create and whether they review.
+         */
+        get: operations["team_banner_options_api_v1_team_banners_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Banner Review Queue */
+        get: operations["team_banner_review_queue_api_v1_team_banners_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Team Banner */
+        patch: operations["update_team_banner_api_v1_team_banners__banner_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Team Banner */
+        post: operations["approve_team_banner_api_v1_team_banners__banner_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Team Banner */
+        post: operations["reject_team_banner_api_v1_team_banners__banner_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-banners/{banner_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Team Banner */
+        post: operations["withdraw_team_banner_api_v1_team_banners__banner_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/telecaller/home": {
         parameters: {
             query?: never;
@@ -7509,7 +7791,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Property Deal Detail
+         * @description The deal from start to end: listing, enquiries and site visits with
+         *     pickup status, stage history, terms, field tasks and calls. Read-only,
+         *     so a closed lead's deal opens too. A deal that is missing or not on a
+         *     lead the caller holds gets the same 404.
+         */
+        get: operations["get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8946,6 +9235,134 @@ export interface components {
              */
             status: "active" | "suspended";
         };
+        /**
+         * AdvanceEligibility
+         * @description Whether the caller can ask for an advance now, the limit and, if approved
+         *     today, the payroll that would pay it and the month recovery would start.
+         */
+        AdvanceEligibility: {
+            /** Blocked Reason */
+            blocked_reason?: ("not_staff" | "no_salary" | "not_on_payroll" | "pending_request" | "unrecovered_advance") | null;
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /** Eligible */
+            eligible: boolean;
+            /**
+             * Limit Paise
+             * @default 0
+             */
+            limit_paise: number;
+            /**
+             * Max Months
+             * @default 12
+             */
+            max_months: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Paid Month */
+            paid_month?: string | null;
+            /** Recovery Start Month */
+            recovery_start_month?: string | null;
+        };
+        /**
+         * AdvanceRequestDecision
+         * @description Approve or reject. A rejection needs a note; an approval may carry one.
+         */
+        AdvanceRequestDecision: {
+            /** Approve */
+            approve: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /**
+         * AdvanceRequestInput
+         * @description An amount of at most one month's gross pay, repaid over 1-12 months.
+         */
+        AdvanceRequestInput: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Months */
+            months: number;
+            /** Reason */
+            reason: string;
+        };
+        /** AdvanceRequestRead */
+        AdvanceRequestRead: {
+            /** Advance Id */
+            advance_id?: string | null;
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /**
+             * Decided By Name
+             * @default
+             */
+            decided_by_name: string;
+            /**
+             * Decision Note
+             * @default
+             */
+            decision_note: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installment Paise */
+            installment_paise: number;
+            /** Installments */
+            installments: number;
+            /** Limit Now Paise */
+            limit_now_paise?: number | null;
+            /** Limit Paise */
+            limit_paise: number;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /** Months */
+            months: number;
+            /** Name */
+            name: string;
+            /** Paid Month */
+            paid_month?: string | null;
+            /** Reason */
+            reason: string;
+            /** Recovery Start Month */
+            recovery_start_month?: string | null;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Id
+             * Format: uuid
+             */
+            staff_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected" | "cancelled";
+        };
         /** AgentApplicationDetailRead */
         AgentApplicationDetailRead: {
             /** Agent Profile Id */
@@ -10204,7 +10621,7 @@ export interface components {
              * Adjustment Type
              * @enum {string}
              */
-            adjustment_type: "late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off";
+            adjustment_type: "late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch";
             /**
              * Day
              * Format: date
@@ -10380,30 +10797,10 @@ export interface components {
             /** Leave Types */
             leave_types: components["schemas"]["AttendanceLeaveTypeRead"][];
         };
-        /** AttendanceCorrectionInput */
-        AttendanceCorrectionInput: {
-            /**
-             * Check In
-             * Format: date-time
-             */
-            check_in: string;
-            /**
-             * Check Out
-             * Format: date-time
-             */
-            check_out: string;
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Reason */
-            reason: string;
-        };
         /** AttendanceDayRead */
         AttendanceDayRead: {
             /** Adjustments */
-            adjustments?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off")[];
+            adjustments?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch")[];
             /** Afternoon Covered */
             afternoon_covered?: boolean | null;
             /** Calendar Status */
@@ -10819,7 +11216,7 @@ export interface components {
         /** AttendanceRequestRead */
         AttendanceRequestRead: {
             /** Adjustment Type */
-            adjustment_type?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off") | null;
+            adjustment_type?: ("late_waiver" | "early_exit" | "on_duty" | "holiday_work" | "comp_off" | "missed_punch") | null;
             /** Approved Units */
             approved_units: {
                 [key: string]: number;
@@ -10990,7 +11387,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set";
+        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -11094,6 +11491,10 @@ export interface components {
             subtitle: string | null;
             /** Title */
             title: string;
+            /** Video Url */
+            video_url?: string | null;
+            /** Youtube Video Id */
+            youtube_video_id?: string | null;
         };
         /** AuthenticatedOfferRead */
         AuthenticatedOfferRead: {
@@ -13107,6 +13508,172 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * DealPropertySummaryRead
+         * @description The listing a deal is for, as the catalogue shows it.
+         */
+        DealPropertySummaryRead: {
+            /** Area Sqft */
+            area_sqft: number;
+            /** Bhk */
+            bhk: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "houses" | "apartments" | "villas" | "plots" | "commercial";
+            /** Construction Status */
+            construction_status?: string | null;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
+            /** Developer Name */
+            developer_name?: string | null;
+            /** Furnishing */
+            furnishing?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Listing Intent */
+            listing_intent: string;
+            /** Location */
+            location: string;
+            /** Meta */
+            meta?: string | null;
+            /** Price Display */
+            price_display: string;
+            /** Property Subtype */
+            property_subtype?: ("individual_house" | "standalone_apartment" | "gated_community_apartment" | "villa" | "locked_space" | "unlocked_space" | "plot" | "farmland" | "agriland") | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** DealSiteVisitRead */
+        DealSiteVisitRead: {
+            /** City */
+            city: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Locality */
+            locality: string;
+            pickup?: components["schemas"]["DealVisitPickupRead"] | null;
+            /**
+             * Preferred Date
+             * Format: date
+             */
+            preferred_date: string;
+            /** Preferred Time Slot */
+            preferred_time_slot: string;
+            /** Property Ref */
+            property_ref: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DealStageRead
+         * @description One stage change. ``actor_role`` is the session role that made it
+         *     (``None`` for system changes and for stages rebuilt from earlier records,
+         *     ``source='backfill'``).
+         */
+        DealStageRead: {
+            /** Actor Role */
+            actor_role?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** From Status */
+            from_status?: ("new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold") | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "live" | "backfill";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold";
+        };
+        /** DealTaskRead */
+        DealTaskRead: {
+            /** Assigned Employee Code */
+            assigned_employee_code?: string | null;
+            /** Assigned Employee Name */
+            assigned_employee_name?: string | null;
+            /** Assigned Employee Profile Uuid */
+            assigned_employee_profile_uuid: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            /** Notes */
+            notes: string | null;
+            /** Raised By Telecaller Code */
+            raised_by_telecaller_code?: string | null;
+            /** Raised By Telecaller Name */
+            raised_by_telecaller_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+            /**
+             * Task Type
+             * @enum {string}
+             */
+            task_type: "document_collection" | "property_visit" | "background_check";
+        };
+        /**
+         * DealVisitPickupRead
+         * @description Pickup status and times only: no address, driver, phone or vehicle.
+         */
+        DealVisitPickupRead: {
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "arranged" | "assigned" | "completed" | "cancelled";
+        };
         /** DealsReportResponse */
         DealsReportResponse: {
             /** Rows */
@@ -13907,6 +14474,56 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HierarchyAgent */
+        HierarchyAgent: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HierarchyDepartment
+         * @description ``department`` is null for a platform-wide position (Admins).
+         */
+        HierarchyDepartment: {
+            /** Agents */
+            agents: components["schemas"]["HierarchyAgent"][];
+            /** Chain */
+            chain: components["schemas"]["HierarchyLevel"][];
+            /** Department */
+            department: ("loans" | "real_estate") | null;
+            /** Team */
+            team: string | null;
+            /** Teams */
+            teams: components["schemas"]["HierarchyTeam"][];
+        };
+        /**
+         * HierarchyLevel
+         * @description One person above the caller, e.g. "Team Manager" or "Main Admin".
+         */
+        HierarchyLevel: {
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+            /** Relation */
+            relation: string;
+            /** Role Label */
+            role_label: string;
+        };
+        /** HierarchyPerson */
+        HierarchyPerson: {
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+            /** Role Label */
+            role_label: string;
+        };
         /** HierarchyRead */
         HierarchyRead: {
             /** Admins */
@@ -13928,6 +14545,34 @@ export interface components {
             powers: components["schemas"]["Grant"][];
             /** Roster */
             roster: components["schemas"]["RosterEntry"][];
+        };
+        /** HierarchySubAdmin */
+        HierarchySubAdmin: {
+            /** Assignments */
+            assignments: ("team_manager" | "media_sub_admin" | "account_manager" | "relationship_manager")[];
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** HierarchyTeam */
+        HierarchyTeam: {
+            /**
+             * Department
+             * @enum {string}
+             */
+            department: "loans" | "real_estate";
+            /**
+             * Member Role
+             * @enum {string}
+             */
+            member_role: "telecaller" | "employee";
+            /** Members */
+            members: components["schemas"]["HierarchyPerson"][];
+            /** Name */
+            name: string;
         };
         /** IndividualPropertyDetails */
         IndividualPropertyDetails: {
@@ -14138,6 +14783,20 @@ export interface components {
             loans?: components["schemas"]["LeadLoanFacet"][];
         };
         /**
+         * LeadLifecycleRead
+         * @description What may change on the lead now, computed by the server (round 5,
+         *     items 11 and 12) so screens never re-implement the rules.
+         */
+        LeadLifecycleRead: {
+            /** Read Only */
+            read_only: boolean;
+            /**
+             * Status Choices
+             * @default []
+             */
+            status_choices: components["schemas"]["LeadStatusChoice"][];
+        };
+        /**
          * LeadLoanFacet
          * @description One loan application on the lead: product, lender and stage (labels
          *     included, so a filter can offer a product or bank no longer in the
@@ -14213,6 +14872,22 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /**
+         * LeadStatusChoice
+         * @description One status the lead may move to from its current status, and whether
+         *     the lifecycle rules allow it right now (services/lead_lifecycle.py).
+         */
+        LeadStatusChoice: {
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "converted" | "closed";
         };
         /**
          * LeadTransactionItem
@@ -15187,6 +15862,14 @@ export interface components {
             top_n: number | null;
             win_mode: components["schemas"]["ContestWinMode"];
         };
+        /** MyHierarchy */
+        MyHierarchy: {
+            /** Departments */
+            departments: components["schemas"]["HierarchyDepartment"][];
+            me: components["schemas"]["HierarchyPerson"];
+            /** Sub Admins */
+            sub_admins: components["schemas"]["HierarchySubAdmin"][];
+        };
         /** MyReferralResponse */
         MyReferralResponse: {
             /** Code */
@@ -15289,7 +15972,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed";
+        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "lead_updated" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed" | "team_banner_submitted" | "team_banner_reviewed";
         /** OfferCreate */
         OfferCreate: {
             audience_rules?: components["schemas"]["AudienceRules"];
@@ -19814,6 +20497,394 @@ export interface components {
              */
             staff_profile_uuid: string;
         };
+        /** TeamBannerCreate */
+        TeamBannerCreate: {
+            /** As Kind */
+            as_kind?: ("team_manager" | "relationship_manager") | null;
+            /** Audience Roles */
+            audience_roles?: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Body */
+            body?: string | null;
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /** Cta Label */
+            cta_label?: string | null;
+            /** Cta Path */
+            cta_path?: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Image Media Id */
+            image_media_id?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Team Ids */
+            team_ids?: string[] | null;
+            /** Title */
+            title: string;
+            /** Video Media Id */
+            video_media_id?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** TeamBannerDecision */
+        TeamBannerDecision: {
+            /** Expected Version */
+            expected_version: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** TeamBannerFeed */
+        TeamBannerFeed: {
+            /** Items */
+            items: components["schemas"]["TeamBannerFeedItem"][];
+            /** Media Expires In */
+            media_expires_in: number;
+        };
+        /**
+         * TeamBannerFeedItem
+         * @description Display fields only: never the creator or the audience.
+         */
+        TeamBannerFeedItem: {
+            /** Body */
+            body: string | null;
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerKindOption */
+        TeamBannerKindOption: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Lines */
+            lines: ("loans" | "real_estate")[] | null;
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][];
+        };
+        /** TeamBannerMediaConfirm */
+        TeamBannerMediaConfirm: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+        };
+        /** TeamBannerMediaRead */
+        TeamBannerMediaRead: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "video/mp4";
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video";
+            /** Media Expires In */
+            media_expires_in: number;
+            /** Preview Url */
+            preview_url: string;
+            /** Width */
+            width: number | null;
+        };
+        /**
+         * TeamBannerOptions
+         * @description What the caller may author and review, from their live hierarchy.
+         */
+        TeamBannerOptions: {
+            /** Can Review */
+            can_review: boolean;
+            /** Kinds */
+            kinds: components["schemas"]["TeamBannerKindOption"][];
+        };
+        /**
+         * TeamBannerRead
+         * @description A banner as its creator or a reviewer sees it.
+         */
+        TeamBannerRead: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Body */
+            body: string | null;
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Creator Kind
+             * @enum {string}
+             */
+            creator_kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Media Id */
+            image_media_id: string | null;
+            /** Media Expires In */
+            media_expires_in: number;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "approved" | "rejected" | "withdrawn";
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /** Video Media Id */
+            video_media_id: string | null;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerReviewItem */
+        TeamBannerReviewItem: {
+            /** Audience Roles */
+            audience_roles: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Body */
+            body: string | null;
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creator Code */
+            creator_code: string;
+            /**
+             * Creator Kind
+             * @enum {string}
+             */
+            creator_kind: "main_admin" | "admin" | "team_manager" | "relationship_manager";
+            /** Creator Name */
+            creator_name: string | null;
+            /** Creator Role Label */
+            creator_role_label: string;
+            /** Cta Label */
+            cta_label: string | null;
+            /** Cta Path */
+            cta_path: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Media Id */
+            image_media_id: string | null;
+            /** Media Expires In */
+            media_expires_in: number;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "image" | "video" | "youtube";
+            /** Media Url */
+            media_url: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "approved" | "rejected" | "withdrawn";
+            /** Teams */
+            teams: components["schemas"]["TeamBannerTeam"][] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /** Video Media Id */
+            video_media_id: string | null;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+            /** Youtube Video Id */
+            youtube_video_id: string | null;
+        };
+        /** TeamBannerTeam */
+        TeamBannerTeam: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TeamBannerUpdate
+         * @description Edit a pending banner. Only the fields sent change; sending any media
+         *     field replaces the media (send exactly one of the three).
+         */
+        TeamBannerUpdate: {
+            /** Audience Roles */
+            audience_roles?: ("admin" | "sub_admin" | "telecaller" | "employee" | "agent")[] | null;
+            /** Body */
+            body?: string | null;
+            /** Business Line */
+            business_line?: ("loans" | "real_estate") | null;
+            /** Cta Label */
+            cta_label?: string | null;
+            /** Cta Path */
+            cta_path?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Image Media Id */
+            image_media_id?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Team Ids */
+            team_ids?: string[] | null;
+            /** Title */
+            title?: string | null;
+            /** Video Media Id */
+            video_media_id?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** TeamBannerUploadRequest */
+        TeamBannerUploadRequest: {
+            /** Byte Size */
+            byte_size: number;
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "video/mp4";
+        };
+        /** TeamBannerUploadResponse */
+        TeamBannerUploadResponse: {
+            /** Expires In */
+            expires_in: number;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Max Bytes */
+            max_bytes: number;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Upload Url */
+            upload_url: string;
+        };
+        /** TeamBannerVersion */
+        TeamBannerVersion: {
+            /** Expected Version */
+            expected_version: number;
+        };
         /**
          * TeamEligibleResponse
          * @description Pickers: Sub Admins free to manage a team in this line, and active staff
@@ -19839,14 +20910,71 @@ export interface components {
             /** Interest Level */
             interest_level: string | null;
         };
-        /** TeamLeadDetailResponse */
+        /**
+         * TeamLeadActivityRead
+         * @description A call on the lead, with the team member who logged it. Null when the
+         *     caller is not on this team: a member of another team the same manager
+         *     runs (calls by people outside the manager's teams are not readable).
+         */
+        TeamLeadActivityRead: {
+            caller?: components["schemas"]["TeamAssignee"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+            /** Follow Up At */
+            follow_up_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Interest Level */
+            interest_level: ("hot" | "warm" | "cold") | null;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            /** Notes */
+            notes: string | null;
+            request?: components["schemas"]["RequestRef"] | null;
+        };
+        /**
+         * TeamLeadDetailResponse
+         * @description One team lead, read-only, as its Telecaller sees it (round 5, item 13).
+         *
+         *     Applications, enquiries, visits, deals, transactions and field tasks come
+         *     from the manager's own RLS session through the Telecaller's mappers and
+         *     the Telecaller field rules; a field those rules hide is null here. Calls
+         *     are every call on the lead logged by a member of the team, newest first,
+         *     each with the request it was about.
+         */
         TeamLeadDetailResponse: {
             /** Activities */
-            activities: components["schemas"]["LeadActivityRead"][];
+            activities: components["schemas"]["TeamLeadActivityRead"][];
             assigned_to: components["schemas"]["TeamMemberRead"];
+            /** Financial Enquiries */
+            financial_enquiries?: components["schemas"]["TelecallerFinancialEnquiryRead"][];
             lead: components["schemas"]["TeamLeadRow"];
+            /** Loan Applications */
+            loan_applications?: components["schemas"]["TelecallerLoanApplicationRead"][];
             /** Notes */
             notes?: components["schemas"]["ManagerNoteRead"][];
+            /** Property Deals */
+            property_deals?: components["schemas"]["TelecallerPropertyDealRead"][];
+            /** Property Enquiries */
+            property_enquiries?: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /** Site Visits */
+            site_visits?: components["schemas"]["TelecallerSiteVisitRead"][];
+            /** Tasks */
+            tasks?: components["schemas"]["TaskRead"][];
         };
         /** TeamLeadRow */
         TeamLeadRow: {
@@ -19881,6 +21009,7 @@ export interface components {
              * @example LD-00000123
              */
             lead_ref: string;
+            lifecycle?: components["schemas"]["LeadLifecycleRead"] | null;
             /** Mobile */
             mobile: string;
             /** Name */
@@ -20396,6 +21525,7 @@ export interface components {
              * @example LD-00000123
              */
             lead_ref: string;
+            lifecycle?: components["schemas"]["LeadLifecycleRead"] | null;
             /**
              * Loan Applications
              * @default []
@@ -20603,6 +21733,61 @@ export interface components {
             status_reason?: string | null;
             /** Txns */
             txns: components["schemas"]["LoanTxnRead"][];
+        };
+        /**
+         * TelecallerPropertyDealDetailRead
+         * @description A property deal from start to end for the Telecaller holding its lead.
+         *
+         *     Never carries commission, payout, KYC document or driver data. Money is
+         *     the deal's own quoted price and booking amount, under the Admin's field
+         *     rules.
+         */
+        TelecallerPropertyDealDetailRead: {
+            /** Activities */
+            activities?: components["schemas"]["LeadActivityRead"][];
+            /** Booking Amount */
+            booking_amount?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Deal Ref
+             * @description Read-only, human-readable property deal reference.
+             * @example RE-00000123
+             */
+            deal_ref: string;
+            /** Enquiries */
+            enquiries?: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            listing?: components["schemas"]["DealPropertySummaryRead"] | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Price Quoted */
+            price_quoted?: string | null;
+            /** Site Visits */
+            site_visits?: components["schemas"]["DealSiteVisitRead"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "contacted" | "site_visit_done" | "negotiation" | "booked" | "agreement_signed" | "closed" | "rejected" | "on_hold";
+            /** Status Reason */
+            status_reason?: string | null;
+            /** Tasks */
+            tasks?: components["schemas"]["DealTaskRead"][];
+            /** Timeline */
+            timeline?: components["schemas"]["DealStageRead"][];
         };
         /** TelecallerPropertyDealRead */
         TelecallerPropertyDealRead: {
@@ -26045,39 +27230,6 @@ export interface operations {
             };
         };
     };
-    request_correction_api_v1_attendance_corrections_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttendanceCorrectionInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendanceRequestRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_employment_reviewers_api_v1_attendance_employment_reviewers_get: {
         parameters: {
             query: {
@@ -30192,6 +31344,73 @@ export interface operations {
             };
         };
     };
+    list_advance_requests_api_v1_finance_advance_requests_get: {
+        parameters: {
+            query: {
+                line: "loans" | "real_estate";
+                status?: ("pending" | "approved" | "rejected" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequestRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_advance_request_api_v1_finance_advance_requests__request_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceRequestDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_salary_advances_api_v1_finance_advances_get: {
         parameters: {
             query: {
@@ -30599,6 +31818,110 @@ export interface operations {
             };
         };
     };
+    my_advance_requests_api_v1_finance_me_advance_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequestRead"][];
+                };
+            };
+        };
+    };
+    request_salary_advance_api_v1_finance_me_advance_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advance_request_eligibility_api_v1_finance_me_advance_requests_eligibility_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceEligibility"];
+                };
+            };
+        };
+    };
+    cancel_advance_request_api_v1_finance_me_advance_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_salary_advances_api_v1_finance_me_advances_get: {
         parameters: {
             query?: never;
@@ -30699,6 +32022,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    read_my_hierarchy_api_v1_finance_me_hierarchy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyHierarchy"];
                 };
             };
         };
@@ -36032,6 +37375,325 @@ export interface operations {
             };
         };
     };
+    create_team_banner_api_v1_team_banners_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_banner_feed_api_v1_team_banners_feed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerFeed"];
+                };
+            };
+        };
+    };
+    confirm_team_banner_media_api_v1_team_banners_media_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerMediaConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerMediaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_banner_upload_url_api_v1_team_banners_media_upload_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_team_banners_api_v1_team_banners_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"][];
+                };
+            };
+        };
+    };
+    team_banner_options_api_v1_team_banners_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerOptions"];
+                };
+            };
+        };
+    };
+    team_banner_review_queue_api_v1_team_banners_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerReviewItem"][];
+                };
+            };
+        };
+    };
+    update_team_banner_api_v1_team_banners__banner_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_team_banner_api_v1_team_banners__banner_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_team_banner_api_v1_team_banners__banner_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_team_banner_api_v1_team_banners__banner_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBannerVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBannerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     home_api_v1_telecaller_home_get: {
         parameters: {
             query?: never;
@@ -36344,6 +38006,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanTxnRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelecallerPropertyDealDetailRead"];
                 };
             };
             /** @description Validation Error */

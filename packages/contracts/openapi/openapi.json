@@ -3348,6 +3348,316 @@
         "title": "AdminUserStatusUpdateRequest",
         "type": "object"
       },
+      "AdvanceEligibility": {
+        "description": "Whether the caller can ask for an advance now, the limit and, if approved\ntoday, the payroll that would pay it and the month recovery would start.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_staff",
+                  "no_salary",
+                  "not_on_payroll",
+                  "pending_request",
+                  "unrecovered_advance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "limit_paise": {
+            "default": 0,
+            "title": "Limit Paise",
+            "type": "integer"
+          },
+          "max_months": {
+            "default": 12,
+            "title": "Max Months",
+            "type": "integer"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "paid_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Month"
+          },
+          "recovery_start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Start Month"
+          }
+        },
+        "required": [
+          "eligible"
+        ],
+        "title": "AdvanceEligibility",
+        "type": "object"
+      },
+      "AdvanceRequestDecision": {
+        "additionalProperties": false,
+        "description": "Approve or reject. A rejection needs a note; an approval may carry one.",
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "AdvanceRequestDecision",
+        "type": "object"
+      },
+      "AdvanceRequestInput": {
+        "additionalProperties": false,
+        "description": "An amount of at most one month's gross pay, repaid over 1-12 months.",
+        "properties": {
+          "amount_paise": {
+            "maximum": 10000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "reason"
+        ],
+        "title": "AdvanceRequestInput",
+        "type": "object"
+      },
+      "AdvanceRequestRead": {
+        "properties": {
+          "advance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advance Id"
+          },
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "default": "",
+            "title": "Decided By Name",
+            "type": "string"
+          },
+          "decision_note": {
+            "default": "",
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installment_paise": {
+            "title": "Installment Paise",
+            "type": "integer"
+          },
+          "installments": {
+            "title": "Installments",
+            "type": "integer"
+          },
+          "limit_now_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Now Paise"
+          },
+          "limit_paise": {
+            "title": "Limit Paise",
+            "type": "integer"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Month"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recovery_start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Start Month"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_id": {
+            "format": "uuid",
+            "title": "Staff Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "staff_id",
+          "name",
+          "staff_code",
+          "business_line",
+          "amount_paise",
+          "months",
+          "installment_paise",
+          "installments",
+          "limit_paise",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "AdvanceRequestRead",
+        "type": "object"
+      },
       "AgentApplicationDetailRead": {
         "properties": {
           "agent_profile_id": {
@@ -7302,7 +7612,8 @@
               "early_exit",
               "on_duty",
               "holiday_work",
-              "comp_off"
+              "comp_off",
+              "missed_punch"
             ],
             "title": "Adjustment Type",
             "type": "string"
@@ -7729,40 +8040,6 @@
         "title": "AttendanceCodesRead",
         "type": "object"
       },
-      "AttendanceCorrectionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "check_in": {
-            "format": "date-time",
-            "title": "Check In",
-            "type": "string"
-          },
-          "check_out": {
-            "format": "date-time",
-            "title": "Check Out",
-            "type": "string"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 500,
-            "minLength": 3,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "day",
-          "check_in",
-          "check_out",
-          "reason"
-        ],
-        "title": "AttendanceCorrectionInput",
-        "type": "object"
-      },
       "AttendanceDayRead": {
         "properties": {
           "adjustments": {
@@ -7772,7 +8049,8 @@
                 "early_exit",
                 "on_duty",
                 "holiday_work",
-                "comp_off"
+                "comp_off",
+                "missed_punch"
               ],
               "type": "string"
             },
@@ -8936,7 +9214,8 @@
                   "early_exit",
                   "on_duty",
                   "holiday_work",
-                  "comp_off"
+                  "comp_off",
+                  "missed_punch"
                 ],
                 "type": "string"
               },
@@ -9514,7 +9793,16 @@
           "staff_statutory_updated",
           "staff_personal_updated",
           "gst_rate_updated",
-          "client_relationship_manager_set"
+          "client_relationship_manager_set",
+          "salary_advance_requested",
+          "salary_advance_request_approved",
+          "salary_advance_request_rejected",
+          "salary_advance_request_cancelled",
+          "team_banner_created",
+          "team_banner_updated",
+          "team_banner_withdrawn",
+          "team_banner_approved",
+          "team_banner_rejected"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -9756,6 +10044,28 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
+          },
+          "youtube_video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Video Id"
           }
         },
         "required": [
@@ -15641,6 +15951,489 @@
         "title": "DealPropertySummary",
         "type": "object"
       },
+      "DealPropertySummaryRead": {
+        "description": "The listing a deal is for, as the catalogue shows it.",
+        "properties": {
+          "area_sqft": {
+            "title": "Area Sqft",
+            "type": "integer"
+          },
+          "bhk": {
+            "title": "Bhk",
+            "type": "integer"
+          },
+          "category": {
+            "enum": [
+              "houses",
+              "apartments",
+              "villas",
+              "plots",
+              "commercial"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "construction_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Construction Status"
+          },
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
+          "developer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer Name"
+          },
+          "furnishing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Furnishing"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "listing_intent": {
+            "title": "Listing Intent",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          },
+          "price_display": {
+            "title": "Price Display",
+            "type": "string"
+          },
+          "property_subtype": {
+            "anyOf": [
+              {
+                "enum": [
+                  "individual_house",
+                  "standalone_apartment",
+                  "gated_community_apartment",
+                  "villa",
+                  "locked_space",
+                  "unlocked_space",
+                  "plot",
+                  "farmland",
+                  "agriland"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Subtype"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "location",
+          "type",
+          "price_display",
+          "listing_intent",
+          "category",
+          "bhk",
+          "area_sqft"
+        ],
+        "title": "DealPropertySummaryRead",
+        "type": "object"
+      },
+      "DealSiteVisitRead": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DealVisitPickupRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preferred_date": {
+            "format": "date",
+            "title": "Preferred Date",
+            "type": "string"
+          },
+          "preferred_time_slot": {
+            "title": "Preferred Time Slot",
+            "type": "string"
+          },
+          "property_ref": {
+            "title": "Property Ref",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "property_ref",
+          "title",
+          "locality",
+          "city",
+          "preferred_date",
+          "preferred_time_slot",
+          "status",
+          "created_at"
+        ],
+        "title": "DealSiteVisitRead",
+        "type": "object"
+      },
+      "DealStageRead": {
+        "description": "One stage change. ``actor_role`` is the session role that made it\n(``None`` for system changes and for stages rebuilt from earlier records,\n``source='backfill'``).",
+        "properties": {
+          "actor_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Role"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "contacted",
+                  "site_visit_done",
+                  "negotiation",
+                  "booked",
+                  "agreement_signed",
+                  "closed",
+                  "rejected",
+                  "on_hold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "live",
+              "backfill"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "contacted",
+              "site_visit_done",
+              "negotiation",
+              "booked",
+              "agreement_signed",
+              "closed",
+              "rejected",
+              "on_hold"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "at",
+          "source"
+        ],
+        "title": "DealStageRead",
+        "type": "object"
+      },
+      "DealTaskRead": {
+        "properties": {
+          "assigned_employee_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Code"
+          },
+          "assigned_employee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Name"
+          },
+          "assigned_employee_profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Employee Profile Uuid"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "raised_by_telecaller_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Telecaller Code"
+          },
+          "raised_by_telecaller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Telecaller Name"
+          },
+          "status": {
+            "enum": [
+              "unassigned",
+              "assigned",
+              "in_progress",
+              "completed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "document_collection",
+              "property_visit",
+              "background_check"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lead_uuid",
+          "task_type",
+          "status",
+          "notes",
+          "due_at",
+          "assigned_employee_profile_uuid",
+          "created_at"
+        ],
+        "title": "DealTaskRead",
+        "type": "object"
+      },
+      "DealVisitPickupRead": {
+        "description": "Pickup status and times only: no address, driver, phone or vehicle.",
+        "properties": {
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "arranged",
+              "assigned",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "scheduled_at"
+        ],
+        "title": "DealVisitPickupRead",
+        "type": "object"
+      },
       "DealsReportResponse": {
         "properties": {
           "rows": {
@@ -17812,6 +18605,159 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HierarchyAgent": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "title": "HierarchyAgent",
+        "type": "object"
+      },
+      "HierarchyDepartment": {
+        "description": "``department`` is null for a platform-wide position (Admins).",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyAgent"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "chain": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyLevel"
+            },
+            "title": "Chain",
+            "type": "array"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "department",
+          "team",
+          "chain",
+          "teams",
+          "agents"
+        ],
+        "title": "HierarchyDepartment",
+        "type": "object"
+      },
+      "HierarchyLevel": {
+        "description": "One person above the caller, e.g. \"Team Manager\" or \"Main Admin\".",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role_label",
+          "code",
+          "relation"
+        ],
+        "title": "HierarchyLevel",
+        "type": "object"
+      },
+      "HierarchyPerson": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role_label",
+          "code"
+        ],
+        "title": "HierarchyPerson",
+        "type": "object"
+      },
       "HierarchyRead": {
         "properties": {
           "admins": {
@@ -17871,6 +18817,88 @@
           "enforced"
         ],
         "title": "HierarchyRead",
+        "type": "object"
+      },
+      "HierarchySubAdmin": {
+        "properties": {
+          "assignments": {
+            "items": {
+              "enum": [
+                "team_manager",
+                "media_sub_admin",
+                "account_manager",
+                "relationship_manager"
+              ],
+              "type": "string"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "assignments"
+        ],
+        "title": "HierarchySubAdmin",
+        "type": "object"
+      },
+      "HierarchyTeam": {
+        "properties": {
+          "department": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Department",
+            "type": "string"
+          },
+          "member_role": {
+            "enum": [
+              "telecaller",
+              "employee"
+            ],
+            "title": "Member Role",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyPerson"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "department",
+          "member_role",
+          "members"
+        ],
+        "title": "HierarchyTeam",
         "type": "object"
       },
       "IndividualPropertyDetails": {
@@ -18506,6 +19534,28 @@
         "title": "LeadFacets",
         "type": "object"
       },
+      "LeadLifecycleRead": {
+        "description": "What may change on the lead now, computed by the server (round 5,\nitems 11 and 12) so screens never re-implement the rules.",
+        "properties": {
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "status_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeadStatusChoice"
+            },
+            "title": "Status Choices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "read_only"
+        ],
+        "title": "LeadLifecycleRead",
+        "type": "object"
+      },
       "LeadLoanFacet": {
         "description": "One loan application on the lead: product, lender and stage (labels\nincluded, so a filter can offer a product or bank no longer in the\nactive catalogue).",
         "properties": {
@@ -18664,6 +19714,41 @@
           "applied_at"
         ],
         "title": "LeadRequestSummary",
+        "type": "object"
+      },
+      "LeadStatusChoice": {
+        "description": "One status the lead may move to from its current status, and whether\nthe lifecycle rules allow it right now (services/lead_lifecycle.py).",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "working",
+              "converted",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "allowed"
+        ],
+        "title": "LeadStatusChoice",
         "type": "object"
       },
       "LeadTransactionItem": {
@@ -21849,6 +22934,34 @@
         "title": "MyContestSummary",
         "type": "object"
       },
+      "MyHierarchy": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchyDepartment"
+            },
+            "title": "Departments",
+            "type": "array"
+          },
+          "me": {
+            "$ref": "#/components/schemas/HierarchyPerson"
+          },
+          "sub_admins": {
+            "items": {
+              "$ref": "#/components/schemas/HierarchySubAdmin"
+            },
+            "title": "Sub Admins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "me",
+          "departments",
+          "sub_admins"
+        ],
+        "title": "MyHierarchy",
+        "type": "object"
+      },
       "MyReferralResponse": {
         "properties": {
           "code": {
@@ -22183,6 +23296,7 @@
           "support_ticket_received",
           "lead_assigned",
           "lead_released",
+          "lead_updated",
           "agent_lead_expired",
           "agent_lead_expiry_reminder",
           "task_assigned",
@@ -22214,7 +23328,9 @@
           "transaction_updated",
           "payroll_updated",
           "commission_rate_submitted",
-          "commission_rate_reviewed"
+          "commission_rate_reviewed",
+          "team_banner_submitted",
+          "team_banner_reviewed"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -34747,6 +35863,1344 @@
         "title": "TeamAssignee",
         "type": "object"
       },
+      "TeamBannerCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "as_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "team_manager",
+                  "relationship_manager"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Kind"
+          },
+          "audience_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "admin",
+                    "sub_admin",
+                    "telecaller",
+                    "employee",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Roles"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "cta_path": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Path"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "image_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Media Id"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "team_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Ids"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "video_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Media Id"
+          },
+          "youtube_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Url"
+          }
+        },
+        "required": [
+          "title",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "TeamBannerCreate",
+        "type": "object"
+      },
+      "TeamBannerDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "TeamBannerDecision",
+        "type": "object"
+      },
+      "TeamBannerFeed": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamBannerFeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "media_expires_in": {
+            "title": "Media Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "media_expires_in"
+        ],
+        "title": "TeamBannerFeed",
+        "type": "object"
+      },
+      "TeamBannerFeedItem": {
+        "description": "Display fields only: never the creator or the audience.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "cta_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Path"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_kind": {
+            "enum": [
+              "image",
+              "video",
+              "youtube"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "youtube_video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "cta_path",
+          "cta_label",
+          "media_kind",
+          "media_url",
+          "youtube_video_id",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "TeamBannerFeedItem",
+        "type": "object"
+      },
+      "TeamBannerKindOption": {
+        "properties": {
+          "audience_roles": {
+            "items": {
+              "enum": [
+                "admin",
+                "sub_admin",
+                "telecaller",
+                "employee",
+                "agent"
+              ],
+              "type": "string"
+            },
+            "title": "Audience Roles",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "main_admin",
+              "admin",
+              "team_manager",
+              "relationship_manager"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamBannerTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "lines",
+          "teams",
+          "audience_roles"
+        ],
+        "title": "TeamBannerKindOption",
+        "type": "object"
+      },
+      "TeamBannerMediaConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "TeamBannerMediaConfirm",
+        "type": "object"
+      },
+      "TeamBannerMediaRead": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "content_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "video/mp4"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_expires_in": {
+            "title": "Media Expires In",
+            "type": "integer"
+          },
+          "preview_url": {
+            "title": "Preview Url",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "content_type",
+          "bytes",
+          "duration_seconds",
+          "width",
+          "height",
+          "preview_url",
+          "media_expires_in"
+        ],
+        "title": "TeamBannerMediaRead",
+        "type": "object"
+      },
+      "TeamBannerOptions": {
+        "description": "What the caller may author and review, from their live hierarchy.",
+        "properties": {
+          "can_review": {
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TeamBannerKindOption"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds",
+          "can_review"
+        ],
+        "title": "TeamBannerOptions",
+        "type": "object"
+      },
+      "TeamBannerRead": {
+        "description": "A banner as its creator or a reviewer sees it.",
+        "properties": {
+          "audience_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "admin",
+                    "sub_admin",
+                    "telecaller",
+                    "employee",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Roles"
+          },
+          "auto_approved": {
+            "title": "Auto Approved",
+            "type": "boolean"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creator_kind": {
+            "enum": [
+              "main_admin",
+              "admin",
+              "team_manager",
+              "relationship_manager"
+            ],
+            "title": "Creator Kind",
+            "type": "string"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "cta_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Path"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Media Id"
+          },
+          "media_expires_in": {
+            "title": "Media Expires In",
+            "type": "integer"
+          },
+          "media_kind": {
+            "enum": [
+              "image",
+              "video",
+              "youtube"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "approved",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "teams": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeamBannerTeam"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teams"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "video_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Media Id"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "youtube_video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "creator_kind",
+          "business_line",
+          "audience_roles",
+          "teams",
+          "title",
+          "body",
+          "cta_path",
+          "cta_label",
+          "media_kind",
+          "image_media_id",
+          "video_media_id",
+          "media_url",
+          "youtube_video_id",
+          "starts_at",
+          "ends_at",
+          "status",
+          "auto_approved",
+          "decision_note",
+          "decided_at",
+          "withdrawn_at",
+          "version",
+          "created_at",
+          "updated_at",
+          "media_expires_in"
+        ],
+        "title": "TeamBannerRead",
+        "type": "object"
+      },
+      "TeamBannerReviewItem": {
+        "properties": {
+          "audience_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "admin",
+                    "sub_admin",
+                    "telecaller",
+                    "employee",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Roles"
+          },
+          "auto_approved": {
+            "title": "Auto Approved",
+            "type": "boolean"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creator_code": {
+            "title": "Creator Code",
+            "type": "string"
+          },
+          "creator_kind": {
+            "enum": [
+              "main_admin",
+              "admin",
+              "team_manager",
+              "relationship_manager"
+            ],
+            "title": "Creator Kind",
+            "type": "string"
+          },
+          "creator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Name"
+          },
+          "creator_role_label": {
+            "title": "Creator Role Label",
+            "type": "string"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "cta_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Path"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Media Id"
+          },
+          "media_expires_in": {
+            "title": "Media Expires In",
+            "type": "integer"
+          },
+          "media_kind": {
+            "enum": [
+              "image",
+              "video",
+              "youtube"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "approved",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "teams": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeamBannerTeam"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teams"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "video_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Media Id"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "youtube_video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "creator_kind",
+          "business_line",
+          "audience_roles",
+          "teams",
+          "title",
+          "body",
+          "cta_path",
+          "cta_label",
+          "media_kind",
+          "image_media_id",
+          "video_media_id",
+          "media_url",
+          "youtube_video_id",
+          "starts_at",
+          "ends_at",
+          "status",
+          "auto_approved",
+          "decision_note",
+          "decided_at",
+          "withdrawn_at",
+          "version",
+          "created_at",
+          "updated_at",
+          "media_expires_in",
+          "creator_name",
+          "creator_code",
+          "creator_role_label"
+        ],
+        "title": "TeamBannerReviewItem",
+        "type": "object"
+      },
+      "TeamBannerTeam": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TeamBannerTeam",
+        "type": "object"
+      },
+      "TeamBannerUpdate": {
+        "additionalProperties": false,
+        "description": "Edit a pending banner. Only the fields sent change; sending any media\nfield replaces the media (send exactly one of the three).",
+        "properties": {
+          "audience_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "admin",
+                    "sub_admin",
+                    "telecaller",
+                    "employee",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Roles"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "cta_path": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Path"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "image_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Media Id"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "team_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Ids"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "video_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Media Id"
+          },
+          "youtube_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Url"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "TeamBannerUpdate",
+        "type": "object"
+      },
+      "TeamBannerUploadRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_size": {
+            "maximum": 20971520.0,
+            "minimum": 1.0,
+            "title": "Byte Size",
+            "type": "integer"
+          },
+          "content_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "video/mp4"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_type",
+          "byte_size"
+        ],
+        "title": "TeamBannerUploadRequest",
+        "type": "object"
+      },
+      "TeamBannerUploadResponse": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "upload_url",
+          "fields",
+          "max_bytes",
+          "expires_in"
+        ],
+        "title": "TeamBannerUploadResponse",
+        "type": "object"
+      },
+      "TeamBannerVersion": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "TeamBannerVersion",
+        "type": "object"
+      },
       "TeamEligibleResponse": {
         "description": "Pickers: Sub Admins free to manage a team in this line, and active staff\nof the member role who are not yet in a team in this line.",
         "properties": {
@@ -34816,11 +37270,115 @@
         "title": "TeamLastCall",
         "type": "object"
       },
+      "TeamLeadActivityRead": {
+        "description": "A call on the lead, with the team member who logged it. Null when the\ncaller is not on this team: a member of another team the same manager\nruns (calls by people outside the manager's teams are not readable).",
+        "properties": {
+          "caller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamAssignee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "disposition": {
+            "enum": [
+              "connected",
+              "no_answer",
+              "busy",
+              "switched_off",
+              "wrong_number",
+              "callback_requested",
+              "not_interested"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interest_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Level"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lead_uuid",
+          "disposition",
+          "interest_level",
+          "notes",
+          "follow_up_at",
+          "created_at"
+        ],
+        "title": "TeamLeadActivityRead",
+        "type": "object"
+      },
       "TeamLeadDetailResponse": {
+        "description": "One team lead, read-only, as its Telecaller sees it (round 5, item 13).\n\nApplications, enquiries, visits, deals, transactions and field tasks come\nfrom the manager's own RLS session through the Telecaller's mappers and\nthe Telecaller field rules; a field those rules hide is null here. Calls\nare every call on the lead logged by a member of the team, newest first,\neach with the request it was about.",
         "properties": {
           "activities": {
             "items": {
-              "$ref": "#/components/schemas/LeadActivityRead"
+              "$ref": "#/components/schemas/TeamLeadActivityRead"
             },
             "title": "Activities",
             "type": "array"
@@ -34828,14 +37386,56 @@
           "assigned_to": {
             "$ref": "#/components/schemas/TeamMemberRead"
           },
+          "financial_enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerFinancialEnquiryRead"
+            },
+            "title": "Financial Enquiries",
+            "type": "array"
+          },
           "lead": {
             "$ref": "#/components/schemas/TeamLeadRow"
+          },
+          "loan_applications": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerLoanApplicationRead"
+            },
+            "title": "Loan Applications",
+            "type": "array"
           },
           "notes": {
             "items": {
               "$ref": "#/components/schemas/ManagerNoteRead"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "property_deals": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyDealRead"
+            },
+            "title": "Property Deals",
+            "type": "array"
+          },
+          "property_enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyEnquiryRead"
+            },
+            "title": "Property Enquiries",
+            "type": "array"
+          },
+          "site_visits": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerSiteVisitRead"
+            },
+            "title": "Site Visits",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRead"
+            },
+            "title": "Tasks",
             "type": "array"
           }
         },
@@ -34938,6 +37538,16 @@
             "pattern": "^LD-\\d{8,}$",
             "title": "Lead Ref",
             "type": "string"
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadLifecycleRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mobile": {
             "title": "Mobile",
@@ -36376,6 +38986,16 @@
             "title": "Lead Ref",
             "type": "string"
           },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadLifecycleRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "loan_applications": {
             "default": [],
             "items": {
@@ -37092,6 +39712,151 @@
           "txns"
         ],
         "title": "TelecallerLoanApplicationRead",
+        "type": "object"
+      },
+      "TelecallerPropertyDealDetailRead": {
+        "description": "A property deal from start to end for the Telecaller holding its lead.\n\nNever carries commission, payout, KYC document or driver data. Money is\nthe deal's own quoted price and booking amount, under the Admin's field\nrules.",
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/LeadActivityRead"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "booking_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Amount"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "deal_ref": {
+            "description": "Read-only, human-readable property deal reference.",
+            "examples": [
+              "RE-00000123"
+            ],
+            "pattern": "^RE-\\d{8,}$",
+            "title": "Deal Ref",
+            "type": "string"
+          },
+          "enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyEnquiryRead"
+            },
+            "title": "Enquiries",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "listing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DealPropertySummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "price_quoted": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Quoted"
+          },
+          "site_visits": {
+            "items": {
+              "$ref": "#/components/schemas/DealSiteVisitRead"
+            },
+            "title": "Site Visits",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "contacted",
+              "site_visit_done",
+              "negotiation",
+              "booked",
+              "agreement_signed",
+              "closed",
+              "rejected",
+              "on_hold"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/DealTaskRead"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/DealStageRead"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "deal_ref",
+          "lead_uuid",
+          "status",
+          "opened_at"
+        ],
+        "title": "TelecallerPropertyDealDetailRead",
         "type": "object"
       },
       "TelecallerPropertyDealRead": {
@@ -50506,52 +53271,6 @@
         ]
       }
     },
-    "/api/v1/attendance/corrections": {
-      "post": {
-        "operationId": "request_correction_api_v1_attendance_corrections_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AttendanceCorrectionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttendanceRequestRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Request Correction",
-        "tags": [
-          "attendance"
-        ]
-      }
-    },
     "/api/v1/attendance/employment/reviewers": {
       "get": {
         "operationId": "get_employment_reviewers_api_v1_attendance_employment_reviewers_get",
@@ -57520,6 +60239,141 @@
         ]
       }
     },
+    "/api/v1/finance/advance-requests": {
+      "get": {
+        "operationId": "list_advance_requests_api_v1_finance_advance_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "loans",
+                "real_estate"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdvanceRequestRead"
+                  },
+                  "title": "Response List Advance Requests Api V1 Finance Advance Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Advance Requests",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/advance-requests/{request_id}/decision": {
+      "post": {
+        "operationId": "decide_advance_request_api_v1_finance_advance_requests__request_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceRequestDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Decide Advance Request",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/advances": {
       "get": {
         "operationId": "list_salary_advances_api_v1_finance_advances_get",
@@ -58342,6 +61196,154 @@
         ]
       }
     },
+    "/api/v1/finance/me/advance-requests": {
+      "get": {
+        "operationId": "my_advance_requests_api_v1_finance_me_advance_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdvanceRequestRead"
+                  },
+                  "title": "Response My Advance Requests Api V1 Finance Me Advance Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Advance Requests",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "request_salary_advance_api_v1_finance_me_advance_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Request Salary Advance",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advance-requests/eligibility": {
+      "get": {
+        "operationId": "advance_request_eligibility_api_v1_finance_me_advance_requests_eligibility_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceEligibility"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Advance Request Eligibility",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/advance-requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "cancel_advance_request_api_v1_finance_me_advance_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceRequestRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Advance Request",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/me/advances": {
       "get": {
         "operationId": "my_salary_advances_api_v1_finance_me_advances_get",
@@ -58504,6 +61506,33 @@
           }
         ],
         "summary": "Documents",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/me/hierarchy": {
+      "get": {
+        "description": "The caller's own reporting chain and direct reports; takes no lookup input.",
+        "operationId": "read_my_hierarchy_api_v1_finance_me_hierarchy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyHierarchy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read My Hierarchy",
         "tags": [
           "finance"
         ]
@@ -68676,6 +71705,490 @@
         ]
       }
     },
+    "/api/v1/team-banners": {
+      "post": {
+        "operationId": "create_team_banner_api_v1_team_banners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Team Banner",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/feed": {
+      "get": {
+        "description": "The caller's live team banners: display fields and 300-second media links.",
+        "operationId": "team_banner_feed_api_v1_team_banners_feed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerFeed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Team Banner Feed",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/media": {
+      "post": {
+        "operationId": "confirm_team_banner_media_api_v1_team_banners_media_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerMediaConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerMediaRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Confirm Team Banner Media",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/media/upload-url": {
+      "post": {
+        "operationId": "team_banner_upload_url_api_v1_team_banners_media_upload_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Team Banner Upload Url",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/mine": {
+      "get": {
+        "operationId": "my_team_banners_api_v1_team_banners_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamBannerRead"
+                  },
+                  "title": "Response My Team Banners Api V1 Team Banners Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Team Banners",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/options": {
+      "get": {
+        "description": "The kinds of banner the caller may create and whether they review.",
+        "operationId": "team_banner_options_api_v1_team_banners_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Team Banner Options",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/review": {
+      "get": {
+        "operationId": "team_banner_review_queue_api_v1_team_banners_review_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamBannerReviewItem"
+                  },
+                  "title": "Response Team Banner Review Queue Api V1 Team Banners Review Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Team Banner Review Queue",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/{banner_id}": {
+      "patch": {
+        "operationId": "update_team_banner_api_v1_team_banners__banner_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Team Banner",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/{banner_id}/approve": {
+      "post": {
+        "operationId": "approve_team_banner_api_v1_team_banners__banner_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Team Banner",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/{banner_id}/reject": {
+      "post": {
+        "operationId": "reject_team_banner_api_v1_team_banners__banner_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject Team Banner",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
+    "/api/v1/team-banners/{banner_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_team_banner_api_v1_team_banners__banner_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBannerVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBannerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Withdraw Team Banner",
+        "tags": [
+          "team-banners"
+        ]
+      }
+    },
     "/api/v1/telecaller/home": {
       "get": {
         "operationId": "home_api_v1_telecaller_home_get",
@@ -69231,6 +72744,53 @@
       }
     },
     "/api/v1/telecaller/property-deals/{deal_id}": {
+      "get": {
+        "description": "The deal from start to end: listing, enquiries and site visits with\npickup status, stage history, terms, field tasks and calls. Read-only,\nso a closed lead's deal opens too. A deal that is missing or not on a\nlead the caller holds gets the same 404.",
+        "operationId": "get_property_deal_detail_api_v1_telecaller_property_deals__deal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelecallerPropertyDealDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Property Deal Detail",
+        "tags": [
+          "telecaller"
+        ]
+      },
       "patch": {
         "operationId": "update_property_deal_progress_api_v1_telecaller_property_deals__deal_id__patch",
         "parameters": [

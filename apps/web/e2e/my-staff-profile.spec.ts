@@ -1,12 +1,84 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { components } from "@contracts/generated/schema";
 import { mockMobileApi } from "./helpers/mobile-fixtures";
+
+type Hierarchy = components["schemas"]["MyHierarchy"];
+// Fictional people and codes only.
+const officer = { name: "Demo Officer", role_label: "Officer", designation: "Field Officer", code: "DEMO-17" };
+const hierarchy: Hierarchy = {
+  me: officer,
+  departments: [
+    {
+      department: "loans",
+      team: "Loan servicing",
+      chain: [
+        { relation: "Team Manager", name: "Demo Manager", role_label: "Sub Admin", designation: null, code: "DEMO-SUB-3" },
+        { relation: "Supervising Admin", name: "Demo Branch Admin", role_label: "Admin", designation: "Regional Head", code: "DEMO-ADM-2" },
+        { relation: "Main Admin", name: "Demo Founder", role_label: "Main Admin", designation: null, code: "DEMO-MAIN-1" },
+      ],
+      teams: [],
+      agents: [],
+    },
+    {
+      department: "real_estate",
+      team: null,
+      chain: [{ relation: "Main Admin", name: "Demo Founder", role_label: "Main Admin", designation: null, code: "DEMO-MAIN-1" }],
+      teams: [],
+      agents: [],
+    },
+  ],
+  sub_admins: [],
+};
+
+async function mockHierarchy(page: Page, data: Hierarchy = hierarchy) {
+  await page.route("**/api/v1/finance/me/hierarchy", (route) => route.fulfill({ json: data }));
+}
+
+test("staff see every level of their job hierarchy with IDs", async ({ page, baseURL }) => {
+  await mockMobileApi(page, "employee");
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockHierarchy(page);
+  await page.goto("/dashboard/my-profile");
+  const panel = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Job hierarchy", exact: true }),
+  });
+  const loans = panel.getByRole("list", { name: "Reporting chain in Loans, from the top" });
+  await expect(loans.getByRole("listitem")).toHaveText([
+    /Main Admin.*Demo Founder.*DEMO-MAIN-1/,
+    /Supervising Admin.*Demo Branch Admin.*DEMO-ADM-2.*Admin · Regional Head/,
+    /Team Manager.*Demo Manager.*DEMO-SUB-3.*Sub Admin/,
+    /You.*Demo Officer.*DEMO-17.*Officer · Field Officer/,
+  ]);
+  await expect(loans.locator('[aria-current="true"]')).toContainText("Demo Officer");
+  await expect(panel.getByText("Loan servicing", { exact: true })).toBeVisible();
+  const estate = panel.getByRole("list", { name: "Reporting chain in Real Estate, from the top" });
+  await expect(estate.getByRole("listitem")).toHaveText([/Main Admin.*DEMO-MAIN-1/, /You.*DEMO-17/]);
+  await expect(panel.getByRole("heading", { name: "Reports to you" })).toHaveCount(0);
+
+  // A Sub Admin also sees who reports to them.
+  await mockHierarchy(page, {
+    me: { name: "Demo Manager", role_label: "Sub Admin", designation: null, code: "DEMO-SUB-3" },
+    departments: [{
+      department: "loans",
+      team: null,
+      chain: hierarchy.departments[0].chain.slice(1),
+      teams: [{ name: "Loan servicing", department: "loans", member_role: "employee", members: [officer] }],
+      agents: [{ name: "Demo Agent", code: "DEMO-AG-9" }],
+    }],
+    sub_admins: [],
+  });
+  await page.reload();
+  await expect(panel.getByRole("heading", { name: "Reports to you" })).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Loan servicing members" })).toContainText("DEMO-17");
+  await expect(panel.getByRole("list", { name: "Agents you manage" })).toContainText("DEMO-AG-9");
+});
 
 test("staff can save their personal record and see masked payroll information", async ({
   page, baseURL,
 }) => {
   await mockMobileApi(page, "employee");
   await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockHierarchy(page);
   let personal: components["schemas"]["StaffPersonalDetails"] = { version: 0 };
   await page.route("**/api/v1/finance/me/profile", async (route) => {
     if (route.request().method() === "PUT") {

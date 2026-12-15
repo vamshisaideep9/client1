@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -34,7 +35,10 @@ from app.schemas.contests import (
     ContestCriteria,
     ContestDefinition,
     ContestRead,
+    checked_criteria,
+    definition_issues,
 )
+from app.schemas.field_issues import FieldIssue
 from app.services.admin_notify import notify_admins
 from app.services.audit_log import record as record_audit
 from app.services.notifications import emit_notification
@@ -59,7 +63,15 @@ _LIVE_TEXT = {"title", "description", "terms", "ends_on", "end_time"}
 
 
 class ContestError(Exception):
-    """Base for contest service errors; the router maps subclasses to HTTP."""
+    """Base for contest service errors; the router maps subclasses to HTTP.
+
+    ``issues`` places the error at request fields; the router then answers
+    with a 422 whose ``detail`` lists each issue at its ``body`` location.
+    """
+
+    def __init__(self, message: str = "", *, issues: Sequence[FieldIssue] = ()) -> None:
+        super().__init__(message or (issues[0].message if issues else ""))
+        self.issues: tuple[FieldIssue, ...] = tuple(issues)
 
 
 class ContestNotFound(ContestError):
@@ -87,8 +99,9 @@ def today_ist(now: datetime | None = None) -> date:
 
 
 def parse_criteria(contest: Contest) -> ContestCriteria:
-    """The stored grammar, re-parsed (fail closed on anything unexpected)."""
-    return ContestCriteria.model_validate(contest.criteria)
+    """The stored grammar, re-parsed and re-checked (fail closed on anything
+    unexpected)."""
+    return checked_criteria(contest.criteria)
 
 
 def _definition_values(definition: ContestDefinition) -> dict:
@@ -127,10 +140,11 @@ def _stored_definition(contest: Contest) -> ContestDefinition:
     return ContestDefinition.model_validate(contest, from_attributes=True)
 
 
-async def _check_references(db: AsyncSession, criteria: ContestCriteria) -> None:
+async def _reference_issues(db: AsyncSession, criteria: ContestCriteria) -> list[FieldIssue]:
     """Loan types and banks named in the criteria must exist."""
     if criteria.loans is None:
-        return
+        return []
+    issues: list[FieldIssue] = []
     if criteria.loans.loan_type_ids:
         found = set(
             await db.scalars(
@@ -138,19 +152,36 @@ async def _check_references(db: AsyncSession, criteria: ContestCriteria) -> None
             )
         )
         if found != set(criteria.loans.loan_type_ids):
-            raise ContestInvalid("A chosen loan product does not exist.")
+            issues.append(
+                FieldIssue(
+                    ("criteria", "loans", "loan_type_ids"), "A chosen loan product does not exist."
+                )
+            )
     if criteria.loans.bank_ids:
         found = set(await db.scalars(select(Bank.id).where(Bank.id.in_(criteria.loans.bank_ids))))
         if found != set(criteria.loans.bank_ids):
-            raise ContestInvalid("A chosen bank does not exist.")
+            issues.append(
+                FieldIssue(("criteria", "loans", "bank_ids"), "A chosen bank does not exist.")
+            )
+    return issues
+
+
+def _require_valid(issues: list[FieldIssue]) -> None:
+    """The authoring backstop: nothing with an issue is stored, and every
+    issue goes back at the field it belongs to."""
+    if issues:
+        raise ContestInvalid(issues=issues)
 
 
 def revalidate(contest: Contest) -> ContestCriteria:
     """Re-check a stored contest before it moves forward."""
     try:
-        return _stored_definition(contest).criteria
+        definition = _stored_definition(contest)
     except ValueError as exc:
         raise ContestInvalid("The contest rules are no longer valid. Edit and resubmit.") from exc
+    if definition_issues(definition):
+        raise ContestInvalid("The contest rules are no longer valid. Edit and resubmit.")
+    return definition.criteria
 
 
 def _require_future_start(contest: Contest) -> None:
@@ -164,6 +195,13 @@ def _require_future_start(contest: Contest) -> None:
         raise ContestStateError("The start date has passed. Choose new dates and resubmit.")
     if now >= window.end or (now > window.start and custom_window):
         raise ContestStateError("The start time has passed. Choose a new start and resubmit.")
+
+
+def _past_start_issue(definition: ContestDefinition, now: datetime) -> FieldIssue:
+    """A proposed start that has passed, at the date or, on today, the time."""
+    if definition.starts_on < today_ist(now):
+        return FieldIssue(("starts_on",), "The start date has passed. Choose today or later.")
+    return FieldIssue(("start_time",), "Choose a start time that has not passed.")
 
 
 async def _audit(
@@ -322,7 +360,7 @@ async def create_contest(
     actor_uuid: uuid.UUID,
     actor_role: str,
 ) -> Contest:
-    await _check_references(db, definition.criteria)
+    _require_valid(definition_issues(definition) + await _reference_issues(db, definition.criteria))
     contest = Contest(
         **_definition_values(definition),
         status=ContestStatus.DRAFT.value,
@@ -376,7 +414,7 @@ async def update_contest(
     """Replace a draft's or a rejected contest's definition; a rejected
     contest returns to draft (its review note stays until resubmission)."""
     contest = await _owned_for_update(db, contest_id, actor_uuid, _EDITABLE)
-    await _check_references(db, definition.criteria)
+    _require_valid(definition_issues(definition) + await _reference_issues(db, definition.criteria))
     for field, value in _definition_values(definition).items():
         setattr(contest, field, value)
     contest.status = ContestStatus.DRAFT.value
@@ -397,7 +435,9 @@ async def submit_contest(
 ) -> Contest:
     contest = await _owned_for_update(db, contest_id, actor_uuid, _EDITABLE)
     criteria = revalidate(contest)
-    await _check_references(db, criteria)
+    # A submit carries no body, so a missing reference stays a plain message.
+    if missing := await _reference_issues(db, criteria):
+        raise ContestInvalid(missing[0].message)
     _require_future_start(contest)
     contest.status = ContestStatus.PENDING_APPROVAL.value
     contest.submitted_at = datetime.now(UTC)
@@ -524,11 +564,17 @@ async def admin_update_contest(
         )
         if now >= window.end:
             raise ContestStateError("The contest has ended.")
+        has_started = contest.status == ContestStatus.LIVE.value or now >= window.start
+        issues = definition_issues(definition)
+        if not has_started:
+            if proposed.start < now:
+                issues.append(_past_start_issue(definition, now))
+            issues += await _reference_issues(session, definition.criteria)
+        _require_valid(issues)
         previous = _stored_definition(contest)
         before = _definition_values(previous)
         after = _definition_values(definition)
         changed = {key for key in after if before[key] != after[key]}
-        has_started = contest.status == ContestStatus.LIVE.value or now >= window.start
         if has_started:
             for field in changed.intersection(_ITEM_PRIZES):
                 old, new = before[field], after[field]
@@ -540,12 +586,8 @@ async def admin_update_contest(
                     raise ContestStateError("Only item prize text can change after the start.")
             if changed.difference(_LIVE_TEXT, _ITEM_PRIZES) or proposed.end < window.end:
                 raise ContestStateError("After the start, edit only text or extend the end.")
-        else:
-            if proposed.start < now:
-                raise ContestStateError("Choose a start time that has not passed.")
-            await _check_references(session, definition.criteria)
-            if datetime.now(UTC) >= min(window.start, proposed.start):
-                raise ContestStateError("A start time has arrived. Reload before editing again.")
+        elif datetime.now(UTC) >= min(window.start, proposed.start):
+            raise ContestStateError("A start time has arrived. Reload before editing again.")
         if not changed:
             return contest
 

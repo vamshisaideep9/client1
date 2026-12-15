@@ -75,6 +75,7 @@ from app.api.v1.staff_analytics import router as staff_analytics_router
 from app.api.v1.staff_invites import router as staff_invites_router
 from app.api.v1.sub_admin import router as sub_admin_router
 from app.api.v1.support_tickets import router as support_tickets_router
+from app.api.v1.team_banners import router as team_banners_router
 from app.api.v1.team_payroll import router as team_payroll_router
 from app.api.v1.telecaller import router as telecaller_router
 from app.api.v1.transactions import router as transactions_router
@@ -217,6 +218,7 @@ app.include_router(
 )
 app.include_router(banners_router, prefix="/api/v1/banners", tags=["banners"])
 app.include_router(campaign_media_router, prefix="/api/v1/campaign-media", tags=["campaign-media"])
+app.include_router(team_banners_router, prefix="/api/v1/team-banners", tags=["team-banners"])
 app.include_router(offers_router, prefix="/api/v1/offers", tags=["offers"])
 app.include_router(
     personalization_router, prefix="/api/v1/personalization", tags=["personalization"]

@@ -106,3 +106,33 @@ class PropertyDeal(Base):
     def deal_ref(self) -> str:
         """``RE-00000123``: for the owning client and staff who can read it."""
         return format_deal_ref(self.deal_number)
+
+
+class PropertyDealStatusHistory(Base):
+    """One stage change of a property deal (migration f231a2b3c4df).
+
+    Written only by the ``trg_property_deal_status_history`` database trigger
+    (``source='live'``) or the migration's milestone backfill
+    (``source='backfill'``). The API role can only read it; no service inserts
+    or edits rows. ``actor_role`` is the session role at the change, ``None``
+    for bypass-session writes and backfilled rows.
+    """
+
+    __tablename__ = "property_deal_status_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    deal_uuid: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("property_deals.id", ondelete="CASCADE"), nullable=False
+    )
+    business_line: Mapped[str] = mapped_column(business_line_enum, nullable=False)
+    from_status: Mapped[PropertyDealStatus | None] = mapped_column(
+        property_deal_status_enum, nullable=True
+    )
+    to_status: Mapped[PropertyDealStatus] = mapped_column(property_deal_status_enum, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_user_uuid: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    actor_role: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    source: Mapped[str] = mapped_column(Text, nullable=False)
