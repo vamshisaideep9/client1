@@ -35106,11 +35106,115 @@
         "title": "TeamLastCall",
         "type": "object"
       },
+      "TeamLeadActivityRead": {
+        "description": "A call on the lead, with the team member who logged it. Null when the\ncaller is not on this team: a member of another team the same manager\nruns (calls by people outside the manager's teams are not readable).",
+        "properties": {
+          "caller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamAssignee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "disposition": {
+            "enum": [
+              "connected",
+              "no_answer",
+              "busy",
+              "switched_off",
+              "wrong_number",
+              "callback_requested",
+              "not_interested"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interest_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Level"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lead_uuid",
+          "disposition",
+          "interest_level",
+          "notes",
+          "follow_up_at",
+          "created_at"
+        ],
+        "title": "TeamLeadActivityRead",
+        "type": "object"
+      },
       "TeamLeadDetailResponse": {
+        "description": "One team lead, read-only, as its Telecaller sees it (round 5, item 13).\n\nApplications, enquiries, visits, deals, transactions and field tasks come\nfrom the manager's own RLS session through the Telecaller's mappers and\nthe Telecaller field rules; a field those rules hide is null here. Calls\nare every call on the lead logged by a member of the team, newest first,\neach with the request it was about.",
         "properties": {
           "activities": {
             "items": {
-              "$ref": "#/components/schemas/LeadActivityRead"
+              "$ref": "#/components/schemas/TeamLeadActivityRead"
             },
             "title": "Activities",
             "type": "array"
@@ -35118,14 +35222,56 @@
           "assigned_to": {
             "$ref": "#/components/schemas/TeamMemberRead"
           },
+          "financial_enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerFinancialEnquiryRead"
+            },
+            "title": "Financial Enquiries",
+            "type": "array"
+          },
           "lead": {
             "$ref": "#/components/schemas/TeamLeadRow"
+          },
+          "loan_applications": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerLoanApplicationRead"
+            },
+            "title": "Loan Applications",
+            "type": "array"
           },
           "notes": {
             "items": {
               "$ref": "#/components/schemas/ManagerNoteRead"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "property_deals": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyDealRead"
+            },
+            "title": "Property Deals",
+            "type": "array"
+          },
+          "property_enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerPropertyEnquiryRead"
+            },
+            "title": "Property Enquiries",
+            "type": "array"
+          },
+          "site_visits": {
+            "items": {
+              "$ref": "#/components/schemas/TelecallerSiteVisitRead"
+            },
+            "title": "Site Visits",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRead"
+            },
+            "title": "Tasks",
             "type": "array"
           }
         },

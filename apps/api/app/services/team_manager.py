@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit_log import AuditAction
 from app.models.field_visibility import FieldTargetRole, FieldVisibilityMode
 from app.models.lead import Lead, LeadStatus
-from app.models.lead_activity import LeadActivity
 from app.models.notification import NotificationType
 from app.models.profile import ProfileStatus, StaffProfile
 from app.models.staff_team import StaffTeam, TeamMemberRole, TeamWorkNote
@@ -45,6 +44,7 @@ from app.schemas.staff_teams import (
     StaffTeamRead,
     TeamAssignee,
     TeamLastCall,
+    TeamLeadActivityRead,
     TeamLeadDetailResponse,
     TeamLeadRow,
     TeamLeadSignals,
@@ -72,6 +72,7 @@ from app.services.lead_lifecycle import (
 )
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
+from app.services.lead_requests_view import load_lead_requests
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
 from app.services.notification_links import LinkAudience, lead_href, task_href
@@ -89,6 +90,7 @@ from app.services.staff_analytics import (
 from app.services.staff_teams import build_team_reads
 from app.services.telecaller import (
     get_last_activities,
+    list_activities_for_lead,
     request_summaries_for_leads,
     to_activity_read,
 )
@@ -683,15 +685,19 @@ async def lead_detail(
 ) -> TeamLeadDetailResponse:
     team = await _my_team(db, team_id, manager_uuid)
     lead, member = await _team_lead(db, team, lead_id)
-    activities = list(
-        await db.scalars(
-            select(LeadActivity)
-            .where(LeadActivity.lead_uuid == lead.id)
-            .order_by(LeadActivity.created_at.desc())
-        )
-    )
+    # Every call on the lead logged by a member of the team
+    # (lead_activities_team_manager_select), newest first, uncapped like the
+    # Telecaller's own lead page.
+    activities = await list_activities_for_lead(db, lead.id)
     row = (await _lead_rows(db, team, [lead]))[0]
     notes = await work_notes(db, lead_id=lead.id)
+    # Round 5 (item 13): the lead's applications, transactions, enquiries,
+    # visits, deals and field tasks through the Telecaller's own mappers and
+    # field rules, read on this session so the manager policies decide which
+    # rows exist. Read-only: nothing here offers a write path.
+    lead_requests = await load_lead_requests(
+        db, lead, await effective_modes(db, FieldTargetRole(team.member_role))
+    )
     await record_audit(
         db,
         action=AuditAction.TEAM_LEAD_VIEWED,
@@ -709,8 +715,20 @@ async def lead_detail(
     return TeamLeadDetailResponse(
         lead=row,
         assigned_to=member,
-        activities=[to_activity_read(activity) for activity in activities],
+        activities=[
+            TeamLeadActivityRead(
+                **to_activity_read(activity).model_dump(),
+                caller=_assignee(team, activity.telecaller_staff_profile_uuid),
+            )
+            for activity in activities
+        ],
         notes=notes,
+        loan_applications=lead_requests.loan_applications,
+        financial_enquiries=lead_requests.financial_enquiries,
+        property_enquiries=lead_requests.property_enquiries,
+        site_visits=lead_requests.site_visits,
+        property_deals=lead_requests.property_deals,
+        tasks=lead_requests.tasks,
     )
 
 

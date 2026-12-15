@@ -28,6 +28,12 @@ from app.schemas.telecaller import (
     LeadTransactionSummary,
     LoanStatusLiteral,
     ManagerNoteRead,
+    TaskRead,
+    TelecallerFinancialEnquiryRead,
+    TelecallerLoanApplicationRead,
+    TelecallerPropertyDealRead,
+    TelecallerPropertyEnquiryRead,
+    TelecallerSiteVisitRead,
 )
 
 TeamLine = Literal["loans", "real_estate"]
@@ -234,11 +240,33 @@ class TeamWorkResponse(BaseModel):
 TeamWorkNoteRead = ManagerNoteRead
 
 
+class TeamLeadActivityRead(LeadActivityRead):
+    """A call on the lead, with the team member who logged it. Null when the
+    caller is not on this team: a member of another team the same manager
+    runs (calls by people outside the manager's teams are not readable)."""
+
+    caller: TeamAssignee | None = None
+
+
 class TeamLeadDetailResponse(BaseModel):
+    """One team lead, read-only, as its Telecaller sees it (round 5, item 13).
+
+    Applications, enquiries, visits, deals, transactions and field tasks come
+    from the manager's own RLS session through the Telecaller's mappers and
+    the Telecaller field rules; a field those rules hide is null here. Calls
+    are every call on the lead logged by a member of the team, newest first,
+    each with the request it was about."""
+
     lead: TeamLeadRow
     assigned_to: TeamMemberRead
-    activities: list[LeadActivityRead]
+    activities: list[TeamLeadActivityRead]
     notes: list[TeamWorkNoteRead] = Field(default_factory=list)
+    loan_applications: list[TelecallerLoanApplicationRead] = Field(default_factory=list)
+    financial_enquiries: list[TelecallerFinancialEnquiryRead] = Field(default_factory=list)
+    property_enquiries: list[TelecallerPropertyEnquiryRead] = Field(default_factory=list)
+    site_visits: list[TelecallerSiteVisitRead] = Field(default_factory=list)
+    property_deals: list[TelecallerPropertyDealRead] = Field(default_factory=list)
+    tasks: list[TaskRead] = Field(default_factory=list)
 
 
 class TeamTaskDetailResponse(BaseModel):

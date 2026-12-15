@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { PropertySelect } from "@/features/real-estate/property-select";
-import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import { RecordRefText } from "@/features/dashboard/record-ref";
 import {
   PropertyDealProgressControls,
@@ -94,20 +94,24 @@ export function TelecallerPropertyDealsSection({
   onUpdateDeal,
   showCreate = true,
   readOnly = false,
+  headingLevel = 2,
 }: {
   leadId: string;
   showCreate?: boolean;
-  /** The lead is closed: show each deal, offer no progress or new deal. */
+  /** The lead is closed (or a manager is viewing): show each deal, offer no progress or new deal. */
   readOnly?: boolean;
   deals: TelecallerPropertyDeal[];
-  onCreateDeal: (propertyId: string) => Promise<ApiResponse<unknown>>;
-  onUpdateDeal: (
+  /** Needed unless read-only. */
+  onCreateDeal?: (propertyId: string) => Promise<ApiResponse<unknown>>;
+  /** Needed unless read-only. */
+  onUpdateDeal?: (
     dealId: string,
     payload: PropertyDealProgressUpdate,
   ) => Promise<ApiResponse<unknown>>;
+  headingLevel?: PanelHeadingLevel;
 }) {
   return (
-    <DashboardPanel title="Property deals">
+    <DashboardPanel title="Property deals" headingLevel={headingLevel}>
       {deals.length === 0 ? (
         <p className="text-sm text-text-secondary">No property deal opened on this lead yet.</p>
       ) : (
@@ -122,7 +126,7 @@ export function TelecallerPropertyDealsSection({
                 </div>
                 <Badge variant="secondary">{STATUS_LABEL[deal.status]}</Badge>
               </div>
-              {readOnly ? null : (
+              {readOnly || !onUpdateDeal ? null : (
                 <PropertyDealProgressControls
                   deal={deal}
                   onUpdate={(payload) => onUpdateDeal(deal.id, payload)}
@@ -133,7 +137,9 @@ export function TelecallerPropertyDealsSection({
         </div>
       )}
 
-      {showCreate && !readOnly ? <CreateDealForm leadId={leadId} onCreate={onCreateDeal} /> : null}
+      {showCreate && !readOnly && onCreateDeal ? (
+        <CreateDealForm leadId={leadId} onCreate={onCreateDeal} />
+      ) : null}
     </DashboardPanel>
   );
 }

@@ -19938,14 +19938,71 @@ export interface components {
             /** Interest Level */
             interest_level: string | null;
         };
-        /** TeamLeadDetailResponse */
+        /**
+         * TeamLeadActivityRead
+         * @description A call on the lead, with the team member who logged it. Null when the
+         *     caller is not on this team: a member of another team the same manager
+         *     runs (calls by people outside the manager's teams are not readable).
+         */
+        TeamLeadActivityRead: {
+            caller?: components["schemas"]["TeamAssignee"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+            /** Follow Up At */
+            follow_up_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Interest Level */
+            interest_level: ("hot" | "warm" | "cold") | null;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            /** Notes */
+            notes: string | null;
+            request?: components["schemas"]["RequestRef"] | null;
+        };
+        /**
+         * TeamLeadDetailResponse
+         * @description One team lead, read-only, as its Telecaller sees it (round 5, item 13).
+         *
+         *     Applications, enquiries, visits, deals, transactions and field tasks come
+         *     from the manager's own RLS session through the Telecaller's mappers and
+         *     the Telecaller field rules; a field those rules hide is null here. Calls
+         *     are every call on the lead logged by a member of the team, newest first,
+         *     each with the request it was about.
+         */
         TeamLeadDetailResponse: {
             /** Activities */
-            activities: components["schemas"]["LeadActivityRead"][];
+            activities: components["schemas"]["TeamLeadActivityRead"][];
             assigned_to: components["schemas"]["TeamMemberRead"];
+            /** Financial Enquiries */
+            financial_enquiries?: components["schemas"]["TelecallerFinancialEnquiryRead"][];
             lead: components["schemas"]["TeamLeadRow"];
+            /** Loan Applications */
+            loan_applications?: components["schemas"]["TelecallerLoanApplicationRead"][];
             /** Notes */
             notes?: components["schemas"]["ManagerNoteRead"][];
+            /** Property Deals */
+            property_deals?: components["schemas"]["TelecallerPropertyDealRead"][];
+            /** Property Enquiries */
+            property_enquiries?: components["schemas"]["TelecallerPropertyEnquiryRead"][];
+            /** Site Visits */
+            site_visits?: components["schemas"]["TelecallerSiteVisitRead"][];
+            /** Tasks */
+            tasks?: components["schemas"]["TaskRead"][];
         };
         /** TeamLeadRow */
         TeamLeadRow: {
