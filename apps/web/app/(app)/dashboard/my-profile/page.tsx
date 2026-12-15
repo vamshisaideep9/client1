@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/auth/session-provider";
 import { sessionSubject } from "@/lib/auth";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { JobHierarchyPanel } from "@/features/dashboard/job-hierarchy";
 import { finance, message, selectClass, type FinanceSchema } from "@/features/payments/finance-client";
 
 type Profile = FinanceSchema["MyStaffProfile"];
@@ -147,12 +148,7 @@ function EmployeeProfile() {
           ["Date of joining", profile.date_of_joining], ["Job location", stat.work_location],
         ]} />
       </DashboardPanel>
-      <DashboardPanel title="Job hierarchy">
-        {profile.departments.length ? profile.departments.map(d => <div className="mb-3 last:mb-0" key={d.department}>
-          <h3 className="mb-1 font-medium">{label(d.department)}</h3>
-          <Details rows={[["Team", d.team || "Unassigned"], ["Reporting manager", d.manager || "Unassigned"]]} />
-        </div>) : <p>Unassigned</p>}
-      </DashboardPanel>
+      <JobHierarchyPanel title="Job hierarchy" description="Your reporting line, with each person’s ID." />
       <PersonalForm profile={profile} saved={setProfile} />
       <DashboardPanel title="Bank and statutory details">
         <Details rows={[

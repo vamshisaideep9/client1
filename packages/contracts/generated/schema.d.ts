@@ -4601,6 +4601,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/me/hierarchy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read My Hierarchy
+         * @description The caller's own reporting chain and direct reports; takes no lookup input.
+         */
+        get: operations["read_my_hierarchy_api_v1_finance_me_hierarchy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/me/profile": {
         parameters: {
             query?: never;
@@ -13907,6 +13927,56 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HierarchyAgent */
+        HierarchyAgent: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HierarchyDepartment
+         * @description ``department`` is null for a platform-wide position (Admins).
+         */
+        HierarchyDepartment: {
+            /** Agents */
+            agents: components["schemas"]["HierarchyAgent"][];
+            /** Chain */
+            chain: components["schemas"]["HierarchyLevel"][];
+            /** Department */
+            department: ("loans" | "real_estate") | null;
+            /** Team */
+            team: string | null;
+            /** Teams */
+            teams: components["schemas"]["HierarchyTeam"][];
+        };
+        /**
+         * HierarchyLevel
+         * @description One person above the caller, e.g. "Team Manager" or "Main Admin".
+         */
+        HierarchyLevel: {
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+            /** Relation */
+            relation: string;
+            /** Role Label */
+            role_label: string;
+        };
+        /** HierarchyPerson */
+        HierarchyPerson: {
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+            /** Role Label */
+            role_label: string;
+        };
         /** HierarchyRead */
         HierarchyRead: {
             /** Admins */
@@ -13928,6 +13998,34 @@ export interface components {
             powers: components["schemas"]["Grant"][];
             /** Roster */
             roster: components["schemas"]["RosterEntry"][];
+        };
+        /** HierarchySubAdmin */
+        HierarchySubAdmin: {
+            /** Assignments */
+            assignments: ("team_manager" | "media_sub_admin" | "account_manager" | "relationship_manager")[];
+            /** Code */
+            code: string;
+            /** Designation */
+            designation?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** HierarchyTeam */
+        HierarchyTeam: {
+            /**
+             * Department
+             * @enum {string}
+             */
+            department: "loans" | "real_estate";
+            /**
+             * Member Role
+             * @enum {string}
+             */
+            member_role: "telecaller" | "employee";
+            /** Members */
+            members: components["schemas"]["HierarchyPerson"][];
+            /** Name */
+            name: string;
         };
         /** IndividualPropertyDetails */
         IndividualPropertyDetails: {
@@ -15186,6 +15284,14 @@ export interface components {
             /** Top N */
             top_n: number | null;
             win_mode: components["schemas"]["ContestWinMode"];
+        };
+        /** MyHierarchy */
+        MyHierarchy: {
+            /** Departments */
+            departments: components["schemas"]["HierarchyDepartment"][];
+            me: components["schemas"]["HierarchyPerson"];
+            /** Sub Admins */
+            sub_admins: components["schemas"]["HierarchySubAdmin"][];
         };
         /** MyReferralResponse */
         MyReferralResponse: {
@@ -30699,6 +30805,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayDocument"][];
+                };
+            };
+        };
+    };
+    read_my_hierarchy_api_v1_finance_me_hierarchy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyHierarchy"];
                 };
             };
         };
