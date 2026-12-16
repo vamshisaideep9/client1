@@ -1,8 +1,9 @@
 """Payment environment guards (no database).
 
 Without RazorpayX credentials payouts run in mock mode: rows are written and no
-external call is made. Mock mode releases payment runs only in development, so
-a payslip outside development is always backed by a configured provider. The
+external call is made. Mock mode settles payouts and releases payment runs only
+in development, so a paid ledger row or payslip outside development is always
+backed by a configured provider. The
 development-only gateway test mode is gone and has no route. RazorpayX test keys
 (the dev sandbox) are a provider mode of their own; the production boot guard
 and the go-live checklist are covered at the end.
@@ -43,6 +44,57 @@ def test_mock_mode_releases_only_in_development(monkeypatch):
     assert runs.release_enabled() is True
     monkeypatch.setattr(settings, "ENV", "production")
     assert runs.release_enabled() is False
+
+
+@pytest.mark.parametrize(
+    ("env", "allowed"),
+    [("development", True), ("staging", False), ("production", False), ("test", False)],
+)
+def test_mock_settlement_is_allowed_only_in_development(monkeypatch, env, allowed):
+    """Without keys an online payout can only settle as a mock, which writes a
+    paid ledger row while no money moves: legitimate in development alone."""
+    _credentials(monkeypatch)
+    monkeypatch.setattr(settings, "ENV", env)
+    assert payments.mock_settlement_allowed() is allowed
+    assert payments.online_payouts_enabled() is allowed
+    if allowed:
+        payments._require_online_gateway()
+    else:
+        with pytest.raises(payments.PayoutGatewayNotConfigured) as refused:
+            payments._require_online_gateway()
+        assert str(refused.value) == payments.GATEWAY_UNCONFIGURED
+
+
+@pytest.mark.parametrize("env", ["development", "staging", "production"])
+@pytest.mark.parametrize("key_id", ["rzp_test_example", "rzp_live_example"])
+def test_gateway_keys_send_online_payouts_in_every_environment(monkeypatch, env, key_id):
+    _credentials(monkeypatch, key_id, "example-secret")
+    monkeypatch.setattr(settings, "ENV", env)
+    assert payments.online_payouts_enabled() is True
+    payments._require_online_gateway()
+
+
+@pytest.mark.parametrize(
+    ("key_id", "env", "live_release", "released"),
+    [
+        ("", "development", False, True),
+        ("", "staging", True, False),
+        ("", "production", True, False),
+        ("rzp_test_example", "development", False, True),
+        ("rzp_test_example", "staging", True, False),
+        ("rzp_test_example", "production", True, False),
+        ("rzp_live_example", "development", False, False),
+        ("rzp_live_example", "production", False, False),
+        ("rzp_live_example", "production", True, True),
+    ],
+)
+def test_payment_run_release_rule_is_unchanged(monkeypatch, key_id, env, live_release, released):
+    """Payment runs keep their gate: live mode follows FINANCE_RUNS_LIVE_RELEASE,
+    mock and Test Mode release only in development."""
+    _credentials(monkeypatch, key_id, "example-secret" if key_id else "")
+    monkeypatch.setattr(settings, "ENV", env)
+    monkeypatch.setattr(settings, "FINANCE_RUNS_LIVE_RELEASE", live_release)
+    assert runs.release_enabled() is released
 
 
 class _RunWithoutItems:
@@ -113,6 +165,8 @@ def test_production_boots_with_go_live_settings_ahead_of_the_keys(monkeypatch):
     _apply(monkeypatch, configured)
     assert runs.provider_mode() == "mock"
     assert runs.release_enabled() is False  # live release waits for live keys
+    # Standalone UPI and bank payouts wait for the keys too; cheques do not.
+    assert payments.online_payouts_enabled() is False
 
 
 def test_swapping_in_the_four_live_values_enables_live_release(monkeypatch):
@@ -120,6 +174,7 @@ def test_swapping_in_the_four_live_values_enables_live_release(monkeypatch):
     _apply(monkeypatch, configured)
     assert runs.provider_mode() == "live"
     assert runs.release_enabled() is True
+    assert payments.online_payouts_enabled() is True
 
 
 @pytest.mark.parametrize(

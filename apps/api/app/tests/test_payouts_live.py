@@ -172,6 +172,59 @@ async def test_create_gateway_payout_sends_idempotency_header(monkeypatch) -> No
     assert captured["body"]["account_number"] == "2323230000000001"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key_id", ["rzp_test_example", "rzp_live_example"])
+async def test_approval_with_gateway_keys_sends_the_payout_outside_development(
+    client, monkeypatch, key_id
+) -> None:
+    """The development-only mock guard leaves keyed payouts alone: approval in
+    production hands the payout to RazorpayX and waits for the webhook."""
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    _, maker_mobile = await full_registration(client, lines=["loans"])
+    _, checker_mobile = await full_registration(client, lines=["loans"])
+    recipient_uid = await _auth_user_id(recipient_mobile)
+    maker_uid = await _auth_user_id(maker_mobile)
+    checker_uid = await _auth_user_id(checker_mobile)
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        payout = Payout(
+            recipient_user_uuid=uuid.UUID(recipient_uid),
+            business_line="loans",
+            type=PayoutType.CASHBACK,
+            amount_paise=10_000,
+            currency="INR",
+            status=PayoutStatus.PENDING_APPROVAL,
+            destination_type=PayoutDestination.VPA,
+            provider=PayoutProvider.RAZORPAYX,
+            destination_hint="***@okaxis",
+            idempotency_key=uuid.uuid4().hex,
+            maker_user_uuid=uuid.UUID(maker_uid),
+            gateway_contact_id="cont_GUARD",
+            gateway_fund_account_id="fa_GUARD",
+        )
+        db.add(payout)
+        await db.commit()
+        payout_id = payout.id
+
+    _go_live(monkeypatch)
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", key_id)
+    monkeypatch.setattr(settings, "ENV", "production")
+    gateway_id = f"pout_{uuid.uuid4().hex[:14]}"
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.path)
+        return httpx.Response(200, json={"id": gateway_id, "status": "queued"})
+
+    _install_transport(monkeypatch, handler)
+    await payments.approve_payout(payout_id=payout_id, checker_user_uuid=uuid.UUID(checker_uid))
+
+    assert sent == ["/v1/payouts"]
+    assert await _payout_row(str(payout_id)) == ("initiated", gateway_id)
+    assert await _ledger_count(recipient_uid) == 0
+
+
 # ---------------------------------------------------------------------------
 # Reconciliation
 # ---------------------------------------------------------------------------

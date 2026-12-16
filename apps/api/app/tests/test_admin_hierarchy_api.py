@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, text
 
+from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.profile import (
     ProfileScope,
@@ -17,6 +18,7 @@ from app.models.profile import (
     StaffRole,
 )
 from app.models.user import User
+from app.services import payments
 from conftest import do_login, full_registration, unique_email, unique_mobile
 
 
@@ -607,6 +609,78 @@ async def test_main_admin_payout_is_standalone_and_has_no_checker(
     assert body["status"] == "approved"
     assert body["checker_user_uuid"] is None
     assert body["viewer_can_approve"] is False
+
+
+def _online_payout(recipient_user_uuid: uuid.UUID, suffix: str) -> dict:
+    return {
+        **_manual_payout(recipient_user_uuid, suffix),
+        "destination_type": "vpa",
+        "destination": {"vpa": "9876543210@okhdfc"},
+    }
+
+
+async def _payouts_with_key(idempotency_key: str) -> int:
+    import app.db.session as session_mod
+
+    async with session_mod.AsyncSessionLocal() as db:
+        return await db.scalar(
+            text("SELECT count(*) FROM payouts WHERE idempotency_key = :k"),
+            {"k": idempotency_key},
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("env", ["production", "staging"])
+async def test_main_admin_online_payout_is_refused_without_gateway_outside_development(
+    client: AsyncClient, monkeypatch, env: str
+) -> None:
+    """A Main Admin payout is approved at creation and initiated straight away,
+    so without keys outside development it is refused before anything is
+    written. Cheques stay standalone."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    primary_token, _primary_user_id, _primary_profile_id = await _primary_admin(client)
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_user_id = await _user_id(recipient_mobile)
+
+    monkeypatch.setattr(settings, "ENV", env)
+    online = _online_payout(recipient_user_id, "main-online")
+    refused = await client.post("/api/v1/payouts", headers=_headers(primary_token), json=online)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == payments.GATEWAY_UNCONFIGURED
+    assert await _payouts_with_key(online["idempotency_key"]) == 0
+
+    # Manual cheques need the caps outside development, and nothing else.
+    monkeypatch.setattr(settings, "PAYOUT_MAX_AMOUNT_PAISE", 1_000_000)
+    monkeypatch.setattr(settings, "PAYOUT_DAILY_CAP_PAISE", 10_000_000_000)
+    cheque = await client.post(
+        "/api/v1/payouts",
+        headers=_headers(primary_token),
+        json=_manual_payout(recipient_user_id, "main-cheque"),
+    )
+    assert cheque.status_code == 201, cheque.text
+    assert cheque.json()["status"] == "approved"
+
+
+@pytest.mark.asyncio
+async def test_main_admin_online_payout_mock_settles_in_development(
+    client: AsyncClient, monkeypatch
+) -> None:
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    monkeypatch.setattr(settings, "ENV", "development")
+    primary_token, _primary_user_id, _primary_profile_id = await _primary_admin(client)
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_user_id = await _user_id(recipient_mobile)
+
+    created = await client.post(
+        "/api/v1/payouts",
+        headers=_headers(primary_token),
+        json=_online_payout(recipient_user_id, "main-online-dev"),
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["status"] == "paid"
+    assert created.json()["gateway_payout_id"].startswith("pout_mock_")
 
 
 @pytest.mark.asyncio

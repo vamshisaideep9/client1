@@ -712,6 +712,41 @@ async def test_main_admin_initiates_after_commit_and_reversal_preserves_bulk_ite
     assert "9876543210" not in generic.text
 
 
+async def test_main_admin_commission_payout_is_refused_without_gateway_outside_development(
+    client, monkeypatch
+):
+    """The Main Admin's standalone commission payout is approved at creation, so
+    without keys outside development it is refused and the claim rolls back."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    token, maker, _ = await _primary_admin(client)
+    agent, _, ids = await _seed_batch(maker)
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    for response in (
+        await _post_batch(client, token, ids),
+        await client.post(
+            f"/api/v1/admin/commissions/{ids[0]}/payout",
+            headers=_headers(token),
+            json=_payout_body(),
+        ),
+    ):
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"] == payments_service.GATEWAY_UNCONFIGURED
+    for commission_id in ids:
+        row = await _get_commission_row(commission_id)
+        assert (row["status"], row["payout_uuid"]) == ("pending", None)
+
+    import app.db.session as session_mod
+
+    async with session_mod.AsyncSessionLocal() as db:
+        count = await db.scalar(
+            text("SELECT count(*) FROM payouts WHERE recipient_user_uuid = :agent"),
+            {"agent": agent},
+        )
+    assert count == 0
+
+
 async def test_concurrent_pay_commission_creates_no_orphan_payout(client: AsyncClient) -> None:
     """Two simultaneous 'Pay commission' calls for the SAME commission must
     never both succeed. The deterministic per-commission idempotency key
