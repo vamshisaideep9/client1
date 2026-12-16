@@ -58,8 +58,13 @@ def provider_mode():
 
 
 def release_enabled():
-    if provider_mode() == "live":
+    mode = provider_mode()
+    if mode == "live":
         return settings.FINANCE_RUNS_LIVE_RELEASE
+    if mode == "mock":
+        # The rule standalone payouts follow too (payments.approve_payout).
+        return payments.mock_settlement_allowed()
+    # RazorpayX Test Mode moves no money, so it releases only in development.
     return settings.ENV == "development"
 
 
@@ -515,7 +520,7 @@ async def change(db, run, actor, action, body: RunAction):
             run.state = "submitted"
             event(run, actor.id, "Submitted")
         else:
-            if settings.ENV != "development" and not payments._is_live():
+            if not payments.online_payouts_enabled():
                 raise conflict("A configured payout provider is required outside development.")
             if not release_enabled():
                 raise conflict("Live payment runs require Finance sign-off after shadow payroll.")

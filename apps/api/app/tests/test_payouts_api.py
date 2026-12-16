@@ -431,8 +431,15 @@ async def test_sub_admin_cannot_approve(client: AsyncClient) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _no_gateway(monkeypatch, env: str = "development") -> None:
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    monkeypatch.setattr(settings, "ENV", env)
+
+
 @pytest.mark.asyncio
-async def test_mock_settle_emits_ledger_row(client: AsyncClient) -> None:
+async def test_mock_settle_emits_ledger_row(client: AsyncClient, monkeypatch) -> None:
+    _no_gateway(monkeypatch, "development")
     maker_token, _ = await _make_admin(client)
     checker_token, _ = await _make_admin(client)
     recipient_token, recipient_mobile = await full_registration(client, lines=["loans"])
@@ -461,6 +468,248 @@ async def test_mock_settle_emits_ledger_row(client: AsyncClient) -> None:
     assert txns[0]["status"] == "paid"
     assert txns[0]["amount_paise"] == 123_400
     assert txns[0]["type"] == "referral_bonus"
+
+
+# ---------------------------------------------------------------------------
+# no mock settlement outside development
+# ---------------------------------------------------------------------------
+
+
+async def _payout_columns(payout_id: str) -> dict:
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                text(
+                    "SELECT status, checker_user_uuid, gateway_payout_id, gateway_status,"
+                    " ledger_transaction_id, failure_reason FROM payouts WHERE id = :i"
+                ),
+                {"i": payout_id},
+            )
+        ).one()
+        return dict(row._mapping)
+
+
+async def _approval_audits(payout_id: str) -> int:
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        return await db.scalar(
+            text(
+                "SELECT count(*) FROM audit_log"
+                " WHERE entity_uuid = :i AND action = 'payout_approved'"
+            ),
+            {"i": payout_id},
+        )
+
+
+async def _ledger_rows(recipient_uid: str) -> int:
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        return await db.scalar(
+            text("SELECT count(*) FROM transactions WHERE user_uuid = :u"), {"u": recipient_uid}
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("env", ["production", "staging"])
+async def test_approve_without_gateway_is_refused_outside_development(
+    client: AsyncClient, monkeypatch, env: str
+) -> None:
+    """No keys outside development: approval is refused before any state
+    change, so the payout keeps waiting and nothing is paid or audited."""
+    _no_gateway(monkeypatch, "development")
+    maker_token, _ = await _make_admin(client)
+    checker_token, _ = await _make_admin(client)
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_uid = await _auth_user_id(recipient_mobile)
+    for destination in (
+        {"destination_type": "vpa", "destination": {"vpa": "9876543210@okhdfc"}},
+        {
+            "destination_type": "bank_account",
+            "destination": {
+                "ifsc": "HDFC0001234",
+                "account_number": "50100123456789",
+                "name": "R Kumar",
+            },
+        },
+    ):
+        created = await client.post(
+            "/api/v1/payouts",
+            headers=_headers(maker_token),
+            json=_create_body(recipient_uid, **destination),
+        )
+        assert created.status_code == 201, created.text
+        payout_id = created.json()["id"]
+
+        monkeypatch.setattr(settings, "ENV", env)
+        refused = await client.post(
+            f"/api/v1/payouts/{payout_id}/approve", headers=_headers(checker_token)
+        )
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"] == payments_service.GATEWAY_UNCONFIGURED
+        assert await _payout_columns(payout_id) == {
+            "status": "pending_approval",
+            "checker_user_uuid": None,
+            "gateway_payout_id": None,
+            "gateway_status": None,
+            "ledger_transaction_id": None,
+            "failure_reason": None,
+        }
+        assert await _approval_audits(payout_id) == 0
+        assert await _ledger_rows(recipient_uid) == 0
+
+        # The refused payout is untouched: it can still be rejected.
+        rejected = await client.post(
+            f"/api/v1/payouts/{payout_id}/reject",
+            headers=_headers(checker_token),
+            json={"reason": "Gateway not configured"},
+        )
+        assert rejected.status_code == 200, rejected.text
+        monkeypatch.setattr(settings, "ENV", "development")
+
+
+@pytest.mark.asyncio
+async def test_refused_payout_still_mock_settles_once_back_in_development(
+    client: AsyncClient, monkeypatch
+) -> None:
+    _no_gateway(monkeypatch, "development")
+    maker_token, _ = await _make_admin(client)
+    checker_token, _ = await _make_admin(client)
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_uid = await _auth_user_id(recipient_mobile)
+    created = await client.post(
+        "/api/v1/payouts", headers=_headers(maker_token), json=_create_body(recipient_uid)
+    )
+    payout_id = created.json()["id"]
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    refused = await client.post(
+        f"/api/v1/payouts/{payout_id}/approve", headers=_headers(checker_token)
+    )
+    assert refused.status_code == 422
+
+    monkeypatch.setattr(settings, "ENV", "development")
+    approved = await client.post(
+        f"/api/v1/payouts/{payout_id}/approve", headers=_headers(checker_token)
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "paid"
+    assert approved.json()["gateway_payout_id"].startswith("pout_mock_")
+    assert await _approval_audits(payout_id) == 1
+    assert await _ledger_rows(recipient_uid) == 1
+
+
+async def _approved_online_payout(client: AsyncClient) -> tuple[str, str]:
+    """A VPA payout already APPROVED, the state approve_payout leaves before it
+    initiates. Returns (payout_id, recipient_uid)."""
+    maker_token, _ = await _make_admin(client)
+    _, checker_uid = await _make_admin(client)
+    _, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_uid = await _auth_user_id(recipient_mobile)
+    created = await client.post(
+        "/api/v1/payouts", headers=_headers(maker_token), json=_create_body(recipient_uid)
+    )
+    payout_id = created.json()["id"]
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        await db.execute(
+            text("UPDATE payouts SET status = 'approved', checker_user_uuid = :c WHERE id = :i"),
+            {"c": checker_uid, "i": payout_id},
+        )
+        await db.commit()
+    return payout_id, recipient_uid
+
+
+@pytest.mark.asyncio
+async def test_initiate_without_gateway_outside_development_fails_instead_of_settling(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """Backstop: an approved online payout reaching initiation without keys
+    outside development (keys removed after approval) is failed with a reason,
+    never mock-settled: no gateway id, no ledger row, no paid hook. Two racing
+    initiations release the source link once and never leave it INITIATED."""
+    _no_gateway(monkeypatch, "development")
+    payout_id, recipient_uid = await _approved_online_payout(client)
+    from app.services import payout_links
+
+    paid, released = [], []
+
+    async def _paid(**kwargs) -> None:
+        paid.append(kwargs)
+
+    async def _released(**kwargs) -> None:
+        released.append(kwargs)
+
+    monkeypatch.setattr(payout_links, "apply_paid_link", _paid)
+    monkeypatch.setattr(payout_links, "apply_release_link", _released)
+    monkeypatch.setattr(settings, "ENV", "production")
+    await asyncio.gather(
+        payments_service.initiate_payout(uuid.UUID(payout_id)),
+        payments_service.initiate_payout(uuid.UUID(payout_id)),
+    )
+
+    failed = await _payout_columns(payout_id)
+    assert failed["status"] == "failed"
+    assert failed["failure_reason"] == "Not sent: the payout gateway is not configured."
+    assert (failed["gateway_payout_id"], failed["gateway_status"]) == (None, None)
+    assert failed["ledger_transaction_id"] is None
+    assert await _ledger_rows(recipient_uid) == 0
+    assert paid == []
+    assert [call["payout_id"] for call in released] == [uuid.UUID(payout_id)]
+
+    # A later initiation, even back in development, finds nothing to do.
+    monkeypatch.setattr(settings, "ENV", "development")
+    await payments_service.initiate_payout(uuid.UUID(payout_id))
+    assert (await _payout_columns(payout_id))["status"] == "failed"
+    assert await _ledger_rows(recipient_uid) == 0
+    assert len(released) == 1
+
+
+@pytest.mark.asyncio
+async def test_cheque_payouts_are_unchanged_without_gateway_outside_development(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """Cheques are manual: approval, the initiate backstop, issue and clear
+    work outside development without gateway keys."""
+    _no_gateway(monkeypatch, "development")
+    maker_token, _ = await _make_admin(client)
+    checker_token, _ = await _make_admin(client)
+    recipient_token, recipient_mobile = await full_registration(client, lines=["loans"])
+    recipient_uid = await _auth_user_id(recipient_mobile)
+    created = await client.post(
+        "/api/v1/payouts",
+        headers=_headers(maker_token),
+        json=_create_body(recipient_uid, destination_type="cheque", destination={}),
+    )
+    assert created.status_code == 201, created.text
+    payout_id = created.json()["id"]
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    approved = await client.post(
+        f"/api/v1/payouts/{payout_id}/approve", headers=_headers(checker_token)
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    await payments_service.initiate_payout(uuid.UUID(payout_id))
+    assert (await _payout_columns(payout_id))["status"] == "approved"
+
+    issued = await client.post(
+        f"/api/v1/payouts/{payout_id}/manual/issue",
+        headers=_headers(checker_token),
+        json={"reference": f"CHQ{uuid.uuid4().hex[:8]}"},
+    )
+    assert issued.status_code == 200, issued.text
+    cleared = await client.post(
+        f"/api/v1/payouts/{payout_id}/manual/clear", headers=_headers(checker_token)
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["status"] == "paid"
+    ledger = await client.get("/api/v1/transactions", headers=_headers(recipient_token))
+    assert len(ledger.json()["transactions"]) == 1
 
 
 @pytest.mark.asyncio
