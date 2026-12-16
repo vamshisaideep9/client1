@@ -26,6 +26,7 @@ function attendance(time: string, today: AttendanceDay | null = null): Attendanc
     policy: {
       version: 1, effective_from: "2026-01-01", session_clock: true, weekly_off: [6], shift_start_minute: 570,
       shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: {},
+      late_penalty_rule: { free: 3, steps: [4, 2], then: 1 },
     },
     server_time: new Date(at(time)).toISOString(), work_day: DAY, today,
     days: [], holidays: [], requests: [], balance_year: 2026, balances: [],

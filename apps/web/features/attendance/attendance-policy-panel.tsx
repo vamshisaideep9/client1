@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +15,12 @@ import {
   stopRecurringAttendanceHoliday,
   type AttendanceHoliday, type AttendanceLine, type AttendancePolicy, type AttendancePolicyState,
 } from "@/lib/attendance-api";
+import { fieldErrorProps, focusFirstInvalidField, type FieldErrors } from "@/lib/form-validation";
 import { attendanceDate, duration, istDay, leaveLabel, monthDays } from "./attendance-display";
+import {
+  DEFAULT_LATE_PENALTY_RULE, MAX_FREE_LATE_LOGINS, QUARTER_DAY_OPTIONS, lateRuleApiErrors, lateRuleForm, latePenaltyText,
+  parseLateRuleForm, type LatePenaltyRule, type LateRuleField, type LateRuleForm,
+} from "./attendance-policy-rules";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Durations entered as hours and minutes and saved in minutes. */
@@ -49,6 +55,59 @@ function DurationField({ name, label, initial }: { name: DurationKey; label: str
   </fieldset>;
 }
 
+const LATE_STEPS = [
+  ["next", "Next late login"],
+  ["after", "The one after"],
+  ["later", "Every later late login"],
+] as const;
+const LATE_FIELD_PROBLEM = "Check the late-login loss of pay fields.";
+
+function lateRuleValues(form: FormData): LateRuleForm {
+  const value = (name: string) => String(form.get(`late-${name}`) ?? "");
+  return { free: value("free"), next: value("next"), after: value("after"), later: value("later") };
+}
+
+/** Free late logins a month, then the loss of pay for the next, the one after and every later one (round 6). */
+function LatePenaltyFields({ initial, errors, onEdit }: {
+  initial: LatePenaltyRule; errors: FieldErrors<LateRuleField>; onEdit: (field: LateRuleField) => void;
+}) {
+  const [form, setForm] = useState(() => lateRuleForm(initial));
+  const preview = parseLateRuleForm(form).rule;
+  const update = (field: LateRuleField) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+    onEdit(field);
+  };
+  return <fieldset className="min-w-0 space-y-3 rounded-md border border-border p-4" aria-describedby="late-rule-help">
+    <legend className="px-1 text-sm font-medium">Late-login loss of pay</legend>
+    <p id="late-rule-help" className="text-sm text-text-secondary">
+      Applies with the session clock. Late logins are counted from the 1st of each month. A revision starts on a future date; earlier days and closed months keep their rule.
+    </p>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="min-w-0">
+        <Label htmlFor="late-free">Free late logins each month</Label>
+        {/* No native min/max/step, so the problem shows under the field like the API's. */}
+        <Input id="late-free" name="late-free" type="number" inputMode="numeric" step="any"
+          value={form.free} onChange={update("free")} {...fieldErrorProps("late-free-error", errors.free, "late-free-help")} />
+        <p id="late-free-help" className="mt-1 text-xs text-text-secondary">0 to {MAX_FREE_LATE_LOGINS}.</p>
+        <FieldError id="late-free-error" className="mt-1">{errors.free}</FieldError>
+      </div>
+      {LATE_STEPS.map(([field, label]) => <div key={field} className="min-w-0">
+        <Label htmlFor={`late-${field}`}>{label}</Label>
+        <select id={`late-${field}`} name={`late-${field}`} value={form[field]} onChange={update(field)}
+          className="min-h-10 w-full rounded-md border border-input bg-background px-3 text-sm aria-[invalid=true]:border-destructive"
+          {...fieldErrorProps(`late-${field}-error`, errors[field])}>
+          {QUARTER_DAY_OPTIONS.map(({ value, label: text }) => <option key={value} value={value}>{text}</option>)}
+        </select>
+        <FieldError id={`late-${field}-error`} className="mt-1">{errors[field]}</FieldError>
+      </div>)}
+    </div>
+    <p className="text-sm" aria-live="polite">
+      <span className="font-medium">Preview: </span>
+      {preview ? latePenaltyText(preview) : `Enter 0 to ${MAX_FREE_LATE_LOGINS} free late logins to see the rule.`}
+    </p>
+  </fieldset>;
+}
+
 function asTime(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
@@ -76,6 +135,8 @@ export function AttendancePolicyPanel() {
   const [message, setMessage] = useState("");
   const [holidayMessage, setHolidayMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lateErrors, setLateErrors] = useState<FieldErrors<LateRuleField>>({});
+  const policyForm = useRef<HTMLFormElement>(null);
   const [holidayBusy, setHolidayBusy] = useState(false);
   const [revision, refresh] = useState(0);
   const { confirm, confirmDialog } = useConfirm();
@@ -128,6 +189,9 @@ export function AttendancePolicyPanel() {
         certificate_after_days: threshold ? Number(threshold) : null,
       };
     }
+    const late = parseLateRuleForm(lateRuleValues(form));
+    if (!late.rule) { showLateErrors(late.errors); return; }
+    setLateErrors({});
     setBusy(true);
     setMessage("");
     const response = await saveAttendancePolicy({
@@ -139,18 +203,30 @@ export function AttendancePolicyPanel() {
       weekly_off: sessionClock ? [6] : form.getAll("weekly").map(Number),
       leave_quotas: quotas,
       session_clock: sessionClock,
+      late_penalty_rule: late.rule,
       ...(policy?.can_configure_leave_rules ? {
         monthly_leave_rules: monthlyRules,
         certificate_retention_days: retention ? Number(retention) : null,
       } : {}),
     });
     setBusy(false);
-    if (!response.ok) { setMessage(response.error); return; }
+    if (!response.ok) {
+      const fields = lateRuleApiErrors(response.issues);
+      if (Object.keys(fields).length) showLateErrors(fields);
+      else setMessage(response.error);
+      return;
+    }
     setPolicy(response.data);
     setQuotaDraft(null);
     setMessage(response.data.scheduled
       ? `Policy revision applies from ${attendanceDate(response.data.scheduled.effective_from)}.`
       : "Attendance is now open.");
+  }
+
+  function showLateErrors(errors: FieldErrors<LateRuleField>) {
+    setLateErrors(errors);
+    setMessage(LATE_FIELD_PROBLEM);
+    requestAnimationFrame(() => { if (policyForm.current) focusFirstInvalidField(policyForm.current); });
   }
 
   async function saveHoliday(event: FormEvent<HTMLFormElement>) {
@@ -209,7 +285,7 @@ export function AttendancePolicyPanel() {
       <DashboardPanel title="Attendance policy"
         description={policy.active ? `Active from ${attendanceDate(policy.active.effective_from)}. Revisions apply to future work dates.`
           : "Set your shift, day thresholds, weekly offs and annual leave allowances to open attendance."}>
-        <form key={shown?.version ?? "new"} onSubmit={(event) => void savePolicy(event)} className="space-y-4">
+        <form ref={policyForm} key={shown?.version ?? "new"} onSubmit={(event) => void savePolicy(event)} className="space-y-4">
           <div className="space-y-1">
             <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
               <input type="checkbox" name="session_clock" defaultChecked={shown?.session_clock} />
@@ -236,6 +312,13 @@ export function AttendancePolicyPanel() {
               value={quotaDraft ?? quotaText} onChange={(event) => setQuotaDraft(event.target.value)} />
             <p id="policy-quotas-help" className="text-xs text-text-secondary">Enter one type per line, such as annual=12.5. Leave this blank when staff should have no leave allowance.</p>
           </div>
+          <LatePenaltyFields initial={shown?.late_penalty_rule ?? DEFAULT_LATE_PENALTY_RULE} errors={lateErrors}
+            onEdit={(field) => setLateErrors((current) => {
+              if (!current[field]) return current;
+              const next = { ...current };
+              delete next[field];
+              return next;
+            })} />
           {policy.can_configure_leave_rules ? <details className="rounded-md border border-border p-4">
             <summary className="cursor-pointer text-sm font-medium">Monthly leave rules</summary>
             <div className="mt-3 space-y-4">

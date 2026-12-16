@@ -179,7 +179,8 @@ function staffDay(day: string, extra: Record<string, unknown>) {
 function myAttendance(today: Record<string, unknown> | null = null) {
   return {
     policy: { version: 1, effective_from: "2026-01-01", session_clock: true, weekly_off: [6], shift_start_minute: 570,
-      shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24, sick: 24 } },
+      shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24, sick: 24 },
+      late_penalty_rule: { free: 4, steps: [1], then: 4 } },
     server_time: NOW, work_day: "2026-11-21", today,
     days: [
       staffDay("2026-11-15", { calendar_status: "week_off", adjustments: ["holiday_work"], code: "WOH", codes: ["WOH"] }),
@@ -420,6 +421,38 @@ test("the Work on holiday button requests work on a holiday or weekly off ahead"
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   await expect(dialog.getByLabel("Holiday or weekly off")).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("staff read the attendance policies and rules, with the configured late-login rule", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v1/attendance/**", (route) => route.fulfill({ json: myAttendance() }));
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  const panel = page.getByRole("region", { name: "Attendance policies & rules" });
+  await expect(panel).toBeVisible({ timeout: 25_000 });
+  await expect(panel.getByText("in force since 1 Jan 2026")).toBeVisible();
+  const lateRule = "The first 4 late logins each month are free. The 5th costs ¼ day, every later one 1 day.";
+  await expect(panel.getByText(`Late logins: ${lateRule}`)).toBeVisible();
+  const sections = ["Working day", "Late logins", "Leave", "Requests and approvals"];
+  await expect(panel.getByRole("heading", { name: "Working day", level: 3 })).toBeHidden();
+  const summary = panel.getByText("All policies and rules", { exact: true });
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  for (const name of sections) await expect(panel.getByRole("heading", { name, level: 3 })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Login opens at 9:15 am and logout closes at 6:45 pm IST." })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: lateRule })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Casual: 12 days a year." })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: /within 30 days after approved work on a holiday/ })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: /the day counts as absent \(AL\)/ })).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await summary.click();
+  await expect(panel.getByRole("heading", { name: "Working day", level: 3 })).toBeHidden();
 });
 
 test("a login on another device shows here when the window regains focus", async ({ page, baseURL }) => {

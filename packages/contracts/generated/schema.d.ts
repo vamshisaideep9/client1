@@ -10992,6 +10992,34 @@ export interface components {
             total: number;
         };
         /**
+         * AttendanceLatePenaltyRule
+         * @description Loss of pay for unwaived late logins in a calendar month (client feedback
+         *     round 6). The first ``free`` late logins cost nothing, the next ones cost
+         *     ``steps`` in order, and every later one costs ``then``. Amounts are in
+         *     quarter days. A late day takes the rule of the policy version in force on
+         *     that day, while late logins are counted across the whole month.
+         */
+        AttendanceLatePenaltyRule: {
+            /**
+             * Free
+             * @default 3
+             */
+            free: number;
+            /**
+             * Steps
+             * @default [
+             *       4,
+             *       2
+             *     ]
+             */
+            steps: number[];
+            /**
+             * Then
+             * @default 1
+             */
+            then: number;
+        };
+        /**
          * AttendanceLeaveBadge
          * @description A badge for approved leave of any type: CL and SL as before, others a
          *     code of at most three letters derived from the leave type, with its
@@ -11129,6 +11157,17 @@ export interface components {
             grace_minutes: number;
             /** Half Day Minutes */
             half_day_minutes: number;
+            /**
+             * @default {
+             *       "free": 3,
+             *       "steps": [
+             *         4,
+             *         2
+             *       ],
+             *       "then": 1
+             *     }
+             */
+            late_penalty_rule: components["schemas"]["AttendanceLatePenaltyRule"];
             /** Leave Quotas */
             leave_quotas: {
                 [key: string]: number;
@@ -11164,6 +11203,17 @@ export interface components {
             grace_minutes: number;
             /** Half Day Minutes */
             half_day_minutes: number;
+            /**
+             * @default {
+             *       "free": 3,
+             *       "steps": [
+             *         4,
+             *         2
+             *       ],
+             *       "then": 1
+             *     }
+             */
+            late_penalty_rule: components["schemas"]["AttendanceLatePenaltyRule"];
             /** Leave Quotas */
             leave_quotas: {
                 [key: string]: number;

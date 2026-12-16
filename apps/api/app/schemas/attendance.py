@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -74,6 +75,50 @@ class AttendanceMonthlyLeaveRule(AttendanceInput):
     certificate_after_days: Annotated[int, Field(ge=0, lt=31)] | None = None
 
 
+def _quarter_days(value: int) -> int:
+    if value not in (0, 1, 2, 4):
+        raise ValueError("Choose none, ¼ day, ½ day or 1 day.")
+    return value
+
+
+# Loss of pay for one late login, in quarter days: none, ¼, ½ or 1 day.
+LateQuarterDays = Annotated[int, AfterValidator(_quarter_days)]
+
+
+class AttendanceLatePenaltyRule(AttendanceInput):
+    """Loss of pay for unwaived late logins in a calendar month (client feedback
+    round 6). The first ``free`` late logins cost nothing, the next ones cost
+    ``steps`` in order, and every later one costs ``then``. Amounts are in
+    quarter days. A late day takes the rule of the policy version in force on
+    that day, while late logins are counted across the whole month."""
+
+    free: int = 3
+    steps: list[LateQuarterDays] = [4, 2]
+    then: LateQuarterDays = 1
+
+    @field_validator("free")
+    @classmethod
+    def free_logins(cls, value: int) -> int:
+        if not 0 <= value <= 31:
+            raise ValueError("Allow between 0 and 31 free late logins a month.")
+        return value
+
+    @field_validator("steps")
+    @classmethod
+    def step_count(cls, value: list[int]) -> list[int]:
+        if len(value) > 5:
+            raise ValueError("Set at most five stepped late logins.")
+        return value
+
+    @model_validator(mode="after")
+    def canonical(self) -> "AttendanceLatePenaltyRule":
+        # A last step costing the same as every later one changes nothing, so
+        # the same rule is always stored, compared and described one way.
+        while self.steps and self.steps[-1] == self.then:
+            self.steps.pop()
+        return self
+
+
 class AttendancePolicyInput(AttendanceInput):
     shift_start_minute: Annotated[int, Field(ge=0, le=1439)]
     shift_minutes: Annotated[int, Field(ge=1, le=1440)]
@@ -87,6 +132,8 @@ class AttendancePolicyInput(AttendanceInput):
         dict[LeaveType, AttendanceMonthlyLeaveRule], Field(max_length=12)
     ] = Field(default_factory=dict)
     certificate_retention_days: Annotated[int, Field(ge=1, le=3660)] | None = None
+    # Left out, a revision keeps the current version's rule.
+    late_penalty_rule: AttendanceLatePenaltyRule = AttendanceLatePenaltyRule()
 
     @field_validator("leave_quotas", "monthly_leave_rules")
     @classmethod

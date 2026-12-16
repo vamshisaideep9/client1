@@ -9,7 +9,12 @@ from app.models.attendance import AttendanceDay, AttendancePolicy
 from app.models.profile import StaffRole
 from app.services import attendance
 from app.services.attendance_rollover import run_attendance_rollover
-from app.services.attendance_sessions import IST, late_penalty_units, session_coverage
+from app.services.attendance_sessions import (
+    DEFAULT_LATE_PENALTY_RULE,
+    IST,
+    late_penalty_units,
+    session_coverage,
+)
 from app.tests.contest_support import (
     admin_token,
     headers,
@@ -72,7 +77,8 @@ def test_session_coverage(start, end, morning, afternoon, late, early_exit, minu
 
 
 def test_monthly_late_schedule_uses_quarter_days():
-    assert [late_penalty_units(ordinal) for ordinal in range(1, 8)] == [0, 0, 0, 4, 2, 1, 1]
+    schedule = [late_penalty_units(ordinal, DEFAULT_LATE_PENALTY_RULE) for ordinal in range(1, 8)]
+    assert schedule == [0, 0, 0, 4, 2, 1, 1]
 
 
 @pytest.mark.asyncio

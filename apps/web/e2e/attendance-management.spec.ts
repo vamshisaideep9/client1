@@ -22,12 +22,19 @@ test("an Admin configures attendance and reviews a staff leave request", async (
   let configured = false;
   let decision: Record<string, unknown> | null = null;
   let policy: Record<string, unknown> | null = null;
+  let puts = 0;
   let assignment: Record<string, unknown> | null = null;
   await page.route("**/api/v1/attendance/**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith("/policy")) {
       if (route.request().method() === "PUT") {
-        policy = route.request().postDataJSON();
+        const body = route.request().postDataJSON();
+        puts += 1;
+        // The API's 422 for a rule field, located at that field.
+        if (body.late_penalty_rule?.then === 0) return route.fulfill({ status: 422, json: { detail: [
+          { loc: ["body", "late_penalty_rule", "then"], msg: "Value error, Choose none, ¼ day, ½ day or 1 day.", type: "value_error" },
+        ] } });
+        policy = body;
         configured = true;
       }
       return route.fulfill({ json: {
@@ -105,7 +112,35 @@ test("an Admin configures attendance and reviews a staff leave request", async (
   await expect(page.getByText("Attendance is now open.")).toBeVisible();
   expect(policy).toMatchObject({ session_clock: true, certificate_retention_days: 30,
     monthly_leave_rules: { annual: { accrual_units: 3, carry_units: 4, certificate_after_days: 3 } },
+    late_penalty_rule: { free: 3, steps: [4, 2], then: 1 },
   });
+  // Round 6: the late-login loss-of-pay rule, with a preview and errors under its fields.
+  const lateFree = page.getByLabel("Free late logins each month");
+  await expect(lateFree).toHaveValue("3");
+  await expect(page.getByText("Preview: The first 3 late logins each month are free. The 4th costs 1 day, the 5th ½ day, every later one ¼ day.")).toBeVisible();
+  const sentBefore = puts;
+  await lateFree.fill("40");
+  await page.getByRole("button", { name: "Save policy" }).click();
+  await expect(page.locator("#late-free-error")).toHaveText("Free late logins must be 31 or less.");
+  await expect(lateFree).toBeFocused();
+  await expect(lateFree).toHaveAttribute("aria-invalid", "true");
+  expect(puts).toBe(sentBefore);
+  await lateFree.fill("4");
+  await expect(page.locator("#late-free-error")).toHaveCount(0);
+  await page.getByLabel("Next late login").selectOption({ label: "¼ day" });
+  await page.getByLabel("The one after").selectOption({ label: "1 day" });
+  const later = page.getByLabel("Every later late login");
+  await later.selectOption({ label: "None" });
+  await page.getByRole("button", { name: "Save policy" }).click();
+  await expect(page.locator("#late-later-error")).toHaveText("Choose none, ¼ day, ½ day or 1 day.");
+  await expect(later).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Check the late-login loss of pay fields." })).toBeVisible();
+  await later.selectOption({ label: "1 day" });
+  await expect(page.locator("#late-later-error")).toHaveCount(0);
+  await expect(page.getByText("Preview: The first 4 late logins each month are free. The 5th costs ¼ day, every later one 1 day.")).toBeVisible();
+  await page.getByRole("button", { name: "Save policy" }).click();
+  await expect(page.getByText("Attendance is now open.")).toBeVisible();
+  expect(policy).toMatchObject({ late_penalty_rule: { free: 4, steps: [1], then: 4 } });
   await page.getByRole("tab", { name: "Requests" }).click();
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave request" });
