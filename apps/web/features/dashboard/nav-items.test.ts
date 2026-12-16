@@ -555,3 +555,28 @@ describe("staff overview route (round 6)", () => {
     }
   });
 });
+
+describe("self-funded contests navigation (round 6)", () => {
+  const route = "/dashboard/contests";
+  const scoped = (grants: { assignment: string; business_line: string; actions: string[] }[], status = "active") =>
+    ({ ...context("sub_admin"), subAdminAccess: { status, version: 1, grants } }) as DashboardAccessContext;
+
+  it("opens Contests to a scoped Sub Admin only with a live Team Manager grant", () => {
+    const manager = scoped([{ assignment: "team_manager", business_line: "real_estate", actions: ["view"] }]);
+    const media = scoped([{ assignment: "media_sub_admin", business_line: "loans", actions: ["view"] }]);
+    const suspended = scoped([{ assignment: "team_manager", business_line: "loans", actions: ["view"] }], "inactive");
+    expect(isDashboardPathAllowed(route, manager)).toBe(true);
+    expect(navKeys(manager)).toContain("sub-admin-contests");
+    for (const access of [media, suspended]) {
+      expect(isDashboardPathAllowed(route, access)).toBe(false);
+      expect(navKeys(access)).not.toContain("sub-admin-contests");
+    }
+  });
+
+  it("keeps Contests for legacy Sub Admins and participants as before", () => {
+    expect(isDashboardPathAllowed(route, context("sub_admin"))).toBe(true);
+    expect(navKeys(context("sub_admin"))).toContain("sub-admin-contests");
+    expect(isDashboardPathAllowed(route, context("telecaller", "loans"))).toBe(true);
+    expect(isDashboardPathAllowed(route, context("client", "loans"))).toBe(false);
+  });
+});

@@ -20,6 +20,11 @@ person who can receive a team prize (the manager and each member), so every
 prize is exactly one row: Agent prizes link to one ``contest_reward`` payout,
 staff prizes are recorded and marked paid by a platform Admin.
 
+Round 6: a Team Manager (a Sub Admin managing teams) may also author a
+self-funded contest for some of their own teams, with item prizes they give
+themselves. It is approved like any contest but the company pays nothing for
+it (``funding``; ``trg_contest_results_self_funded_no_money`` backs this up).
+
 Money is integer paise.
 """
 
@@ -30,7 +35,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, Time
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -69,6 +74,19 @@ class ContestWinMode(enum.StrEnum):
 class ContestPrizeKind(enum.StrEnum):
     CASH = "cash"
     ITEM = "item"
+
+
+class ContestFunding(enum.StrEnum):
+    """Who pays the prizes (round 6).
+
+    ``company``: every contest before round 6, and any contest a Sub Admin
+    authors for the company. ``self``: a Team Manager's contest for their own
+    teams with item prizes they give themselves (a team lunch). The company
+    pays nothing for it: it never reaches Payouts, a payment run or a payslip.
+    """
+
+    COMPANY = "company"
+    SELF = "self"
 
 
 class ContestStatus(enum.StrEnum):
@@ -128,6 +146,13 @@ class Contest(Base):
     # In the contest metric's unit (count, or paise for the amount metric).
     member_min_contribution: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     budget_cap_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Round 6: who pays. A self-funded contest is a team contest with item
+    # prizes only, for ``team_ids`` (teams the maker manages; no FK on an
+    # array, scoring re-checks each team live). ck_contests_funding_shape.
+    funding: Mapped[str] = mapped_column(
+        String(8), nullable=False, default=ContestFunding.COMPANY.value
+    )
+    team_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
     # Inclusive India Standard Time calendar dates.
     starts_on: Mapped[date] = mapped_column(Date, nullable=False)
     ends_on: Mapped[date] = mapped_column(Date, nullable=False)

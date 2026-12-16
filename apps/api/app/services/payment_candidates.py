@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.attendance import AttendanceDay, AttendanceEmployment, AttendanceMonthRevision
 from app.models.commission import Commission
-from app.models.contest import Contest, ContestResult
+from app.models.contest import Contest, ContestFunding, ContestResult
 from app.models.fee_cashback import FeeCashback
 from app.models.loan import LoanType
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem, SalaryStructure
@@ -48,11 +48,15 @@ async def closed_revision(db: AsyncSession, month: date) -> int:
 
 
 def award_query(line: str):
+    """Owed company cash prizes. A self-funded contest's prize is given by its
+    Team Manager, never by the company, so it never becomes a payroll earning
+    or a contest_reward payment (round 6)."""
     return (
         select(ContestResult, Contest)
         .join(Contest, Contest.id == ContestResult.contest_uuid)
         .where(
             ContestResult.business_line == line,
+            Contest.funding == ContestFunding.COMPANY.value,
             Contest.status == "finalized",
             ContestResult.won,
             ContestResult.prize_paise > 0,

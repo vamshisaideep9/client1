@@ -889,6 +889,9 @@ function scopedPathAllowed(pathname: string, context: DashboardAccessContext): b
   if (["/dashboard/finance", "/dashboard/payouts"].includes(pathname)) {
     return assignedLines(access, "account_manager", "view").length > 0;
   }
+  // Round 6: a Team Manager runs self-funded contests for their own teams
+  // (navigation hint; the contest routes check the live assignment).
+  if (pathname === "/dashboard/contests") return assignedLines(access, "team_manager", "view").length > 0;
   if (pathname === "/dashboard/relationships") {
     return assignedLines(access, "relationship_manager", "view").length > 0;
   }

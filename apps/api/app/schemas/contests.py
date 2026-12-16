@@ -41,6 +41,7 @@ from pydantic import (
 
 from app.models.contest import (
     ContestAudience,
+    ContestFunding,
     ContestMetric,
     ContestPrizeKind,
     ContestStatus,
@@ -58,6 +59,7 @@ MAX_PRIZE_PAISE = 1_000_000_000  # ₹1 crore per prize (matches the DB CHECK)
 MAX_BUDGET_PAISE = 100_000_000_000  # ₹100 crore
 MAX_DURATION_DAYS = 366
 MAX_TOP_N = 100
+MAX_SELF_FUNDED_TEAMS = 20  # matches ck_contests_funding_shape
 
 LoanStage = Literal["submitted", "sanctioned", "disbursed"]
 DealStage = Literal["site_visit_done", "booked", "agreement_signed", "closed"]
@@ -504,6 +506,16 @@ class ContestDefinition(ContestScheduleAndPrize):
     budget_cap_paise: Annotated[int, Field(ge=1, le=MAX_BUDGET_PAISE)] | None = None
     starts_on: date
     ends_on: date
+    # Round 6: a Team Manager's self-funded contest names some of their own
+    # teams. Whether the author may use it, and manages every team, is decided
+    # by the service from live records, never from this request.
+    funding: ContestFunding = ContestFunding.COMPANY
+    team_ids: Annotated[list[UUID], Field(max_length=MAX_SELF_FUNDED_TEAMS)] | None = None
+
+    @field_validator("team_ids")
+    @classmethod
+    def distinct_teams(cls, value: list[UUID] | None) -> list[UUID] | None:
+        return None if value is None else list(dict.fromkeys(value))
 
 
 _CASH_FIELDS = ("prize_paise", "manager_prize_paise", "member_prize_paise", "budget_cap_paise")
@@ -640,17 +652,74 @@ def _window_issues(definition: ContestDefinition) -> list[FieldIssue]:
     return issues
 
 
+SELF_FUNDED_NO_CASH = "A self-funded contest has no cash prize or budget cap."
+
+
+def _funding_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    """The shape of a self-funded contest (ck_contests_funding_shape): a team
+    contest with an item for each member who reaches the minimum, no money
+    anywhere, and some of the organiser's teams. Listed first so each message
+    is the one shown at its field."""
+    if definition.funding != ContestFunding.SELF:
+        if definition.team_ids is not None:
+            return [FieldIssue(("team_ids",), "Teams are chosen only for a self-funded contest.")]
+        return []
+    issues: list[FieldIssue] = []
+    if definition.audience != ContestAudience.TEAM:
+        issues.append(FieldIssue(("audience",), "A self-funded contest is for your own teams."))
+    if definition.prize_kind != ContestPrizeKind.ITEM:
+        issues.append(
+            FieldIssue(
+                ("prize_kind",),
+                "A self-funded contest has item prizes only, such as a team lunch.",
+            )
+        )
+    issues += [
+        FieldIssue((name,), SELF_FUNDED_NO_CASH)
+        for name in _CASH_FIELDS
+        if getattr(definition, name) is not None
+    ]
+    if definition.manager_item_prize:
+        issues.append(
+            FieldIssue(
+                ("manager_item_prize",),
+                "You run these teams, so a self-funded contest has no manager prize.",
+            )
+        )
+    member_item = definition.member_item_prize
+    if definition.prize_kind == ContestPrizeKind.ITEM and not member_item:
+        issues.append(
+            FieldIssue(
+                ("member_item_prize",), "Name the item each member wins, such as a team lunch."
+            )
+        )
+    elif member_item and member_item.estimated_value_paise is not None:
+        issues.append(
+            FieldIssue(
+                ("member_item_prize", "estimated_value_paise"),
+                "Leave out the value: the company pays nothing for a self-funded contest.",
+            )
+        )
+    if not definition.team_ids:
+        issues.append(FieldIssue(("team_ids",), "Choose at least one of your teams."))
+    return issues
+
+
 def definition_issues(definition: ContestDefinition) -> list[FieldIssue]:
     """Every rule that compares a definition's values, each at the request
     field it belongs to (``loc`` without the ``body`` prefix). Empty when the
     definition may be stored."""
-    prizes = (
-        _item_prize_issues(definition)
-        if definition.prize_kind == ContestPrizeKind.ITEM
-        else _cash_prize_issues(definition)
-    )
+    funding = _funding_issues(definition)
+    if definition.funding == ContestFunding.SELF and definition.prize_kind != ContestPrizeKind.ITEM:
+        # The cash rules would only add noise beside "item prizes only".
+        prizes: list[FieldIssue] = []
+    elif definition.prize_kind == ContestPrizeKind.ITEM:
+        prizes = _item_prize_issues(definition)
+    else:
+        prizes = _cash_prize_issues(definition)
     return unique_issues(
         [
+            *funding,
             *_shape_issues(definition),
             *_window_issues(definition),
             *prizes,
@@ -708,6 +777,29 @@ class ContestResultPayment(BaseModel):
     paid_reference: str | None
 
 
+class ContestTeamRead(BaseModel):
+    """One team of a self-funded contest (name only)."""
+
+    id: UUID
+    name: str
+
+
+class ContestAuthoringTeam(ContestTeamRead):
+    business_line: Literal["loans", "real_estate"]
+    member_role: ContestTeamMemberRole
+
+
+class ContestAuthoringOptions(BaseModel):
+    """What the caller may author, from their live records: a Team Manager
+    sees the unarchived teams they manage on the departments they hold the
+    assignment for, and may self-fund a contest for them. ``company_funding``
+    is false for a scoped Sub Admin, who authors self-funded contests only."""
+
+    company_funding: bool
+    self_funding: bool
+    teams: list[ContestAuthoringTeam]
+
+
 class ContestRead(ContestScheduleAndPrize):
     id: UUID
     title: str
@@ -727,6 +819,12 @@ class ContestRead(ContestScheduleAndPrize):
     budget_cap_paise: int | None
     starts_on: date
     ends_on: date
+    funding: ContestFunding
+    team_ids: list[UUID] | None
+    # The self-funded contest's teams that still exist, by name.
+    teams: list[ContestTeamRead]
+    # The Team Manager who pays for a self-funded contest; null for company.
+    funded_by_name: str | None
     status: ContestStatus
     created_by_uuid: UUID
     created_by_name: str | None
@@ -828,6 +926,8 @@ class MyContestSummary(ContestScheduleAndPrize):
     member_min_contribution: int | None
     starts_on: date
     ends_on: date
+    funding: ContestFunding
+    funded_by_name: str | None
     status: ContestStatus
     my_role: ContestRole
     eligible: bool

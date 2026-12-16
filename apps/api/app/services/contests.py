@@ -11,6 +11,17 @@ the reviewer is never the maker (checked here and by
 Dates are inclusive India Standard Time calendar days. A contest may not be
 submitted or approved once its start date has passed, so its window never
 predates its approval.
+
+Round 6, self-funded contests: a Team Manager (a Sub Admin holding the Team
+Manager assignment for the department, or on legacy unrestricted access) may
+author a contest for some of the teams they manage, with item prizes they give
+themselves. Who may do so, and that they manage every chosen team, is decided
+here from live records (the request's live access record and ``staff_teams``),
+re-checked at submission and approval, and enforced again by the
+``contests_insert`` / ``contests_update`` policies. It goes through the same
+Admin approval. The company pays nothing for it: the money paths exclude it at
+their source queries and ``trg_contest_results_self_funded_no_money`` refuses
+any cash, payout or payroll link on its results.
 """
 
 from __future__ import annotations
@@ -25,16 +36,22 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
+from app.core.deps import CurrentUser
 from app.models.audit_log import AuditAction
-from app.models.contest import Contest, ContestStatus
+from app.models.contest import Contest, ContestFunding, ContestStatus
 from app.models.loan import Bank, LoanType
 from app.models.notification import Notification, NotificationType
-from app.models.user import User
+from app.models.profile import ProfileStatus, StaffProfile, StaffRole, SubAdminAccessProfile
+from app.models.staff_team import StaffTeam
+from app.models.user import User, UserStatus
 from app.schemas.contests import (
     ContestAdminUpdate,
+    ContestAuthoringOptions,
+    ContestAuthoringTeam,
     ContestCriteria,
     ContestDefinition,
     ContestRead,
+    ContestTeamRead,
     checked_criteria,
     definition_issues,
 )
@@ -94,6 +111,21 @@ class ContestInvalid(ContestError):
     """The definition refers to something that does not exist or is out of date."""
 
 
+class ContestForbidden(ContestError):
+    """The caller may not author this kind of contest (a self-funded contest
+    by someone who is not a Team Manager)."""
+
+
+LINES = ("loans", "real_estate")
+_SELF = ContestFunding.SELF.value
+_NOT_TEAM_MANAGER = "Only a Team Manager can create a self-funded contest for their teams."
+_TEAMS_CHANGED = (
+    "You no longer manage every team in this contest. Edit it and choose your current teams."
+)
+_SELF_ONLY = "Your access lets you create self-funded contests for your own teams only."
+_SELF_AUDIENCE_LOCKED = "Only the organiser can change who takes part in a self-funded contest."
+
+
 def today_ist(now: datetime | None = None) -> date:
     return (now or datetime.now(UTC)).astimezone(IST).date()
 
@@ -133,6 +165,8 @@ def _definition_values(definition: ContestDefinition) -> dict:
             field: getattr(definition, field).model_dump() if getattr(definition, field) else None
             for field in _ITEM_PRIZES
         },
+        "funding": definition.funding.value,
+        "team_ids": list(definition.team_ids) if definition.team_ids is not None else None,
     }
 
 
@@ -164,6 +198,151 @@ async def _reference_issues(db: AsyncSession, criteria: ContestCriteria) -> list
                 FieldIssue(("criteria", "loans", "bank_ids"), "A chosen bank does not exist.")
             )
     return issues
+
+
+def team_manager_lines(actor: CurrentUser) -> frozenset[str]:
+    """Departments in which the caller acts as a Team Manager, from the live
+    access record ``get_current_user`` loads on every request: a Sub Admin on
+    legacy unrestricted access holds both (as the My team routes allow); a
+    scoped Sub Admin needs an active Team Manager assignment for the line."""
+    if actor.role != "sub_admin" or actor.staff_profile_uuid is None:
+        return frozenset()
+    if actor.sub_admin_access is None:
+        return frozenset(LINES)
+    return actor.sub_admin_access.lines_for("team_manager", "view")
+
+
+async def _managed_teams(
+    db: AsyncSession, staff_profile_uuid: uuid.UUID, lines: frozenset[str]
+) -> list[StaffTeam]:
+    """The caller's own unarchived teams on ``lines`` (``staff_teams_select``
+    lets a Sub Admin read exactly the teams they manage)."""
+    if not lines:
+        return []
+    return list(
+        await db.scalars(
+            select(StaffTeam)
+            .where(
+                StaffTeam.manager_staff_profile_uuid == staff_profile_uuid,
+                StaffTeam.archived_at.is_(None),
+                StaffTeam.business_line.in_(sorted(lines)),
+            )
+            .order_by(StaffTeam.name, StaffTeam.id)
+        )
+    )
+
+
+async def authoring_options(db: AsyncSession, actor: CurrentUser) -> ContestAuthoringOptions:
+    lines = team_manager_lines(actor)
+    teams = (
+        await _managed_teams(db, actor.staff_profile_uuid, lines)
+        if actor.staff_profile_uuid
+        else []
+    )
+    return ContestAuthoringOptions(
+        company_funding=not is_scoped_author(actor),
+        self_funding=bool(teams),
+        teams=[
+            ContestAuthoringTeam(
+                id=team.id,
+                name=team.name,
+                business_line=team.business_line,
+                member_role=team.member_role,
+            )
+            for team in teams
+        ],
+    )
+
+
+async def _self_funding_issues(
+    db: AsyncSession, actor: CurrentUser, definition: ContestDefinition
+) -> list[FieldIssue]:
+    """Server-side authority for a self-funded definition. Never trusts the
+    request's team list: every id must be a live team the caller manages on
+    the contest's line for its member role. Raises for a caller who is not a
+    Team Manager at all."""
+    lines = team_manager_lines(actor)
+    if not lines:
+        raise ContestForbidden(_NOT_TEAM_MANAGER)
+    if definition.business_line not in lines:
+        return [FieldIssue(("business_line",), "You are not a Team Manager in this department.")]
+    if not definition.team_ids or definition.team_member_role is None:
+        return []
+    teams = await _managed_teams(
+        db, actor.staff_profile_uuid, frozenset({definition.business_line})
+    )
+    allowed = {team.id for team in teams if team.member_role == definition.team_member_role.value}
+    if not set(definition.team_ids) <= allowed:
+        return [
+            FieldIssue(
+                ("team_ids",), "Choose teams you manage in this department for these members."
+            )
+        ]
+    return []
+
+
+async def _authoring_issues(
+    db: AsyncSession, actor: CurrentUser, definition: ContestDefinition
+) -> list[FieldIssue]:
+    if definition.funding == ContestFunding.COMPANY and is_scoped_author(actor):
+        raise ContestForbidden(_SELF_ONLY)
+    authority = (
+        await _self_funding_issues(db, actor, definition)
+        if definition.funding == ContestFunding.SELF
+        else []
+    )
+    return (
+        definition_issues(definition) + authority + await _reference_issues(db, definition.criteria)
+    )
+
+
+async def _still_runs_teams(db: AsyncSession, actor: CurrentUser, contest: Contest) -> bool:
+    """The maker of a self-funded contest still manages every team in it."""
+    if contest.business_line not in team_manager_lines(actor) or not contest.team_ids:
+        return False
+    teams = await _managed_teams(db, actor.staff_profile_uuid, frozenset({contest.business_line}))
+    allowed = {team.id for team in teams if team.member_role == contest.team_member_role}
+    return set(contest.team_ids) <= allowed
+
+
+async def _maker_still_runs_teams(session: AsyncSession, contest: Contest) -> bool:
+    """Approval re-check on the bypass session, from the maker's live records:
+    an active Sub Admin account and profile, the Team Manager assignment for
+    the line (or legacy unrestricted access), and every team still theirs."""
+    maker = await session.scalar(
+        select(StaffProfile)
+        .join(User, User.id == StaffProfile.auth_user_uuid)
+        .where(
+            StaffProfile.auth_user_uuid == contest.created_by_uuid,
+            StaffProfile.role == StaffRole.SUB_ADMIN,
+            StaffProfile.status == ProfileStatus.ACTIVE,
+            User.status.notin_((UserStatus.SUSPENDED, UserStatus.SOFT_DELETED)),
+        )
+    )
+    if maker is None or not contest.team_ids:
+        return False
+    access = await session.get(SubAdminAccessProfile, maker.id, populate_existing=True)
+    if access is not None:
+        held = access.status == "active" and any(
+            grant.get("assignment") == "team_manager"
+            and grant.get("business_line") == contest.business_line
+            and "view" in (grant.get("actions") or ())
+            for grant in access.grants or []
+        )
+        if not held:
+            return False
+    found = await session.scalar(
+        select(func.count())
+        .select_from(StaffTeam)
+        .where(
+            StaffTeam.id.in_(contest.team_ids),
+            StaffTeam.manager_staff_profile_uuid == maker.id,
+            StaffTeam.archived_at.is_(None),
+            StaffTeam.business_line == contest.business_line,
+            StaffTeam.member_role == contest.team_member_role,
+        )
+    )
+    return found == len(set(contest.team_ids))
 
 
 def _require_valid(issues: list[FieldIssue]) -> None:
@@ -221,7 +400,13 @@ async def _audit(
         actor_uuid=actor_uuid,
         actor_role=actor_role,
         business_line=contest.business_line,
-        detail={"status": contest.status, "audience": contest.audience, **(detail or {})},
+        detail={
+            "status": contest.status,
+            "audience": contest.audience,
+            "funding": contest.funding,
+            **({"team_count": len(contest.team_ids or [])} if contest.funding == _SELF else {}),
+            **(detail or {}),
+        },
     )
 
 
@@ -250,8 +435,41 @@ async def display_names(user_ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]
         }
 
 
-def to_read(contest: Contest, names: dict[uuid.UUID, str], viewer_uuid: uuid.UUID) -> ContestRead:
+async def team_names(team_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Names of a self-funded contest's teams, read on the bypass session (an
+    Admin or a participant cannot read ``staff_teams`` under RLS). Names only."""
+    if not team_ids:
+        return {}
+    async with db_session.AsyncSessionLocal() as session:
+        rows = await session.execute(
+            select(StaffTeam.id, StaffTeam.name).where(StaffTeam.id.in_(team_ids))
+        )
+        return {row.id: row.name for row in rows}
+
+
+def funded_by(contest: Contest, names: dict[uuid.UUID, str]) -> str | None:
+    """Who pays: the organising Team Manager of a self-funded contest."""
+    if contest.funding != _SELF:
+        return None
+    return names.get(contest.created_by_uuid) or "their Team Manager"
+
+
+def to_read(
+    contest: Contest,
+    names: dict[uuid.UUID, str],
+    viewer_uuid: uuid.UUID,
+    teams: dict[uuid.UUID, str] | None = None,
+) -> ContestRead:
+    teams = teams or {}
     return ContestRead(
+        funding=contest.funding,
+        team_ids=contest.team_ids,
+        teams=[
+            ContestTeamRead(id=team_id, name=teams[team_id])
+            for team_id in contest.team_ids or []
+            if team_id in teams
+        ],
+        funded_by_name=funded_by(contest, names),
         id=contest.id,
         title=contest.title,
         description=contest.description,
@@ -303,7 +521,8 @@ async def reads_for(contests: list[Contest], viewer_uuid: uuid.UUID) -> list[Con
     names = await display_names(
         {c.created_by_uuid for c in contests} | {c.checker_uuid for c in contests}
     )
-    return [to_read(contest, names, viewer_uuid) for contest in contests]
+    teams = await team_names({team_id for c in contests for team_id in c.team_ids or []})
+    return [to_read(contest, names, viewer_uuid, teams) for contest in contests]
 
 
 async def list_contests(
@@ -341,9 +560,27 @@ async def list_contests(
     return list(rows), total
 
 
-async def get_contest(db: AsyncSession, contest_id: uuid.UUID) -> Contest:
+def is_scoped_author(actor: CurrentUser) -> bool:
+    """A scoped Sub Admin (reviewed access record) authors contests only as a
+    Team Manager: self-funded, for their own teams, and sees only the
+    contests they created. A Sub Admin on legacy unrestricted access keeps
+    company contest authoring and the full management list (round 6)."""
+    return actor.role == "sub_admin" and actor.sub_admin_access is not None
+
+
+def may_author(actor: CurrentUser) -> bool:
+    return actor.role == "sub_admin" and (
+        actor.sub_admin_access is None or bool(team_manager_lines(actor))
+    )
+
+
+async def get_contest(
+    db: AsyncSession, contest_id: uuid.UUID, *, viewer: CurrentUser | None = None
+) -> Contest:
     contest = await db.get(Contest, contest_id)
-    if contest is None:
+    if contest is None or (
+        viewer is not None and is_scoped_author(viewer) and contest.created_by_uuid != viewer.id
+    ):
         raise ContestNotFound("Contest not found.")
     return contest
 
@@ -354,22 +591,18 @@ async def get_contest(db: AsyncSession, contest_id: uuid.UUID) -> Contest:
 
 
 async def create_contest(
-    db: AsyncSession,
-    definition: ContestDefinition,
-    *,
-    actor_uuid: uuid.UUID,
-    actor_role: str,
+    db: AsyncSession, definition: ContestDefinition, *, actor: CurrentUser
 ) -> Contest:
-    _require_valid(definition_issues(definition) + await _reference_issues(db, definition.criteria))
+    _require_valid(await _authoring_issues(db, actor, definition))
     contest = Contest(
         **_definition_values(definition),
         status=ContestStatus.DRAFT.value,
-        created_by_uuid=actor_uuid,
+        created_by_uuid=actor.id,
     )
     db.add(contest)
     await db.flush()
     await _audit(
-        db, contest, AuditAction.CONTEST_CREATED, actor_uuid=actor_uuid, actor_role=actor_role
+        db, contest, AuditAction.CONTEST_CREATED, actor_uuid=actor.id, actor_role=actor.role
     )
     await db.commit()
     await db.refresh(contest)
@@ -408,13 +641,12 @@ async def update_contest(
     contest_id: uuid.UUID,
     definition: ContestDefinition,
     *,
-    actor_uuid: uuid.UUID,
-    actor_role: str,
+    actor: CurrentUser,
 ) -> Contest:
     """Replace a draft's or a rejected contest's definition; a rejected
     contest returns to draft (its review note stays until resubmission)."""
-    contest = await _owned_for_update(db, contest_id, actor_uuid, _EDITABLE)
-    _require_valid(definition_issues(definition) + await _reference_issues(db, definition.criteria))
+    contest = await _owned_for_update(db, contest_id, actor.id, _EDITABLE)
+    _require_valid(await _authoring_issues(db, actor, definition))
     for field, value in _definition_values(definition).items():
         setattr(contest, field, value)
     contest.status = ContestStatus.DRAFT.value
@@ -423,21 +655,26 @@ async def update_contest(
     contest.version += 1
     await db.flush()
     await _audit(
-        db, contest, AuditAction.CONTEST_UPDATED, actor_uuid=actor_uuid, actor_role=actor_role
+        db, contest, AuditAction.CONTEST_UPDATED, actor_uuid=actor.id, actor_role=actor.role
     )
     await db.commit()
     await db.refresh(contest)
     return contest
 
 
-async def submit_contest(
-    db: AsyncSession, contest_id: uuid.UUID, *, actor_uuid: uuid.UUID, actor_role: str
-) -> Contest:
-    contest = await _owned_for_update(db, contest_id, actor_uuid, _EDITABLE)
+async def submit_contest(db: AsyncSession, contest_id: uuid.UUID, *, actor: CurrentUser) -> Contest:
+    contest = await _owned_for_update(db, contest_id, actor.id, _EDITABLE)
     criteria = revalidate(contest)
     # A submit carries no body, so a missing reference stays a plain message.
     if missing := await _reference_issues(db, criteria):
         raise ContestInvalid(missing[0].message)
+    self_funded = contest.funding == _SELF
+    if not self_funded and is_scoped_author(actor):
+        raise ContestForbidden(_SELF_ONLY)
+    if self_funded and not team_manager_lines(actor):
+        raise ContestForbidden(_NOT_TEAM_MANAGER)
+    if self_funded and not await _still_runs_teams(db, actor, contest):
+        raise ContestInvalid(_TEAMS_CHANGED)
     _require_future_start(contest)
     contest.status = ContestStatus.PENDING_APPROVAL.value
     contest.submitted_at = datetime.now(UTC)
@@ -447,27 +684,33 @@ async def submit_contest(
     contest.version += 1
     await db.flush()
     await _audit(
-        db, contest, AuditAction.CONTEST_SUBMITTED, actor_uuid=actor_uuid, actor_role=actor_role
+        db, contest, AuditAction.CONTEST_SUBMITTED, actor_uuid=actor.id, actor_role=actor.role
     )
     await db.commit()
     await db.refresh(contest)
     await notify_admins(
         notification_type=NotificationType.CONTEST_SUBMITTED,
         title="Contest awaiting approval",
-        body=f"“{contest.title}” was submitted for approval.",
+        body=f"“{contest.title}” was submitted for approval."
+        + (" Its Team Manager funds the prizes." if self_funded else ""),
         href="/dashboard/contest-approvals",
-        exclude_user_uuid=actor_uuid,
+        exclude_user_uuid=actor.id,
     )
     return contest
 
 
 async def withdraw_contest(
-    db: AsyncSession, contest_id: uuid.UUID, *, actor_uuid: uuid.UUID, actor_role: str
+    db: AsyncSession, contest_id: uuid.UUID, *, actor: CurrentUser
 ) -> Contest:
     """The maker takes a contest back from review to edit it."""
     contest = await _owned_for_update(
-        db, contest_id, actor_uuid, (ContestStatus.PENDING_APPROVAL.value,)
+        db, contest_id, actor.id, (ContestStatus.PENDING_APPROVAL.value,)
     )
+    if contest.funding == _SELF and not await _still_runs_teams(db, actor, contest):
+        # contests_update would refuse the draft; cancelling stays possible.
+        raise ContestStateError(
+            "You no longer manage every team in this contest. Cancel it instead."
+        )
     contest.status = ContestStatus.DRAFT.value
     contest.submitted_at = None
     contest.version += 1
@@ -476,8 +719,8 @@ async def withdraw_contest(
         db,
         contest,
         AuditAction.CONTEST_UPDATED,
-        actor_uuid=actor_uuid,
-        actor_role=actor_role,
+        actor_uuid=actor.id,
+        actor_role=actor.role,
         detail={"withdrawn": True},
     )
     await db.commit()
@@ -566,6 +809,30 @@ async def admin_update_contest(
             raise ContestStateError("The contest has ended.")
         has_started = contest.status == ContestStatus.LIVE.value or now >= window.start
         issues = definition_issues(definition)
+        # Who pays, and for which teams, is the organiser's decision only.
+        if definition.funding.value != contest.funding:
+            issues.insert(
+                0, FieldIssue(("funding",), "Only the organiser can change who funds a contest.")
+            )
+        elif set(definition.team_ids or ()) != set(contest.team_ids or ()):
+            issues.insert(
+                0,
+                FieldIssue(
+                    ("team_ids",), "Only the organiser can change the teams of this contest."
+                ),
+            )
+        elif contest.funding == _SELF:
+            # The chosen teams belong to one department and member role.
+            for field, old, new in (
+                ("business_line", contest.business_line, definition.business_line),
+                (
+                    "team_member_role",
+                    contest.team_member_role,
+                    definition.team_member_role.value if definition.team_member_role else None,
+                ),
+            ):
+                if old != new:
+                    issues.insert(0, FieldIssue((field,), _SELF_AUDIENCE_LOCKED))
         if not has_started:
             if proposed.start < now:
                 issues.append(_past_start_issue(definition, now))
@@ -573,7 +840,7 @@ async def admin_update_contest(
         _require_valid(issues)
         previous = _stored_definition(contest)
         before = _definition_values(previous)
-        after = _definition_values(definition)
+        after = {**_definition_values(definition), "team_ids": before["team_ids"]}
         changed = {key for key in after if before[key] != after[key]}
         if has_started:
             for field in changed.intersection(_ITEM_PRIZES):
@@ -637,6 +904,11 @@ async def approve_contest(
         if contest.created_by_uuid == reviewer_uuid:
             raise ContestMakerChecker("You cannot approve a contest you created.")
         revalidate(contest)
+        if contest.funding == _SELF and not await _maker_still_runs_teams(session, contest):
+            raise ContestInvalid(
+                "Its Team Manager no longer manages every team in this contest. "
+                "Request changes instead."
+            )
         _require_future_start(contest)
         now = datetime.now(UTC)
         contest.status = ContestStatus.APPROVED.value

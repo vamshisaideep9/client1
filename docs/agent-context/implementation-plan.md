@@ -149,7 +149,68 @@ Slices:
     4. Attendance (with loss-of-pay days) and leave stay visible with the overview grant alone.
     5. The filtered-rows total line beside the whole-run total.
 
-Next priority: S7 `feat/round6-7-self-contests`.
+- S7 `feat/round6-7-self-contests` — **in review**. "Contests will be either self (Managers) or company. For self-registered contests, Team Managers can create contests for their team with their own winning prizes like team lunch etc. If they opt for a self contest, the company won't pay anything for that contest. If a Team Manager creates a self contest it needs Admin approval. If a Team Manager conducted a self contest for their team it shouldn't be considered a company fund and shouldn't reflect in their salary slips."
+  - Migration `f237a2b3c4e5` (additive; one head):
+    - `contests.funding` (`company` | `self`, NOT NULL, default `company`) and `contests.team_ids uuid[]` (self-funded only, 1–20 ids, no FK, like `team_banners.team_ids`).
+    - `ck_contests_funding` and `ck_contests_funding_shape`: a company contest has no teams. A self-funded contest is a team contest with item prizes only: no cash, no budget cap, no manager item, a member item with no estimated value.
+    - Partial index `ix_contests_self_funded`.
+    - RLS:
+      - `contests_select`: company contests keep their readers. A self-funded contest is read by the platform Admin, its maker, and through `contest_team_reach(team_ids)` the current manager or members (once approved) of its teams.
+      - `contests_insert` / `contests_update`: a self-funded row needs `contest_manages_all_teams(team_ids, line, role)`. A maker can cancel without it.
+      - Both functions are SECURITY DEFINER, pin `search_path`, are revoked from PUBLIC with EXECUTE to `api_user`, and answer only for the caller's own staff profile.
+    - `trg_contest_results_self_funded_no_money` refuses a self-funded result row with a cash prize, payout, payout transaction or payroll item.
+    - The downgrade refuses while a self-funded contest exists.
+  - API:
+    - Authoring: `services/contests.py` decides from the live access record and `staff_teams`, never from the request's team list.
+      - Allowed authors: a Team Manager on a department (a scoped Sub Admin with an active `team_manager` grant, or a legacy unrestricted Sub Admin).
+      - Allowed teams: only the unarchived teams they manage on the contest's line and member role.
+      - Checked again at submit (`_TEAMS_CHANGED`) and at approval (`_maker_still_runs_teams`, from the maker's live account, profile, grant and teams).
+    - Routes:
+      - `require_contest_author` / `require_author_or_platform_admin` (on `get_personal_user` plus `may_author`) admit a scoped Team Manager. That user may create self-funded contests only (`_SELF_ONLY`, 403), lists only their own, and gets 404 on others.
+      - Any other scoped Sub Admin stays closed. New `GET /contests/authoring-options`.
+      - `/my-contests` admits a scoped Sub Admin only with a Team Manager line.
+    - Admin edits cannot change a self-funded contest's funding, teams, department or member role. Maker-checker is unchanged.
+    - The audit records `funding` and, for a self-funded contest, `team_count`.
+    - Scoring: a self-funded contest scores only its chosen teams that the maker still manages, with no manager row.
+    - Views: `funded_by_name` and the team names, read by name only on the bypass session.
+    - Money exclusion at each source:
+      - `payment_candidates.award_query` feeds payroll earned awards, the payslip "Contest Prize" line and contest_reward candidates;
+      - `payment_runs.authorize_item`;
+      - `contest_awards.request_agent_prize_payout` (409);
+      - the `contest_payouts.attach_payout` compare-and-swap;
+      - earnings statement contest titles;
+      - plus the trigger. Payout links and mark-paid key on `payout_uuid`, which a self-funded result can never hold.
+  - Web:
+    - `lib/contest-form.ts`: `funding`/`teamIds` state, `withFunding`, `syncSelfTeams`, `selfTeamChoices`, self-funded validation and body, and server field mapping for `funding`/`team_ids`.
+    - `lib/contest-funding.ts`: labels, the "Self-funded by <name>" badge text and the "gives these prizes" note.
+    - `contest-form-dialog.tsx`: the "Who pays for the prizes" choice (both kinds only for a Sub Admin who may create both; scoped Team Managers see the self-funded note) and `TeamPicker`. Self funded hides every cash, budget, manager and estimate input and requires the member item.
+    - `FundingBadge` appears in the Sub Admin list and detail, the Admin approval queue and review, participant cards and detail, the My team panel and the home card.
+    - The Contests page opens for a scoped Team Manager through a navigation hint. "New contest" waits for authoring options, and a failed read shows the error with "Try again".
+  - Evidence (2026-12-16; API in the round-3 harness on fresh PostgreSQL databases at the single head `f237a2b3c4e5`):
+    - `alembic upgrade head` exit 0; `alembic heads` one head; downgrade -1 exit 0 and upgrade exit 0.
+    - New `test_self_funded_contests.py`: 9 passed.
+    - Affected files: 29 contest, payment-run, payroll, team payroll, earnings, platform-scope RLS, Admin coverage, Admin records, classification, Team Manager and Sub Admin home files, 223 passed and 1 failed (exit 1).
+      - The failure is `test_team_manager_api.py::test_a_one_department_delegate_reads_only_that_departments_teams`. Its `_additional_admin` helper hits the three-Additional-Admin limit once earlier files have seeded active Admins in the shared database.
+      - Alone on a fresh database it passes (10 passed, exit 0).
+      - On the S6 base `da236262`, with `test_contests_api.py` run first, it fails identically (1 failed, 20 passed, exit 1). It is an existing ordering fragility, not an S7 regression.
+    - `ruff check --no-cache` exit 0. `ruff format --check --no-cache` exit 0 (854 files).
+    - OpenAPI export and `openapi-typescript@7.13.0` regenerated. Re-exporting and regenerating left no drift.
+    - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (208 files, 1,613 tests; new `contest-funding.test.ts` 9, nav-items +2).
+    - Chromium against `next dev`: `contests-admin` 7/7 (3 new: the scoped Team Manager self-funded form with a server team error under the picker; a legacy Sub Admin switching funding; Admin approval with the badge), `contests-participant` 5/5 (1 new) and `dialog-persistence` 3/4.
+      - The `dialog-persistence` failure, "a form dialog ignores presses outside it", expects a toast for a title-only 422. Since round 5 that error shows under the Title input, and no toast appears.
+      - This slice's only change on that path passes `fundingChoice`, so the failure predates S7.
+    - Not run: `pnpm build` (Windows standalone-symlink EPERM) and the full API suite (about 42 minutes).
+  - PRs: [upstream #472](https://github.com/brollysolutions/client1/pull/472) and [mirror #170](https://github.com/vamshisaideep9/client1/pull/170), both against `main`; implementation commit 2306dfc7.
+  - Decisions to confirm:
+    1. Scoped Team Managers now reach contest authoring (self-funded and own contests only) and `/my-contests`. Before this, every scoped Sub Admin was closed to contests.
+    2. A legacy Sub Admin who manages a team may also self-fund, and keeps company contests.
+    3. RLS hides self-funded contests from other Sub Admins and other teams. Company contests stay readable by any Sub Admin at the database level, and the app narrows scoped Team Managers to their own.
+    4. One live team per manager, line and member role means a self-funded contest covers one team in practice.
+    5. The organiser has no manager prize row, and member items carry no estimated value.
+    6. Only the organiser can change a self-funded contest's funding, teams, department or member role.
+    7. If authoring options fail to load, the form falls back to company funding and offers "Try again". The server still decides.
+
+Next priority: S8 `feat/round6-8-field-work-chain-api`.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.

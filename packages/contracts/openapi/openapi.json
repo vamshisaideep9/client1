@@ -14754,6 +14754,10 @@
             "title": "Expected Version",
             "type": "integer"
           },
+          "funding": {
+            "$ref": "#/components/schemas/ContestFunding",
+            "default": "company"
+          },
           "item_prize": {
             "anyOf": [
               {
@@ -14854,6 +14858,22 @@
             "title": "Starts On",
             "type": "string"
           },
+          "team_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Ids"
+          },
           "team_member_role": {
             "anyOf": [
               {
@@ -14922,6 +14942,65 @@
         ],
         "title": "ContestAudience",
         "type": "string"
+      },
+      "ContestAuthoringOptions": {
+        "description": "What the caller may author, from their live records: a Team Manager\nsees the unarchived teams they manage on the departments they hold the\nassignment for, and may self-fund a contest for them. ``company_funding``\nis false for a scoped Sub Admin, who authors self-funded contests only.",
+        "properties": {
+          "company_funding": {
+            "title": "Company Funding",
+            "type": "boolean"
+          },
+          "self_funding": {
+            "title": "Self Funding",
+            "type": "boolean"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/ContestAuthoringTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_funding",
+          "self_funding",
+          "teams"
+        ],
+        "title": "ContestAuthoringOptions",
+        "type": "object"
+      },
+      "ContestAuthoringTeam": {
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "member_role": {
+            "$ref": "#/components/schemas/ContestTeamMemberRole"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "business_line",
+          "member_role"
+        ],
+        "title": "ContestAuthoringTeam",
+        "type": "object"
       },
       "ContestCancel": {
         "properties": {
@@ -15039,6 +15118,10 @@
             "title": "Ends On",
             "type": "string"
           },
+          "funding": {
+            "$ref": "#/components/schemas/ContestFunding",
+            "default": "company"
+          },
           "item_prize": {
             "anyOf": [
               {
@@ -15139,6 +15222,22 @@
             "title": "Starts On",
             "type": "string"
           },
+          "team_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Ids"
+          },
           "team_member_role": {
             "anyOf": [
               {
@@ -15196,6 +15295,15 @@
         ],
         "title": "ContestDefinition",
         "type": "object"
+      },
+      "ContestFunding": {
+        "description": "Who pays the prizes (round 6).\n\n``company``: every contest before round 6, and any contest a Sub Admin\nauthors for the company. ``self``: a Team Manager's contest for their own\nteams with item prizes they give themselves (a team lunch). The company\npays nothing for it: it never reaches Payouts, a payment run or a payslip.",
+        "enum": [
+          "company",
+          "self"
+        ],
+        "title": "ContestFunding",
+        "type": "string"
       },
       "ContestItemPrize": {
         "additionalProperties": false,
@@ -15551,6 +15659,20 @@
             ],
             "title": "Finalized At"
           },
+          "funded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funded By Name"
+          },
+          "funding": {
+            "$ref": "#/components/schemas/ContestFunding"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -15702,6 +15824,21 @@
             ],
             "title": "Submitted At"
           },
+          "team_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Ids"
+          },
           "team_member_role": {
             "anyOf": [
               {
@@ -15711,6 +15848,13 @@
                 "type": "null"
               }
             ]
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/ContestTeamRead"
+            },
+            "title": "Teams",
+            "type": "array"
           },
           "terms": {
             "anyOf": [
@@ -15770,6 +15914,10 @@
           "budget_cap_paise",
           "starts_on",
           "ends_on",
+          "funding",
+          "team_ids",
+          "teams",
+          "funded_by_name",
           "status",
           "created_by_uuid",
           "created_by_name",
@@ -15936,6 +16084,26 @@
         ],
         "title": "ContestTeamMemberRole",
         "type": "string"
+      },
+      "ContestTeamRead": {
+        "description": "One team of a self-funded contest (name only).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ContestTeamRead",
+        "type": "object"
       },
       "ContestWinMode": {
         "enum": [
@@ -22573,6 +22741,20 @@
             "title": "Ends On",
             "type": "string"
           },
+          "funded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funded By Name"
+          },
+          "funding": {
+            "$ref": "#/components/schemas/ContestFunding"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -22775,6 +22957,8 @@
           "member_min_contribution",
           "starts_on",
           "ends_on",
+          "funding",
+          "funded_by_name",
           "status",
           "my_role",
           "eligible",
@@ -22834,6 +23018,20 @@
             "format": "date",
             "title": "Ends On",
             "type": "string"
+          },
+          "funded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funded By Name"
+          },
+          "funding": {
+            "$ref": "#/components/schemas/ContestFunding"
           },
           "id": {
             "format": "uuid",
@@ -23009,6 +23207,8 @@
           "member_min_contribution",
           "starts_on",
           "ends_on",
+          "funding",
+          "funded_by_name",
           "status",
           "my_role",
           "eligible",
@@ -59452,6 +59652,33 @@
           }
         ],
         "summary": "Create Contest",
+        "tags": [
+          "contests"
+        ]
+      }
+    },
+    "/api/v1/contests/authoring-options": {
+      "get": {
+        "description": "Whether the caller may self-fund a contest, and for which of their\nteams (round 6). Declared before ``/{contest_id}``.",
+        "operationId": "contest_authoring_options_api_v1_contests_authoring_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestAuthoringOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Contest Authoring Options",
         "tags": [
           "contests"
         ]

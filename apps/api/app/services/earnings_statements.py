@@ -35,7 +35,7 @@ from app.core.lead_reference import format_optional_lead_ref
 from app.core.masking import mask_mobile
 from app.core.record_reference import format_application_ref, format_deal_type_ref
 from app.models.commission import Commission, CommissionPayoutItem
-from app.models.contest import Contest, ContestResult
+from app.models.contest import Contest, ContestFunding, ContestResult
 from app.models.fee_cashback import FeeCashback
 from app.models.lead import Lead
 from app.models.loan import LoanApplication
@@ -382,7 +382,11 @@ async def _references(db, payouts: list[Payout], *, include_leads: bool) -> dict
             await db.execute(
                 select(ContestResult.payout_uuid, Contest.title)
                 .join(Contest, Contest.id == ContestResult.contest_uuid)
-                .where(ContestResult.payout_uuid.in_(ids))
+                # Round 6: a self-funded contest never has a company payout.
+                .where(
+                    ContestResult.payout_uuid.in_(ids),
+                    Contest.funding == ContestFunding.COMPANY.value,
+                )
                 .order_by(Contest.title, ContestResult.id)
             )
         ).all():
