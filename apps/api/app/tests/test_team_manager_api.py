@@ -506,6 +506,66 @@ async def test_admin_team_reads_count_open_work_in_the_team_line(client: AsyncCl
 
 
 @pytest.mark.asyncio
+async def test_a_one_department_delegate_reads_only_that_departments_teams(
+    client: AsyncClient,
+) -> None:
+    """Round 6 S5: an Admin granted the Teams page for Loans alone reads only
+    Loans teams (and their open-work counts); a platform Admin reads both."""
+    from app.tests.test_admin_hierarchy_api import _additional_admin, _grant_powers
+
+    main_token, _, _ = await _primary_admin(client)
+    _, _, manager, _ = await _sub_admin(client)
+    _, loans_caller = await seed_line_staff("telecaller", first_name="LoansOnly")
+    _, estate_caller = await seed_line_staff("telecaller", "real_estate", first_name="EstateOnly")
+    loans_team = await seed_team(manager, [loans_caller])
+    estate_team = await seed_team(manager, [estate_caller], business_line="real_estate")
+    await _seed_lead(loans_caller, status="working")
+    await _seed_lead(estate_caller, business_line="real_estate", status="working")
+
+    everything = await client.get("/api/v1/admin/teams", headers=_headers(main_token))
+    assert everything.status_code == 200, everything.text
+    assert {str(loans_team), str(estate_team)} <= {t["id"] for t in everything.json()["teams"]}
+
+    delegate_token, _, delegate = await _additional_admin(client)
+    main = _headers(main_token)
+    await _grant_powers(
+        client, main, delegate, [{"action": "admin_teams.get_teams", "scope": "loans"}]
+    )
+    scoped = await client.get("/api/v1/admin/teams", headers=_headers(delegate_token))
+    assert scoped.status_code == 200, scoped.text
+    teams = {team["id"]: team for team in scoped.json()["teams"]}
+    assert str(loans_team) in teams
+    assert str(estate_team) not in teams
+    assert {team["business_line"] for team in teams.values()} == {"loans"}
+    assert _member(teams[str(loans_team)], loans_caller)["open_leads"] == 1
+
+    # Both departments granted: both teams again.
+    await _grant_powers(
+        client,
+        main,
+        delegate,
+        [
+            {"action": "admin_teams.get_teams", "scope": "loans"},
+            {"action": "admin_teams.get_teams", "scope": "real_estate"},
+        ],
+    )
+    both = await client.get("/api/v1/admin/teams", headers=_headers(delegate_token))
+    assert {str(loans_team), str(estate_team)} <= {t["id"] for t in both.json()["teams"]}
+    await _grant_powers(client, main, delegate, [])
+
+    # The service filter holds on its own, without the RLS policy behind it
+    # (an owner session bypasses RLS).
+    import app.db.session as session_mod
+    from app.services.staff_teams import list_teams
+
+    async with session_mod.AsyncSessionLocal() as db:
+        loans_only = {t.id for t in await list_teams(db, include_archived=False, lines={"loans"})}
+        every = {t.id for t in await list_teams(db, include_archived=False)}
+    assert loans_team in loans_only and estate_team not in loans_only
+    assert {loans_team, estate_team} <= every
+
+
+@pytest.mark.asyncio
 async def test_moving_a_telecaller_keeps_their_leads_and_moves_manager_reach(
     client: AsyncClient,
 ) -> None:

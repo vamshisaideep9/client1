@@ -24,6 +24,7 @@ from app.schemas.staff_teams import (
     TeamMemberRoleLiteral,
 )
 from app.services.admin import is_primary_admin
+from app.services.admin_powers import allowed_lines
 from app.services.staff_teams import (
     InvalidTeamManager,
     InvalidTeamMember,
@@ -93,8 +94,11 @@ async def get_teams(
     can_edit = await is_primary_admin(
         db, auth_user_uuid=current_user.id, staff_profile_uuid=current_user.staff_profile_uuid
     )
+    # A delegated Admin reads only the departments their grant names.
+    lines = allowed_lines(current_user, "admin_teams.get_teams")
     return StaffTeamListResponse(
-        teams=await list_teams(db, include_archived=include_archived), can_edit=can_edit
+        teams=await list_teams(db, include_archived=include_archived, lines=lines),
+        can_edit=can_edit,
     )
 
 

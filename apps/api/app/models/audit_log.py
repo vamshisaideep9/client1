@@ -240,6 +240,10 @@ class AuditAction(enum.StrEnum):
     TEAM_BANNER_WITHDRAWN = "team_banner_withdrawn"
     TEAM_BANNER_APPROVED = "team_banner_approved"
     TEAM_BANNER_REJECTED = "team_banner_rejected"
+    # Round 6 S5 Admin staff overview (migration f236a2b3c4e4), written by
+    # services/staff_overview.py on every read: the target staff profile id and
+    # the names of the sections returned, never a value from them.
+    STAFF_OVERVIEW_VIEWED = "staff_overview_viewed"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731

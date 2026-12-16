@@ -263,8 +263,18 @@ async def build_team_reads(
     return reads
 
 
-async def list_teams(db: AsyncSession, *, include_archived: bool) -> list[StaffTeamRead]:
+async def list_teams(
+    db: AsyncSession, *, include_archived: bool, lines: Iterable[str] | None = None
+) -> list[StaffTeamRead]:
+    """Teams for the Admin Teams page.
+
+    ``lines`` limits a delegated Admin to the departments of their grant (None
+    means every department). The ``delegated_admin_line`` RLS policy on the
+    team tables enforces the same limit in the database.
+    """
     stmt = select(StaffTeam).order_by(StaffTeam.business_line, StaffTeam.name)
+    if lines is not None:
+        stmt = stmt.where(StaffTeam.business_line.in_(sorted(lines)))
     if not include_archived:
         stmt = stmt.where(StaffTeam.archived_at.is_(None))
     return await build_team_reads(db, list(await db.scalars(stmt)), open_work=True)
