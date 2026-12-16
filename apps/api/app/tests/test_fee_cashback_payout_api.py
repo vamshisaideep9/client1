@@ -22,7 +22,6 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.models.fee_cashback import FeeCashback, FeeCashbackStatus
 from app.models.lead import Lead, LeadOrigin, LeadStatus
 from app.models.loan import FeeOutcome, LoanApplication, LoanStatus, LoanType
@@ -30,7 +29,7 @@ from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutTyp
 from app.models.profile import ClientProfile, ProfileStatus
 from app.models.user import User
 from app.services import payments as payments_service
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -46,8 +45,8 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -55,7 +54,7 @@ def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
 async def _make_admin(client: AsyncClient) -> tuple[str, str]:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _token(uid, role="admin"), uid
+    return await _token(uid, role="admin"), uid
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -327,7 +326,7 @@ async def test_pay_cashback_unknown_cashback_404s(client: AsyncClient) -> None:
 
 async def test_pay_cashback_non_admin_forbidden(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
-    sub_admin_token = _token(await _auth_user_id(mobile), role="sub_admin")
+    sub_admin_token = await _token(await _auth_user_id(mobile), role="sub_admin")
     admin_token, admin_uid = await _make_admin(client)
     client_uid, client_profile_uuid = await _seed_client("loans")
     cashback_id = await _seed_cashback(

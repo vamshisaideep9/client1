@@ -27,6 +27,9 @@ from app.schemas.sub_admin_access import (
     SubAdminAccessUpdate,
 )
 from app.services.audit_log import record
+from app.services.client_relationships import LINES as RELATIONSHIP_LINES
+from app.services.client_relationships import lock_lines as lock_client_relationship_lines
+from app.services.client_relationships import relationship_lines, release_manager
 
 
 class SubAdminAccessTargetMissing(Exception):
@@ -136,6 +139,10 @@ async def update_access(
     actor_id: UUID,
     update: SubAdminAccessUpdate,
 ) -> None:
+    # Client Relationship Manager assignments on both departments first
+    # (round 4 slice 11): an assignment locks the department and then
+    # references this staff row, so the department locks come before it.
+    await lock_client_relationship_lines(db, RELATIONSHIP_LINES)
     # Use the parent lock even for the first transition from legacy access,
     # when there is no access row to lock.
     staff = await db.get(StaffProfile, staff_id, with_for_update=True)
@@ -195,6 +202,16 @@ async def update_access(
     row.grants = [grant.model_dump(mode="json") for grant in update.grants]
     row.version += 1
     staff.status = ProfileStatus.ACTIVE if update.status == "active" else ProfileStatus.INACTIVE
+    await db.flush()
+    # Clients on a department where this Sub Admin is no longer an active
+    # Relationship Manager move to the least-loaded remaining one, else
+    # become unassigned (audited per client).
+    await release_manager(
+        db,
+        staff_id=staff_id,
+        lines=set(RELATIONSHIP_LINES) - relationship_lines(update.grants, update.status),
+        actor_id=actor_id,
+    )
     await db.execute(
         delete(StaffFeatureGrant).where(StaffFeatureGrant.staff_profile_uuid == staff_id)
     )

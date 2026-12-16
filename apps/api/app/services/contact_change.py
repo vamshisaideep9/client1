@@ -35,7 +35,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from pydantic import EmailStr, TypeAdapter, ValidationError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -165,6 +165,7 @@ class ContactRateLimited(ContactChangeError):
 class Actor:
     user_uuid: UUID
     role: str
+    supervisor_id: UUID | None = None
 
 
 def contact_fingerprint(field: str, value: str) -> str:
@@ -1357,7 +1358,20 @@ async def _staff_role(db: AsyncSession, user_uuid: UUID) -> str:
     return role.value if role is not None else "staff"
 
 
-async def list_staff_requests(*, actor_uuid: UUID) -> list[ContactChangeAdminRead]:
+# Account-wide identity changes by a supervisor apply only to a direct report
+# whose login has no independent role to protect.
+_CONTACT_REPORTS = """SELECT p.auth_user_uuid FROM sub_admin_supervision s
+    JOIN staff_profiles p ON p.id=s.staff_id
+    WHERE s.supervisor_id=:supervisor AND p.status='active'
+    AND NOT EXISTS (SELECT 1 FROM client_profiles c WHERE c.auth_user_uuid=p.auth_user_uuid)
+    AND NOT EXISTS (SELECT 1 FROM agent_profiles a WHERE a.auth_user_uuid=p.auth_user_uuid)
+    AND NOT EXISTS (SELECT 1 FROM staff_profiles other
+        WHERE other.auth_user_uuid=p.auth_user_uuid AND other.id<>p.id)"""
+
+
+async def list_staff_requests(
+    *, actor_uuid: UUID, supervisor_id: UUID | None = None
+) -> list[ContactChangeAdminRead]:
     """Pending staff requests, oldest first, with the live current value."""
     async with _bypass_session() as db:
         await _assert_platform_admin(db, actor_uuid)
@@ -1369,6 +1383,13 @@ async def list_staff_requests(*, actor_uuid: UUID) -> list[ContactChangeAdminRea
                 .where(
                     ContactChangeRequest.kind == ContactChangeKind.STAFF_REQUEST,
                     ContactChangeRequest.status == ContactChangeStatus.PENDING_APPROVAL,
+                )
+                .where(
+                    ContactChangeRequest.auth_user_uuid.in_(
+                        text(_CONTACT_REPORTS).bindparams(supervisor=supervisor_id)
+                    )
+                    if supervisor_id
+                    else True
                 )
                 .order_by(ContactChangeRequest.created_at, ContactChangeRequest.id)
             )
@@ -1409,6 +1430,11 @@ async def _lock_pending_request(
         )
     )
     if target is None:
+        raise ChangeNotFound
+    if actor.supervisor_id and not await db.scalar(
+        text(_CONTACT_REPORTS + " AND p.auth_user_uuid=:target FOR SHARE OF s,p"),
+        {"supervisor": actor.supervisor_id, "target": target},
+    ):
         raise ChangeNotFound
     if target == actor.user_uuid:
         raise MakerCheckerViolation

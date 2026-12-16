@@ -13,6 +13,10 @@ const PENDING = "50000000-0000-4000-8000-000000000002";
 const FINAL = "50000000-0000-4000-8000-000000000003";
 const AGENT_RESULT = "60000000-0000-4000-8000-000000000001";
 const STAFF_RESULT = "60000000-0000-4000-8000-000000000002";
+const SELF = "50000000-0000-4000-8000-000000000004";
+const TEAM = "90000000-0000-4000-8000-000000000001";
+// A Sub Admin on legacy access: company contests only (no team of their own).
+const LEGACY_AUTHORING = { company_funding: true, self_funding: false, teams: [] };
 
 function contest(id: string, status: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -110,6 +114,7 @@ test("a Sub Admin drafts a contest, sees the at-most rule and submits it", async
   await page.route("**/api/v1/contests**", async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (url.pathname.endsWith("/authoring-options")) return route.fulfill({ json: LEGACY_AUTHORING });
     if (url.pathname === "/api/v1/contests" && method === "GET") {
       return route.fulfill({ json: { contests: rows, total: rows.length } });
     }
@@ -160,6 +165,73 @@ test("a Sub Admin drafts a contest, sees the at-most rule and submits it", async
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
+});
+
+test("server rule errors show under their inputs; only the rest reach the toast", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "sub_admin");
+  const located = {
+    status: 422,
+    json: {
+      detail: [
+        { loc: ["body", "budget_cap_paise"], msg: "The budget cap is below a single prize.", type: "value_error" },
+        {
+          loc: ["body", "criteria", "loans", "case_amount_max_paise"],
+          msg: "The per-case maximum amount is below the minimum.",
+          type: "value_error",
+        },
+      ],
+    },
+  };
+  const formLevel = {
+    status: 422,
+    json: { detail: [{ loc: ["body", "criteria"], msg: "Contest criteria require an explicit version.", type: "value_error" }] },
+  };
+  let posts = 0;
+  await page.route("**/api/v1/loans/banks", (route) => route.fulfill({ json: { banks: [] } }));
+  await page.route("**/api/v1/contests**", async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname.endsWith("/authoring-options")) return route.fulfill({ json: LEGACY_AUTHORING });
+    if (url.pathname === "/api/v1/contests" && method === "GET") {
+      return route.fulfill({ json: { contests: [], total: 0 } });
+    }
+    if (url.pathname === "/api/v1/contests" && method === "POST") {
+      posts += 1;
+      return route.fulfill(posts === 1 ? located : formLevel);
+    }
+    return route.fallback();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contests", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "New contest" }).click();
+  const dialog = page.getByRole("dialog", { name: "New contest" });
+  await dialog.getByLabel("Title").fill("December disbursals");
+  await dialog.getByLabel("Each case at most").fill("100");
+  await dialog.getByLabel("Cases, at least").fill("1");
+  await dialog.getByLabel("Prize per winner").fill("10000");
+  await dialog.getByLabel("Budget cap (optional)").fill("5000");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+
+  const caseMax = dialog.getByLabel("Each case at most");
+  const cap = dialog.getByLabel("Budget cap (optional)");
+  await expect(caseMax).toHaveAttribute("aria-invalid", "true");
+  await expect(caseMax).toHaveAccessibleDescription("The per-case maximum amount is below the minimum.");
+  await expect(cap).toHaveAttribute("aria-invalid", "true");
+  await expect(cap).toHaveAccessibleDescription("The budget cap is below a single prize.");
+  await expect(dialog.getByText("The budget cap is below a single prize.")).toBeVisible();
+  await expect(caseMax).toBeFocused();
+  await expect(page.getByText("Could not save the contest")).toHaveCount(0);
+
+  // Editing an input clears its error; an error with no input goes to the toast.
+  await caseMax.fill("200");
+  await expect(caseMax).not.toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Could not save the contest")).toBeVisible();
+  await expect(page.getByText("Contest criteria require an explicit version.")).toBeVisible();
+  await expect(cap).not.toHaveAttribute("aria-invalid", "true");
+  expect(posts).toBe(2);
 });
 
 test("the Admin approves, confirms winners and pays or records prizes", async ({ page, baseURL }) => {
@@ -310,4 +382,196 @@ test("an Admin can update live copy and award an Agent item", async ({ page, bas
   await award.getByRole("button", { name: "Mark as awarded" }).click();
   await expect.poll(() => reference).toBe("Office collection");
   await expect(winners.getByText("Awarded", { exact: true })).toBeVisible();
+});
+
+// Round 6: self-funded Team Manager contests. Synthetic fixtures only.
+function selfContest(status: string, overrides: Record<string, unknown> = {}) {
+  return contest(SELF, status, {
+    title: "Team lunch sprint",
+    audience: "team",
+    team_member_role: "telecaller",
+    metric: "calls_logged",
+    criteria: {
+      version: 1, loans: null, real_estate: null,
+      activity: { calls_logged_at_least: 20 },
+      eligibility: { min_tenure_days: 0, kyc_verified: false },
+    },
+    prize_kind: "item",
+    prize_paise: null,
+    member_item_prize: { label: "Team lunch", details: "Friday at the canteen", estimated_value_paise: null },
+    member_min_contribution: 10,
+    funding: "self",
+    team_ids: [TEAM],
+    teams: [{ id: TEAM, name: "North callers" }],
+    funded_by_name: "Meera Rao",
+    ...overrides,
+  });
+}
+
+test("a Team Manager drafts a self-funded contest for their own team", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "sub_admin");
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({ json: {
+      first_name: "Meera", last_name: "Rao", email: "tm@example.test", email_verified: true, profiles: [],
+      sub_admin_access: { status: "active", version: 1, grants: [{ assignment: "team_manager", business_line: "loans", actions: ["view"] }] },
+    } }),
+  );
+  const bodies: Record<string, unknown>[] = [];
+  let rows: Record<string, unknown>[] = [];
+  let posts = 0;
+  await page.route("**/api/v1/contests**", async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname.endsWith("/authoring-options")) {
+      return route.fulfill({ json: {
+        company_funding: false,
+        self_funding: true,
+        teams: [{ id: TEAM, name: "North callers", business_line: "loans", member_role: "telecaller" }],
+      } });
+    }
+    if (url.pathname === "/api/v1/contests" && method === "GET") {
+      return route.fulfill({ json: { contests: rows, total: rows.length } });
+    }
+    if (url.pathname === "/api/v1/contests" && method === "POST") {
+      posts += 1;
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      bodies.push(body);
+      if (posts === 1) {
+        return route.fulfill({ status: 422, json: { detail: [{
+          loc: ["body", "team_ids"],
+          msg: "Choose teams you manage in this department for these members.",
+          type: "value_error",
+        }] } });
+      }
+      const created = selfContest("draft", body);
+      rows = [created];
+      return route.fulfill({ status: 201, json: created });
+    }
+    return route.fallback();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contests", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Contests", exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Run self-funded contests for your own teams", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "New contest" }).click();
+  const dialog = page.getByRole("dialog", { name: "New contest" });
+  // Self funded is the only choice: no money inputs at all.
+  await expect(dialog.getByText("Self funded by me.", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("radiogroup")).toHaveCount(0);
+  for (const label of ["Prize type", "Prize per member", "Manager prize", "Budget cap (optional)", "Manager item"]) {
+    await expect(dialog.getByLabel(label)).toHaveCount(0);
+  }
+  await expect(dialog.getByLabel(/estimated value/)).toHaveCount(0);
+  await expect(dialog.getByLabel("North callers")).toBeChecked();
+
+  await dialog.getByLabel("Title").fill("Team lunch sprint");
+  await dialog.getByLabel("Calls logged, at least").fill("20");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  const item = dialog.getByRole("textbox", { name: "Item each member wins (required)", exact: true });
+  await expect(item).toHaveAttribute("aria-invalid", "true");
+  await expect(item).toHaveAccessibleDescription(/Name the item each member wins, such as a team lunch\./);
+  expect(bodies).toHaveLength(0);
+
+  await item.fill("Team lunch");
+  await dialog.getByLabel(/Member minimum/).fill("10");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  // The server's team issue lands under the team picker, not in a toast.
+  const team = dialog.getByLabel("North callers");
+  await expect(team).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByText("Choose teams you manage in this department for these members.")).toBeVisible();
+  await expect(page.getByText("Could not save the contest")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]).toMatchObject({
+    funding: "self",
+    team_ids: [TEAM],
+    audience: "team",
+    prize_kind: "item",
+    prize_paise: null,
+    manager_prize_paise: null,
+    member_prize_paise: null,
+    budget_cap_paise: null,
+    manager_item_prize: null,
+    member_item_prize: { label: "Team lunch", estimated_value_paise: null },
+  });
+  const detail = page.getByRole("dialog", { name: /Team lunch sprint/ });
+  await expect(detail.getByText("Self-funded by Meera Rao")).toBeVisible();
+  await expect(detail.getByText(/The company pays nothing for this contest/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("cell", { name: /Self-funded by Meera Rao/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});
+
+test("a legacy Sub Admin who runs a team chooses who funds the contest", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "sub_admin");
+  await page.route("**/api/v1/loans/banks", (route) => route.fulfill({ json: { banks: [] } }));
+  await page.route("**/api/v1/contests**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/authoring-options")) {
+      return route.fulfill({ json: {
+        company_funding: true,
+        self_funding: true,
+        teams: [{ id: TEAM, name: "North callers", business_line: "loans", member_role: "telecaller" }],
+      } });
+    }
+    if (url.pathname === "/api/v1/contests") return route.fulfill({ json: { contests: [], total: 0 } });
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contests", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "New contest" }).click();
+  const dialog = page.getByRole("dialog", { name: "New contest" });
+  const company = dialog.getByRole("radio", { name: /Company funded/ });
+  const self = dialog.getByRole("radio", { name: /Self funded by me/ });
+  await expect(company).toBeChecked();
+  await expect(dialog.getByLabel("Prize per winner")).toBeVisible();
+  await self.click();
+  await expect(self).toBeChecked();
+  await expect(dialog.getByLabel("Prize per winner")).toHaveCount(0);
+  await expect(dialog.getByLabel("Budget cap (optional)")).toHaveCount(0);
+  await expect(dialog.getByLabel("Who takes part")).toBeDisabled();
+  await expect(dialog.getByLabel("North callers")).toBeChecked();
+  await company.click();
+  await expect(dialog.getByLabel("Prize type")).toBeVisible();
+  await expect(dialog.getByLabel("North callers")).toHaveCount(0);
+});
+
+test("the Admin sees who funds a self-funded contest before approving it", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "admin");
+  const calls: string[] = [];
+  let rows: Record<string, unknown>[] = [selfContest("pending_approval", { is_mine: false })];
+  await page.route("**/api/v1/contests**", async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    calls.push(`${method} ${url.pathname}`);
+    if (url.pathname === "/api/v1/contests" && method === "GET") {
+      return route.fulfill({ json: { contests: rows, total: rows.length } });
+    }
+    if (url.pathname.endsWith("/approve")) {
+      rows = rows.map((row) => ({ ...row, status: "approved", checker_name: "Arun Admin" }));
+      return route.fulfill({ json: rows[0] });
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contest-approvals", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Contest approvals" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("cell", { name: /Self-funded by Meera Rao/ })).toBeVisible();
+  await page.getByText("Team lunch sprint").click();
+  const review = page.getByRole("dialog", { name: /Team lunch sprint/ });
+  await expect(review.getByText("Self-funded by Meera Rao")).toBeVisible();
+  await expect(review.getByText(/North callers/)).toBeVisible();
+  await expect(review.getByText(/The company pays nothing for this contest/)).toBeVisible();
+  await review.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Contest approved")).toBeVisible();
+  expect(calls).toContain(`POST /api/v1/contests/${SELF}/approve`);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
 });

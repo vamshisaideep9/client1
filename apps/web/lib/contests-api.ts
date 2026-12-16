@@ -144,3 +144,11 @@ export async function listMyContests(): Promise<ApiResponse<MyContestSummary[]>>
 export function getMyContest(id: string): Promise<ApiResponse<MyContestDetail>> {
   return request<MyContestDetail>(idPath("/api/v1/my-contests", [id]));
 }
+
+export type ContestAuthoringOptions = Schemas["ContestAuthoringOptions"];
+
+/** Round 6: whether the caller may fund contests for the company, self-fund
+ * them, and for which of their own teams (server-derived). */
+export function getAuthoringOptions(): Promise<ApiResponse<ContestAuthoringOptions>> {
+  return apiRequest<ContestAuthoringOptions>("/api/v1/contests/authoring-options");
+}

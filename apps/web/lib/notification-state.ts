@@ -9,7 +9,13 @@ export function replaceNotificationItems(
   snapshot: NotificationSnapshot,
   items: AppNotification[],
 ): NotificationSnapshot {
-  return { ...snapshot, items };
+  const same = snapshot.items.length === items.length && items.every((item, index) => {
+    const old = snapshot.items[index];
+    return old.id === item.id && old.readAt === item.readAt && old.type === item.type &&
+      old.title === item.title && old.body === item.body && old.href === item.href &&
+      old.createdAt === item.createdAt;
+  });
+  return same ? snapshot : { ...snapshot, items };
 }
 
 // The unread count is server-authoritative because the feed is deliberately

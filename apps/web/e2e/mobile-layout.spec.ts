@@ -128,7 +128,7 @@ test("mobile populated review cards and constrained dialog", async ({ page, base
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
-  await expect(page.locator("td[data-label='Business line']")).toContainText("Real Estate");
+  await expect(page.locator("td[data-label='Department']")).toContainText("Real Estate");
   await expectContained(page);
   await page.getByRole("button", { name: "Review filters" }).click();
   const dialog = page.getByRole("dialog");
