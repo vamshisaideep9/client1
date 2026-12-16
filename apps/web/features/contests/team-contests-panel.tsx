@@ -21,6 +21,7 @@ import {
 } from "@/lib/contests-api";
 import { formatPaise } from "@/lib/format";
 
+import { FundingBadge } from "./funding-badge";
 import { ProgressBars } from "./my-contests-view";
 
 /**
@@ -71,6 +72,7 @@ export function TeamContestsPanel({ teamName }: { teamName: string }) {
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-text-primary">{contest.title}</span>
                     <StatusBadge tone={STATUS_TONE[contest.status]}>{STATUS_LABEL[contest.status]}</StatusBadge>
+                    <FundingBadge contest={contest} />
                   </p>
                   <p className="text-sm text-text-secondary">
                     {formatContestDates(contest.starts_on, contest.ends_on, contest.start_time, contest.end_time)}

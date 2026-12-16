@@ -629,6 +629,8 @@ async def authorize_item(db, run, item, actor, *, retry_key=None):
             reward.payment_status != "unpaid"
             or reward.payout_uuid
             or contest.status != "finalized"
+            # Round 6: a self-funded contest is never paid by the company.
+            or contest.funding != "company"
             or contest.created_by_uuid in preparers(run) | {actor.id}
         ):
             raise conflict(

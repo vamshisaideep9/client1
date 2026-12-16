@@ -36,6 +36,7 @@ import app.db.session as db_session
 from app.models.audit_log import AuditAction
 from app.models.contest import (
     Contest,
+    ContestFunding,
     ContestPaymentStatus,
     ContestResult,
     ContestResultKind,
@@ -311,6 +312,10 @@ async def request_agent_prize_payout(
     """
     async with db_session.AsyncSessionLocal() as session:
         contest = await _locked(session, contest_id, actor_uuid)
+        if contest.funding != ContestFunding.COMPANY.value:
+            raise ContestPrizeError(
+                "A self-funded contest's prizes are given by its Team Manager, not the company."
+            )
         row = await _prize_row(session, contest, result_id)
         if row.item_prize is not None:
             raise ContestPrizeError("Item prizes are awarded outside Payouts.")

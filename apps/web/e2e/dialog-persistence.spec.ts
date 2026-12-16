@@ -85,6 +85,9 @@ async function openContestForm(page: Page, baseURL: string): Promise<Controls> {
   });
   await page.route("**/api/v1/loans/banks", (route) => route.fulfill({ json: { banks: [] } }));
   await page.route("**/api/v1/contests**", (route) => {
+    if (new URL(route.request().url()).pathname.endsWith("/authoring-options")) {
+      return route.fulfill({ json: { company_funding: true, self_funding: false, teams: [] } });
+    }
     if (expired > 0) {
       expired -= 1;
       return route.fulfill({ status: 401, json: { detail: "Token expired." } });

@@ -3903,6 +3903,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contests/authoring-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contest Authoring Options
+         * @description Whether the caller may self-fund a contest, and for which of their
+         *     teams (round 6). Declared before ``/{contest_id}``.
+         */
+        get: operations["contest_authoring_options_api_v1_contests_authoring_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contests/{contest_id}": {
         parameters: {
             query?: never;
@@ -13203,6 +13224,8 @@ export interface components {
             ends_on: string;
             /** Expected Version */
             expected_version: number;
+            /** @default company */
+            funding: components["schemas"]["ContestFunding"];
             item_prize?: components["schemas"]["ContestItemPrize"] | null;
             manager_item_prize?: components["schemas"]["ContestItemPrize"] | null;
             /** Manager Prize Paise */
@@ -13228,6 +13251,8 @@ export interface components {
              * Format: date
              */
             starts_on: string;
+            /** Team Ids */
+            team_ids?: string[] | null;
             team_member_role?: components["schemas"]["ContestTeamMemberRole"] | null;
             /** Terms */
             terms?: string | null;
@@ -13242,6 +13267,37 @@ export interface components {
          * @enum {string}
          */
         ContestAudience: "agent" | "telecaller" | "employee" | "team";
+        /**
+         * ContestAuthoringOptions
+         * @description What the caller may author, from their live records: a Team Manager
+         *     sees the unarchived teams they manage on the departments they hold the
+         *     assignment for, and may self-fund a contest for them. ``company_funding``
+         *     is false for a scoped Sub Admin, who authors self-funded contests only.
+         */
+        ContestAuthoringOptions: {
+            /** Company Funding */
+            company_funding: boolean;
+            /** Self Funding */
+            self_funding: boolean;
+            /** Teams */
+            teams: components["schemas"]["ContestAuthoringTeam"][];
+        };
+        /** ContestAuthoringTeam */
+        ContestAuthoringTeam: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            member_role: components["schemas"]["ContestTeamMemberRole"];
+            /** Name */
+            name: string;
+        };
         /** ContestCancel */
         ContestCancel: {
             /** Reason */
@@ -13290,6 +13346,8 @@ export interface components {
              * Format: date
              */
             ends_on: string;
+            /** @default company */
+            funding: components["schemas"]["ContestFunding"];
             item_prize?: components["schemas"]["ContestItemPrize"] | null;
             manager_item_prize?: components["schemas"]["ContestItemPrize"] | null;
             /** Manager Prize Paise */
@@ -13315,6 +13373,8 @@ export interface components {
              * Format: date
              */
             starts_on: string;
+            /** Team Ids */
+            team_ids?: string[] | null;
             team_member_role?: components["schemas"]["ContestTeamMemberRole"] | null;
             /** Terms */
             terms?: string | null;
@@ -13324,6 +13384,17 @@ export interface components {
             top_n?: number | null;
             win_mode: components["schemas"]["ContestWinMode"];
         };
+        /**
+         * ContestFunding
+         * @description Who pays the prizes (round 6).
+         *
+         *     ``company``: every contest before round 6, and any contest a Sub Admin
+         *     authors for the company. ``self``: a Team Manager's contest for their own
+         *     teams with item prizes they give themselves (a team lunch). The company
+         *     pays nothing for it: it never reaches Payouts, a payment run or a payslip.
+         * @enum {string}
+         */
+        ContestFunding: "company" | "self";
         /** ContestItemPrize */
         ContestItemPrize: {
             /** Details */
@@ -13445,6 +13516,9 @@ export interface components {
             ends_on: string;
             /** Finalized At */
             finalized_at: string | null;
+            /** Funded By Name */
+            funded_by_name: string | null;
+            funding: components["schemas"]["ContestFunding"];
             /**
              * Id
              * Format: uuid
@@ -13486,7 +13560,11 @@ export interface components {
             status: components["schemas"]["ContestStatus"];
             /** Submitted At */
             submitted_at: string | null;
+            /** Team Ids */
+            team_ids: string[] | null;
             team_member_role: components["schemas"]["ContestTeamMemberRole"] | null;
+            /** Teams */
+            teams: components["schemas"]["ContestTeamRead"][];
             /** Terms */
             terms: string | null;
             /** Title */
@@ -13552,6 +13630,19 @@ export interface components {
          * @enum {string}
          */
         ContestTeamMemberRole: "telecaller" | "employee";
+        /**
+         * ContestTeamRead
+         * @description One team of a self-funded contest (name only).
+         */
+        ContestTeamRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * ContestWinMode
          * @enum {string}
@@ -15824,6 +15915,9 @@ export interface components {
              * Format: date
              */
             ends_on: string;
+            /** Funded By Name */
+            funded_by_name: string | null;
+            funding: components["schemas"]["ContestFunding"];
             /**
              * Id
              * Format: uuid
@@ -15901,6 +15995,9 @@ export interface components {
              * Format: date
              */
             ends_on: string;
+            /** Funded By Name */
+            funded_by_name: string | null;
+            funding: components["schemas"]["ContestFunding"];
             /**
              * Id
              * Format: uuid
@@ -30724,6 +30821,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contest_authoring_options_api_v1_contests_authoring_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestAuthoringOptions"];
                 };
             };
         };

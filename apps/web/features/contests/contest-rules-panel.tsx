@@ -9,6 +9,7 @@ import {
   LINE_LABEL,
   TEAM_ROLE_LABEL,
 } from "@/lib/contest-rules";
+import { selfFundedNote } from "@/lib/contest-funding";
 import type { components } from "@contracts/generated/schema";
 
 type Schemas = components["schemas"];
@@ -36,7 +37,9 @@ type RulesSource = Pick<
   | "budget_cap_paise"
   | "description"
   | "terms"
->;
+> &
+  // Round 6: who funds the prizes; the management read also names the teams.
+  Partial<Pick<Schemas["ContestRead"], "funding" | "funded_by_name" | "teams">>;
 
 /** The rules of one contest in plain language, for every audience. */
 export function ContestRulesPanel({ contest }: { contest: RulesSource }) {
@@ -55,6 +58,9 @@ export function ContestRulesPanel({ contest }: { contest: RulesSource }) {
           <dt className="text-xs text-text-secondary">Who</dt>
           <dd className="font-medium text-text-primary">
             {who} · {LINE_LABEL[contest.business_line]}
+            {contest.funding === "self" && contest.teams?.length
+              ? ` · ${contest.teams.map((team) => team.name).join(", ")}`
+              : null}
           </dd>
         </div>
         <div className="sm:col-span-2">
@@ -80,6 +86,9 @@ export function ContestRulesPanel({ contest }: { contest: RulesSource }) {
             <li key={line}>{line}</li>
           ))}
         </ul>
+        {contest.funding === "self" ? (
+          <p className="mt-2 text-text-secondary">{selfFundedNote(contest)}</p>
+        ) : null}
       </section>
       {contest.terms ? (
         <section aria-label="Terms">
