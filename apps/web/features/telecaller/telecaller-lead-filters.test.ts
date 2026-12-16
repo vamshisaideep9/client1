@@ -26,6 +26,7 @@ function lead(overrides: Partial<TelecallerLead>): TelecallerLead {
     requirement: null,
     resubmit_count: 0,
     last_resubmitted_at: null,
+    reassign_count: 0,
     ...overrides,
   };
 }

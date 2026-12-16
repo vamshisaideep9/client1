@@ -1123,7 +1123,11 @@ class PayoutSpec:
 
 
 async def _payout(db: AsyncSession, ctx: Ctx, spec: PayoutSpec) -> Payout:
-    from app.services.payments import _clawback_description, _ledger_description
+    from app.services.payments import (
+        TRAINING_GATEWAY_PREFIX,
+        _clawback_description,
+        _ledger_description,
+    )
 
     payout_id = bulk_uuid(f"payout:{spec.key}")
     existing = await db.get(Payout, payout_id)
@@ -1206,7 +1210,11 @@ async def _payout(db: AsyncSession, ctx: Ctx, spec: PayoutSpec) -> Payout:
         else None,
         gateway_contact_id=f"cont_bulk{_fingerprint(spec.key)[:10]}" if gateway else None,
         gateway_fund_account_id=f"fa_bulk{_fingerprint(spec.key)[:12]}" if gateway else None,
-        gateway_payout_id=f"pout_bulk{_fingerprint(spec.key)[:12]}" if gateway else None,
+        # The shared training prefix keeps the reconcile and drift sweeps from
+        # querying RazorpayX for this id once gateway keys are set.
+        gateway_payout_id=f"{TRAINING_GATEWAY_PREFIX}bulk{_fingerprint(spec.key)[:12]}"
+        if gateway
+        else None,
         gateway_status={
             PayoutStatus.INITIATED: "queued",
             PayoutStatus.PROCESSING: "processing",
@@ -1679,7 +1687,7 @@ async def _seed_coverage(db: AsyncSession, ctx: Ctx) -> None:
                 if lead_plan.arrangement is not None:
                     arrangement_status = VehicleArrangementStatus(lead_plan.arrangement.status)
                     employee = ctx.staff_of(lead_plan.arrangement.employee_key)
-                    staffed = employee is not None
+                    has_transport = arrangement_status != VehicleArrangementStatus.REQUESTED
                     pickup = datetime.combine(
                         preferred, datetime.min.time(), tzinfo=UTC
                     ) + timedelta(hours=9)
@@ -1692,19 +1700,17 @@ async def _seed_coverage(db: AsyncSession, ctx: Ctx) -> None:
                             pickup_location=f"{primary.locality} Metro Station, Hyderabad",
                             pickup_at=pickup,
                             status=arrangement_status,
-                            vehicle_make_model="Synthetic Sedan"
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
-                            else None,
+                            vehicle_make_model="Synthetic Sedan" if has_transport else None,
                             vehicle_registration=f"TS09CV{lead_plan.ordinal:04d}"
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
+                            if has_transport
                             else None,
-                            driver_name="Synthetic Driver" if staffed else None,
+                            driver_name="Synthetic Driver" if has_transport else None,
                             driver_mobile=catalog.bulk_mobile(90_000 + lead_plan.ordinal)
-                            if staffed
+                            if has_transport
                             else None,
                             assigned_employee_profile_uuid=employee.id if employee else None,
                             arranged_by_staff_profile_uuid=ctx.staff["admin-01"].id
-                            if arrangement_status != VehicleArrangementStatus.REQUESTED
+                            if has_transport
                             else None,
                             completed_at=pickup + timedelta(hours=3)
                             if arrangement_status == VehicleArrangementStatus.COMPLETED

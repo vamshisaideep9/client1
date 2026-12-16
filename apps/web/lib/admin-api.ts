@@ -8,6 +8,7 @@
 import type { components } from "@contracts/generated/schema";
 
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
+import { businessLineFilter } from "@/lib/business-line-filter";
 
 type Schemas = components["schemas"];
 export type StaffCreateRequest = Schemas["StaffCreateRequest"];
@@ -129,12 +130,49 @@ export async function listAdminTaskFeedbackMedia(
   return apiRequest<TaskFeedbackMedia[]>(`/api/v1/admin/tasks/${taskId}/feedback-media`);
 }
 
-export async function listAdminLeads(): Promise<ApiResponse<AdminLead[]>> {
-  return apiRequest<AdminLead[]>("/api/v1/admin/leads");
+/**
+ * Round 4 server-side filters of the Admin lead lists (paginated on the
+ * server, so they must narrow before the page is cut). Unset / empty does not
+ * filter; values of one filter are alternatives, at most 50 each.
+ */
+export type AdminLeadListFilters = {
+  resubmitted?: boolean;
+  expired?: boolean;
+  reassigned?: boolean;
+  productIds?: readonly string[];
+  telecallerCodes?: readonly string[];
+  officerCodes?: readonly string[];
+};
+
+const MAX_LEAD_FILTER_VALUES = 50;
+
+/** `?reassigned=true&product_id=a&product_id=b&officer_code=EM-1` ("" with no filter). */
+export function adminLeadListQuery(filters: AdminLeadListFilters = {}): string {
+  const params = new URLSearchParams();
+  for (const key of ["resubmitted", "expired", "reassigned"] as const) {
+    const value = filters[key];
+    if (value !== undefined) params.set(key, value ? "true" : "false");
+  }
+  const lists = [
+    ["product_id", filters.productIds],
+    ["telecaller_code", filters.telecallerCodes],
+    ["officer_code", filters.officerCodes],
+  ] as const;
+  for (const [key, values] of lists) {
+    for (const value of [...new Set(values ?? [])].slice(0, MAX_LEAD_FILTER_VALUES)) params.append(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
-export async function listAdminAssignedLeads(): Promise<ApiResponse<AdminAssignedLead[]>> {
-  return apiRequest<AdminAssignedLead[]>("/api/v1/admin/leads/assigned");
+export async function listAdminLeads(filters?: AdminLeadListFilters): Promise<ApiResponse<AdminLead[]>> {
+  return apiRequest<AdminLead[]>(`/api/v1/admin/leads${adminLeadListQuery(filters)}`);
+}
+
+export async function listAdminAssignedLeads(
+  filters?: AdminLeadListFilters,
+): Promise<ApiResponse<AdminAssignedLead[]>> {
+  return apiRequest<AdminAssignedLead[]>(`/api/v1/admin/leads/assigned${adminLeadListQuery(filters)}`);
 }
 
 export async function listAdminEmployees(
@@ -301,7 +339,8 @@ export async function listAuditLog(
   if (filters.actorUuid) params.set("actor_uuid", filters.actorUuid);
   if (filters.entityType) params.set("entity_type", filters.entityType);
   if (filters.entityUuid) params.set("entity_uuid", filters.entityUuid);
-  if (filters.businessLine) params.set("business_line", filters.businessLine);
+  const businessLine = businessLineFilter(filters.businessLine);
+  if (businessLine) params.set("business_line", businessLine);
   if (filters.since) params.set("since", filters.since);
   if (filters.until) params.set("until", filters.until);
   if (filters.limit !== undefined) params.set("limit", String(filters.limit));

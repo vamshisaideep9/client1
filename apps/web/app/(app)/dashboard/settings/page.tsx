@@ -80,6 +80,8 @@ export default function SettingsPage() {
           location={me.location}
           pincode={me.pincode}
           place={me.place}
+          initialBirth={me.dateOfBirth ?? ""}
+          initialMarital={me.maritalStatus ?? ""}
           includePersonalDetails={includePersonalDetails}
           onSaved={setMe}
         />
@@ -164,6 +166,8 @@ function ProfileForm({
   location: initialLocation,
   pincode: initialPincode,
   place,
+  initialBirth,
+  initialMarital,
   includePersonalDetails,
   onSaved,
 }: {
@@ -178,9 +182,13 @@ function ProfileForm({
   location: Me["location"];
   pincode: Me["pincode"];
   place: Me["place"];
+  initialBirth: string;
+  initialMarital: NonNullable<Me["maritalStatus"]> | "";
   includePersonalDetails: boolean;
   onSaved: (next: Me) => void;
 }) {
+  const [birth, setBirth] = React.useState(initialBirth);
+  const [marital, setMarital] = React.useState(initialMarital);
   const [firstName, setFirstName] = React.useState(initialFirst);
   const [lastName, setLastName] = React.useState(initialLast);
   const [optionalProfile, setOptionalProfile] = React.useState<OptionalProfileDraft>({
@@ -199,6 +207,7 @@ function ProfileForm({
   const formRef = React.useRef<HTMLFormElement>(null);
 
   const optionalChanged = includePersonalDetails && (
+    birth !== initialBirth || marital !== initialMarital ||
     optionalProfile.gender !== (initialGender ?? "") ||
     optionalProfile.genderSelfDescription.trim() !== (initialGenderSelfDescription ?? "") ||
     optionalProfile.incomeSource !== (initialIncomeSource ?? "") ||
@@ -254,7 +263,11 @@ function ProfileForm({
         toast.error(parsed.error);
         return;
       }
-      res = await updateProfile({ ...basePayload, ...parsed.data });
+      res = await updateProfile({
+        ...basePayload, ...parsed.data,
+        ...(birth !== initialBirth ? { dateOfBirth: birth || null } : {}),
+        ...(marital !== initialMarital ? { maritalStatus: marital || null } : {}),
+      });
     } else {
       res = await updateProfile(basePayload);
     }
@@ -264,6 +277,7 @@ function ProfileForm({
       toast.success("Profile updated.", { description: "Your details have been saved." });
     } else {
       const serverErrors = apiIssuesToFieldErrors(res.issues, {
+        date_of_birth: "birth",
         first_name: "firstName",
         last_name: "lastName",
         gender_self_description: "genderSelfDescription",
@@ -336,6 +350,24 @@ function ProfileForm({
               <p className="text-xs text-text-secondary">
                 These details are optional and can be removed at any time.
               </p>
+            </div>
+            <div className="mb-5 grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="profile-birth">Date of birth</Label>
+                <Input id="profile-birth" type="date" autoComplete="bday" value={birth} disabled={saving}
+                  onChange={event => { setBirth(event.target.value); clearError("birth"); }}
+                  aria-invalid={Boolean(fieldErrors.birth)} aria-describedby="profile-birth-error" />
+                <FieldError id="profile-birth-error">{fieldErrors.birth}</FieldError>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="profile-marital">Marital status</Label>
+                <select id="profile-marital" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={marital} disabled={saving} onChange={event => setMarital(event.target.value as typeof marital)}>
+                  <option value="">Not supplied</option>
+                  <option value="single">Single</option><option value="married">Married</option>
+                  <option value="divorced">Divorced</option><option value="widowed">Widowed</option>
+                </select>
+              </div>
             </div>
             <OptionalProfileFields
               idPrefix="settings-profile"

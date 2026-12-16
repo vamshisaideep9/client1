@@ -13,7 +13,8 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -26,14 +27,14 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -62,7 +63,7 @@ async def _submit_and_approve(
     admin_uid = await _auth_user_uuid(admin_mobile)
     approved = await client.post(
         f"/api/v1/offers/{offer_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
@@ -75,7 +76,7 @@ async def test_sub_admin_create_starts_draft(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/offers",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     body = res.json()
@@ -106,7 +107,7 @@ async def test_create_percentage_over_100_is_validation_error(client: AsyncClien
     res = await client.post(
         "/api/v1/offers",
         json=bad,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -119,7 +120,7 @@ async def test_create_negative_discount_is_validation_error(client: AsyncClient)
     res = await client.post(
         "/api/v1/offers",
         json=bad,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -131,7 +132,7 @@ async def test_create_rejects_blank_title(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/offers",
         json={**_PAYLOAD, "title": "   "},
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422
 
@@ -153,7 +154,7 @@ async def test_create_targeted_offer_persists_closed_rules_and_priority(
                 "client_journey_stages": ["not_started"],
             },
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
 
     assert response.status_code == 201, response.text
@@ -175,7 +176,7 @@ async def test_offer_accepts_agent_targeting(client: AsyncClient) -> None:
                 "agent_signals": ["no_leads"],
             },
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
 
     assert response.status_code == 201, response.text
@@ -185,7 +186,7 @@ async def test_offer_accepts_agent_targeting(client: AsyncClient) -> None:
 async def test_schedule_then_activate_then_archive(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
     await _submit_and_approve(client, offer_id, headers)
@@ -207,7 +208,7 @@ async def test_schedule_then_activate_then_archive(client: AsyncClient) -> None:
 async def test_activate_from_draft_is_illegal_transition(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
 
@@ -219,7 +220,7 @@ async def test_activate_from_draft_is_illegal_transition(client: AsyncClient) ->
 async def test_edit_while_active_conflicts(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
     await _submit_and_approve(client, offer_id, headers)
@@ -237,7 +238,7 @@ async def test_edit_while_active_conflicts(client: AsyncClient) -> None:
 async def test_edit_while_draft_succeeds(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
 
@@ -254,7 +255,7 @@ async def test_edit_while_draft_succeeds(client: AsyncClient) -> None:
 async def test_patch_rejects_null_for_non_nullable_fields(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
 
@@ -271,7 +272,7 @@ async def test_patch_rejects_null_for_non_nullable_fields(client: AsyncClient) -
 async def test_rejected_offer_can_fix_full_campaign_and_resubmit(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(mobile)
-    owner_headers = {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"}
+    owner_headers = {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=owner_headers)
     offer_id = created.json()["id"]
     submitted = await client.post(f"/api/v1/offers/{offer_id}/submit", headers=owner_headers)
@@ -279,7 +280,7 @@ async def test_rejected_offer_can_fix_full_campaign_and_resubmit(client: AsyncCl
 
     _, admin_mobile = await full_registration(client, lines=["loans"])
     admin_uid = await _auth_user_uuid(admin_mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
     rejected = await client.post(
         f"/api/v1/offers/{offer_id}/reject",
         json={"note": "Replace the artwork and target the staff dashboard."},
@@ -317,7 +318,7 @@ async def test_partial_patch_cannot_bypass_percentage_cap(client: AsyncClient) -
     discount_type — the route re-validates the merged row instead."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
 
@@ -334,7 +335,7 @@ async def test_schedule_then_archive_directly_without_activating(client: AsyncCl
     """scheduled -> archived is a legal cancel-in-place edge, skipping active."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     offer_id = created.json()["id"]
     await _submit_and_approve(client, offer_id, headers)
@@ -355,7 +356,7 @@ async def test_platform_admin_cannot_create_offer(client: AsyncClient) -> None:
     res = await client.post(
         "/api/v1/offers",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 403
 
@@ -367,19 +368,19 @@ async def test_platform_admin_can_approve_a_sub_admins_offer(client: AsyncClient
     created = await client.post(
         "/api/v1/offers",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"},
     )
     offer_id = created.json()["id"]
     submitted = await client.post(
         f"/api/v1/offers/{offer_id}/submit",
-        headers={"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"},
     )
     assert submitted.status_code == 200, submitted.text
     _, admin_mobile = await full_registration(client, lines=["loans"])
     admin_uid = await _auth_user_uuid(admin_mobile)
     res = await client.post(
         f"/api/v1/offers/{offer_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["status"] == "approved"
@@ -391,7 +392,7 @@ async def test_schedule_missing_is_404(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
         "/api/v1/offers/00000000-0000-0000-0000-000000000000/schedule",
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 404
 
@@ -404,13 +405,13 @@ async def test_other_sub_admin_can_edit_and_advance_shared_offer(client: AsyncCl
     created = await client.post(
         "/api/v1/offers",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"},
     )
     offer_id = created.json()["id"]
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
-    other_headers = {"Authorization": f"Bearer {_sub_admin_token(other_uid)}"}
+    other_headers = {"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"}
 
     edit_res = await client.patch(
         f"/api/v1/offers/{offer_id}",
@@ -429,7 +430,7 @@ async def test_other_sub_admin_can_edit_and_advance_shared_offer(client: AsyncCl
 async def test_offer_patch_rejects_a_stale_team_edit(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=headers)
     assert created.status_code == 201, created.text
     offer = created.json()
@@ -454,8 +455,8 @@ async def test_offer_patch_rejects_a_stale_team_edit(client: AsyncClient) -> Non
 async def test_admin_soft_removes_offer_and_it_leaves_queue(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    sub_headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     created = await client.post("/api/v1/offers", json=_PAYLOAD, headers=sub_headers)
     offer_id = created.json()["id"]
     await client.post(f"/api/v1/offers/{offer_id}/submit", headers=sub_headers)
@@ -492,7 +493,7 @@ async def test_non_sub_admin_non_admin_sees_empty_list(client: AsyncClient) -> N
     await client.post(
         "/api/v1/offers",
         json=_PAYLOAD,
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     token = create_access_token(
         {"sub": uid, "role": "telecaller", "business_line": "loans", "platform_scope": "false"}

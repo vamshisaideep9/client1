@@ -38,7 +38,7 @@ from app.models.profile import (
     SubAdminAccessProfile,
     SubmissionStatus,
 )
-from app.models.staff_team import StaffTeam
+from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
 from app.schemas.admin import StaffCreateRequest
 from app.services import storage
@@ -168,6 +168,15 @@ async def is_primary_admin(
     )
 
 
+async def require_nonstaff_account(db: AsyncSession, target_id: UUID) -> None:
+    """Serialize identity-wide actions with role attachment to the same account."""
+    target = await db.get(User, target_id, with_for_update=True)
+    if target is None or await db.scalar(
+        select(StaffProfile.id).where(StaffProfile.auth_user_uuid == target_id).limit(1)
+    ):
+        raise AdminUserNotFound
+
+
 async def list_operational_users(
     db: AsyncSession,
     *,
@@ -180,6 +189,11 @@ async def list_operational_users(
     created_from: datetime | None = None,
     created_to: datetime | None = None,
     never_logged_in: bool | None = None,
+    exclude_staff: bool = False,
+    staff_only: bool = False,
+    department: str | None = None,
+    product_id: UUID | None = None,
+    team_manager: UUID | None = None,
 ) -> tuple[list[tuple[User, list[str], list[ClientProfile]]], int]:
     """Operational account directory, filtered server-side.
 
@@ -194,8 +208,19 @@ async def list_operational_users(
     anything else would widen a PII surface for no operational gain. It is also
     applied to the tombstoned column values, so a soft-deleted account cannot be
     found by a mobile that has already been erased.
+
+    The staff filters (round 6, the Teams page's All staff view) all match one
+    staff profile: `staff_only` keeps accounts that have one, `department` its
+    line (a dual-line profile matches either), `product_id` its product
+    specialty and `team_manager` membership of a live team that Sub Admin
+    manages. A staff `role` joins the same profile. `business_line` still
+    means a Client profile's line. `exclude_staff` wins over all of them.
     """
     predicates = []
+    if exclude_staff:
+        predicates.append(
+            ~select(StaffProfile.id).where(StaffProfile.auth_user_uuid == User.id).exists()
+        )
 
     if search:
         pattern = f"%{search.strip()}%"
@@ -226,13 +251,30 @@ async def list_operational_users(
         predicates.append(
             select(ClientProfile.id).where(ClientProfile.auth_user_uuid == User.id).exists()
         )
-    elif role is not None:
+
+    staff_conditions = []
+    if role is not None and role not in ("agent", "client"):
+        staff_conditions.append(StaffProfile.role == StaffRole(role))
+    if department is not None:
+        staff_conditions.append(StaffProfile.business_line.in_((department, "both")))
+    if product_id is not None:
+        staff_conditions.append(StaffProfile.loan_specialty_id == product_id)
+    if team_manager is not None:
+        staff_conditions.append(
+            StaffProfile.id.in_(
+                select(StaffTeamMember.staff_profile_uuid)
+                .join(StaffTeam, StaffTeam.id == StaffTeamMember.team_uuid)
+                .where(
+                    StaffTeam.manager_staff_profile_uuid == team_manager,
+                    StaffTeam.archived_at.is_(None),
+                    StaffTeamMember.business_line == StaffTeam.business_line,
+                )
+            )
+        )
+    if staff_conditions or staff_only:
         predicates.append(
             select(StaffProfile.id)
-            .where(
-                StaffProfile.auth_user_uuid == User.id,
-                StaffProfile.role == StaffRole(role),
-            )
+            .where(StaffProfile.auth_user_uuid == User.id, *staff_conditions)
             .exists()
         )
 
@@ -307,6 +349,25 @@ async def set_operational_user_status(
         raise AdminUserUpdateForbidden
     if target.status == target_status:
         return target
+    if target_status == UserStatus.ACTIVE and await db.scalar(
+        select(StaffProfile.id).where(
+            StaffProfile.auth_user_uuid == target.id,
+            StaffProfile.role == StaffRole.ADMIN,
+            StaffProfile.is_primary_admin.is_(False),
+        )
+    ):
+        await db.execute(text("SELECT pg_advisory_xact_lock(73190421)"))
+        count = await db.scalar(
+            select(func.count())
+            .select_from(StaffProfile)
+            .where(
+                StaffProfile.role == StaffRole.ADMIN,
+                StaffProfile.is_primary_admin.is_(False),
+                StaffProfile.status == ProfileStatus.ACTIVE,
+            )
+        )
+        if count >= ADDITIONAL_ADMIN_LIMIT:
+            raise AdminUserUpdateForbidden
     previous_status = target.status
     target.status = target_status
     profile_status = (
