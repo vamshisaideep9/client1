@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
 from uuid import UUID
 
@@ -18,11 +19,13 @@ from app.models.loan import (
     LoanApplication,
     LoanType,
 )
+from app.schemas.field_issues import FieldIssue
 from app.schemas.financial_products import (
     FormAnswers,
     FormAnswersValidationError,
     FormFieldDefinition,
     FormInputType,
+    FormIssue,
     FormOption,
     FormSectionDefinition,
     ProductCategory,
@@ -50,7 +53,20 @@ class StaleFormVersion(FinancialProductError):
 
 
 class InvalidFormAnswers(FinancialProductError):
-    pass
+    """The answers do not match the published form. ``issues`` holds each
+    problem as ``(field key, message)``; a ``None`` key is about the whole
+    answer set."""
+
+    def __init__(self, issues: Sequence[FormIssue]) -> None:
+        self.issues: tuple[FormIssue, ...] = tuple(issues)
+        super().__init__(self.issues[0][1] if self.issues else "")
+
+    def field_issues(self) -> list[FieldIssue]:
+        """Each issue at its request field: ``answers.<key>``, or ``answers``."""
+        return [
+            FieldIssue(("answers", key) if key else ("answers",), message)
+            for key, message in self.issues
+        ]
 
 
 class ActiveLoanApplicationExists(FinancialProductError):
@@ -178,7 +194,7 @@ def _validated_submission(
     try:
         normalized = validate_form_answers(definition, answers)
     except FormAnswersValidationError as exc:
-        raise InvalidFormAnswers(str(exc)) from exc
+        raise InvalidFormAnswers(exc.issues) from exc
     return definition, normalized
 
 

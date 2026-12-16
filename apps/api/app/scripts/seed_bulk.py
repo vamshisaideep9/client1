@@ -658,7 +658,12 @@ def _form_answers(
         elif kind == "currency":
             answers[field_def.key] = str(40_000 + (ordinal % 20) * 5_000)
         elif kind == "integer":
-            answers[field_def.key] = str(1 + ordinal % 9)
+            number = 1 + ordinal % 9
+            if field_def.max_value is not None:
+                number = min(number, field_def.max_value)
+            if field_def.min_value is not None:
+                number = max(number, field_def.min_value)
+            answers[field_def.key] = str(number)
         elif kind == "pincode":
             answers[field_def.key] = pincode
         elif kind == "phone":

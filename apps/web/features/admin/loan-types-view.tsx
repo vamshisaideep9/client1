@@ -97,7 +97,7 @@ function starterForm(category: ProductCategory): ProductFormDefinition {
         key: "application_details",
         title: "Application Details",
         description: null,
-        fields: [{ ...field, required: true, options: "options" in field ? field.options : [] }],
+        fields: [{ ...field, required: true, options: "options" in field ? field.options : [], beside_previous: false }],
       },
     ],
   };

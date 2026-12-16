@@ -104,7 +104,13 @@ async def test_loan_submission_rejects_missing_extra_and_stale_answers(client: A
     }
     response = await client.post("/api/v1/loans/applications", headers=headers, json=missing)
     assert response.status_code == 422
-    assert response.json()["detail"] == "Current Location is required."
+    assert response.json()["detail"] == [
+        {
+            "loc": ["body", "answers", "current_location"],
+            "msg": "Current Location is required.",
+            "type": "value_error",
+        }
+    ]
 
     extra = {
         **payload,
@@ -112,7 +118,8 @@ async def test_loan_submission_rejects_missing_extra_and_stale_answers(client: A
     }
     response = await client.post("/api/v1/loans/applications", headers=headers, json=extra)
     assert response.status_code == 422
-    assert "no longer available" in response.json()["detail"]
+    assert response.json()["detail"][0]["loc"] == ["body", "answers"]
+    assert "no longer available" in response.json()["detail"][0]["msg"]
 
     stale = {**payload, "form_version": int(payload["form_version"]) + 1}
     response = await client.post("/api/v1/loans/applications", headers=headers, json=stale)

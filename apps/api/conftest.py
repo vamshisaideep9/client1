@@ -505,6 +505,7 @@ async def loan_application_payload(
             "employment_type": "salaried",
             "net_monthly_salary": "75000",
             "work_experience_years": "5",
+            "work_experience_months": "6",
             "requested_amount": requested_amount,
         },
     }
