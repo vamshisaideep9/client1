@@ -3195,6 +3195,11 @@
       },
       "AdminUserListResponse": {
         "properties": {
+          "staff_excluded": {
+            "default": false,
+            "title": "Staff Excluded",
+            "type": "boolean"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -26622,6 +26627,29 @@
             "title": "Business Line",
             "type": "string"
           },
+          "manager_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Name"
+          },
+          "manager_staff_profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Staff Profile Uuid"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -37849,6 +37877,28 @@
             ],
             "title": "Loan Specialty Label"
           },
+          "open_leads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Leads"
+          },
+          "open_tasks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Tasks"
+          },
           "staff_code": {
             "title": "Staff Code",
             "type": "string"
@@ -38349,6 +38399,28 @@
               }
             ],
             "title": "Loan Specialty Label"
+          },
+          "open_leads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Leads"
+          },
+          "open_tasks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Tasks"
           },
           "staff_code": {
             "title": "Staff Code",
@@ -51308,7 +51380,7 @@
     },
     "/api/v1/admin/users": {
       "get": {
-        "description": "The operational account directory.\n\nFiltering is server-side because the console pages this list: filtering only\nthe fetched page meant a match on page three was invisible from page one.\nEvery parameter is optional and omitting all of them preserves the original\nunfiltered behavior.",
+        "description": "The operational account directory.\n\nFiltering is server-side because the console pages this list: filtering only\nthe fetched page meant a match on page three was invisible from page one.\nEvery parameter is optional and omitting all of them preserves the original\nunfiltered behavior. `staff_only`, `department`, `product_id` and\n`team_manager` (a Sub Admin's staff profile id) filter staff profiles for\nthe Teams page's All staff view; a delegated Admin still gets no staff.",
         "operationId": "list_users_api_v1_admin_users_get",
         "parameters": [
           {
@@ -51465,6 +51537,70 @@
                 }
               ],
               "title": "Never Logged In"
+            }
+          },
+          {
+            "in": "query",
+            "name": "staff_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Staff Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "loans",
+                    "real_estate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_manager",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Manager"
             }
           }
         ],

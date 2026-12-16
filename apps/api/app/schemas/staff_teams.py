@@ -56,6 +56,13 @@ class TeamPersonRead(BaseModel):
     staff_code: str
     status: str
     business_line: str | None
+    # Admin team reads and the add-member picker only (null elsewhere): the
+    # person's open work in the team's line, which stays with them when they
+    # leave or join a team (round 6). A Telecaller team counts open leads
+    # (assigned or working), an Officer team open tasks (assigned, in progress
+    # or blocked): the work a team manager can see and move.
+    open_leads: int | None = None
+    open_tasks: int | None = None
 
 
 class TeamMemberRead(TeamPersonRead):

@@ -213,3 +213,42 @@ test("reviewers filter by attendance codes, kept in the link and sent to the exp
   await expect.poll(() => exported?.getAll("code")).toEqual(["AL", "EE"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test("team-wise options name each team's manager", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!);
+  const NORTH = "21000000-0000-4000-8000-000000000001";
+  const SOUTH = "21000000-0000-4000-8000-000000000002";
+  const manager = (id: string, first: string, last: string) => ({
+    staff_profile_uuid: id, first_name: first, last_name: last, staff_code: "SA-1", status: "active", business_line: null,
+  });
+  const team = (id: string, name: string, lead: ReturnType<typeof manager>) => ({
+    id, name, business_line: "loans", member_role: "telecaller", manager: lead, members: [],
+    archived_at: null, created_at: NOW, updated_at: NOW,
+  });
+  await page.route("**/api/v1/admin/teams**", (route) => route.fulfill({ json: { can_edit: true, teams: [
+    team(NORTH, "North callers", manager("31000000-0000-4000-8000-000000000001", "Meera", "Rao")),
+    team(SOUTH, "South callers", manager("31000000-0000-4000-8000-000000000002", "Arjun", "Shah")),
+  ] } }));
+  const rosterQueries: URLSearchParams[] = [];
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/roster")) {
+      rosterQueries.push(url.searchParams);
+      return route.fulfill({ json: { configured: true, total: 0, members: [], days: [] } });
+    }
+    if (url.pathname.endsWith("/policy")) return route.fulfill({ json: { active: null, scheduled: null, can_configure_leave_rules: false } });
+    return route.fulfill({ json: { requests: [], total: 0 } });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard/attendance-management", { waitUntil: "domcontentloaded" });
+
+  const teamWise = page.getByLabel("Team-wise");
+  await expect(teamWise.locator("option", { hasText: "North callers · Meera Rao" })).toHaveCount(1, { timeout: 25_000 });
+  await expect(teamWise.locator("option", { hasText: "South callers · Arjun Shah" })).toHaveCount(1);
+  await teamWise.selectOption({ label: "South callers · Arjun Shah" });
+  await expect.poll(() => rosterQueries.at(-1)?.get("team_id")).toBe(SOUTH);
+
+  // The requests inbox's Team filter uses the same labels.
+  await page.getByRole("tab", { name: /Requests/ }).click();
+  await expect(page.getByLabel("Team", { exact: true }).locator("option", { hasText: "North callers · Meera Rao" })).toHaveCount(1);
+});

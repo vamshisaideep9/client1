@@ -87,7 +87,7 @@ from app.services.staff_analytics import (
     telecaller_analytics,
     validate_filters,
 )
-from app.services.staff_teams import build_team_reads
+from app.services.staff_teams import OPEN_LEAD_STATUSES, OPEN_TASK_STATUSES, build_team_reads
 from app.services.telecaller import (
     get_last_activities,
     list_activities_for_lead,
@@ -95,8 +95,8 @@ from app.services.telecaller import (
     to_activity_read,
 )
 
-_OPEN_LEAD = (LeadStatus.ASSIGNED, LeadStatus.WORKING)
-_OPEN_TASK = (TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS, TaskStatus.BLOCKED)
+_OPEN_LEAD = OPEN_LEAD_STATUSES
+_OPEN_TASK = OPEN_TASK_STATUSES
 _WORK_LIMIT = 200
 
 
