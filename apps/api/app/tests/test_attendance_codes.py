@@ -28,10 +28,14 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 import app.db.session as db_session
+from app.core.deps import CurrentUser
 from app.models.attendance import (
     AttendanceDay,
+    AttendanceEmployment,
     AttendanceHoliday,
+    AttendanceLineHoliday,
     AttendancePolicy,
+    AttendanceRecurringHoliday,
     AttendanceRequest,
 )
 from app.models.profile import StaffRole
@@ -99,7 +103,27 @@ AUTO_CLOSED = {"check_in": LOGIN, "original_check_in": LOGIN, "system_check_out"
         # Comp-off first, even above its work-on-holiday mark.
         ({"adjustments": ["comp_off", "holiday_work"], "calendar_status": "week_off"}, "CO"),
         ({"adjustments": ["comp_off"], "status": "on_leave", "leave_units": 2}, "CO"),
-        ({"adjustments": ["holiday_work"], "calendar_status": "holiday"}, "WOH"),
+        (
+            {"adjustments": ["holiday_work"], "calendar_status": "holiday", "worked_minutes": 480},
+            "WOH",
+        ),
+        # Work on holiday approved ahead (round 6) shows WOH only once worked:
+        # before that the day off keeps its code, and an open login has none.
+        ({"adjustments": ["holiday_work"], "calendar_status": "holiday", "status": "holiday"}, "H"),
+        ({"adjustments": ["holiday_work"], "calendar_status": "week_off"}, "SUN"),
+        (
+            {"adjustments": ["holiday_work"], "calendar_status": "week_off", **AUTO_CLOSED},
+            "SUN",
+        ),
+        (
+            {
+                "adjustments": ["holiday_work"],
+                "calendar_status": "week_off",
+                "status": "checked_in",
+                "check_in": LOGIN,
+            },
+            None,
+        ),
         ({"adjustments": ["on_duty"], "late": True}, "OD"),
         # An open login has no code yet.
         ({"status": "checked_in", "check_in": LOGIN}, None),
@@ -713,6 +737,219 @@ async def test_comp_off_needs_approved_holiday_work(client, clock_at, attendance
     assert final.status_code == 200 and final.json()["status"] == "cancelled", final.text
     days = await _days(client, employee, sunday)
     assert (days[str(sunday)]["adjustments"], days[str(sunday)]["code"]) == ([], "SUN")
+
+
+@pytest.mark.asyncio
+async def test_work_on_holiday_requested_ahead(client, clock_at, attendance_world) -> None:
+    """Client feedback round 6: work on a future holiday or weekly off can be
+    requested and approved (two-stage) ahead. The day keeps H or SUN until it
+    is worked, then shows WOH; a comp-off still needs a full shift; undoing
+    it before the day removes its row; a future working day is refused; and
+    no calendar change can turn such a day into a working day."""
+    clock_at["value"] = datetime(2041, 1, 1, 9, tzinfo=IST)
+    admin, _ = await admin_token()
+    checker, _ = await admin_token()
+    first = await _session_policy(client, admin, attendance_world)
+    monday = first + timedelta(days=(7 - first.weekday()) % 7)
+    thursday, friday, sunday = (monday + timedelta(days=offset) for offset in (3, 4, 6))
+    wednesday, line_day = monday + timedelta(days=2), monday + timedelta(days=8)
+    next_sunday = sunday + timedelta(days=7)
+    clock_at["value"] = datetime.combine(monday, time(10), IST)
+    staff, employee = await _staff(attendance_world, clock_at["value"])
+    leaver, leaver_headers = await _staff(attendance_world, clock_at["value"])
+    series_ids: list = []
+    async with db_session.AsyncSessionLocal() as db:
+        db.add(
+            AttendanceEmployment(
+                staff_profile_id=leaver.id,
+                start_day=monday,
+                end_day=wednesday,
+                business_line="loans",
+            )
+        )
+        await db.commit()
+
+    async def regularize(kind: str, day: date, who=employee):
+        return await client.post(
+            f"{BASE}/regularizations",
+            headers=who,
+            json={"day": str(day), "adjustment_type": kind, "reason": "Month-end visit"},
+        )
+
+    async def holiday(day: date, *, line: str | None = None, yearly: bool = False):
+        params = {"business_line": line} if line else {}
+        response = await client.put(
+            f"{BASE}/holidays/{day}",
+            headers=headers(admin),
+            params=params,
+            json={"name": "Synthetic holiday", "repeat_yearly": yearly},
+        )
+        assert response.status_code == 204, response.text
+
+    async def approved_ahead(day: date) -> str:
+        submitted = await regularize("holiday_work", day)
+        assert submitted.status_code == 201, submitted.text
+        assert submitted.json()["two_stage"] is True
+        decided = await _decide(client, submitted.json()["id"], admin, checker)
+        assert decided.status_code == 200 and decided.json()["status"] == "approved", decided.text
+        return submitted.json()["id"]
+
+    def refusal_names(response, *days: date) -> None:
+        assert response.status_code == 409, response.text
+        detail = response.json()["detail"]
+        assert "Cancel those work-on-holiday approvals first" in detail, detail
+        for day in days:
+            assert f"{day:%d %b %Y}" in detail, detail
+
+    try:
+        await holiday(thursday)
+        attendance_world["holidays"].append(thursday)
+        await holiday(line_day, line="loans")
+        await holiday(friday, yearly=True)
+        occurrence = await client.get(
+            f"{BASE}/holidays",
+            headers=headers(admin),
+            params={"start": str(friday), "end": str(friday)},
+        )
+        assert occurrence.status_code == 200, occurrence.text
+        series_ids.append(occurrence.json()[0]["recurring_id"])
+
+        # A future working day is refused; other regularizations still need the day done.
+        working = await regularize("holiday_work", wednesday)
+        assert working.status_code == 422, working.text
+        assert "only for a holiday or weekly off" in working.json()["detail"]
+        assert (await regularize("late_waiver", sunday)).status_code == 422
+        # Ahead work stays inside the recorded employment period.
+        outside = await regularize("holiday_work", sunday, leaver_headers)
+        assert outside.status_code == 422 and "employment period" in outside.text, outside.text
+
+        sunday_request = await approved_ahead(sunday)
+        thursday_request = await approved_ahead(thursday)
+        await approved_ahead(line_day)
+        await approved_ahead(friday)
+
+        # Approved but not worked: SUN or H, no loss of pay, no comp-off yet.
+        days = await _days(client, employee, sunday)
+        row = days[str(sunday)]
+        assert (row["status"], row["code"], row["codes"]) == ("week_off", "SUN", ["SUN"])
+        assert (row["adjustments"], row["worked_minutes"], row["lop_units"]) == (
+            ["holiday_work"],
+            0,
+            0,
+        )
+        assert row["check_in"] is None
+        assert (await _days(client, employee, thursday))[str(thursday)]["code"] == "H"
+        assert (await _month(client, employee, sunday))["comp_off_days"] == []
+        # A comp-off is never requested ahead; it needs the full shift worked first.
+        early = await regularize("comp_off", sunday)
+        assert early.status_code == 422 and "eligible work date" in early.text, early.text
+        again = await regularize("holiday_work", sunday)
+        assert again.status_code == 409 and "already approved" in again.json()["detail"]
+        assert await _members(client, admin, sunday, sunday, staff.id, code=["WOH"]) == []
+
+        # The calendar cannot turn those days into working days underneath them.
+        refusal_names(
+            await client.delete(f"{BASE}/holidays/{thursday}", headers=headers(admin)), thursday
+        )
+        refusal_names(
+            await client.delete(
+                f"{BASE}/holidays/{line_day}",
+                headers=headers(admin),
+                params={"business_line": "loans"},
+            ),
+            line_day,
+        )
+        refusal_names(
+            await client.delete(
+                f"{BASE}/holidays/recurring/{series_ids[0]}", headers=headers(admin)
+            ),
+            friday,
+        )
+        # Every session-clock version keeps Sunday off, so the API refuses a
+        # weekly-off change outright; should that rule relax, the service still
+        # refuses one that makes an approved day a working day.
+        no_weekly_off = {**SESSION_POLICY, "weekly_off": []}
+        invalid = await client.put(f"{BASE}/policy", headers=headers(admin), json=no_weekly_off)
+        assert invalid.status_code == 422 and "Sunday weekly off" in invalid.text, invalid.text
+        user, profile = await seed_staff(StaffRole.ADMIN, first_name="Policy")
+        actor = CurrentUser(
+            id=user.id,
+            role="admin",
+            mobile="",
+            jti="synthetic",
+            exp=0,
+            platform_scope="true",
+            staff_profile_uuid=profile.id,
+        )
+        with pytest.raises(attendance.AttendanceError) as weekly_off:
+            await attendance.configure_policy(
+                actor, AttendancePolicyInput.model_construct(**no_weekly_off)
+            )
+        assert weekly_off.value.status == 409
+        detail = str(weekly_off.value)
+        assert f"{sunday:%d %b %Y}" in detail and "Cancel those" in detail, detail
+        # Days that stay off are not named.
+        assert f"{thursday:%d %b %Y}" not in detail and f"{friday:%d %b %Y}" not in detail
+
+        # Undone before the day: its row goes, and the holiday can then be removed.
+        undone = await _decide(
+            client, thursday_request, admin, checker, status="cancelled", decisions=2
+        )
+        assert undone.status_code == 200 and undone.json()["status"] == "cancelled", undone.text
+        assert str(thursday) not in await _days(client, employee, thursday)
+        removed = await client.delete(f"{BASE}/holidays/{thursday}", headers=headers(admin))
+        assert removed.status_code == 204, removed.text
+
+        # A partly worked holiday shows WOH but earns no comp-off.
+        partial = await _punch(client, employee, friday, time(9, 30), time(13, 0))
+        assert partial["code"] == "WOH" and 0 < partial["worked_minutes"] < 480, partial
+        assert str(friday) not in (await _month(client, employee, friday))["comp_off_days"]
+        short = await regularize("comp_off", friday)
+        assert short.status_code == 409 and "complete shift" in short.json()["detail"], short.text
+
+        # On the day, Login and Logout work on the approved row; WOH once worked.
+        opened = await _punch(client, employee, sunday, time(9, 30), None)
+        assert (opened["status"], opened["code"]) == ("checked_in", None)
+        clock_at["value"] = datetime.combine(sunday, time(18, 30), IST)
+        closed = await client.post(f"{BASE}/check-out", headers=employee)
+        assert closed.status_code == 200, closed.text
+        assert (closed.json()["code"], closed.json()["worked_minutes"]) == ("WOH", 480)
+        assert closed.json()["lop_units"] == 0
+        assert (await _month(client, employee, sunday))["comp_off_days"] == [str(sunday)]
+        assert await _members(client, admin, sunday, sunday, staff.id, code=["WOH"]) == [
+            str(staff.id)
+        ]
+        async with db_session.AsyncSessionLocal() as db:
+            stored = await db.get(AttendanceDay, (staff.id, sunday))
+            assert stored.adjustments == {"holiday_work": sunday_request}
+            assert stored.source == "clock"
+
+        # Approval on the day itself still needs completed attendance.
+        later = await regularize("holiday_work", next_sunday)
+        assert later.status_code == 201, later.text
+        clock_at["value"] = datetime.combine(next_sunday, time(9), IST)
+        refused = await _decide(client, later.json()["id"], admin, checker)
+        assert refused.status_code == 409 and "completed attendance" in refused.text, refused.text
+    finally:
+        async with db_session.AsyncSessionLocal() as db:
+            await db.execute(
+                delete(AttendanceLineHoliday).where(
+                    AttendanceLineHoliday.business_line == "loans",
+                    AttendanceLineHoliday.day == line_day,
+                )
+            )
+            if series_ids:
+                await db.execute(
+                    delete(AttendanceRecurringHoliday).where(
+                        AttendanceRecurringHoliday.id.in_(series_ids)
+                    )
+                )
+            await db.execute(
+                delete(AttendanceEmployment).where(
+                    AttendanceEmployment.staff_profile_id == leaver.id
+                )
+            )
+            await db.commit()
 
 
 @pytest.mark.asyncio

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AttendanceDay, AttendanceRequest } from "@/lib/attendance-api";
 import {
   ADJUSTMENT_LABELS, ATTENDANCE_CODES, CODE_HUES, FIXED_CODE_ORDER, LEAVE_HUES, attendanceBadges, attendanceLegend,
-  cleanCodes, currentMonth, dayCodes, fallbackCode, leaveHue, leaveTone, previousMonth, requestLabel,
+  cleanCodes, currentMonth, dayCodes, fallbackCode, holidayWorkApproved, leaveHue, leaveTone, previousMonth, requestLabel,
 } from "./attendance-display";
 
 /** Tailwind hues that read as one colour family; no two fixed codes may share one. */
@@ -148,6 +148,20 @@ describe("day codes", () => {
     expect(fallbackCode(day({ adjustments: ["holiday_work", "comp_off"], calendar_status: "holiday" }))).toBe("CO");
     expect(fallbackCode(day({ status: "checked_in" }))).toBeNull();
     expect(dayCodes(day({ status: "on_leave", leave_codes: ["CL"] }))).toEqual(["CL"]);
+  });
+
+  it("shows WOH only once approved holiday work is worked (round 6)", () => {
+    const ahead: Partial<AttendanceDay> = { adjustments: ["holiday_work"], check_in: null, check_out: null, worked_minutes: 0 };
+    expect(fallbackCode(day({ ...ahead, status: "week_off", calendar_status: "week_off" }))).toBe("SUN");
+    expect(fallbackCode(day({ ...ahead, status: "holiday", calendar_status: "holiday" }))).toBe("H");
+    expect(fallbackCode(day({ ...ahead, status: "checked_in", check_in: "2026-11-03T04:00:00Z", calendar_status: "week_off" }))).toBeNull();
+    expect(fallbackCode(day({ adjustments: ["holiday_work"], status: "present", calendar_status: "week_off" }))).toBe("WOH");
+
+    expect(holidayWorkApproved(day({ ...ahead, status: "week_off", calendar_status: "week_off" }))).toBe(true);
+    expect(holidayWorkApproved(day({ ...ahead, status: "checked_in", calendar_status: "week_off" }))).toBe(false);
+    expect(holidayWorkApproved(day({ adjustments: ["holiday_work"], calendar_status: "week_off" }))).toBe(false);
+    expect(holidayWorkApproved(day({ ...ahead, adjustments: ["holiday_work", "comp_off"], status: "week_off" }))).toBe(false);
+    expect(holidayWorkApproved(day({ status: "week_off", calendar_status: "week_off", worked_minutes: 0 }))).toBe(false);
   });
 
   it("cleans codes read from a URL", () => {

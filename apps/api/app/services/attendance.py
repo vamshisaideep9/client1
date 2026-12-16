@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
@@ -338,6 +339,12 @@ async def configure_policy(
             updated_by=actor.id,
             **values_dict,
         )
+        if latest is not None and set(new.weekly_off) != set(latest.weekly_off):
+            # The new version decides the weekly off for every day from its start.
+            async def still_off(row: AttendanceDay) -> str:
+                return await day_without_clock(db, row.day, new, row.business_line)
+
+            await require_days_off_kept(db, [AttendanceDay.day >= effective_from], still_off)
         db.add(new)
         await audit(db, actor, "configure_policy", detail={"version": new.version})
         await db.commit()
@@ -354,6 +361,27 @@ async def configure_holiday(
         if day < today:
             raise AttendanceInvalid("Holiday changes cannot alter past work dates.")
         await require_policy(db, today)
+        holiday = (
+            await db.get(AttendanceLineHoliday, (business_line, day))
+            if business_line is not None
+            else await db.get(AttendanceHoliday, day)
+        )
+        if name is None and holiday is not None:
+            criteria = [AttendanceDay.day == day]
+            if business_line is not None:
+                criteria.append(AttendanceDay.business_line == business_line)
+
+            async def still_off(row: AttendanceDay) -> str:
+                return await day_without_clock(
+                    db,
+                    row.day,
+                    await require_policy(db, row.day),
+                    row.business_line,
+                    skip_global=business_line is None,
+                    skip_line=business_line is not None,
+                )
+
+            await require_days_off_kept(db, criteria, still_off)
         recorded = select(AttendanceDay.staff_profile_id).where(AttendanceDay.day == day)
         if business_line is None:
             recorded = recorded.where(AttendanceDay.leave_units > 0)
@@ -362,11 +390,6 @@ async def configure_holiday(
         used = await db.scalar(recorded.limit(1))
         if used is not None:
             raise AttendanceError("This calendar date already has attendance or approved leave.")
-        holiday = (
-            await db.get(AttendanceLineHoliday, (business_line, day))
-            if business_line is not None
-            else await db.get(AttendanceHoliday, day)
-        )
         if name is None:
             if holiday is None:
                 raise AttendanceNotFound("Holiday not found.")
@@ -389,13 +412,26 @@ async def configure_holiday(
 
 
 async def day_without_clock(
-    db: AsyncSession, day: date, policy: AttendancePolicy, business_line: str | None = None
+    db: AsyncSession,
+    day: date,
+    policy: AttendancePolicy,
+    business_line: str | None = None,
+    *,
+    skip_global: bool = False,
+    skip_line: bool = False,
+    skip_series: UUID | None = None,
 ) -> str:
-    if business_line is not None and await db.get(AttendanceLineHoliday, (business_line, day)):
+    """The calendar day for ``business_line``. The ``skip_*`` arguments leave
+    out one holiday, to ask what the day becomes once that holiday is removed."""
+    if (
+        business_line is not None
+        and not skip_line
+        and await db.get(AttendanceLineHoliday, (business_line, day))
+    ):
         return "holiday"
-    if await db.get(AttendanceHoliday, day) is not None:
+    if not skip_global and await db.get(AttendanceHoliday, day) is not None:
         return "holiday"
-    if await recurring_holiday_on(db, day, business_line) is not None:
+    if await recurring_holiday_on(db, day, business_line, skip_series=skip_series) is not None:
         return "holiday"
     return "week_off" if day.weekday() in policy.weekly_off else "absent"
 
@@ -418,9 +454,43 @@ def _recurring_on(day: date, business_line: str | None):
 
 
 async def recurring_holiday_on(
-    db: AsyncSession, day: date, business_line: str | None
+    db: AsyncSession, day: date, business_line: str | None, *, skip_series: UUID | None = None
 ) -> AttendanceRecurringHoliday | None:
-    return await db.scalar(_recurring_on(day, business_line).limit(1))
+    query = _recurring_on(day, business_line)
+    if skip_series is not None:
+        query = query.where(AttendanceRecurringHoliday.id != skip_series)
+    return await db.scalar(query.limit(1))
+
+
+async def require_days_off_kept(
+    db: AsyncSession, criteria: list, still_off: Callable[[AttendanceDay], Awaitable[str]]
+) -> None:
+    """Refuse a calendar change that would turn a day with approved, not yet
+    worked work on holiday into a working day (client feedback round 6).
+
+    Work on holiday approved ahead keeps the day off it was approved for, so
+    without this check a removed holiday or weekly off would leave a paid day
+    off on a working day. ``still_off`` gives the row's calendar day after the
+    change. Callers hold the exclusive attendance policy lock, which every
+    request submission and decision shares."""
+    rows = list(
+        await db.scalars(
+            select(AttendanceDay)
+            .where(
+                AttendanceDay.adjustments.has_key("holiday_work"),
+                AttendanceDay.check_in.is_(None),
+                *criteria,
+            )
+            .order_by(AttendanceDay.day)
+        )
+    )
+    stranded = sorted({row.day for row in rows if await still_off(row) == "absent"})
+    if stranded:
+        dates = ", ".join(f"{day:%d %b %Y}" for day in stranded)
+        raise AttendanceError(
+            f"This change would make {dates} a working day, but work on holiday is"
+            " approved there. Cancel those work-on-holiday approvals first."
+        )
 
 
 async def _occurrence_has_attendance(
@@ -505,6 +575,28 @@ async def stop_recurring_holiday(actor: CurrentUser, holiday_id: UUID) -> None:
         today = work_date(utc_now())
         if series.ends_on is not None and series.ends_on <= today:
             raise AttendanceError("This holiday has already stopped repeating.")
+        # The occurrences after today that this series still makes holidays.
+        criteria = [
+            AttendanceDay.day > today,
+            AttendanceDay.day >= series.starts_on,
+            func.extract("month", AttendanceDay.day) == series.month,
+            func.extract("day", AttendanceDay.day) == series.day,
+        ]
+        if series.ends_on is not None:
+            criteria.append(AttendanceDay.day <= series.ends_on)
+        if series.business_line is not None:
+            criteria.append(AttendanceDay.business_line == series.business_line)
+
+        async def still_off(row: AttendanceDay) -> str:
+            return await day_without_clock(
+                db,
+                row.day,
+                await require_policy(db, row.day),
+                row.business_line,
+                skip_series=series.id,
+            )
+
+        await require_days_off_kept(db, criteria, still_off)
         if series.starts_on > today:
             await db.delete(series)
         else:
