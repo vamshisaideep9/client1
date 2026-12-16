@@ -5,7 +5,9 @@ import { CheckCircle2, Loader2, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { LeadRefList, LeadRefText } from "@/features/dashboard/lead-ref";
+import { RecordRefList, RecordRefText } from "@/features/dashboard/record-ref";
 import { matchesAnyLeadRef } from "@/lib/lead-ref";
+import { matchesAnyRecordRef } from "@/lib/record-ref";
 import { useAuth } from "@/components/auth/session-provider";
 import { listCoveredCommissions } from "@/lib/admin-commissions-api";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ContextHelp } from "@/components/ui/context-help";
 import { DashboardHeader, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import {
   DataTable,
@@ -48,7 +51,6 @@ import { useMe } from "@/features/dashboard/me-provider";
 import { assignedLines } from "@/lib/sub-admin-access";
 
 import { PayoutCreateDialog } from "./payout-create-dialog";
-import { PayoutGatewaySimulatorDialog } from "./payout-gateway-simulator-dialog";
 import { useAdminPayouts } from "./use-admin-payouts";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -102,7 +104,10 @@ export function PayoutsView() {
   const canReview = session?.role === "admin";
   const { me } = useMe();
   const scoped = me?.subAdminAccess;
-  const prepareLines = scoped ? assignedLines(scoped, "account_manager", "prepare") : undefined;
+  const grants = me?.adminGrants;
+  const permitted = React.useCallback((action:string,line:string|null) =>
+    !grants || grants.some(g=>g.action==="payments."+action && g.scope===line), [grants]);
+  const prepareLines = grants ? (["loans","real_estate"] as const).filter(line=>permitted("create_payout",line)) : scoped ? assignedLines(scoped, "account_manager", "prepare") : undefined;
   const canPrepare = !prepareLines || prepareLines.length > 0;
   const {
     payouts,
@@ -119,10 +124,8 @@ export function PayoutsView() {
     clearCheque,
     failCheque,
     reverseCheque,
-    simulateGateway,
     truncated,
   } = useAdminPayouts();
-  const [simulating, setSimulating] = React.useState<Payout | null>(null);
 
   const [active, setActive] = React.useState<Payout | null>(null);
   const [covered, setCovered] = React.useState<Awaited<ReturnType<typeof listCoveredCommissions>> | null>(null);
@@ -164,6 +167,7 @@ export function PayoutsView() {
           isInDateRange(payout.created_at, filters.from, filters.to) &&
           (!filters.search ||
             matchesAnyLeadRef(filters.search, payout.lead_refs) ||
+            matchesAnyRecordRef(filters.search, payout.record_refs) ||
             matchesSearch(
               `${payout.recipient_name ?? ""} ${payout.recipient_code ?? ""} ${
                 payout.maker_name ?? ""
@@ -212,13 +216,7 @@ export function PayoutsView() {
     setBusy(false);
     if (res.ok) {
       setActive(null);
-      if ((res.data.simulate_events ?? []).length > 0) {
-        // Development test mode: the payout waits at the simulated gateway.
-        toast.success("Payout approved and sent to the test gateway");
-        setSimulating(res.data);
-      } else {
-        toast.success("Payout approved");
-      }
+      toast.success("Payout approved");
     } else {
       toast.error("Could not approve payout", { description: res.error });
     }
@@ -310,6 +308,8 @@ export function PayoutsView() {
             subtitle={
               <>
                 {payout.business_line === "real_estate" ? "Real Estate" : "Loans"}
+                {payout.record_refs?.length ? " · " : ""}
+                <RecordRefList values={payout.record_refs} />
                 {payout.lead_refs?.length ? " · " : ""}
                 <LeadRefList values={payout.lead_refs} />
               </>
@@ -367,13 +367,13 @@ export function PayoutsView() {
         header: "Action",
         align: "right",
         render: (payout) => {
-          const approvalAction = canReview && payout.status === "pending_approval";
+          const approvalAction = canReview && payout.status === "pending_approval" && (permitted("approve_payout",payout.business_line) || permitted("reject_payout",payout.business_line));
           const manualAction =
             canReview &&
             payout.provider === "manual" &&
-            (payout.status === "approved" ||
-              payout.status === "processing" ||
-              payout.status === "paid");
+            ((payout.status === "approved" && permitted("issue_manual_cheque",payout.business_line)) ||
+              (payout.status === "processing" && (permitted("clear_manual_cheque",payout.business_line) || permitted("fail_manual_cheque",payout.business_line))) ||
+              (payout.status === "paid" && permitted("reverse_manual_cheque",payout.business_line)));
           const viewCommission = canReview && payout.type === "commission" && !approvalAction;
           const coveredAction = viewCommission ? (
             <Button size="sm" variant="outline" onClick={() => openDecision(payout)}>
@@ -397,21 +397,11 @@ export function PayoutsView() {
               </div>
             );
           }
-          if (canReview && (payout.simulate_events ?? []).length > 0) {
-            return (
-              <div className="flex flex-wrap justify-end gap-2">
-                {coveredAction}
-                <Button size="sm" variant="outline" onClick={() => setSimulating(payout)}>
-                  Test outcome
-                </Button>
-              </div>
-            );
-          }
           return coveredAction;
         },
       },
     ],
-    [canReview],
+    [canReview,permitted],
   );
   const visibleColumns = canReview
     ? columns
@@ -424,9 +414,17 @@ export function PayoutsView() {
         description={
           canReview
             ? "Approve, reject, and settle cashback, referral, and commission disbursements."
-            : scoped ? "Review payouts in your assigned business lines." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
+            : scoped ? "Review payouts in your assigned departments." : "Prepare payout requests and follow only the requests you raised. Admin review and settlement are separate."
         }
-        actions={canPrepare ? <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button> : undefined}
+        actions={
+          <div className="flex items-center gap-2">
+            <ContextHelp label="Payouts">
+              A payout is a transfer to one recipient. Check the recipient, amount and settlement
+              status here. Finance prepares salary and other batches in Payments.
+            </ContextHelp>
+            {canPrepare && <Button onClick={() => setCreateOpen(true)}>Raise a payout</Button>}
+          </div>
+        }
       />
 
       <FilterBar
@@ -450,7 +448,7 @@ export function PayoutsView() {
       ) : (
         <DashboardPanel
           title={canReview || scoped ? "Payout ledger" : "My requests"}
-          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned business lines." : "Maker-side status for requests raised by your account."}
+          description={canReview ? "Maker-checker approvals and settlement state across every money programme." : scoped ? "Payments within your assigned departments." : "Maker-side status for requests raised by your account."}
           bodyClassName="p-0"
         >
           {status === "loading" ? (
@@ -539,10 +537,15 @@ export function PayoutsView() {
                           <li key={item.id} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
                             <span className="min-w-0">
                               {item.deal_type === "loan_application" ? "Loan commission" : "Property commission"}
+                              {item.record_ref ? (
+                                <span className="block"><RecordRefText value={item.record_ref} /></span>
+                              ) : null}
                               {item.lead_ref ? (
                                 <span className="block"><LeadRefText value={item.lead_ref} /></span>
                               ) : null}
-                              <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              {item.record_ref ? null : (
+                                <span className="block break-all text-xs text-text-secondary">Deal {item.deal_uuid}</span>
+                              )}
                             </span>
                             <span className="font-semibold tabular-nums">{formatPaise(item.amount_paise)}</span>
                           </li>
@@ -587,6 +590,7 @@ export function PayoutsView() {
                     </Button>
                     <Button
                       variant="destructive"
+                      hidden={!permitted("reject_payout",active.business_line)}
                       onClick={() => void onReject(active)}
                       disabled={busy}
                     >
@@ -605,7 +609,7 @@ export function PayoutsView() {
                         Reject
                       </Button>
                     ) : null}
-                    {active.viewer_can_approve ? (
+                    {active.viewer_can_approve && permitted("approve_payout",active.business_line) ? (
                       <Button onClick={() => void onApprove(active)} disabled={busy || Boolean(commissionPayoutId && !covered?.ok)}>
                         {busy ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -738,12 +742,6 @@ export function PayoutsView() {
           ) : null}
         </DialogContent>
       </Dialog>
-
-      <PayoutGatewaySimulatorDialog
-        payout={simulating}
-        onOpenChange={(open) => !open && setSimulating(null)}
-        onSimulate={simulateGateway}
-      />
 
       <PayoutCreateDialog
         open={createOpen}

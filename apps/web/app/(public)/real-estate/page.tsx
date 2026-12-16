@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { HeroCarousel } from "@/components/hero-carousel";
+import { LiveBanners } from "@/components/live-banners";
 import { PropertyCatalogEmpty } from "@/components/property-catalog-empty";
 import { ProductPage, PropertyDoodles } from "@/components/product-page";
 import { PropertyRow } from "@/components/property-row";
@@ -103,11 +103,7 @@ export default async function RealEstatePage({
         intro={published?.content.summary || "Explore flats, villas, plots and commercial space in Hyderabad. Before you pay a token amount, have your own lawyer check the title."}
         heroDoodles
         heroPlant="/illustrations/heroes/real-estate.svg"
-        beforeHero={
-          banners.length > 0 ? (
-            <HeroCarousel banners={banners} variant="section" label="Property campaigns" compact />
-          ) : null
-        }
+        beforeHero={<LiveBanners placement="properties" initial={banners} />}
         beforeJourney={
           <>
             <div className="relative w-full border-t border-[var(--nav-border)] bg-[var(--nav-bg)] py-20 sm:py-24 lg:py-28">

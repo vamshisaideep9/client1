@@ -190,6 +190,7 @@ class Property(Base):
     developer_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     price_display: Mapped[str] = mapped_column(String(40), nullable=False)  # authored "₹78 L"
     meta: Mapped[str | None] = mapped_column(String(120), nullable=True)  # "2 bed · 1,120 sqft"
+    media_windows: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     image: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
     # Structured facets (mirror REListing; filtered/sorted client-side).

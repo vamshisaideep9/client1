@@ -13,7 +13,7 @@ import app.db.session as db_session
 from app.core.deps import CurrentUser, is_platform_admin
 from app.models.audit_log import AuditAction
 from app.models.referral import Referral
-from app.models.referral_bonus_config import ReferralBonusConfig
+from app.models.referral_bonus_config import LIVE_RULE_INDEX, ReferralBonusConfig
 from app.schemas.referral_bonus import ReferralBonusConfigCreate, ReferralBonusConfigUpdate
 from app.services.audit_log import record as record_audit
 
@@ -51,6 +51,25 @@ async def is_referenced(config_id: UUID) -> bool:
     return config_id in await referenced_rule_ids([config_id])
 
 
+async def _flush_rule(db: AsyncSession, business_line: str) -> None:
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        # asyncpg's underlying Postgres error names the unique index. Other
+        # integrity errors retain their normal handling.
+        if getattr(exc.orig.__cause__, "constraint_name", None) != LIVE_RULE_INDEX:
+            raise
+        await db.rollback()
+        department = "Loans" if business_line == "loans" else "Real Estate"
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{department} already has a live referral rule. Its owner or a platform Admin "
+                "must retire it before a replacement can go live."
+            ),
+        ) from exc
+
+
 async def create_rule(
     db: AsyncSession,
     *,
@@ -59,7 +78,7 @@ async def create_rule(
 ) -> ReferralBonusConfig:
     config = ReferralBonusConfig(created_by_uuid=current_user.id, **payload.model_dump())
     db.add(config)
-    await db.flush()
+    await _flush_rule(db, config.business_line)
     await record_audit(
         db,
         action=AuditAction.REFERRAL_RULE_CREATED,
@@ -94,6 +113,7 @@ async def update_rule(
     changed = payload.model_dump(exclude_unset=True)
     for field, value in changed.items():
         setattr(config, field, value)
+    await _flush_rule(db, config.business_line)
     await record_audit(
         db,
         action=AuditAction.REFERRAL_RULE_UPDATED,

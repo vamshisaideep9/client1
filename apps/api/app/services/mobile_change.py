@@ -427,7 +427,9 @@ async def _reauth_admin(db: AsyncSession, actor_uuid: UUID, password: str) -> No
         raise AdminReauthenticationFailed
 
 
-async def list_for_admin(*, actor_uuid: UUID) -> list[MobileChangeAdminRead]:
+async def list_for_admin(
+    *, actor_uuid: UUID, nonstaff_only: bool = False
+) -> list[MobileChangeAdminRead]:
     async with AsyncSessionLocal() as db:
         # Re-check the live profile because JWT role/scope claims may remain
         # valid briefly after an Admin is deactivated.
@@ -438,6 +440,13 @@ async def list_for_admin(*, actor_uuid: UUID) -> list[MobileChangeAdminRead]:
             await db.scalars(
                 select(MobileChangeRequest)
                 .where(MobileChangeRequest.status.in_(_ACTIVE_STATUSES))
+                .where(
+                    ~select(StaffProfile.id)
+                    .where(StaffProfile.auth_user_uuid == MobileChangeRequest.auth_user_uuid)
+                    .exists()
+                    if nonstaff_only
+                    else True
+                )
                 .order_by(MobileChangeRequest.created_at.desc(), MobileChangeRequest.id.desc())
             )
         ).all()
@@ -484,6 +493,15 @@ async def list_for_admin(*, actor_uuid: UUID) -> list[MobileChangeAdminRead]:
         return result
 
 
+async def _require_nonstaff_target(db: AsyncSession, target_id: UUID) -> None:
+    from app.services.admin import AdminUserNotFound, require_nonstaff_account
+
+    try:
+        await require_nonstaff_account(db, target_id)
+    except AdminUserNotFound as exc:
+        raise RequestNotFound from exc
+
+
 async def verify_identity(
     request_id: UUID,
     *,
@@ -491,6 +509,7 @@ async def verify_identity(
     actor_role: str,
     proof_method: MobileChangeProof,
     proof_attestation: str,
+    nonstaff_only: bool = False,
     current_password: str,
 ) -> None:
     async with AsyncSessionLocal() as db:
@@ -502,6 +521,8 @@ async def verify_identity(
         )
         if request is None:
             raise RequestNotFound
+        if nonstaff_only:
+            await _require_nonstaff_target(db, request.auth_user_uuid)
         await _expire_stale(db, target_uuid=request.auth_user_uuid)
         if request.status == MobileChangeStatus.EXPIRED:
             await db.commit()
@@ -578,6 +599,7 @@ async def complete(
     actor_role: str,
     current_password: str,
     cache: RedisCache,
+    nonstaff_only: bool = False,
 ) -> None:
     try:
         await _complete_transaction(
@@ -586,6 +608,7 @@ async def complete(
             actor_role=actor_role,
             current_password=current_password,
             cache=cache,
+            nonstaff_only=nonstaff_only,
         )
     except IntegrityError as exc:
         # A registration or another identity update can claim the replacement
@@ -602,6 +625,7 @@ async def _complete_transaction(
     actor_role: str,
     current_password: str,
     cache: RedisCache,
+    nonstaff_only: bool = False,
 ) -> None:
     old_mobile: str | None = None
     new_mobile: str | None = None
@@ -616,6 +640,8 @@ async def _complete_transaction(
         )
         if request is None:
             raise RequestNotFound
+        if nonstaff_only:
+            await _require_nonstaff_target(db, request.auth_user_uuid)
         await _expire_stale(db, target_uuid=request.auth_user_uuid)
         if request.status == MobileChangeStatus.EXPIRED:
             await db.commit()
@@ -730,6 +756,7 @@ async def reject(
     actor_uuid: UUID,
     actor_role: str,
     reason: str,
+    nonstaff_only: bool = False,
     current_password: str,
 ) -> None:
     target_uuid: UUID | None = None
@@ -743,6 +770,8 @@ async def reject(
         )
         if request is None:
             raise RequestNotFound
+        if nonstaff_only:
+            await _require_nonstaff_target(db, request.auth_user_uuid)
         await _expire_stale(db, target_uuid=request.auth_user_uuid)
         if request.status == MobileChangeStatus.EXPIRED:
             await db.commit()
