@@ -50,6 +50,26 @@ describe("active filter chips", () => {
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
+  it("names the first of several values and counts the rest", () => {
+    const products = [
+      { value: "pl", label: "Personal loan" },
+      { value: "hl", label: "Home loan" },
+      { value: "gl", label: "Gold loan" },
+    ];
+    const onRemove = vi.fn();
+    expect(selectFilterChip("product", "Product", ["pl"], products, onRemove)?.label).toBe("Product: Personal loan");
+    expect(selectFilterChip("product", "Product", ["pl", "hl"], products, onRemove)?.label).toBe(
+      "Product: Personal loan +1",
+    );
+    const chip = selectFilterChip("status", "Loan status", ["disbursed", "sanctioned", "new"], { disbursed: "Disbursed" }, onRemove);
+    expect(chip?.label).toBe("Loan status: Disbursed +2");
+    // One chip per field: removing it clears every value of that field.
+    chip?.onRemove();
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(selectFilterChip("product", "Product", [], products, onRemove)).toBeNull();
+    expect(selectFilterChip("product", "Product", ["", "all"], products, onRemove)).toBeNull();
+  });
+
   it("chips trimmed text and drops blanks", () => {
     expect(textFilterChip("ref", "Referred by ID", "  AG-12 ", () => {})?.label).toBe("Referred by ID: AG-12");
     expect(textFilterChip("ref", "Referred by ID", "   ", () => {})).toBeNull();

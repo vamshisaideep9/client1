@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { observeWorkspaceUpdates } from "@/lib/workspace-updates";
 import { Database, Loader2, RefreshCw } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -158,6 +159,7 @@ export function financialServiceEnquiryRecord(
     subtitle: `${humanize(row.product_category)} enquiry`,
     status: humanize(row.status),
     fields: [
+      { label: "Reference", value: row.enquiry_ref },
       { label: "Form version", value: String(row.form_version) },
       { label: "Submitted", value: formatWhen(row.submitted_at) },
     ],
@@ -341,8 +343,14 @@ export function OperationalRecordsView() {
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
 
-  const load = React.useCallback(async (kind: OperationKind, offset: number) => {
-    setStates((current) => ({
+  const requests = React.useRef(new Map<OperationKind, number>());
+  const inFlight = React.useRef(new Set<OperationKind>());
+  const load = React.useCallback(async (kind: OperationKind, offset: number, background = false) => {
+    if (background && inFlight.current.has(kind)) return;
+    const id = (requests.current.get(kind) ?? 0) + 1;
+    requests.current.set(kind, id);
+    inFlight.current.add(kind);
+    if (!background) setStates((current) => ({
       ...current,
       [kind]: {
         ...current[kind],
@@ -351,16 +359,19 @@ export function OperationalRecordsView() {
       },
     }));
     const response = await fetchOperationalPage(kind, offset);
+    if (requests.current.get(kind) !== id) return;
+    inFlight.current.delete(kind);
     setStates((current) => {
       const previous = current[kind];
       if (!response.ok) {
+        if (background && previous.loaded && (response.status === 0 || response.status >= 500)) return current;
         return {
           ...current,
           [kind]: {
             ...previous,
             loaded: true,
             loading: false,
-            error: response.error,
+            records: [], total: 0, error: response.error,
           },
         };
       }
@@ -379,6 +390,10 @@ export function OperationalRecordsView() {
   }, []);
 
   const state = states[active];
+  React.useEffect(() => {
+    if (active === "auth-events" || active === "field-visibility") return;
+    return observeWorkspaceUpdates("leads", () => load(active, state.offset, true));
+  }, [active, load, state.offset]);
   const statusOptions = React.useMemo(
     () => [...new Set(state.records.flatMap((record) => (record.status ? [record.status] : [])))],
     [state.records],

@@ -7,9 +7,10 @@ settles successfully and is reversed by RazorpayX days later (bank-side
 rejection) is otherwise never discovered if the payout.reversed webhook
 delivery is lost.
 
-LIVE-ONLY by construction: services.payments.audit_paid_payouts_for_drift
-returns immediately in mock mode, so on ``main``/dev this job is a logged
-no-op. It only does real work on the ``prod`` branch.
+Gateway keys only: services.payments.audit_paid_payouts_for_drift returns
+immediately in mock mode, so without keys this job is a logged no-op. It does
+real work with RazorpayX test keys (the dev sandbox) or live keys, and never
+queries mock or training gateway ids.
 
 Idempotent: reuses settle_from_webhook, which claims the PAID->REVERSED
 transition with an atomic compare-and-swap, so re-running (or racing a real

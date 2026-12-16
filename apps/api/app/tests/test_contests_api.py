@@ -55,6 +55,14 @@ async def test_sub_admin_creates_a_draft_and_others_cannot(client: AsyncClient) 
         assert response.status_code == 403
 
 
+def _issues(response) -> dict[tuple, str]:
+    """A located 422 as {loc: message}; every loc starts at the body."""
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert all(item["loc"][0] == "body" and item["type"] == "value_error" for item in detail)
+    return {tuple(item["loc"][1:]): item["msg"] for item in detail}
+
+
 async def test_invalid_definitions_are_422(client: AsyncClient) -> None:
     maker, _, _ = await sub_admin_token()
     response = await client.post(
@@ -64,7 +72,12 @@ async def test_invalid_definitions_are_422(client: AsyncClient) -> None:
         ),
         headers=headers(maker),
     )
-    assert response.status_code == 422
+    assert _issues(response) == {
+        ("criteria", "loans", "count_at_most"): (
+            "An at-most case count needs an at-least case count as well."
+        ),
+        ("win_mode",): "Everyone-who-hits-the-target contests need at least one target.",
+    }
     response = await client.post(
         "/api/v1/contests",
         json=definition(
@@ -79,8 +92,115 @@ async def test_invalid_definitions_are_422(client: AsyncClient) -> None:
         ),
         headers=headers(maker),
     )
-    assert response.status_code == 422
-    assert "loan product" in response.json()["detail"]
+    assert _issues(response) == {
+        ("criteria", "loans", "loan_type_ids"): "A chosen loan product does not exist."
+    }
+
+
+async def test_rule_errors_are_located_at_their_fields_together(client: AsyncClient) -> None:
+    """Item 4 (round 5): every failed rule comes back at the input it belongs
+    to, in one response, including the references checked in the database."""
+    maker, _, _ = await sub_admin_token()
+    start = today_ist() + timedelta(days=2)
+    response = await client.post(
+        "/api/v1/contests",
+        json=definition(
+            starts_on=start.isoformat(),
+            ends_on=(start - timedelta(days=1)).isoformat(),
+            top_n=3,
+            budget_cap_paise=999_00,
+            criteria={
+                "version": 1,
+                "loans": {
+                    "counted_stage": "disbursed",
+                    "count_at_least": 1,
+                    "case_amount_min_paise": 5_000_00,
+                    "case_amount_max_paise": 1_000_00,
+                    "bank_ids": [str(uuid.uuid4())],
+                },
+            },
+        ),
+        headers=headers(maker),
+    )
+    assert _issues(response) == {
+        ("ends_on",): "The end date is before the start date.",
+        ("top_n",): "Set how many winners only for a top-N contest.",
+        ("budget_cap_paise",): "The budget cap is below a single prize.",
+        ("criteria", "loans", "case_amount_max_paise"): (
+            "The per-case maximum amount is below the minimum."
+        ),
+        ("criteria", "loans", "bank_ids"): "A chosen bank does not exist.",
+    }
+
+    response = await client.post(
+        "/api/v1/contests",
+        json=definition(
+            starts_on=start.isoformat(),
+            ends_on=start.isoformat(),
+            start_time="10:00",
+            end_time="09:00",
+            win_mode="top_n",
+            prize_paise=None,
+        ),
+        headers=headers(maker),
+    )
+    assert _issues(response) == {
+        ("end_time",): "The end time is before the start time.",
+        ("top_n",): "Set how many winners for a top-N contest.",
+        ("prize_paise",): "Set the prize for each winner.",
+    }
+
+    # A full update by the maker is located the same way (no union member
+    # name in the location), and nothing is stored.
+    created = await _create(client, maker)
+    response = await client.put(
+        f"/api/v1/contests/{created['id']}",
+        json=definition(ends_on=(today_ist() - timedelta(days=1)).isoformat()),
+        headers=headers(maker),
+    )
+    assert _issues(response) == {("ends_on",): "The end date is before the start date."}
+    async with db_session.AsyncSessionLocal() as db:
+        stored = await db.get(Contest, uuid.UUID(created["id"]))
+        assert stored.version == created["version"]
+        assert stored.ends_on.isoformat() == created["ends_on"]
+
+
+async def test_admin_edit_start_that_has_passed_is_located(client: AsyncClient) -> None:
+    _, maker_user, _ = await sub_admin_token()
+    admin, _ = await admin_token()
+    today = today_ist()
+    contest = await seed_contest(
+        created_by=maker_user,
+        status="approved",
+        starts_on=today + timedelta(days=3),
+        ends_on=today + timedelta(days=10),
+    )
+    url = f"/api/v1/contests/{contest.id}"
+    body = definition(
+        expected_version=contest.version,
+        title=contest.title,
+        description=None,
+        terms=None,
+        metric=contest.metric,
+        criteria=contest.criteria,
+        prize_paise=contest.prize_paise,
+        starts_on=(today - timedelta(days=1)).isoformat(),
+        ends_on=(today + timedelta(days=10)).isoformat(),
+    )
+    response = await client.put(url, json=body, headers=headers(admin))
+    assert _issues(response) == {
+        ("starts_on",): "The start date has passed. Choose today or later."
+    }
+    response = await client.put(
+        url,
+        json={**body, "starts_on": today.isoformat(), "start_time": "00:00"},
+        headers=headers(admin),
+    )
+    assert _issues(response) == {("start_time",): "Choose a start time that has not passed."}
+    async with db_session.AsyncSessionLocal() as db:
+        stored = await db.get(Contest, contest.id)
+        assert stored.version == contest.version
+        assert stored.starts_on == today + timedelta(days=3)
 
 
 async def test_only_the_maker_edits_and_submits(client: AsyncClient) -> None:

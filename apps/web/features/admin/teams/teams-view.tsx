@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { Archive, Pencil, Plus, UserPlus, X } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DashboardHeader,
   DashboardPage,
@@ -47,9 +50,18 @@ import {
   type TeamMemberRole,
   type TeamPerson,
 } from "@/lib/staff-teams-api";
+import { departmentLabel, openWorkCount, openWorkSentence, productLabel } from "@/lib/team-labels";
+import { cn } from "@/lib/utils";
+
+import { AllStaffPanel } from "./all-staff-panel";
 
 const LINES: TeamLine[] = ["loans", "real_estate"];
 const ROLES: TeamMemberRole[] = ["telecaller", "employee"];
+const VIEWS = ["teams", "staff"] as const;
+/** `?view=staff` keeps the All staff view on reload and in a shared link. */
+const VIEW_QUERY = parseAsStringLiteral(VIEWS)
+  .withDefault("teams")
+  .withOptions({ history: "replace", scroll: false });
 
 type State =
   | { status: "loading" }
@@ -58,6 +70,18 @@ type State =
 
 function personOption(person: TeamPerson): string {
   return `${personName(person)} · ${person.staff_code}`;
+}
+
+/** Department, then product when the person can have one: "Loans · Home Loan". */
+function placementText(person: TeamPerson): string {
+  const product = productLabel(person);
+  return product ? `${departmentLabel(person.business_line)} · ${product}` : departmentLabel(person.business_line);
+}
+
+function PersonPlacement({ person, className }: { person: TeamPerson; className?: string }) {
+  return (
+    <span className={cn("block text-xs text-text-secondary", className)}>{placementText(person)}</span>
+  );
 }
 
 type FormMode = { kind: "create" } | { kind: "edit"; team: StaffTeam };
@@ -138,7 +162,7 @@ function TeamFormDialog({
             <DialogDescription>
               {editing
                 ? `${TEAM_LINE_LABEL[editing.business_line]} · ${TEAM_ROLE_LABEL[editing.member_role]}. The line and role of a team cannot change.`
-                : "A manager can supervise one Telecaller team and one Officer team in each business line."}
+                : "A manager can supervise one Telecaller team and one Officer team in each department."}
             </DialogDescription>
           </DialogHeader>
 
@@ -156,7 +180,7 @@ function TeamFormDialog({
             {editing ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="team-line">Business line</Label>
+                  <Label htmlFor="team-line">Department</Label>
                   <Select
                     value={line}
                     onValueChange={(value) => {
@@ -253,19 +277,24 @@ function AddMemberDialog({
 }) {
   const [people, setPeople] = React.useState<TeamPerson[] | null>(null);
   const [chosen, setChosen] = React.useState<string | undefined>();
-  const [error, setError] = React.useState<string | null>(null);
+  // The picker failing to load is about the dialog; a refused add is about the
+  // chosen person, so it shows under the field.
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [memberError, setMemberError] = React.useState<string | undefined>();
   const [saving, setSaving] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
     if (!team) return;
     let active = true;
     setPeople(null);
     setChosen(undefined);
-    setError(null);
+    setLoadError(null);
+    setMemberError(undefined);
     void getTeamEligible(team.business_line, team.member_role).then((res) => {
       if (!active) return;
       setPeople(res.ok ? res.data.members : []);
-      if (!res.ok) setError(res.error);
+      if (!res.ok) setLoadError(res.error);
     });
     return () => {
       active = false;
@@ -274,16 +303,29 @@ function AddMemberDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!team || !chosen) return setError("Choose someone to add.");
+    if (!team || !chosen) {
+      setMemberError("Choose someone to add.");
+      triggerRef.current?.focus();
+      return;
+    }
     setSaving(true);
     const res = await addTeamMember(team.id, chosen);
     setSaving(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setMemberError(res.error);
+      triggerRef.current?.focus();
+      return;
+    }
     toast.success("Member added");
     onSaved(res.data);
   }
 
   const roleWord = team?.member_role === "employee" ? "Officer" : "Telecaller";
+  const person = people?.find((candidate) => candidate.staff_profile_uuid === chosen);
+  const carried = person ? openWorkSentence(person) : null;
+  const describedBy = [carried ? "team-member-open-work" : null, memberError ? "team-member-error" : null]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Dialog open={team !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent preventOutsideClose className="max-w-md">
@@ -297,29 +339,47 @@ function AddMemberDialog({
           </DialogHeader>
           <div className="mt-4 space-y-1.5">
             <Label htmlFor="team-member">{roleWord}</Label>
-            <Select value={chosen} onValueChange={setChosen} disabled={!people?.length}>
-              <SelectTrigger id="team-member">
+            <Select
+              value={chosen}
+              onValueChange={(value) => {
+                setChosen(value);
+                setMemberError(undefined);
+              }}
+              disabled={!people?.length}
+            >
+              <SelectTrigger
+                id="team-member"
+                ref={triggerRef}
+                aria-invalid={Boolean(memberError)}
+                aria-describedby={describedBy || undefined}
+              >
                 <SelectValue
                   placeholder={
                     people === null
                       ? "Loading…"
                       : people.length === 0
                         ? `No ${roleWord.toLowerCase()}s available`
-                        : `Choose a ${roleWord.toLowerCase()}`
+                        : `Choose ${roleWord === "Officer" ? "an" : "a"} ${roleWord.toLowerCase()}`
                   }
                 />
               </SelectTrigger>
               <SelectContent>
-                {(people ?? []).map((person) => (
-                  <SelectItem key={person.staff_profile_uuid} value={person.staff_profile_uuid}>
-                    {personOption(person)}
+                {(people ?? []).map((candidate) => (
+                  <SelectItem key={candidate.staff_profile_uuid} value={candidate.staff_profile_uuid}>
+                    {personOption(candidate)} · {placementText(candidate)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {error ? (
+            {carried && team ? (
+              <p id="team-member-open-work" role="status" className="text-sm text-text-secondary">
+                {carried} {team.manager.first_name} will see their work once they join.
+              </p>
+            ) : null}
+            <FieldError id="team-member-error">{memberError}</FieldError>
+            {loadError ? (
               <p role="alert" className="text-sm text-error">
-                {error}
+                {loadError}
               </p>
             ) : null}
           </div>
@@ -327,7 +387,7 @@ function AddMemberDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || !chosen}>
+            <Button type="submit" disabled={saving || !people?.length}>
               {saving ? "Adding…" : "Add member"}
             </Button>
           </DialogFooter>
@@ -366,6 +426,7 @@ function TeamCard({
               </Badge>
             ) : null}
           </p>
+          <PersonPlacement person={team.manager} />
         </div>
         <Badge variant="secondary">{TEAM_ROLE_LABEL[team.member_role]}</Badge>
       </div>
@@ -374,26 +435,35 @@ function TeamCard({
         <p className="mt-4 text-sm text-text-secondary">No members yet.</p>
       ) : (
         <ul className="mt-4 divide-y divide-border rounded-lg border border-border" aria-label={`${team.name} members`}>
-          {team.members.map((member) => (
-            <li key={member.staff_profile_uuid} className="flex min-h-11 items-center gap-3 px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm text-text-primary">
-                {personName(member)}
-                <span className="ml-2 text-xs text-text-secondary">{member.staff_code}</span>
-              </span>
-              {member.status !== "active" ? <Badge variant="outline">Inactive</Badge> : null}
-              {canEdit ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove ${personName(member)} from ${team.name}`}
-                  onClick={() => onRemove(member)}
-                >
-                  <X />
-                </Button>
-              ) : null}
-            </li>
-          ))}
+          {team.members.map((member) => {
+            const work = openWorkCount(member);
+            return (
+              <li key={member.staff_profile_uuid} className="flex min-h-11 items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-text-primary">
+                    {personName(member)}
+                    <span className="ml-2 text-xs text-text-secondary">{member.staff_code}</span>
+                  </span>
+                  <PersonPlacement person={member} />
+                </span>
+                {work ? (
+                  <span className="shrink-0 text-xs tabular-nums text-text-secondary">{work}</span>
+                ) : null}
+                {member.status !== "active" ? <Badge variant="outline">Inactive</Badge> : null}
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${personName(member)} from ${team.name}`}
+                    onClick={() => onRemove(member)}
+                  >
+                    <X />
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -419,6 +489,7 @@ export function TeamsView() {
   const [reloadKey, setReloadKey] = React.useState(0);
   const [formMode, setFormMode] = React.useState<FormMode | null>(null);
   const [addingTo, setAddingTo] = React.useState<StaffTeam | null>(null);
+  const [view, setView] = useQueryState("view", VIEW_QUERY);
   const { confirm, confirmDialog } = useConfirm();
 
   React.useEffect(() => {
@@ -450,9 +521,11 @@ export function TeamsView() {
   }
 
   async function remove(team: StaffTeam, person: TeamPerson) {
+    // Work stays with the person (round 6 decision): say how much goes with them.
+    const carried = openWorkSentence(person) ?? "Their leads and tasks stay with them.";
     const ok = await confirm({
       title: `Remove ${personName(person)}?`,
-      description: `${team.manager.first_name} will no longer see their work. Their leads and tasks stay with them.`,
+      description: `${carried} ${team.manager.first_name} will no longer see their work. If they join another team, its manager will.`,
       confirmLabel: "Remove",
       destructive: true,
     });
@@ -500,45 +573,56 @@ export function TeamsView() {
       ) : !data ? (
         <ListLoadingState rows={4} />
       ) : (
-        <div className="space-y-5">
-          {canEdit ? null : (
-            <p className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-text-secondary">
-              Only the Main Admin can create or change teams.
-            </p>
-          )}
-          {LINES.map((line) => {
-            const teams = data.teams.filter((team) => team.business_line === line);
-            return (
-              <DashboardPanel
-                key={line}
-                title={TEAM_LINE_LABEL[line]}
-                description={
-                  teams.length === 1 ? "1 team" : `${teams.length} teams`
-                }
-              >
-                {teams.length === 0 ? (
-                  <p className="py-4 text-sm text-text-secondary">
-                    No {TEAM_LINE_LABEL[line]} teams yet.
-                  </p>
-                ) : (
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    {teams.map((team) => (
-                      <TeamCard
-                        key={team.id}
-                        team={team}
-                        canEdit={canEdit}
-                        onEdit={() => setFormMode({ kind: "edit", team })}
-                        onAdd={() => setAddingTo(team)}
-                        onRemove={(person) => void remove(team, person)}
-                        onArchive={() => void archive(team)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </DashboardPanel>
-            );
-          })}
-        </div>
+        <Tabs value={view} onValueChange={(value) => void setView(value as (typeof VIEWS)[number])}>
+          <TabsList aria-label="Teams page views">
+            <TabsTrigger value="teams">Teams</TabsTrigger>
+            <TabsTrigger value="staff">All staff</TabsTrigger>
+          </TabsList>
+          <TabsContent value="staff" className="mt-3">
+            <AllStaffPanel teams={data.teams} />
+          </TabsContent>
+          <TabsContent value="teams" className="mt-3">
+            <div className="space-y-5">
+              {canEdit ? null : (
+                <p className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-text-secondary">
+                  Only the Main Admin can create or change teams.
+                </p>
+              )}
+              {LINES.map((line) => {
+                const teams = data.teams.filter((team) => team.business_line === line);
+                return (
+                  <DashboardPanel
+                    key={line}
+                    title={TEAM_LINE_LABEL[line]}
+                    description={
+                      teams.length === 1 ? "1 team" : `${teams.length} teams`
+                    }
+                  >
+                    {teams.length === 0 ? (
+                      <p className="py-4 text-sm text-text-secondary">
+                        No {TEAM_LINE_LABEL[line]} teams yet.
+                      </p>
+                    ) : (
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        {teams.map((team) => (
+                          <TeamCard
+                            key={team.id}
+                            team={team}
+                            canEdit={canEdit}
+                            onEdit={() => setFormMode({ kind: "edit", team })}
+                            onAdd={() => setAddingTo(team)}
+                            onRemove={(person) => void remove(team, person)}
+                            onArchive={() => void archive(team)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </DashboardPanel>
+                );
+              })}
+            </div>
+          </TabsContent>
+        </Tabs>
       )}
 
       <TeamFormDialog

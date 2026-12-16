@@ -18,6 +18,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.record_reference import DealRef
 from app.models.property_deal import PropertyDealStatus
 
 
@@ -29,6 +30,7 @@ class DealPropertySummary(BaseModel):
 
 class PropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     property: DealPropertySummary
     status: PropertyDealStatus
     status_reason: str | None

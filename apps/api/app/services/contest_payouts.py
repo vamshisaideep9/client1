@@ -21,10 +21,10 @@ from __future__ import annotations
 import logging
 import uuid
 
-from sqlalchemy import func, update
+from sqlalchemy import exists, func, update
 
 import app.db.session as db_session
-from app.models.contest import ContestPaymentStatus, ContestResult
+from app.models.contest import Contest, ContestFunding, ContestPaymentStatus, ContestResult
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +41,11 @@ async def attach_payout(*, result_id: uuid.UUID, payout_id: uuid.UUID) -> bool:
                 ContestResult.item_prize.is_(None),
                 ContestResult.payment_status == ContestPaymentStatus.UNPAID.value,
                 ContestResult.payout_uuid.is_(None),
+                # Round 6: only a company contest's prize is ever claimed by a payout.
+                exists().where(
+                    Contest.id == ContestResult.contest_uuid,
+                    Contest.funding == ContestFunding.COMPANY.value,
+                ),
             )
             .values(
                 payout_uuid=payout_id,

@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -34,7 +35,13 @@ from app.schemas.telecaller import (
     TaskCreate,
     TelecallerLeadUpdate,
 )
-from app.services.employee_assignment import assign_task_if_possible
+from app.services.field_work import after_request, plan_request, record_request
+from app.services.lead_lifecycle import (
+    LeadClosedError,
+    check_status_change,
+    is_closed_lead_violation,
+    require_open,
+)
 from app.services.leads import lead_number_predicates
 
 _TERMINAL_STATUSES = {LeadStatus.CONVERTED, LeadStatus.CLOSED, LeadStatus.RELEASED}
@@ -281,13 +288,17 @@ async def get_last_activities(db: AsyncSession, lead_ids: list[UUID]) -> dict[UU
 
 
 async def get_lead_for_telecaller(
-    db: AsyncSession, lead_id: UUID, staff_profile_uuid: UUID
+    db: AsyncSession, lead_id: UUID, staff_profile_uuid: UUID, *, for_update: bool = False
 ) -> Lead | None:
-    return await db.scalar(
-        select(Lead).where(
-            Lead.id == lead_id, Lead.assigned_telecaller_profile_uuid == staff_profile_uuid
-        )
+    """The caller's assigned lead. ``for_update`` row-locks and re-reads it, so
+    a status change, call or task is checked against the lead as it is now
+    and two changes to one lead run one after the other."""
+    stmt = select(Lead).where(
+        Lead.id == lead_id, Lead.assigned_telecaller_profile_uuid == staff_profile_uuid
     )
+    if for_update:
+        stmt = stmt.with_for_update(of=Lead).execution_options(populate_existing=True)
+    return await db.scalar(stmt)
 
 
 async def list_activities_for_lead(db: AsyncSession, lead_id: UUID) -> list[LeadActivity]:
@@ -300,9 +311,19 @@ async def list_activities_for_lead(db: AsyncSession, lead_id: UUID) -> list[Lead
 
 
 async def update_lead(db: AsyncSession, lead: Lead, payload: TelecallerLeadUpdate) -> Lead:
+    """Move the lead to another status under the lifecycle rules
+    (services/lead_lifecycle.py). Pass a lead read ``for_update``."""
     if payload.status is not None:
-        lead.status = LeadStatus(payload.status)
-    await db.commit()
+        new_status = LeadStatus(payload.status)
+        await check_status_change(lead, new_status)
+        lead.status = new_status
+    try:
+        await db.commit()
+    except DBAPIError as exc:
+        await db.rollback()
+        if is_closed_lead_violation(exc):
+            raise LeadClosedError from exc
+        raise
     await db.refresh(lead)
     return lead
 
@@ -311,7 +332,9 @@ async def log_call_activity(
     db: AsyncSession, lead: Lead, staff_profile_uuid: UUID, payload: LeadActivityCreate
 ) -> LeadActivity:
     """Insert a call-attempt row. First contact on an ASSIGNED lead bumps it to
-    WORKING (design doc §6 flow 2). A linked request must be on this lead."""
+    WORKING (design doc §6 flow 2). A linked request must be on this lead. A
+    closed lead takes no new calls; pass a lead read ``for_update``."""
+    require_open(lead)
     links: dict[str, UUID] = {}
     if payload.request is not None:
         await ensure_request_on_lead(db, lead, payload.request)
@@ -478,27 +501,41 @@ async def get_deal_for_telecaller(
 
 
 async def raise_task(
-    db: AsyncSession, lead: Lead, staff_profile_uuid: UUID, payload: TaskCreate
+    db: AsyncSession,
+    lead: Lead,
+    staff_profile_uuid: UUID,
+    payload: TaskCreate,
+    *,
+    actor_uuid: UUID,
 ) -> Task:
-    """Raise a document-collection task and try automatic assignment."""
+    """Raise a field-work request on the lead (round 6 S8 chain).
+
+    It waits for the Telecaller's Team Manager to approve; with no Team
+    Manager it goes straight to an Officers' Team Manager, and with neither it
+    joins the round-robin pool and is assigned at once when an officer is
+    free. A closed lead takes no new tasks; pass a lead read ``for_update``.
+    """
+    require_open(lead)
+    plan = await plan_request(
+        raiser=staff_profile_uuid, business_line=lead.business_line, lead_id=lead.id
+    )
     task = Task(
         raised_by_staff_profile_uuid=staff_profile_uuid,
         business_line=lead.business_line,
         task_type=TaskType.DOCUMENT_COLLECTION,
         lead_uuid=lead.id,
-        status=TaskStatus.UNASSIGNED,
         notes=payload.notes,
         due_at=payload.due_at,
+        **plan.task_fields(datetime.now(UTC)),
     )
     db.add(task)
+    await db.flush()
+    await record_request(db, task, plan, actor_uuid=actor_uuid)
     await db.commit()
     await db.refresh(task)
-    try:
-        await assign_task_if_possible(task.id)
+    await after_request(task, plan)
+    if plan.status == TaskStatus.UNASSIGNED:
         await db.refresh(task)
-    except Exception:
-        # The committed task remains in the durable scheduler retry pool.
-        logger.warning("task.immediate_assignment_failed task_id=%s", task.id, exc_info=True)
     return task
 
 

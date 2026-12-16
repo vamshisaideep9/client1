@@ -20,14 +20,14 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.security import create_access_token
-from app.tests.test_admin_hierarchy_api import _headers, _sub_admin
+from app.tests.test_admin_hierarchy_api import _headers, _primary_admin, _sub_admin
 from app.tests.test_staff_teams_api import audit_actions, seed_line_staff, seed_team
 from conftest import unique_mobile
 
@@ -447,3 +447,205 @@ async def test_archived_team_and_teamless_sub_admin_reach_nothing(client: AsyncC
         team.archived_at = team.created_at
         await db.commit()
     assert await _as_manager(manager_auth, manager, sql, {"id": lead_id}) == []
+
+
+def _member(team: dict, profile: uuid.UUID) -> dict:
+    return next(m for m in team["members"] if m["staff_profile_uuid"] == str(profile))
+
+
+@pytest.mark.asyncio
+async def test_admin_team_reads_count_open_work_in_the_team_line(client: AsyncClient) -> None:
+    """Admin reads and the add-member picker carry each person's open leads
+    (Telecaller teams) or open tasks (Officer teams) in the team's line."""
+    main_token, _, _ = await _primary_admin(client)
+    manager_token, _, manager, _ = await _sub_admin(client)
+    _, dual = await seed_line_staff("telecaller", "both", first_name="Dual")
+    _, idle = await seed_line_staff("telecaller", first_name="Idle")
+    _, officer = await seed_line_staff("employee", first_name="Officer")
+    _, free_caller = await seed_line_staff("telecaller", first_name="Free")
+    _, raiser = await seed_line_staff("telecaller", first_name="Raiser")
+    callers = await seed_team(manager, [dual, idle])
+    officers = await seed_team(manager, [officer], member_role="employee")
+    await _seed_lead(dual, status="assigned")
+    await _seed_lead(dual, status="working")
+    await _seed_lead(dual, status="converted")
+    await _seed_lead(dual, status="closed")
+    await _seed_lead(dual, business_line="real_estate", status="working")
+    await _seed_lead(free_caller, status="working")
+    await _seed_task(officer, raiser, status="in_progress")
+    await _seed_task(officer, raiser, status="blocked")
+    await _seed_task(officer, raiser, status="completed")
+
+    listed = await client.get("/api/v1/admin/teams", headers=_headers(main_token))
+    assert listed.status_code == 200, listed.text
+    teams = {team["id"]: team for team in listed.json()["teams"]}
+    caller_team, officer_team = teams[str(callers)], teams[str(officers)]
+    # Only assigned and working leads on the team's line count.
+    assert _member(caller_team, dual)["open_leads"] == 2
+    assert _member(caller_team, idle)["open_leads"] == 0
+    assert _member(caller_team, dual)["open_tasks"] is None
+    assert caller_team["manager"]["open_leads"] is None
+    assert _member(officer_team, officer)["open_tasks"] == 2
+    assert _member(officer_team, officer)["open_leads"] is None
+
+    eligible = await client.get(
+        "/api/v1/admin/teams/eligible?business_line=loans&member_role=telecaller",
+        headers=_headers(main_token),
+    )
+    assert eligible.status_code == 200, eligible.text
+    free = next(
+        p for p in eligible.json()["members"] if p["staff_profile_uuid"] == str(free_caller)
+    )
+    assert free["open_leads"] == 1
+
+    # The manager's own view of the team does not carry the Admin counts.
+    manager_view = await client.get("/api/v1/manager/teams", headers=_headers(manager_token))
+    assert manager_view.status_code == 200, manager_view.text
+    mine = {team["id"]: team for team in manager_view.json()["teams"]}
+    assert _member(mine[str(callers)], dual)["open_leads"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_one_department_delegate_reads_only_that_departments_teams(
+    client: AsyncClient,
+) -> None:
+    """Round 6 S5: an Admin granted the Teams page for Loans alone reads only
+    Loans teams (and their open-work counts); a platform Admin reads both."""
+    from app.tests.test_admin_hierarchy_api import _additional_admin, _grant_powers
+
+    main_token, _, _ = await _primary_admin(client)
+    _, _, manager, _ = await _sub_admin(client)
+    _, loans_caller = await seed_line_staff("telecaller", first_name="LoansOnly")
+    _, estate_caller = await seed_line_staff("telecaller", "real_estate", first_name="EstateOnly")
+    loans_team = await seed_team(manager, [loans_caller])
+    estate_team = await seed_team(manager, [estate_caller], business_line="real_estate")
+    await _seed_lead(loans_caller, status="working")
+    await _seed_lead(estate_caller, business_line="real_estate", status="working")
+
+    everything = await client.get("/api/v1/admin/teams", headers=_headers(main_token))
+    assert everything.status_code == 200, everything.text
+    assert {str(loans_team), str(estate_team)} <= {t["id"] for t in everything.json()["teams"]}
+
+    delegate_token, _, delegate = await _additional_admin(client)
+    main = _headers(main_token)
+    await _grant_powers(
+        client, main, delegate, [{"action": "admin_teams.get_teams", "scope": "loans"}]
+    )
+    scoped = await client.get("/api/v1/admin/teams", headers=_headers(delegate_token))
+    assert scoped.status_code == 200, scoped.text
+    teams = {team["id"]: team for team in scoped.json()["teams"]}
+    assert str(loans_team) in teams
+    assert str(estate_team) not in teams
+    assert {team["business_line"] for team in teams.values()} == {"loans"}
+    assert _member(teams[str(loans_team)], loans_caller)["open_leads"] == 1
+
+    # Both departments granted: both teams again.
+    await _grant_powers(
+        client,
+        main,
+        delegate,
+        [
+            {"action": "admin_teams.get_teams", "scope": "loans"},
+            {"action": "admin_teams.get_teams", "scope": "real_estate"},
+        ],
+    )
+    both = await client.get("/api/v1/admin/teams", headers=_headers(delegate_token))
+    assert {str(loans_team), str(estate_team)} <= {t["id"] for t in both.json()["teams"]}
+    await _grant_powers(client, main, delegate, [])
+
+    # The service filter holds on its own, without the RLS policy behind it
+    # (an owner session bypasses RLS).
+    import app.db.session as session_mod
+    from app.services.staff_teams import list_teams
+
+    async with session_mod.AsyncSessionLocal() as db:
+        loans_only = {t.id for t in await list_teams(db, include_archived=False, lines={"loans"})}
+        every = {t.id for t in await list_teams(db, include_archived=False)}
+    assert loans_team in loans_only and estate_team not in loans_only
+    assert {loans_team, estate_team} <= every
+
+
+@pytest.mark.asyncio
+async def test_moving_a_telecaller_keeps_their_leads_and_moves_manager_reach(
+    client: AsyncClient,
+) -> None:
+    """Round 6 decision: leads stay with an employee who changes team. The old
+    team's manager loses read access to them at once and the new team's
+    manager gains it, through the real RLS reach and the manager API."""
+    main_token, _, _ = await _primary_admin(client)
+    old_token, old_auth, old_manager, _ = await _sub_admin(client)
+    new_token, new_auth, new_manager, _ = await _sub_admin(client)
+    _, mover = await seed_line_staff("telecaller", first_name="Mover")
+    _, stayer = await seed_line_staff("telecaller", first_name="Stayer")
+    team_a = await seed_team(old_manager, [mover, stayer])
+    team_b = await seed_team(new_manager, [])
+    assigned = await _seed_lead(mover, status="assigned", calls=("connected",))
+    working = await _seed_lead(mover, status="working")
+    closed = await _seed_lead(mover, status="closed")
+    stayer_lead = await _seed_lead(stayer, status="working")
+    mover_leads = {assigned, working, closed}
+    ids = {"ids": [*mover_leads, stayer_lead]}
+    leads_sql = "SELECT id FROM leads WHERE id = ANY(:ids)"
+    calls_sql = "SELECT lead_uuid FROM lead_activities WHERE lead_uuid = ANY(:ids)"
+
+    async def reads(auth: uuid.UUID, profile: uuid.UUID, sql: str = leads_sql) -> set:
+        return {row[0] for row in await _as_manager(auth, profile, sql, ids)}
+
+    before = await client.get("/api/v1/admin/teams", headers=_headers(main_token))
+    old_team = next(t for t in before.json()["teams"] if t["id"] == str(team_a))
+    assert _member(old_team, mover)["open_leads"] == 2
+    assert await reads(old_auth, old_manager) == mover_leads | {stayer_lead}
+    assert await reads(new_auth, new_manager) == set()
+
+    # The Main Admin moves the Telecaller: remove from A, then add to B.
+    removed = await client.delete(
+        f"/api/v1/admin/teams/{team_a}/members/{mover}", headers=_headers(main_token)
+    )
+    assert removed.status_code == 200, removed.text
+    assert [m["staff_profile_uuid"] for m in removed.json()["members"]] == [str(stayer)]
+    added = await client.post(
+        f"/api/v1/admin/teams/{team_b}/members/{mover}", headers=_headers(main_token)
+    )
+    assert added.status_code == 200, added.text
+    assert _member(added.json(), mover)["open_leads"] == 2
+
+    # The leads are untouched: same Telecaller, same status.
+    import app.db.session as session_mod
+    from app.models.lead import Lead
+
+    async with session_mod.AsyncSessionLocal() as db:
+        stored = list(await db.scalars(select(Lead).where(Lead.id.in_(mover_leads))))
+    assert {lead.assigned_telecaller_profile_uuid for lead in stored} == {mover}
+    assert {lead.status.value for lead in stored} == {"assigned", "working", "closed"}
+    assert len(stored) == 3
+
+    # RLS: the old manager keeps only the member who stayed; the new manager
+    # reads every lead of the member who joined, and their calls.
+    assert await reads(old_auth, old_manager) == {stayer_lead}
+    assert await reads(new_auth, new_manager) == mover_leads
+    assert await reads(old_auth, old_manager, calls_sql) == set()
+    assert await reads(new_auth, new_manager, calls_sql) == {assigned}
+
+    # Manager API: the new manager works the open leads, the old one cannot.
+    work = await client.get(
+        f"/api/v1/manager/teams/{team_b}/members/{mover}/work?scope=open",
+        headers=_headers(new_token),
+    )
+    assert work.status_code == 200, work.text
+    assert {row["id"] for row in work.json()["leads"]} == {str(assigned), str(working)}
+    detail = await client.get(
+        f"/api/v1/manager/teams/{team_b}/leads/{assigned}", headers=_headers(new_token)
+    )
+    assert detail.status_code == 200, detail.text
+    gone = await client.get(
+        f"/api/v1/manager/teams/{team_a}/members/{mover}/work", headers=_headers(old_token)
+    )
+    assert gone.status_code == 404
+    hidden = await client.get(
+        f"/api/v1/manager/teams/{team_a}/leads/{assigned}", headers=_headers(old_token)
+    )
+    assert hidden.status_code == 404
+    old_work = await client.get(
+        f"/api/v1/manager/teams/{team_a}/work?scope=all", headers=_headers(old_token)
+    )
+    assert {row["id"] for row in old_work.json()["leads"]} == {str(stayer_lead)}

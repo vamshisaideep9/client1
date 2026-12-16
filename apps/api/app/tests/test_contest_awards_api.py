@@ -13,9 +13,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 import app.db.session as db_session
+from app.core.config import settings
 from app.models.audit_log import AuditAction, AuditLog
 from app.models.contest import Contest, ContestResult
 from app.models.loan import LoanStatus
@@ -23,7 +24,7 @@ from app.models.notification import Notification, NotificationType
 from app.models.payout import Payout, PayoutStatus, PayoutType
 from app.models.profile import StaffRole
 from app.models.transaction import Transaction, TransactionType
-from app.services import payout_links
+from app.services import payments, payout_links
 from app.services.contest_lifecycle import end_if_due
 from app.services.contests import today_ist
 from app.services.retention_purge import purge_delinked_financial_records
@@ -264,6 +265,54 @@ async def test_agent_prize_payout_is_idempotent_and_needs_a_second_admin(
             await db.scalars(select(AuditLog.action).where(AuditLog.entity_uuid == row.id))
         )
         assert AuditAction.CONTEST_PRIZE_PAYOUT_REQUESTED in actions
+
+
+async def test_agent_prize_approval_is_refused_without_gateway_outside_development(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """A contest prize goes through the same approval: without keys outside
+    development it is refused and the prize stays pending its payout."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    _, maker_user, _ = await sub_admin_token()
+    admin, _ = await admin_token()
+    checker, _ = await admin_token()
+    loan_type = await seed_loan_type("Gateway guard loan")
+    agent_user, agent = await seed_agent("loans", first_name="Hema")
+    await _seed_cases(agent, loan_type, 2)
+    contest = await _ended_contest(
+        maker_user,
+        loan_type,
+        criteria=_loan_criteria(loan_type, count_at_least=2),
+        prize_paise=1_500_00,
+    )
+    assert (
+        await client.post(f"/api/v1/contests/{contest.id}/finalize", headers=headers(admin))
+    ).status_code == 200
+    row = next(r for r in await _results(contest.id) if r.agent_profile_uuid == agent.id)
+    response = await client.post(
+        f"/api/v1/contests/{contest.id}/results/{row.id}/payout", json=_VPA, headers=headers(admin)
+    )
+    assert response.status_code == 201, response.text
+    payout_id = uuid.UUID(response.json()["payout_id"])
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    response = await client.post(f"/api/v1/payouts/{payout_id}/approve", headers=headers(checker))
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == payments.GATEWAY_UNCONFIGURED
+    async with db_session.AsyncSessionLocal() as db:
+        payout = await db.get(Payout, payout_id)
+        assert (payout.status, payout.checker_user_uuid) == (PayoutStatus.PENDING_APPROVAL, None)
+        assert payout.ledger_transaction_id is None
+        stored = await db.get(ContestResult, row.id)
+        assert (stored.payment_status, stored.payout_uuid) == ("payout_pending", payout_id)
+        assert stored.payout_txn_uuid is None
+        credits = await db.scalar(
+            select(func.count())
+            .select_from(Transaction)
+            .where(Transaction.user_uuid == agent_user.id)
+        )
+        assert credits == 0
 
 
 async def test_retention_purge_is_not_blocked_by_a_paid_contest_prize(
