@@ -39,6 +39,7 @@ from app.services.campaign_media import (
     asset_image_url,
     resolve_campaign_asset,
 )
+from app.services.campaign_review import enrich_review_details
 from app.services.offers import (
     OfferIllegalTransition,
     OfferInvalidConfiguration,
@@ -154,7 +155,10 @@ async def list_offers(
     if status_filter is not None:
         stmt = stmt.where(Offer.status == status_filter)
     rows = (await db.execute(stmt)).scalars().all()
-    return OfferListResponse(offers=[_read(row) for row in rows])
+    records = [_read(row) for row in rows]
+    if current_user.role == "admin":
+        await enrich_review_details(db, records, AuditAction.OFFER_SUBMITTED)
+    return OfferListResponse(offers=records)
 
 
 @router.get("/{offer_id}", response_model=OfferRead)
@@ -166,7 +170,10 @@ async def get_offer(
     offer = await db.scalar(select(Offer).where(Offer.id == offer_id, Offer.removed_at.is_(None)))
     if offer is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Offer not found.")
-    return _read(offer)
+    result = _read(offer)
+    if current_user.role == "admin":
+        await enrich_review_details(db, [result], AuditAction.OFFER_SUBMITTED)
+    return result
 
 
 @router.patch("/{offer_id}", response_model=OfferRead)
@@ -212,6 +219,8 @@ async def update_offer(
         values["image_key"] = media_asset.image_ref if media_asset else None
     for field, value in values.items():
         setattr(offer, field, value)
+    if offer.starts_at and offer.ends_at and offer.ends_at <= offer.starts_at:
+        raise HTTPException(422, "End must be after start.")
     if offer.discount_type == "percentage" and offer.discount_value > 100:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

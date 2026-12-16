@@ -30,6 +30,7 @@ from app.core.deps import CurrentUser
 from app.models.contest import (
     Contest,
     ContestAudience,
+    ContestFunding,
     ContestMetric,
     ContestPaymentStatus,
     ContestResult,
@@ -52,7 +53,15 @@ from app.schemas.contests import (
     TeamStanding,
 )
 from app.services.contest_scoring import Participant, compute_standings
-from app.services.contests import ContestNotFound, parse_criteria, reads_for, schedule_and_prize
+from app.services.contests import (
+    ContestNotFound,
+    display_names,
+    funded_by,
+    parse_criteria,
+    reads_for,
+    schedule_and_prize,
+    team_manager_lines,
+)
 from app.services.field_visibility import effective_modes
 
 LEADERBOARD_SIZE = 10
@@ -261,7 +270,13 @@ async def _viewer(user: CurrentUser) -> Viewer:
                         StaffTeam.archived_at.is_(None),
                     )
                 )
-                managed_teams = {row.id: (row.business_line, row.member_role) for row in rows}
+                # A scoped Sub Admin manages only on its Team Manager lines (round 6).
+                lines = team_manager_lines(user)
+                managed_teams = {
+                    row.id: (row.business_line, row.member_role)
+                    for row in rows
+                    if row.business_line in lines
+                }
             else:
                 rows = await session.execute(
                     select(StaffTeam.id, StaffTeam.business_line, StaffTeam.member_role)
@@ -276,11 +291,16 @@ async def _viewer(user: CurrentUser) -> Viewer:
 
 
 def _matching_teams(viewer: Viewer, contest: Contest) -> set[uuid.UUID]:
+    """The viewer's teams that take part: on the line for the member role,
+    and for a self-funded contest only its chosen teams (round 6)."""
     pool = viewer.managed_teams if viewer.role == "sub_admin" else viewer.member_teams
+    chosen = set(contest.team_ids or ()) if contest.funding == ContestFunding.SELF else None
     return {
         team
         for team, (line, member_role) in pool.items()
-        if line == contest.business_line and member_role == contest.team_member_role
+        if line == contest.business_line
+        and member_role == contest.team_member_role
+        and (chosen is None or team in chosen)
     }
 
 
@@ -334,6 +354,14 @@ class _Context:
     my_row: Row | None  # individual row, or the caller's team row
     my_prize_row: Row | None  # team manager / member prize row
     team_ids: set[uuid.UUID]
+    funded_by_name: str | None = None
+
+
+async def _organisers(contests: list[Contest]) -> dict[uuid.UUID, str]:
+    """Names of the Team Managers who fund self-funded contests (names only)."""
+    return await display_names(
+        {c.created_by_uuid for c in contests if c.funding == ContestFunding.SELF}
+    )
 
 
 async def _context(viewer: Viewer, contest: Contest) -> _Context | None:
@@ -389,6 +417,8 @@ def _summary_fields(ctx: _Context) -> dict:
         "starts_on": contest.starts_on,
         "ends_on": contest.ends_on,
         **schedule_and_prize(contest),
+        "funding": contest.funding,
+        "funded_by_name": ctx.funded_by_name,
         "status": contest.status,
         "my_role": ctx.role,
         "eligible": eligible,
@@ -403,10 +433,13 @@ def _summary_fields(ctx: _Context) -> dict:
 
 async def list_my_contests(db: AsyncSession, user: CurrentUser) -> list[MyContestSummary]:
     viewer = await _viewer(user)
+    contests = await _visible_contests(db)
+    organisers = await _organisers(contests)
     summaries = []
-    for contest in await _visible_contests(db):
+    for contest in contests:
         ctx = await _context(viewer, contest)
         if ctx is not None:
+            ctx.funded_by_name = funded_by(contest, organisers)
             summaries.append(MyContestSummary(**_summary_fields(ctx)))
     return summaries
 
@@ -433,6 +466,7 @@ async def get_my_contest(
     if ctx is None:
         raise ContestNotFound("Contest not found.")
     contest = ctx.contest
+    ctx.funded_by_name = funded_by(contest, await _organisers([contest]))
     finalized = contest.status == ContestStatus.FINALIZED.value
     role_for_rules = contest.team_member_role if user.role == "sub_admin" else user.role
     names_hidden, amounts_hidden = (

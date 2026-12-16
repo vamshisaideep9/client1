@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from app.tests.test_admin_hierarchy_api import (
     _additional_admin,
+    _grant_powers,
     _headers,
     _primary_admin,
     _sub_admin,
@@ -156,7 +157,13 @@ async def test_main_admin_builds_a_team_and_every_admin_can_read_it(client: Asyn
     assert str(caller_a) not in eligible_members
     assert str(manager) not in eligible_managers
 
-    other_token, _, _ = await _additional_admin(client)
+    other_token, _, admin_id = await _additional_admin(client)
+    await _grant_powers(
+        client,
+        _headers(main_token),
+        admin_id,
+        [{"action": "admin_teams.get_teams", "scope": "loans"}],
+    )
     listed = await client.get("/api/v1/admin/teams", headers=_headers(other_token))
     assert listed.status_code == 200
     assert listed.headers["cache-control"] == "private, no-store"

@@ -26,6 +26,7 @@ import app.db.session as db_session
 from app.models.lead import Lead, LeadStatus
 from app.models.notification import NotificationType
 from app.models.profile import AgentProfile
+from app.services.notification_links import LinkAudience, lead_href
 from app.services.notifications import emit_notification
 
 logger = logging.getLogger("scheduler")
@@ -98,7 +99,7 @@ async def _notify(reminder: _Reminder) -> None:
             "Your client hasn't registered yet. Follow up now; if the lead expires "
             "you can resubmit it."
         ),
-        href=f"/dashboard/leads/{reminder.lead_id}",
+        href=lead_href(LinkAudience.AGENT, reminder.lead_id),
     )
 
 

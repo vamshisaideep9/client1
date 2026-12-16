@@ -1,5 +1,6 @@
 "use client";
 
+import { useVisiblePropertyMedia } from "@/lib/use-visible-property-media";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
@@ -16,7 +17,8 @@ function allowedPreviewImage(url: string) {
   return isAllowedAssetUrl(url) || /^\/illustrations\/[a-zA-Z0-9/_-]+\.(?:svg|png|jpe?g|webp|avif)$/.test(url);
 }
 
-export function PropertyPreviewDialog({ listing }: { listing: REListing }) {
+export function PropertyPreviewDialog({ listing: source }: { listing: REListing }) {
+  const listing = useVisiblePropertyMedia(source);
   const facts = [
     ["Property type", listing.propertySubtype?.replaceAll("_", " ") ?? listing.type],
     ["Configuration", listing.bhk > 0 ? `${listing.bhk} BHK` : null],
@@ -36,7 +38,7 @@ export function PropertyPreviewDialog({ listing }: { listing: REListing }) {
       <div className="shrink-0 px-5 pt-5 sm:px-7 sm:pt-6"><WorkspaceDialogHeader title={listing.title} description="Property overview" closeLabel="Close property details" /></div>
       <div className="min-h-0 space-y-7 overflow-y-auto p-5 sm:p-7">
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <PropertyDetailGallery title={listing.title} image={listing.image && allowedPreviewImage(listing.image) ? listing.image : undefined} media={listing.media?.filter((item) => allowedPreviewImage(item.url))} />
+          <PropertyDetailGallery propertyId={listing.id} title={listing.title} image={listing.image && allowedPreviewImage(listing.image) ? listing.image : undefined} media={listing.media?.filter((item) => allowedPreviewImage(item.url))} />
           <div className="min-w-0 self-center">
             <p className="text-sm font-medium text-text-secondary">{listing.listingIntent === "rent" ? "For rent / lease" : "For sale"} · {listing.type}</p>
             <p className="mt-3 break-words text-3xl font-semibold tracking-tight text-brand-link">{listing.price}</p>

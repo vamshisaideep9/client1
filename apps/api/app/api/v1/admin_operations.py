@@ -12,6 +12,11 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import require_platform_admin
+from app.core.record_reference import (
+    EnquiryRefSearch,
+    enquiry_ref_filter,
+    format_enquiry_ref,
+)
 from app.db.session import get_db
 from app.schemas.admin_operations import (
     AdminAuthEventListResponse,
@@ -84,12 +89,23 @@ async def list_financial_service_enquiries(
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
+    enquiry_ref: EnquiryRefSearch | None = Depends(enquiry_ref_filter),
 ) -> AdminFinancialServiceEnquiryListResponse:
     rows, total = await admin_operations.list_financial_service_enquiries(
-        db, limit=limit, offset=offset
+        db, limit=limit, offset=offset, enquiry_ref=enquiry_ref
     )
     return AdminFinancialServiceEnquiryListResponse(
-        enquiries=[AdminFinancialServiceEnquiryRead.model_validate(row) for row in rows],
+        enquiries=[
+            AdminFinancialServiceEnquiryRead.model_validate(
+                {
+                    **row,
+                    "enquiry_ref": format_enquiry_ref(
+                        row["product_category"], row["enquiry_number"]
+                    ),
+                }
+            )
+            for row in rows
+        ],
         total=total,
     )
 

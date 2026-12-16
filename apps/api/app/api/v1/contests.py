@@ -4,6 +4,8 @@ Every route depends on an authenticated guard, so the RLS context is
 installed. Sub Admins author and act on their own contests through the
 ``contests_*`` policies; review commands are platform-Admin only and run in
 ``services/contests.py`` on the bypass session with the maker-checker check.
+A Team Manager may author a self-funded contest for their own teams (round 6);
+the service decides that authority from live records.
 """
 
 from __future__ import annotations
@@ -16,15 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
     CurrentUser,
+    get_personal_user,
     is_platform_admin,
     require_platform_admin,
-    require_sub_admin,
-    require_sub_admin_or_platform_admin,
 )
 from app.db.session import get_db
 from app.models.contest import ContestAudience, ContestStatus
 from app.schemas.contests import (
     ContestAdminUpdate,
+    ContestAuthoringOptions,
     ContestCancel,
     ContestDefinition,
     ContestListResponse,
@@ -35,6 +37,7 @@ from app.schemas.contests import (
     ContestResultPayment,
     ContestStandingsResponse,
 )
+from app.schemas.field_issues import field_issues_error
 from app.schemas.payments import ContestPrizePayoutRequest
 from app.services import contest_awards, contest_views
 from app.services import contests as contest_service
@@ -46,6 +49,7 @@ _ERROR_STATUS = {
     contest_service.ContestNotFound: status.HTTP_404_NOT_FOUND,
     contest_service.ContestNotOwned: status.HTTP_403_FORBIDDEN,
     contest_service.ContestMakerChecker: status.HTTP_403_FORBIDDEN,
+    contest_service.ContestForbidden: status.HTTP_403_FORBIDDEN,
     contest_service.ContestStateError: status.HTTP_409_CONFLICT,
     contest_service.ContestInvalid: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }
@@ -65,6 +69,11 @@ _PAYOUT_ERROR_STATUS = {
 
 
 def map_contest_error(exc: contest_service.ContestError) -> HTTPException:
+    """A located error becomes a 422 listing each issue at its request field
+    (the shape of FastAPI's own validation errors); any other keeps its
+    status and a plain message."""
+    if exc.issues:
+        return field_issues_error(exc.issues)
     code = next(
         (_ERROR_STATUS[kind] for kind in type(exc).__mro__ if kind in _ERROR_STATUS),
         status.HTTP_400_BAD_REQUEST,
@@ -75,6 +84,33 @@ def map_contest_error(exc: contest_service.ContestError) -> HTTPException:
 def _map_payout_error(exc: payments_service.PayoutError) -> HTTPException:
     code = _PAYOUT_ERROR_STATUS.get(type(exc), status.HTTP_400_BAD_REQUEST)
     return HTTPException(status_code=code, detail=str(exc))
+
+
+async def require_contest_author(
+    current_user: CurrentUser = Depends(get_personal_user),
+) -> CurrentUser:
+    """A Sub Admin on legacy unrestricted access (company contests, and
+    self-funded ones for teams they manage), or a scoped Sub Admin holding an
+    active Team Manager assignment (self-funded contests for their own teams
+    only; the service narrows every read and command to their own contests).
+    Any other scoped Sub Admin stays closed, as under ``get_active_user``."""
+    if contest_service.may_author(current_user):
+        return current_user
+    if current_user.role == "sub_admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This operation requires a dashboard grant.")
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Sub Admin may perform this action.")
+
+
+async def require_author_or_platform_admin(
+    current_user: CurrentUser = Depends(get_personal_user),
+) -> CurrentUser:
+    if is_platform_admin(current_user) or contest_service.may_author(current_user):
+        return current_user
+    if current_user.role == "sub_admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This operation requires a dashboard grant.")
+    raise HTTPException(
+        status.HTTP_403_FORBIDDEN, "Only Sub Admin or platform Admin may perform this action."
+    )
 
 
 async def _read(contest, viewer: CurrentUser) -> ContestRead:
@@ -90,7 +126,7 @@ async def list_contests(
     mine: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    current_user: CurrentUser = Depends(require_sub_admin_or_platform_admin),
+    current_user: CurrentUser = Depends(require_author_or_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> ContestListResponse:
     rows, total = await contest_service.list_contests(
@@ -99,7 +135,9 @@ async def list_contests(
         audience=audience.value if audience else None,
         business_line=business_line,
         search=q,
-        mine_only_for=current_user.id if mine else None,
+        mine_only_for=(
+            current_user.id if mine or contest_service.is_scoped_author(current_user) else None
+        ),
         limit=limit,
         offset=offset,
     )
@@ -111,26 +149,34 @@ async def list_contests(
 @router.post("", response_model=ContestRead, status_code=status.HTTP_201_CREATED)
 async def create_contest(
     payload: ContestDefinition,
-    current_user: CurrentUser = Depends(require_sub_admin),
+    current_user: CurrentUser = Depends(require_contest_author),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     try:
-        contest = await contest_service.create_contest(
-            db, payload, actor_uuid=current_user.id, actor_role=current_user.role
-        )
+        contest = await contest_service.create_contest(db, payload, actor=current_user)
     except contest_service.ContestError as exc:
         raise map_contest_error(exc) from exc
     return await _read(contest, current_user)
 
 
+@router.get("/authoring-options", response_model=ContestAuthoringOptions)
+async def contest_authoring_options(
+    current_user: CurrentUser = Depends(require_contest_author),
+    db: AsyncSession = Depends(get_db),
+) -> ContestAuthoringOptions:
+    """Whether the caller may self-fund a contest, and for which of their
+    teams (round 6). Declared before ``/{contest_id}``."""
+    return await contest_service.authoring_options(db, current_user)
+
+
 @router.get("/{contest_id}", response_model=ContestRead)
 async def get_contest(
     contest_id: UUID,
-    current_user: CurrentUser = Depends(require_sub_admin_or_platform_admin),
+    current_user: CurrentUser = Depends(require_author_or_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     try:
-        contest = await contest_service.get_contest(db, contest_id)
+        contest = await contest_service.get_contest(db, contest_id, viewer=current_user)
     except contest_service.ContestError as exc:
         raise map_contest_error(exc) from exc
     return await _read(contest, current_user)
@@ -153,7 +199,7 @@ async def contest_standings(
 async def update_contest(
     contest_id: UUID,
     payload: ContestAdminUpdate | ContestDefinition,
-    current_user: CurrentUser = Depends(require_sub_admin_or_platform_admin),
+    current_user: CurrentUser = Depends(require_author_or_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     try:
@@ -166,9 +212,7 @@ async def update_contest(
             return await _read(contest, current_user)
         if isinstance(payload, ContestAdminUpdate):
             raise contest_service.ContestInvalid("Admin contest editing requires a platform Admin.")
-        contest = await contest_service.update_contest(
-            db, contest_id, payload, actor_uuid=current_user.id, actor_role=current_user.role
-        )
+        contest = await contest_service.update_contest(db, contest_id, payload, actor=current_user)
     except contest_service.ContestError as exc:
         raise map_contest_error(exc) from exc
     return await _read(contest, current_user)
@@ -177,7 +221,7 @@ async def update_contest(
 @router.delete("/{contest_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_contest(
     contest_id: UUID,
-    current_user: CurrentUser = Depends(require_sub_admin),
+    current_user: CurrentUser = Depends(require_contest_author),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     try:
@@ -191,13 +235,11 @@ async def delete_contest(
 @router.post("/{contest_id}/submit", response_model=ContestRead)
 async def submit_contest(
     contest_id: UUID,
-    current_user: CurrentUser = Depends(require_sub_admin),
+    current_user: CurrentUser = Depends(require_contest_author),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     try:
-        contest = await contest_service.submit_contest(
-            db, contest_id, actor_uuid=current_user.id, actor_role=current_user.role
-        )
+        contest = await contest_service.submit_contest(db, contest_id, actor=current_user)
     except contest_service.ContestError as exc:
         raise map_contest_error(exc) from exc
     return await _read(contest, current_user)
@@ -206,13 +248,11 @@ async def submit_contest(
 @router.post("/{contest_id}/withdraw", response_model=ContestRead)
 async def withdraw_contest(
     contest_id: UUID,
-    current_user: CurrentUser = Depends(require_sub_admin),
+    current_user: CurrentUser = Depends(require_contest_author),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     try:
-        contest = await contest_service.withdraw_contest(
-            db, contest_id, actor_uuid=current_user.id, actor_role=current_user.role
-        )
+        contest = await contest_service.withdraw_contest(db, contest_id, actor=current_user)
     except contest_service.ContestError as exc:
         raise map_contest_error(exc) from exc
     return await _read(contest, current_user)
@@ -222,7 +262,7 @@ async def withdraw_contest(
 async def cancel_contest(
     contest_id: UUID,
     payload: ContestCancel,
-    current_user: CurrentUser = Depends(require_sub_admin_or_platform_admin),
+    current_user: CurrentUser = Depends(require_author_or_platform_admin),
     db: AsyncSession = Depends(get_db),
 ) -> ContestRead:
     """The maker (Sub Admin) cancels a contest that has not been approved; a

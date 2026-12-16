@@ -70,7 +70,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
@@ -86,6 +86,12 @@ from app.models.loan import FinancialServiceEnquiry, LoanApplication
 from app.models.loan_document import LoanDocument
 from app.models.mobile_change import MobileChangeRequest, MobileChangeStatus
 from app.models.notification import NotificationType
+from app.models.payment_run import (
+    PaymentDestination,
+    PaymentRunItem,
+    PayrollOpeningBalance,
+    SalaryStructure,
+)
 from app.models.payout import Payout, PayoutStatus, PayoutType
 from app.models.profile import (
     AgentApplication,
@@ -96,6 +102,8 @@ from app.models.profile import (
 )
 from app.models.property_media import PropertySubmissionMedia
 from app.models.property_submission import PropertySubmission, SubmissionStatus
+from app.models.staff_personal_details import StaffPersonalRecord
+from app.models.statutory_profile import StaffStatutoryProfile
 from app.models.support_ticket import SupportTicket
 from app.models.task import TaskFeedbackMedia
 from app.models.transaction import Transaction
@@ -127,6 +135,10 @@ class AccountNotFound(Exception):
 
 class AccountAlreadyDeleted(Exception):
     """Raised when the target account is already SOFT_DELETED (idempotency guard)."""
+
+
+class AdminHasDirectReports(Exception):
+    """Transfer active reporting relationships before erasing the supervisor."""
 
 
 class PrimaryAdminDeletionForbidden(Exception):
@@ -191,6 +203,14 @@ async def delete_account(
     ):
         raise PrimaryAdminDeletionForbidden
 
+    admin_id = await db.scalar(
+        select(StaffProfile.id)
+        .where(StaffProfile.auth_user_uuid == target_auth_user_uuid, StaffProfile.role == "admin")
+        .with_for_update()
+    )
+    if admin_id and await db.scalar(select(func.admin_has_live_reports(admin_id))):
+        raise AdminHasDirectReports
+
     original_mobile = user.mobile
     # Run before mutating or flushing the auth row so the independently
     # authorized database helper can close both profile-bound journeys and any
@@ -208,6 +228,8 @@ async def delete_account(
     user.income_source = None
     user.income_amount_minor = None
     user.income_period = None
+    user.date_of_birth = None
+    user.marital_status = None
     user.occupation = None
     user.location = None
     user.pincode = None
@@ -443,6 +465,55 @@ async def delete_account(
                 )
             )
 
+            await session.execute(
+                delete(PaymentDestination).where(
+                    PaymentDestination.user_id == target_auth_user_uuid
+                )
+            )
+            staff_ids = select(StaffProfile.id).where(
+                StaffProfile.auth_user_uuid == target_auth_user_uuid
+            )
+            await session.execute(
+                delete(StaffPersonalRecord).where(
+                    StaffPersonalRecord.staff_profile_uuid.in_(staff_ids)
+                )
+            )
+            await session.execute(
+                update(StaffStatutoryProfile)
+                .where(StaffStatutoryProfile.staff_profile_uuid.in_(staff_ids))
+                .values(aadhaar_last_four=None)
+            )
+            await session.execute(
+                delete(SalaryStructure).where(SalaryStructure.staff_id.in_(staff_ids))
+            )
+            await session.execute(
+                delete(PayrollOpeningBalance).where(PayrollOpeningBalance.staff_id.in_(staff_ids))
+            )
+            finance_items = await session.scalars(
+                select(PaymentRunItem)
+                .where(PaymentRunItem.user_id == target_auth_user_uuid)
+                .with_for_update()
+            )
+            for item in finance_items:
+                item.user_id = None
+                item.source_key = f"delinked:{item.id}"
+                item.destination_version = None
+                item.snapshot = {
+                    **{
+                        key: value
+                        for key, value in item.snapshot.items()
+                        if key != "attendance_breakdown"
+                    },
+                    "key": item.source_key,
+                    "recipient_id": None,
+                    "name": "Deleted account",
+                    "destination": "",
+                    "destination_version": None,
+                    "adjustment_reason": "",
+                    "incentives": {},
+                    "deductions": {},
+                    "fixed": {},
+                }
             # Reject any payout that has not yet left the platform — see
             # _REJECTABLE_ON_DELETION and the module docstring. rejected_by_user_uuid
             # stays NULL: this is a platform action, not a human checker's decision

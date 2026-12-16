@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_access_token
 from app.services import referrals
+from app.tests.contest_support import main_admin_token
 from conftest import full_registration, loan_application_payload, unique_mobile
 
 from .test_property_deal_progress_api import _seed_property
@@ -51,12 +52,6 @@ async def _auth_user_uuid(mobile: str) -> str:
         ).fetchone()
         assert row is not None
         return str(row[0])
-
-
-def _admin_token(uid: str) -> str:
-    return create_access_token(
-        {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
-    )
 
 
 async def _my_code(client: AsyncClient, token: str) -> str:
@@ -229,7 +224,7 @@ async def test_loan_disbursal_accrues_referral(client: AsyncClient) -> None:
     assert created.status_code == 201, created.text
     application_id = created.json()["id"]
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid_a)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     import app.db.session as _session_mod
 
     async with _session_mod.AsyncSessionLocal() as db:
@@ -316,7 +311,7 @@ async def test_property_deal_closed_accrues_referral(client: AsyncClient) -> Non
     assert created.status_code == 201, created.text
     deal_id = created.json()["id"]
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid_a)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     for step in _DEAL_STEPS:
         res = await client.patch(
             f"/api/v1/admin/property-deals/{deal_id}",

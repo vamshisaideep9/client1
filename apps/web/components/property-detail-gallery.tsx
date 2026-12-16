@@ -5,14 +5,17 @@ import Image from "next/image";
 import { Building2, ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
 
 import type { PropertyMediaItem } from "@/lib/properties";
+import { WebsiteMediaSlot } from "@/components/live-website-media";
 import { cn } from "@/lib/utils";
 
 export function PropertyDetailGallery({
   title,
+  propertyId,
   image,
   media,
 }: {
   title: string;
+  propertyId?: string;
   image?: string;
   media?: PropertyMediaItem[];
 }) {
@@ -21,15 +24,16 @@ export function PropertyDetailGallery({
     if (image && !urls.includes(image)) urls.unshift(image);
     return [...new Set(urls)];
   }, [image, media]);
-  const [selected, setSelected] = React.useState(0);
-  const activeImage = images[Math.min(selected, Math.max(images.length - 1, 0))];
+  const [requested, setSelected] = React.useState(0);
+  const selected = Math.min(requested, Math.max(0, images.length - 1));
+  const activeImage = images[selected];
 
   const showPrev = React.useCallback(() => {
-    setSelected((current) => (current - 1 + images.length) % images.length);
-  }, [images.length]);
+    setSelected((selected - 1 + images.length) % images.length);
+  }, [selected, images.length]);
   const showNext = React.useCallback(() => {
-    setSelected((current) => (current + 1) % images.length);
-  }, [images.length]);
+    setSelected((selected + 1) % images.length);
+  }, [selected, images.length]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (images.length < 2) return;
@@ -43,7 +47,7 @@ export function PropertyDetailGallery({
   }
 
   return (
-    <section aria-label={`${title} photos`} className="space-y-3">
+    <section data-scheduled-media aria-label={`${title} photos`} className="space-y-3">
       <div
         role={images.length > 1 ? "group" : undefined}
         aria-roledescription={images.length > 1 ? "carousel" : undefined}
@@ -114,6 +118,7 @@ export function PropertyDetailGallery({
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a property photo">
           {images.map((url, index) => (
             <button
+              data-scheduled-media
               key={url}
               type="button"
               onClick={() => setSelected(index)}
@@ -138,6 +143,7 @@ export function PropertyDetailGallery({
           ))}
         </div>
       ) : null}
+      {propertyId && <WebsiteMediaSlot key={propertyId} documentKey={"property/" + propertyId} />}
     </section>
   );
 }

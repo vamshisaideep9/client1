@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useDraftText } from "@/lib/use-draft-text";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardBackLink, DashboardPage, DashboardHeader, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
+import { useBackHref } from "@/features/dashboard/use-back-href";
 import { formatMobile } from "@/lib/phone";
 import { agentLeadUpdate } from "@/lib/agent-lead-update";
 import { cn } from "@/lib/utils";
@@ -35,22 +37,21 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function AgentLeadDetailView({ leadId }: { leadId: string }) {
-  const searchParams = useSearchParams();
-  const fromPage = Number(searchParams.get("page") ?? 1);
-  const backHref = Number.isSafeInteger(fromPage) && fromPage > 1 ? `/dashboard/leads?page=${fromPage}` : "/dashboard/leads";
+  // The list view it was opened from (filters, tab, page), validated.
+  const backHref = useBackHref("/dashboard/leads");
   const { lead, status, error, errorStatus, retry, update, resubmit } = useAgentLeadDetail(leadId);
-  const [notes, setNotes] = React.useState("");
-  const [email, setEmail] = React.useState("");
+  const requirement = lead?.requirement as Record<string, unknown> | null;
+  const [notes, setNotes, resetNotes] = useDraftText(leadId, typeof requirement?.notes === "string" ? requirement.notes : "");
+  const [email, setEmail, resetEmail] = useDraftText(leadId, typeof requirement?.email === "string" ? requirement.email : "");
   const [saving, setSaving] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const editable = lead?.editable ?? false;
 
   React.useEffect(() => {
-    const requirement = lead?.requirement as Record<string, unknown> | null;
-    setNotes(typeof requirement?.notes === "string" ? requirement.notes : "");
-    setEmail(typeof requirement?.email === "string" ? requirement.email : "");
-  }, [lead]);
+    resetNotes();
+    resetEmail();
+  }, [leadId, resetNotes, resetEmail]);
 
   React.useEffect(() => {
     return () => {
@@ -66,6 +67,8 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
     const res = await update(payload);
     setSaving(false);
     if (res.ok) {
+      resetNotes();
+      resetEmail();
       toast.success("Updated");
     } else {
       toast.error("Couldn't update this lead", { description: (res as { error?: string }).error });
@@ -93,6 +96,14 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
         <DashboardBackLink href={backHref}>Back to leads</DashboardBackLink>
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (status === "error" && isNoLongerAssigned(errorStatus)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-10">
+        <NoLongerAssigned record="lead" listHref={backHref} />
       </div>
     );
   }
@@ -201,7 +212,7 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
           <form className="space-y-3" onSubmit={(e) => void onSave(e)}>
             <div>
               <Label htmlFor="lead-email">Email (optional)</Label>
-              <Input id="lead-email" type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+              <Input id="lead-email" type="email" value={email} disabled={saving} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="notes">What are they looking for?</Label>
@@ -210,6 +221,7 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
                 rows={3}
                 maxLength={1000}
                 value={notes}
+                disabled={saving}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
