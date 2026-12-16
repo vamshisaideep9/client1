@@ -225,7 +225,7 @@ Slices:
     - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (208 files, 1,613 tests).
     - Not run: the full API suite (about 42 minutes), `pnpm build` (Windows standalone-symlink EPERM) and browser specs (no screens in this slice).
   - Deployment: run the migration directly against `postgres:5432`, then restart the API and scheduler twice (ADR-0004), as `f228a2b3c4dc` and `f232a2b3c4e0` needed.
-  - PRs: linked in the follow-up docs commit once both are open, both against `main`.
+  - PRs: [upstream #473](https://github.com/brollysolutions/client1/pull/473) and [mirror #171](https://github.com/vamshisaideep9/client1/pull/171), both against `main`; implementation commit 8a3e4785.
   - Decisions to confirm:
     1. An Officers' Team Manager is the manager of a live Officer team in the request's department with at least one active officer and `team_manager` edit (or a legacy Sub Admin). Several eligible managers all see the request and the first to assign wins. For Loans with a known product, teams with a specialist in it go first, then teams with an unspecialised officer, then all (as in routing pools).
     2. With no eligible Officers' Team Manager, at request or at approval, the request joins the round-robin pool at once. After 24 hours the scheduler assigns from the whole department's pool, not only that manager's team. With no free officer it keeps waiting and a manager can still pick.
