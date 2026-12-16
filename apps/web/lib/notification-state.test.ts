@@ -6,6 +6,7 @@ import {
   markAllNotificationsReadInSnapshot,
   markNotificationReadInSnapshot,
   selectUnreadPreview,
+  replaceNotificationItems,
 } from "./notification-state";
 
 const unread: AppNotification = {
@@ -21,6 +22,15 @@ const unread: AppNotification = {
 const read: AppNotification = { ...unread, id: "read", readAt: "2026-08-11T00:00:00Z" };
 
 describe("notification unread state", () => {
+  it("keeps an unchanged feed stable and accepts new content at the same unread count", () => {
+    const snapshot = { items: [unread], unreadCount: 1 };
+    expect(replaceNotificationItems(snapshot, [{ ...unread }])).toBe(snapshot);
+    const replacement = { ...unread, id: "replacement" };
+    expect(replaceNotificationItems(snapshot, [replacement])).toEqual({
+      unreadCount: 1, items: [replacement],
+    });
+  });
+
   it("updates a displayed notification and the server-backed bell count together", () => {
     const result = markNotificationReadInSnapshot(
       { items: [unread, read], unreadCount: 8 },

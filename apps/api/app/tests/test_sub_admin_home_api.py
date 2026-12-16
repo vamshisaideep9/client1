@@ -14,7 +14,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 _URL = "/api/v1/sub-admin/home"
 
@@ -29,8 +29,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -39,7 +39,7 @@ def _sub_admin_token(uid: str) -> str:
 async def test_sub_admin_can_load_home(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     assert isinstance(body["pending_approval"], list)
@@ -53,7 +53,7 @@ async def test_sub_admin_can_load_home(client: AsyncClient) -> None:
 async def test_own_pending_banner_appears_in_queue(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
 
     create_res = await client.post(
         "/api/v1/banners",
@@ -81,7 +81,7 @@ async def test_other_sub_admins_pending_banner_not_in_my_queue(client: AsyncClie
     every other list endpoint in this domain has."""
     _, owner_mobile = await full_registration(client, lines=["loans"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    owner_headers = {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"}
+    owner_headers = {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"}
 
     create_res = await client.post(
         "/api/v1/banners",
@@ -97,7 +97,7 @@ async def test_other_sub_admins_pending_banner_not_in_my_queue(client: AsyncClie
 
     _, other_mobile = await full_registration(client, lines=["loans"])
     other_uid = await _auth_user_uuid(other_mobile)
-    other_headers = {"Authorization": f"Bearer {_sub_admin_token(other_uid)}"}
+    other_headers = {"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"}
 
     res = await client.get(_URL, headers=other_headers)
     assert res.status_code == 200, res.text
@@ -178,7 +178,7 @@ async def test_own_pending_property_submission_appears_in_queue(
 ) -> None:
     _, mobile = await full_registration(client, lines=["real_estate"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
 
     create_res = await client.post(
         "/api/v1/property-submissions", json=_submission_payload(uid), headers=headers
@@ -201,7 +201,7 @@ async def test_other_sub_admins_pending_submission_not_in_my_queue(
     aggregator has to get right."""
     _, owner_mobile = await full_registration(client, lines=["real_estate"])
     owner_uid = await _auth_user_uuid(owner_mobile)
-    owner_headers = {"Authorization": f"Bearer {_sub_admin_token(owner_uid)}"}
+    owner_headers = {"Authorization": f"Bearer {await _sub_admin_token(owner_uid)}"}
 
     create_res = await client.post(
         "/api/v1/property-submissions", json=_submission_payload(owner_uid), headers=owner_headers
@@ -211,7 +211,7 @@ async def test_other_sub_admins_pending_submission_not_in_my_queue(
 
     _, other_mobile = await full_registration(client, lines=["real_estate"])
     other_uid = await _auth_user_uuid(other_mobile)
-    other_headers = {"Authorization": f"Bearer {_sub_admin_token(other_uid)}"}
+    other_headers = {"Authorization": f"Bearer {await _sub_admin_token(other_uid)}"}
 
     res = await client.get(_URL, headers=other_headers)
     assert res.status_code == 200, res.text
@@ -274,7 +274,7 @@ async def test_recent_referral_payouts_capped_at_five(client: AsyncClient) -> No
     _, viewer_mobile = await full_registration(client, lines=["loans"])
     viewer_uid = await _auth_user_uuid(viewer_mobile)
     res = await client.get(
-        _URL, headers={"Authorization": f"Bearer {_sub_admin_token(viewer_uid)}"}
+        _URL, headers={"Authorization": f"Bearer {await _sub_admin_token(viewer_uid)}"}
     )
     assert res.status_code == 200, res.text
     assert len(res.json()["recent_referral_payouts"]) == 5

@@ -75,6 +75,8 @@ PUBLIC_ROUTES = frozenset(
         "POST /api/v1/agent-applications/uploads/presign",
         # Public marketing/catalog surfaces — published content only.
         "GET /api/v1/public/banners",
+        # Timestamp-only change notifications. No identity or content is serialized.
+        "GET /api/v1/public/media-events",
         "GET /api/v1/public/properties",
         "GET /api/v1/public/properties/{property_id}",
         # Search requires active listings and returns the public property projection.
@@ -84,6 +86,8 @@ PUBLIC_ROUTES = frozenset(
         # A publication pointer selects one immutable revision per key. Drafts,
         # editor grants and revision actors are absent from the public projection.
         "GET /api/v1/public/website-content/articles",
+        # Only current placements in the published revision, with active assets.
+        "GET /api/v1/public/website-content/media/{key:path}",
         "GET /api/v1/public/website-content/{key:path}",
         "GET /api/v1/public/content-blocks",
         "GET /api/v1/public/content-blocks/{slug}",

@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.models.task import TaskFeedbackMedia
+from app.tests.contest_support import bind_main_admin_identity
 
 from .test_employee_task_documents import _seed_employee, _seed_task
 
@@ -23,6 +24,7 @@ async def _select_as(
     staff_profile_uuid: str = "",
     platform_scope: str = "false",
     business_line: str = "real_estate",
+    as_main_admin: bool = False,
 ) -> list[str]:
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
     engine = create_async_engine(
@@ -56,6 +58,8 @@ async def _select_as(
                     "platform": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(connection)
             rows = await connection.execute(text("SELECT id FROM task_feedback_media"))
             return [str(row[0]) for row in rows.fetchall()]
     finally:
@@ -100,4 +104,6 @@ async def test_feedback_rls_role_and_assignment_matrix(client: AsyncClient) -> N
     )
     assert str(media_id) not in await _select_as(role="client")
     assert str(media_id) not in await _select_as(role="sub_admin", platform_scope="true")
-    assert str(media_id) in await _select_as(role="admin", platform_scope="true")
+    assert str(media_id) in await _select_as(
+        role="admin", platform_scope="true", as_main_admin=True
+    )

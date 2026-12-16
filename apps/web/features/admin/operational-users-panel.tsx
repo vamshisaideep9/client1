@@ -38,6 +38,7 @@ import {
   type AdminUserQuery,
 } from "@/lib/admin-users-api";
 
+import { ClientRelationshipManagerField } from "./client-relationship-manager";
 import { StaffAccountDialog } from "./staff-account-dialog";
 import { AccountRoleBadges } from "@/features/dashboard/role-badge";
 
@@ -174,6 +175,25 @@ export function OperationalUsersPanel({ compact = false }: { compact?: boolean }
     });
   }
 
+  function setClientManager(
+    userId: string,
+    profileId: string,
+    manager: AdminUser["client_profiles"][number]["relationship_manager"],
+  ) {
+    setUsers((current) =>
+      current.map((user) =>
+        user.id !== userId
+          ? user
+          : {
+              ...user,
+              client_profiles: user.client_profiles.map((profile) =>
+                profile.id === profileId ? { ...profile, relationship_manager: manager } : profile,
+              ),
+            },
+      ),
+    );
+  }
+
   const columns: DataColumn<AdminUser>[] = [
     {
       key: "name",
@@ -207,6 +227,27 @@ export function OperationalUsersPanel({ compact = false }: { compact?: boolean }
               <Badge key={profile.id} variant="outline">
                 {profileLine(profile.business_line)} · {profile.status}
               </Badge>
+            ))}
+          </div>
+        ),
+    },
+    {
+      key: "relationship_manager",
+      header: "Relationship Manager",
+      render: (user) =>
+        user.client_profiles.length === 0 ? (
+          <span className="text-xs text-text-secondary">-</span>
+        ) : (
+          <div className="space-y-1.5">
+            {user.client_profiles.map((profile) => (
+              <ClientRelationshipManagerField
+                key={profile.id}
+                clientProfileId={profile.id}
+                clientName={`${user.first_name} ${user.last_name}`.trim() || profile.customer_code}
+                line={profile.business_line}
+                manager={profile.relationship_manager}
+                onChanged={(manager) => setClientManager(user.id, profile.id, manager)}
+              />
             ))}
           </div>
         ),
@@ -317,7 +358,7 @@ export function OperationalUsersPanel({ compact = false }: { compact?: boolean }
                 rowKey={(user) => user.id}
                 onRowClick={setOpenUser}
                 rowActionLabel="Open account"
-                minWidth={compact ? undefined : "min-w-[900px]"}
+                minWidth={compact ? undefined : "min-w-[1080px]"}
               />
             </div>
             {!compact ? <ListPagination page={page} total={total} onPageChange={setPage} /> : null}

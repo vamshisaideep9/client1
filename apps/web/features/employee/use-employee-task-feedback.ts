@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceMediaRead } from "@/lib/use-workspace-media-read";
 
 import { uploadFileToPresignedPost } from "@/lib/agent-application";
 import {
@@ -8,41 +9,16 @@ import {
   deleteTaskFeedbackMedia,
   listTaskFeedbackMedia,
   presignTaskFeedbackMedia,
-  type TaskFeedbackMedia,
 } from "@/lib/employee-api";
 
 const CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export function useEmployeeTaskFeedback(taskId: string) {
-  const [items, setItems] = React.useState<TaskFeedbackMedia[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const { data, status, error, retry: reload } = useWorkspaceMediaRead(listTaskFeedbackMedia, taskId);
+  const items = data ?? [];
   const [uploading, setUploading] = React.useState(false);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  React.useEffect(() => {
-    let active = true;
-    void listTaskFeedbackMedia(taskId).then((result) => {
-      if (!active) return;
-      if (result.ok) {
-        setItems(result.data);
-        setError(null);
-      } else {
-        setError(result.error);
-      }
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [reloadKey, taskId]);
-
-  const reload = React.useCallback(() => {
-    setLoading(true);
-    setReloadKey((value) => value + 1);
-  }, []);
 
   async function upload(file: File): Promise<{ ok: true } | { ok: false; error: string }> {
     if (!CONTENT_TYPES.has(file.type)) {
@@ -86,5 +62,5 @@ export function useEmployeeTaskFeedback(taskId: string) {
     }
   }
 
-  return { items, loading, error, uploading, deletingId, upload, remove, reload };
+  return { items, loading: status === "loading", error, uploading, deletingId, upload, remove, reload };
 }

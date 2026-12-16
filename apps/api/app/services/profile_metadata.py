@@ -8,6 +8,7 @@ from sqlalchemy import bindparam, or_, select, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.loan import LoanType
 from app.models.profile import AgentProfile, ProfileStatus, StaffProfile
@@ -59,12 +60,21 @@ async def role_profiles_for_users(
         if own:
             rows = await db.execute(text("SELECT * FROM own_profile_teams()"))
         else:
+            # The Admin directory also names each team's manager. Outer joins:
+            # a manager row the session cannot read leaves the name null
+            # instead of dropping the team.
+            manager = aliased(StaffProfile)
+            manager_user = aliased(User)
             rows = await db.execute(
                 select(
                     StaffProfile.id.label("staff_profile_uuid"),
                     StaffTeam.business_line,
                     StaffTeam.name,
+                    StaffTeam.manager_staff_profile_uuid,
+                    manager_user.first_name.label("manager_first_name"),
+                    manager_user.last_name.label("manager_last_name"),
                 )
+                .select_from(StaffProfile)
                 .join(
                     StaffTeam,
                     or_(
@@ -78,12 +88,22 @@ async def role_profiles_for_users(
                         .exists(),
                     ),
                 )
+                .outerjoin(manager, manager.id == StaffTeam.manager_staff_profile_uuid)
+                .outerjoin(manager_user, manager_user.id == manager.auth_user_uuid)
                 .where(StaffProfile.id.in_(profile_ids), StaffTeam.archived_at.is_(None))
                 .order_by(StaffTeam.business_line, StaffTeam.name)
             )
         for row in rows:
+            mapping = row._mapping
+            first = mapping.get("manager_first_name")
+            last = mapping.get("manager_last_name")
             teams[row.staff_profile_uuid].append(
-                ProfileTeamRead(business_line=row.business_line, name=row.name)
+                ProfileTeamRead(
+                    business_line=row.business_line,
+                    name=row.name,
+                    manager_staff_profile_uuid=mapping.get("manager_staff_profile_uuid"),
+                    manager_name=" ".join(part for part in (first, last) if part) or None,
+                )
             )
     for profile, label in staff_rows:
         result[profile.auth_user_uuid].append(

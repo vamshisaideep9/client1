@@ -29,13 +29,16 @@ import { DashboardFormSection } from "@/features/dashboard/dashboard-ui";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import {
   buildContestDefinition,
+  contestServerErrors,
   emptyContestForm,
   formFromContest,
   metricOptions,
   scoredRole,
+  shownContestFields,
   usesBusiness,
   validateContestForm,
   type ContestFormState,
+  type ItemPrizeField,
   type ItemPrizeForm,
 } from "@/lib/contest-form";
 import {
@@ -50,10 +53,20 @@ import {
   TEAM_ROLE_LABEL,
 } from "@/lib/contest-rules";
 import { createContest, updateContest, type Contest } from "@/lib/contests-api";
-import { apiIssuesToFieldErrors, focusFirstInvalidField } from "@/lib/form-validation";
+import { focusFirstInvalidField } from "@/lib/form-validation";
 
 function todayIst(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+/** Focus the first invalid input; when it cannot take focus (a locked field
+ * in a live edit), bring its message into view instead. */
+function revealFirstError(root: HTMLElement) {
+  focusFirstInvalidField(root);
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !root.contains(active) || active.getAttribute("aria-invalid") !== "true") {
+    root.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView({ block: "center" });
+  }
 }
 
 type Option = { value: string; label: string };
@@ -64,16 +77,20 @@ function ChoiceChips({
   values,
   onChange,
   idPrefix,
+  error,
 }: {
   legend: string;
   options: readonly Option[];
   values: string[];
   onChange: (values: string[]) => void;
   idPrefix: string;
+  error?: string;
 }) {
-  if (options.length === 0) return null;
+  // An error stays visible even when the options could not be loaded.
+  if (options.length === 0 && !error) return null;
+  const errorId = `${idPrefix}-error`;
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="space-y-2" aria-describedby={error ? errorId : undefined}>
       <legend className="text-sm font-medium text-text-primary">{legend}</legend>
       <p className="text-xs text-text-secondary">Leave all unticked to count any.</p>
       <div className="flex flex-wrap gap-2">
@@ -89,6 +106,7 @@ function ChoiceChips({
               <Checkbox
                 id={id}
                 checked={checked}
+                {...invalidProps(errorId, error)}
                 onCheckedChange={(next) =>
                   onChange(
                     next === true
@@ -102,8 +120,16 @@ function ChoiceChips({
           );
         })}
       </div>
+      <FieldError id={errorId}>{error}</FieldError>
     </fieldset>
   );
+}
+
+/** aria-invalid and the error description, only while there is an error. */
+function invalidProps(errorId: string, error: string | undefined) {
+  return error
+    ? { "aria-invalid": true as const, "aria-describedby": errorId }
+    : { "aria-invalid": undefined, "aria-describedby": undefined };
 }
 
 function Field({
@@ -162,8 +188,7 @@ function NumberInput({
         value={value}
         placeholder={placeholder}
         className={money ? "pl-7" : undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        {...invalidProps(`${id}-error`, error)}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>
@@ -175,15 +200,17 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  error,
 }: {
   id: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
+  error?: string;
 }) {
   return (
     <Select value={value} onValueChange={(next) => onChange(next as T)}>
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id} className="w-full" {...invalidProps(`${id}-error`, error)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -221,8 +248,13 @@ export function ContestFormDialog({
   const [citiesText, setCitiesText] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
+  const [revealRequest, setRevealRequest] = React.useState(0);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const liveEdit = adminMode === "live";
+  // A live edit keeps only the team items the contest already has.
+  const savedItems = (["managerItemPrize", "memberItemPrize"] as const).filter((field) =>
+    Boolean(field === "managerItemPrize" ? contest?.manager_item_prize : contest?.member_item_prize),
+  ) satisfies ItemPrizeField[];
   const catalogue = useProductCatalogue(open && !liveEdit && form.businessLine === "loans");
 
   React.useEffect(() => {
@@ -251,12 +283,14 @@ export function ContestFormDialog({
 
   function showErrors(next: Record<string, string>) {
     setErrors(next);
-    if (Object.keys(next).length > 0) {
-      requestAnimationFrame(() => {
-        if (contentRef.current) focusFirstInvalidField(contentRef.current);
-      });
-    }
+    if (Object.keys(next).length > 0) setRevealRequest((count) => count + 1);
   }
+
+  // Focus once the errors are committed. Errors from the server arrive after
+  // an await, so a frame callback could run before React renders them.
+  React.useEffect(() => {
+    if (revealRequest > 0 && contentRef.current) revealFirstError(contentRef.current);
+  }, [revealRequest]);
 
   async function save() {
     const next = validateContestForm(form);
@@ -280,17 +314,19 @@ export function ContestFormDialog({
       onOpenChange(false);
       return;
     }
-    const serverErrors = apiIssuesToFieldErrors(response.issues, {
-      title: "title",
-      starts_on: "startsOn",
-      ends_on: "endsOn",
-      start_time: "startTime",
-      end_time: "endTime",
-      prize_paise: "prizeRupees",
-      budget_cap_paise: "budgetCapRupees",
+    // Errors go under their inputs; only what has no input on screen (or a
+    // response without field issues) is left for the toast.
+    const { fieldErrors, unmapped } = contestServerErrors(response.issues, {
+      schema: contest ? (adminMode ? "ContestAdminUpdate" : "ContestDefinition") : null,
+      shown: shownContestFields(form, { liveEdit, savedItems }),
     });
-    if (Object.keys(serverErrors).length > 0) showErrors(serverErrors);
-    toast.error("Could not save the contest", { description: response.error });
+    const located = Object.keys(fieldErrors).length > 0;
+    if (located) showErrors(fieldErrors);
+    if (unmapped.length > 0 || !located) {
+      toast.error("Could not save the contest", {
+        description: unmapped.length > 0 ? unmapped.join(" ") : response.error,
+      });
+    }
   }
 
   const role = scoredRole(form);
@@ -328,33 +364,35 @@ export function ContestFormDialog({
                 id="contest-title"
                 value={form.title}
                 maxLength={120}
-                aria-invalid={errors.title ? true : undefined}
-                aria-describedby={errors.title ? "contest-title-error" : undefined}
+                {...invalidProps("contest-title-error", errors.title)}
                 onChange={(event) => set("title", event.target.value)}
               />
             </Field>
-            <Field id="contest-description" label="Description" hint="What participants should aim for.">
+            <Field id="contest-description" label="Description" hint="What participants should aim for." error={errors.description}>
               <Textarea
                 id="contest-description"
                 value={form.description}
                 maxLength={2000}
                 rows={2}
+                {...invalidProps("contest-description-error", errors.description)}
                 onChange={(event) => set("description", event.target.value)}
               />
             </Field>
-            <Field id="contest-terms" label="Terms" hint="Shown under the rules, for example how prizes are paid.">
+            <Field id="contest-terms" label="Terms" hint="Shown under the rules, for example how prizes are paid." error={errors.terms}>
               <Textarea
                 id="contest-terms"
                 value={form.terms}
                 maxLength={4000}
                 rows={2}
+                {...invalidProps("contest-terms-error", errors.terms)}
                 onChange={(event) => set("terms", event.target.value)}
               />
             </Field>
             <fieldset disabled={liveEdit} className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <Field id="contest-line" label="Business line" required>
+              <Field id="contest-line" label="Department" error={errors.businessLine} required>
                 <Choice
                   id="contest-line"
+                  error={errors.businessLine}
                   value={form.businessLine}
                   options={[
                     { value: "loans", label: LINE_LABEL.loans },
@@ -363,9 +401,10 @@ export function ContestFormDialog({
                   onChange={(value) => set("businessLine", value)}
                 />
               </Field>
-              <Field id="contest-audience" label="Who takes part" required>
+              <Field id="contest-audience" label="Who takes part" error={errors.audience} required>
                 <Choice
                   id="contest-audience"
+                  error={errors.audience}
                   value={form.audience}
                   options={AUDIENCE_OPTIONS}
                   onChange={(value) => set("audience", value)}
@@ -376,9 +415,11 @@ export function ContestFormDialog({
                   id="contest-team-role"
                   label="Teams of"
                   hint="Teams compete on their combined result; their manager is the Sub Admin who runs them."
+                  error={errors.teamMemberRole}
                 >
                   <Choice
                     id="contest-team-role"
+                    error={errors.teamMemberRole}
                     value={form.teamMemberRole}
                     options={[
                       { value: "telecaller", label: TEAM_ROLE_LABEL.telecaller },
@@ -397,12 +438,13 @@ export function ContestFormDialog({
                   value={form.startsOn}
                   min={todayIst()}
                   disabled={liveEdit}
+                  {...invalidProps("contest-starts-error", errors.startsOn)}
                   onChange={(event) => set("startsOn", event.target.value)}
                 />
               </Field>
               <Field id="contest-start-time" label="Start time (IST)" error={errors.startTime} required>
                 <Input id="contest-start-time" type="time" step={60} value={form.startTime} disabled={liveEdit}
-                  aria-invalid={Boolean(errors.startTime)}
+                  {...invalidProps("contest-start-time-error", errors.startTime)}
                   onChange={(event) => set("startTime", event.target.value)} />
               </Field>
               <Field
@@ -416,14 +458,14 @@ export function ContestFormDialog({
                   type="date"
                   value={form.endsOn}
                   min={liveEdit ? contest?.ends_on : form.startsOn}
-                  aria-invalid={errors.endsOn ? true : undefined}
+                  {...invalidProps("contest-ends-error", errors.endsOn)}
                   onChange={(event) => set("endsOn", event.target.value)}
                 />
               </Field>
               <Field id="contest-end-time" label="End time (IST)" error={errors.endTime}
                 hint="Activity during the selected end minute still counts." required>
                 <Input id="contest-end-time" type="time" step={60} value={form.endTime}
-                  aria-invalid={Boolean(errors.endTime)}
+                  {...invalidProps("contest-end-time-error", errors.endTime)}
                   onChange={(event) => set("endTime", event.target.value)} />
               </Field>
             </div>
@@ -447,6 +489,7 @@ export function ContestFormDialog({
                   <ChoiceChips
                     legend="Loan products"
                     idPrefix="contest-product"
+                    error={errors.loanTypeIds}
                     options={catalogue.loanTypes}
                     values={form.loanTypeIds}
                     onChange={(values) => set("loanTypeIds", values)}
@@ -454,13 +497,15 @@ export function ContestFormDialog({
                   <ChoiceChips
                     legend="Banks"
                     idPrefix="contest-bank"
+                    error={errors.bankIds}
                     options={catalogue.banks}
                     values={form.bankIds}
                     onChange={(values) => set("bankIds", values)}
                   />
-                  <Field id="contest-loan-stage" label="Counted when">
+                  <Field id="contest-loan-stage" label="Counted when" error={errors.loanStage}>
                     <Choice
                       id="contest-loan-stage"
+                      error={errors.loanStage}
                       value={form.loanStage}
                       options={(Object.keys(LOAN_STAGE_LABEL) as (keyof typeof LOAN_STAGE_LABEL)[]).map(
                         (value) => ({ value, label: LOAN_STAGE_LABEL[value] }),
@@ -474,6 +519,7 @@ export function ContestFormDialog({
                   <ChoiceChips
                     legend="Property categories"
                     idPrefix="contest-category"
+                    error={errors.categories}
                     options={Object.entries(CATEGORY_LABEL).map(([value, label]) => ({ value, label }))}
                     values={form.categories}
                     onChange={(values) =>
@@ -489,6 +535,7 @@ export function ContestFormDialog({
                   <ChoiceChips
                     legend="Property types"
                     idPrefix="contest-subtype"
+                    error={errors.subtypes}
                     options={subtypeOptions}
                     values={form.subtypes}
                     onChange={(values) => set("subtypes", values)}
@@ -496,6 +543,7 @@ export function ContestFormDialog({
                   <ChoiceChips
                     legend="Sale or rent"
                     idPrefix="contest-intent"
+                    error={errors.intents}
                     options={[
                       { value: "sale", label: "Sale" },
                       { value: "rent", label: "Rent / lease" },
@@ -503,11 +551,12 @@ export function ContestFormDialog({
                     values={form.intents}
                     onChange={(values) => set("intents", values)}
                   />
-                  <Field id="contest-cities" label="Cities" hint="Separate cities with commas. Leave empty for any city.">
+                  <Field id="contest-cities" label="Cities" hint="Separate cities with commas. Leave empty for any city." error={errors.cities}>
                     <Input
                       id="contest-cities"
                       value={citiesText}
                       maxLength={2000}
+                      {...invalidProps("contest-cities-error", errors.cities)}
                       onChange={(event) => {
                         setCitiesText(event.target.value);
                         set(
@@ -520,9 +569,10 @@ export function ContestFormDialog({
                       }}
                     />
                   </Field>
-                  <Field id="contest-deal-stage" label="Counted when">
+                  <Field id="contest-deal-stage" label="Counted when" error={errors.dealStage}>
                     <Choice
                       id="contest-deal-stage"
+                      error={errors.dealStage}
                       value={form.dealStage}
                       options={(Object.keys(DEAL_STAGE_LABEL) as (keyof typeof DEAL_STAGE_LABEL)[]).map(
                         (value) => ({ value, label: DEAL_STAGE_LABEL[value] }),
@@ -639,16 +689,20 @@ export function ContestFormDialog({
             </DashboardFormSection>
           ) : null}
 
-          <DashboardFormSection title="Who can take part" description="Everyone needs an active profile on this line.">
+          <DashboardFormSection title="Who can take part" description="Everyone needs an active profile in this department.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="contest-tenure" label="Joined at least (days before the start)">
-                <NumberInput id="contest-tenure" value={form.minTenureDays} placeholder="0" onChange={(value) => set("minTenureDays", value)} />
+              <Field id="contest-tenure" label="Joined at least (days before the start)" error={errors.minTenureDays}>
+                <NumberInput id="contest-tenure" value={form.minTenureDays} placeholder="0" error={errors.minTenureDays} onChange={(value) => set("minTenureDays", value)} />
               </Field>
               {role === "agent" ? (
-                <label htmlFor="contest-kyc" className="flex min-h-10 items-center gap-2 self-end text-sm">
-                  <Checkbox id="contest-kyc" checked={form.kycVerified} onCheckedChange={(next) => set("kycVerified", next === true)} />
-                  KYC verified only
-                </label>
+                <div className="space-y-1.5 self-end">
+                  <label htmlFor="contest-kyc" className="flex min-h-10 items-center gap-2 text-sm">
+                    <Checkbox id="contest-kyc" checked={form.kycVerified} {...invalidProps("contest-kyc-error", errors.kycVerified)}
+                      onCheckedChange={(next) => set("kycVerified", next === true)} />
+                    KYC verified only
+                  </label>
+                  <FieldError id="contest-kyc-error">{errors.kycVerified}</FieldError>
+                </div>
               ) : null}
             </div>
           </DashboardFormSection>
@@ -658,17 +712,19 @@ export function ContestFormDialog({
 
           <DashboardFormSection title="Winning and prizes">
             <fieldset disabled={liveEdit} className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <Field id="contest-metric" label="Rank by">
+              <Field id="contest-metric" label="Rank by" error={errors.metric}>
                 <Choice
                   id="contest-metric"
+                  error={errors.metric}
                   value={form.metric}
                   options={metricOptions(form).map((value) => ({ value, label: METRIC_LABEL[value] }))}
                   onChange={(value) => set("metric", value)}
                 />
               </Field>
-              <Field id="contest-win" label="Winners">
+              <Field id="contest-win" label="Winners" error={errors.winMode}>
                 <Choice
                   id="contest-win"
+                  error={errors.winMode}
                   value={form.winMode}
                   options={[
                     { value: "threshold", label: "Everyone who hits every target" },
@@ -682,8 +738,8 @@ export function ContestFormDialog({
                   <NumberInput id="contest-top-n" value={form.topN} error={errors.topN} onChange={(value) => set("topN", value)} />
                 </Field>
               ) : null}
-              <Field id="contest-prize-kind" label="Prize type">
-                <Choice id="contest-prize-kind" value={form.prizeKind}
+              <Field id="contest-prize-kind" label="Prize type" error={errors.prizeKind}>
+                <Choice id="contest-prize-kind" value={form.prizeKind} error={errors.prizeKind}
                   options={[{ value: "cash", label: "Cash" }, { value: "item", label: "Item" }]}
                   onChange={(value) => set("prizeKind", value)} />
               </Field>
@@ -769,7 +825,7 @@ function ItemPrizeFields({ id, label, value, change, liveEdit, error }: {
   return (
     <div className="space-y-3">
       <Field id={id} label={label} error={error}>
-        <Input id={id} maxLength={120} value={value.label} aria-invalid={Boolean(error)}
+        <Input id={id} maxLength={120} value={value.label} {...invalidProps(`${id}-error`, error)}
           onChange={(event) => change({ ...value, label: event.target.value })} />
       </Field>
       <Field id={`${id}-details`} label={`${label} details (optional)`}>

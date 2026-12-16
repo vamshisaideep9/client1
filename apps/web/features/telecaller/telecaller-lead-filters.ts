@@ -2,40 +2,61 @@
 // framework-free so they're unit-testable without mounting the view. Mirrors
 // the shape of features/admin/operational-records-filter.ts.
 
+import {
+  LEAD_HISTORY_URL_SCHEMA,
+  LEAD_SIGNAL_URL_SCHEMA,
+  sortUrlSchema,
+  type UrlSort,
+} from "@/features/dashboard/lead-list-url";
 import { compareLeadsByDefaultOrder, leadStatusRank } from "@/features/dashboard/list-order";
+import {
+  choiceCodec,
+  dateCodec,
+  flagCodec,
+  pageCodec,
+  staffCodeListCodec,
+  textCodec,
+  type UrlSchema,
+} from "@/features/dashboard/url-filters";
 import { isInDateRange } from "@/lib/date-range";
 import { matchesLeadRef } from "@/lib/lead-ref";
 import type { TelecallerLead } from "@/lib/telecaller-api";
 
 import {
+  DEFAULT_LEAD_HISTORY_FILTERS,
   DEFAULT_LEAD_SIGNAL_FILTERS,
+  leadHistoryFiltersActive,
   leadSignalFiltersActive,
+  matchesLeadHistory,
   matchesLeadSignals,
-  matchesResubmission,
-  type ResubmissionFilter,
+  matchesStaffCode,
+  type LeadHistoryFilters,
   type LeadSignalFilters,
   type LeadSignalValues,
 } from "./lead-signal-filters";
 import { DISPOSITION_LABEL } from "./telecaller-lead-status";
 
-export type TelecallerLeadFilters = LeadSignalFilters & {
-  search: string;
-  status: string; // "all" | TelecallerLead["status"]
-  followUpFrom: string; // "YYYY-MM-DD"
-  followUpTo: string; // "YYYY-MM-DD"
-  /** "Follow-ups due": open leads whose next follow-up is now or overdue (`?followUp=due`). */
-  followUpDue: boolean;
-  resubmission: ResubmissionFilter;
-};
+export type TelecallerLeadFilters = LeadSignalFilters &
+  LeadHistoryFilters & {
+    search: string;
+    status: string; // "all" | TelecallerLead["status"]
+    followUpFrom: string; // "YYYY-MM-DD"
+    followUpTo: string; // "YYYY-MM-DD"
+    /** "Follow-ups due": open leads whose next follow-up is now or overdue (`?followUp=due`). */
+    followUpDue: boolean;
+    /** Staff codes of the lead's Officer (round 4); any of these. */
+    officerCodes: string[];
+  };
 
 export const DEFAULT_TELECALLER_LEAD_FILTERS: TelecallerLeadFilters = {
   ...DEFAULT_LEAD_SIGNAL_FILTERS,
+  ...DEFAULT_LEAD_HISTORY_FILTERS,
   search: "",
   status: "all",
   followUpFrom: "",
   followUpTo: "",
   followUpDue: false,
-  resubmission: "all",
+  officerCodes: [],
 };
 
 /** The URL value the home "View all follow-ups" link uses. */
@@ -58,7 +79,8 @@ export function telecallerLeadFiltersActive(filters: TelecallerLeadFilters): boo
     filters.followUpFrom !== "" ||
     filters.followUpTo !== "" ||
     filters.followUpDue ||
-    filters.resubmission !== "all" ||
+    filters.officerCodes.length > 0 ||
+    leadHistoryFiltersActive(filters) ||
     leadSignalFiltersActive(filters)
   );
 }
@@ -89,7 +111,15 @@ export function filterTelecallerLeads(
   const query = filters.search.trim().toLocaleLowerCase();
   return leads.filter((lead) => {
     if (filters.status !== "all" && lead.status !== filters.status) return false;
-    if (!matchesResubmission(lead.resubmit_count, filters.resubmission)) return false;
+    if (
+      !matchesLeadHistory(
+        { resubmitCount: lead.resubmit_count, expiredAt: lead.agent_expired_at, reassignCount: lead.reassign_count },
+        filters,
+      )
+    ) {
+      return false;
+    }
+    if (!matchesStaffCode(lead.officer?.staff_code, filters.officerCodes)) return false;
     if (filters.followUpDue && !isFollowUpDue(lead, now)) return false;
     if (!isInDateRange(lead.next_follow_up_at, filters.followUpFrom, filters.followUpTo)) return false;
     if (!matchesLeadSignals(telecallerSignalValues(lead), filters)) return false;
@@ -113,6 +143,37 @@ export const DEFAULT_TELECALLER_LEAD_SORT: TelecallerLeadSort = {
   key: "default",
   dir: "asc",
 };
+
+export const TELECALLER_LEAD_STATUSES = ["new", "assigned", "working", "converted", "closed", "released"] as const;
+const SORT_KEYS = ["default", "name", "status", "last_disposition", "next_follow_up_at"] as const;
+
+/** The Telecaller leads list as kept in the URL: filters, column sort and page. */
+export type TelecallerLeadUrlState = TelecallerLeadFilters & UrlSort<TelecallerLeadSortKey> & { page: number };
+
+export const DEFAULT_TELECALLER_LEAD_URL_STATE: TelecallerLeadUrlState = {
+  ...DEFAULT_TELECALLER_LEAD_FILTERS,
+  sortKey: DEFAULT_TELECALLER_LEAD_SORT.key,
+  sortDir: DEFAULT_TELECALLER_LEAD_SORT.dir,
+  page: 0,
+};
+
+/**
+ * `/dashboard/leads?q=…&status=working&product=<id>,<id>&reassigned=yes&sort=name&page=2`.
+ * `followUp=due` is the home page's "View all follow-ups" link.
+ */
+export const TELECALLER_LEAD_URL_SCHEMA: UrlSchema<TelecallerLeadUrlState> = {
+  ...LEAD_SIGNAL_URL_SCHEMA,
+  ...LEAD_HISTORY_URL_SCHEMA,
+  officerCodes: { key: "officer", codec: staffCodeListCodec },
+  search: { key: "q", codec: textCodec(100) },
+  status: { key: "status", codec: choiceCodec<string>(["all", ...TELECALLER_LEAD_STATUSES]) },
+  followUpFrom: { key: "from", codec: dateCodec },
+  followUpTo: { key: "to", codec: dateCodec },
+  followUpDue: { key: "followUp", codec: flagCodec(FOLLOW_UP_DUE_PARAM) },
+  ...sortUrlSchema(SORT_KEYS),
+  page: { key: "page", codec: pageCodec },
+};
+
 
 function compareStrings(a: string, b: string): number {
   return a.localeCompare(b);

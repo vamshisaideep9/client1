@@ -4,8 +4,13 @@ import type { EmployeeTask } from "@/lib/employee-api";
 import { filterTasksByLeadSignals } from "@/features/employee/employee-task-filters";
 
 import {
+  DEFAULT_LEAD_HISTORY_FILTERS,
   DEFAULT_LEAD_SIGNAL_FILTERS,
+  NO_LEAD_SIGNAL_OPTIONS,
   REFERRER_SOURCE_LABEL,
+  leadHistoryFiltersActive,
+  matchesLeadHistory,
+  matchesStaffCode,
   formatReferrer,
   leadSignalActiveCount,
   leadSignalChips,
@@ -204,16 +209,16 @@ const noTransactions: LeadSignalValues = { facets: { loans: [], deals: [] }, tra
 
 describe("product and property filters", () => {
   it("needs one application to match product, bank and status together", () => {
-    expect(matchesLeadSignals(twoLoans, only({ loanTypeId: HOME }))).toBe(true);
-    expect(matchesLeadSignals(twoLoans, only({ loanTypeId: HOME, bankId: HDFC }))).toBe(true);
-    expect(matchesLeadSignals(twoLoans, only({ loanTypeId: HOME, bankId: SBI }))).toBe(false);
+    expect(matchesLeadSignals(twoLoans, only({ loanTypeIds: [HOME] }))).toBe(true);
+    expect(matchesLeadSignals(twoLoans, only({ loanTypeIds: [HOME], bankId: HDFC }))).toBe(true);
+    expect(matchesLeadSignals(twoLoans, only({ loanTypeIds: [HOME], bankId: SBI }))).toBe(false);
     expect(matchesLeadSignals(twoLoans, only({ bankId: SBI, loanStatus: "new" }))).toBe(true);
     expect(matchesLeadSignals(twoLoans, only({ bankId: SBI, loanStatus: "sanctioned" }))).toBe(false);
-    expect(matchesLeadSignals(directLead, only({ loanTypeId: HOME }))).toBe(false);
+    expect(matchesLeadSignals(directLead, only({ loanTypeIds: [HOME] }))).toBe(false);
   });
 
   it("falls back to the loan statuses on rows without facets", () => {
-    expect(matchesLeadSignals(agentLead, only({ loanTypeId: HOME }))).toBe(false);
+    expect(matchesLeadSignals(agentLead, only({ loanTypeIds: [HOME] }))).toBe(false);
     expect(matchesLeadSignals(agentLead, only({ loanStatus: "contacted" }))).toBe(true);
   });
 
@@ -221,19 +226,19 @@ describe("product and property filters", () => {
     const CARD = "card-product";
     // An enquiry-only lead: no application, but its product is recorded.
     const enquiry: LeadSignalValues = { ...directLead, productId: CARD, productLabel: "Platinum Card" };
-    expect(matchesLeadSignals(enquiry, only({ loanTypeId: CARD }))).toBe(true);
-    expect(matchesLeadSignals(enquiry, only({ loanTypeId: HOME }))).toBe(false);
+    expect(matchesLeadSignals(enquiry, only({ loanTypeIds: [CARD] }))).toBe(true);
+    expect(matchesLeadSignals(enquiry, only({ loanTypeIds: [HOME] }))).toBe(false);
     // Application filters still need one matching application.
-    expect(matchesLeadSignals(enquiry, only({ loanTypeId: CARD, bankId: HDFC }))).toBe(false);
+    expect(matchesLeadSignals(enquiry, only({ loanTypeIds: [CARD], bankId: HDFC }))).toBe(false);
     const recorded: LeadSignalValues = { ...twoLoans, productId: CARD };
-    expect(matchesLeadSignals(recorded, only({ loanTypeId: CARD }))).toBe(true);
-    expect(matchesLeadSignals(recorded, only({ loanTypeId: CARD, bankId: SBI, loanStatus: "new" }))).toBe(true);
+    expect(matchesLeadSignals(recorded, only({ loanTypeIds: [CARD] }))).toBe(true);
+    expect(matchesLeadSignals(recorded, only({ loanTypeIds: [CARD], bankId: SBI, loanStatus: "new" }))).toBe(true);
     // Facets still answer for a lead recorded under another product.
-    expect(matchesLeadSignals(recorded, only({ loanTypeId: HOME }))).toBe(true);
+    expect(matchesLeadSignals(recorded, only({ loanTypeIds: [HOME] }))).toBe(true);
     // A row from an older API with statuses only: the stored product still counts.
     const legacy: LeadSignalValues = { ...agentLead, productId: CARD };
-    expect(matchesLeadSignals(legacy, only({ loanTypeId: CARD, loanStatus: "contacted" }))).toBe(true);
-    expect(matchesLeadSignals(legacy, only({ loanTypeId: CARD, loanStatus: "disbursed" }))).toBe(false);
+    expect(matchesLeadSignals(legacy, only({ loanTypeIds: [CARD], loanStatus: "contacted" }))).toBe(true);
+    expect(matchesLeadSignals(legacy, only({ loanTypeIds: [CARD], loanStatus: "disbursed" }))).toBe(false);
   });
 
   it("offers every catalogue category and the rows' stored products", () => {
@@ -309,7 +314,7 @@ describe("transaction filters", () => {
 describe("filter scope", () => {
   it("drops every family the list does not offer", () => {
     const filters = only({
-      loanTypeId: HOME,
+      loanTypeIds: [HOME],
       propertyCategory: "villas",
       txnPresence: "has",
       txnBank: "hdfc bank",
@@ -317,15 +322,15 @@ describe("filter scope", () => {
       txnAmountMin: "10",
     });
     const realEstate = scopedLeadSignalFilters(filters, lineScope("real_estate", true));
-    expect([realEstate.loanTypeId, realEstate.propertyCategory, realEstate.txnPresence]).toEqual(["all", "villas", "all"]);
+    expect([realEstate.loanTypeIds, realEstate.propertyCategory, realEstate.txnPresence]).toEqual([[], "villas", "all"]);
     const employee = scopedLeadSignalFilters(filters, lineScope("loans"));
-    expect([employee.loanTypeId, employee.txnPresence, employee.txnBank]).toEqual([HOME, "all", "all"]);
+    expect([employee.loanTypeIds, employee.txnPresence, employee.txnBank]).toEqual([[HOME], "all", "all"]);
     const hidden = scopedLeadSignalFilters(filters, lineScope("loans", true, new Set(["bank_names", "amount"])));
     expect([hidden.txnPresence, hidden.txnBank, hidden.txnFrom, hidden.txnAmountMin]).toEqual(["has", "all", "2026-01-01", ""]);
   });
 
   it("counts and chips only what is in scope", () => {
-    const filters = only({ loanTypeId: HOME, propertySubtype: "villa", txnFrom: "2026-01-01", txnTo: "2026-01-31" });
+    const filters = only({ loanTypeIds: [HOME], propertySubtype: "villa", txnFrom: "2026-01-01", txnTo: "2026-01-31" });
     expect(leadSignalActiveCount(filters, lineScope("loans", true))).toBe(2);
     expect(leadSignalActiveCount(filters, lineScope("real_estate"))).toBe(1);
     const options = leadSignalOptions({ loanTypes: [], banks: [], bankNames: [] }, [twoLoans]);
@@ -364,5 +369,50 @@ describe("filter options", () => {
       { value: "hdfc bank", label: "HDFC Bank" },
       { value: "icici bank", label: "ICICI Bank" },
     ]);
+  });
+});
+
+describe("round 4: several products, lead history and people", () => {
+  it("treats several products as alternatives", () => {
+    const CARD = "card-product";
+    const enquiry: LeadSignalValues = { ...directLead, productId: CARD };
+    expect(matchesLeadSignals(enquiry, only({ loanTypeIds: [HOME, CARD] }))).toBe(true);
+    expect(matchesLeadSignals(twoLoans, only({ loanTypeIds: ["other", HOME] }))).toBe(true);
+    expect(matchesLeadSignals(twoLoans, only({ loanTypeIds: ["other", "another"] }))).toBe(false);
+    expect(matchesLeadSignals(directLead, only({ loanTypeIds: [] }))).toBe(true);
+  });
+
+  it("counts and chips a product choice once, naming the first and how many more", () => {
+    const filters = only({ loanTypeIds: [HOME, "card-product"] });
+    expect(leadSignalActiveCount(filters, lineScope("loans"))).toBe(1);
+    expect(leadSignalFiltersActive(filters)).toBe(true);
+    const options = { ...NO_LEAD_SIGNAL_OPTIONS, loanTypes: [{ value: HOME, label: "Home Loan" }] };
+    const [chip] = leadSignalChips(filters, () => undefined, lineScope("loans"), options);
+    expect(chip.label).toBe("Product: Home Loan +1");
+  });
+
+  it("filters Resubmitted, Expired and Reassigned as yes / no / either", () => {
+    const fresh = { resubmitCount: 0, expiredAt: null, reassignCount: 0 };
+    const moved = { resubmitCount: 2, expiredAt: "2026-11-01T00:00:00Z", reassignCount: 1 };
+    const any = DEFAULT_LEAD_HISTORY_FILTERS;
+    expect([matchesLeadHistory(fresh, any), matchesLeadHistory(moved, any)]).toEqual([true, true]);
+    for (const key of ["resubmission", "expired", "reassigned"] as const) {
+      expect(matchesLeadHistory(moved, { ...any, [key]: "yes" })).toBe(true);
+      expect(matchesLeadHistory(fresh, { ...any, [key]: "yes" })).toBe(false);
+      expect(matchesLeadHistory(fresh, { ...any, [key]: "no" })).toBe(true);
+      expect(matchesLeadHistory(moved, { ...any, [key]: "no" })).toBe(false);
+    }
+    // Missing counts (an older API) read as never.
+    expect(matchesLeadHistory({}, { ...any, reassigned: "no" })).toBe(true);
+    expect(leadHistoryFiltersActive({ ...any, expired: "yes" })).toBe(true);
+    expect(leadHistoryFiltersActive(any)).toBe(false);
+  });
+
+  it("matches a staff code against any of the chosen codes", () => {
+    expect(matchesStaffCode("EM-1", [])).toBe(true);
+    expect(matchesStaffCode(null, [])).toBe(true);
+    expect(matchesStaffCode("EM-1", ["EM-2", "EM-1"])).toBe(true);
+    expect(matchesStaffCode("EM-3", ["EM-2", "EM-1"])).toBe(false);
+    expect(matchesStaffCode(undefined, ["EM-1"])).toBe(false);
   });
 });

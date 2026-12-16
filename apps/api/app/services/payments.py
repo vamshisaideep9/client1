@@ -71,6 +71,17 @@ logger = logging.getLogger(__name__)
 
 _RAZORPAYX_BASE = "https://api.razorpay.com/v1"
 
+# Gateway payout ids this application fabricates without asking RazorpayX: the
+# mock producer's (initiate_payout) and the development training seeders'
+# (app.scripts.seed_payment_scenarios, seed_role_walkthrough, seed_bulk). A
+# RazorpayX payout id is "pout_" plus 14 alphanumeric characters with no second
+# underscore, so no real id starts with either prefix. Rows carrying one are
+# kept out of every gateway lookup: with test or live keys set, the reconcile
+# and drift sweeps would otherwise query RazorpayX for ids it never issued.
+MOCK_GATEWAY_PREFIX = "pout_mock_"
+TRAINING_GATEWAY_PREFIX = "pout_training_"
+SYNTHETIC_GATEWAY_PREFIXES = (MOCK_GATEWAY_PREFIX, TRAINING_GATEWAY_PREFIX)
+
 # Terminal states in which the idempotency key is considered freed for a retry —
 # must stay in sync with the partial-unique index predicate in the migration.
 _DEDUPE_DEAD_STATES = (PayoutStatus.REJECTED, PayoutStatus.FAILED, PayoutStatus.REVERSED)
@@ -178,86 +189,25 @@ def _is_live() -> bool:
     return bool(settings.RAZORPAY_KEY_ID and settings.RAZORPAY_KEY_SECRET)
 
 
-SIMULATED_GATEWAY_PREFIX = "pout_sim_"
-# Gateway outcomes a tester may choose, by the payout state they apply to. They
-# are the RazorpayX webhook events settle_from_webhook already understands, so a
-# simulated outcome takes exactly the path a real webhook would.
-SIMULATOR_IN_FLIGHT_EVENTS = ("payout.processed", "payout.failed", "payout.rejected")
-SIMULATOR_SETTLED_EVENTS = ("payout.reversed",)
-# Transient gateway_status while one chosen outcome is being applied. It makes a
-# second, concurrent choice for the same payout see "nothing to apply" (409)
-# instead of settling a contradictory event after the first one.
-SIMULATOR_CLAIM_STATUS = "simulating"
+def is_synthetic_gateway_id(gateway_payout_id: str | None) -> bool:
+    """True for a gateway payout id this application made up (see the prefixes)."""
+    return bool(gateway_payout_id) and gateway_payout_id.startswith(SYNTHETIC_GATEWAY_PREFIXES)
 
 
-def gateway_simulator_active() -> bool:
-    """Development-only and mock-only, re-checked on every call (fail closed)."""
-    return settings.PAYOUT_GATEWAY_SIMULATOR and settings.ENV == "development" and not _is_live()
+def _gateway_issued_id():
+    """SQL twin of ``is_synthetic_gateway_id``: rows RazorpayX may know about.
 
-
-def simulator_events_for(payout: Payout) -> list[str]:
-    """Gateway outcomes the simulator can apply to this payout right now."""
-    if (
-        not gateway_simulator_active()
-        or payout.provider != PayoutProvider.RAZORPAYX
-        or not payout.gateway_payout_id
-        or payout.gateway_status == SIMULATOR_CLAIM_STATUS
-    ):
-        return []
-    if payout.status in {PayoutStatus.INITIATED, PayoutStatus.PROCESSING}:
-        return list(SIMULATOR_IN_FLIGHT_EVENTS)
-    if payout.status == PayoutStatus.PAID and payout.reversal_transaction_id is None:
-        return list(SIMULATOR_SETTLED_EVENTS)
-    return []
-
-
-async def simulate_gateway_event(
-    *, payout_id: uuid.UUID, event: str, actor_user_uuid: uuid.UUID
-) -> None:
-    """Apply a tester-chosen gateway outcome through the real webhook path.
-
-    Hidden (not found) unless the simulator is active, so production and live
-    gateways can never reach it. The state check and a claim happen under one
-    row lock, so concurrent choices for the same payout cannot both apply; the
-    settle then runs through settle_from_webhook's own compare-and-swap, which
-    replaces the claim with the gateway's final status.
+    A NULL id stays in scope (the lost create-response case). ``autoescape``
+    keeps each "_" literal. As a LIKE wildcard, "pout_mock_%" would also match
+    a real id such as "pout_mockA1b2c3d4e5" and drop it from reconciliation.
     """
-    if not gateway_simulator_active():
-        raise PayoutNotFound("Payout not found.")
-    async with AsyncSessionLocal() as db:
-        payout = await db.scalar(select(Payout).where(Payout.id == payout_id).with_for_update())
-        if payout is None:
-            raise PayoutNotFound("Payout not found.")
-        if payout.recipient_user_uuid == actor_user_uuid:
-            raise SelfPayoutForbidden("You cannot settle a payout to your own account.")
-        if event not in simulator_events_for(payout):
-            raise PayoutStateError("That gateway outcome does not apply to this payout now.")
-        gateway_payout_id = payout.gateway_payout_id
-        previous_gateway_status = payout.gateway_status
-        payout.gateway_status = SIMULATOR_CLAIM_STATUS
-        await db.commit()
-    logger.info(
-        "PAYOUT_SIMULATED payout_id=%s event=%s actor=%s", payout_id, event, actor_user_uuid
-    )
-    try:
-        await settle_from_webhook(
-            event=event,
-            gateway_payout_id=gateway_payout_id,
-            provider=PayoutProvider.RAZORPAYX,
+    synthetic = or_(
+        *(
+            Payout.gateway_payout_id.startswith(prefix, autoescape=True)
+            for prefix in SYNTHETIC_GATEWAY_PREFIXES
         )
-    finally:
-        # Release the claim if the settle did not record a gateway status, so a
-        # tester can choose again rather than leaving the payout stuck.
-        async with AsyncSessionLocal() as db:
-            await db.execute(
-                update(Payout)
-                .where(
-                    Payout.id == payout_id,
-                    Payout.gateway_status == SIMULATOR_CLAIM_STATUS,
-                )
-                .values(gateway_status=previous_gateway_status)
-            )
-            await db.commit()
+    )
+    return or_(Payout.gateway_payout_id.is_(None), ~synthetic)
 
 
 def _provider_for_destination(destination_type: PayoutDestination) -> PayoutProvider:
@@ -290,6 +240,8 @@ async def create_payout(
     allow_standalone: bool = True,
     scoped_staff_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
+    # CS-034: ``amount_paise`` is the gross earning. Agent and Client categories
+    # pay the net after the recipient's TDS and GST rates; the split is recorded.
     """Validate the safety guards, provision the gateway fund account (real
     mode), and persist a payout. Main Admin payouts start approved; all others
     require a different Admin checker. Returns the new payout id.
@@ -317,12 +269,18 @@ async def create_payout(
                     "Payout requests require current access to this business line."
                 )
             allow_standalone = False
+        from app.services import tds
+
+        withholding = await tds.withhold(
+            db, recipient_user_uuid, business_line, payout_type, amount_paise
+        )
         payout = await prepare_payout(
             db,
             recipient_user_uuid=recipient_user_uuid,
             payout_type=payout_type,
             business_line=business_line,
-            amount_paise=amount_paise,
+            amount_paise=withholding.net if withholding else amount_paise,
+            withholding=withholding,
             destination_type=destination_type,
             destination=destination,
             idempotency_key=idempotency_key,
@@ -348,10 +306,23 @@ async def prepare_payout(
     maker_user_uuid: uuid.UUID,
     actor_role: str | None = None,
     allow_standalone: bool = True,
+    run_item_id: uuid.UUID | None = None,
+    withholding=None,
 ) -> Payout:
-    """Prepare a payout in the caller's bypass transaction without initiating it."""
+    """Prepare a payout in the caller's bypass transaction without initiating it.
+
+    ``withholding`` (services.tds.Withholding) records the gross, TDS and GST of an
+    Agent or Client earning; ``amount_paise`` must already be its net.
+    """
+    if withholding is not None and withholding.net != amount_paise:
+        raise PayoutAmountExceeded("The payout amount must equal the earning after TDS and GST.")
     if not 0 < amount_paise <= 10_000_000_000:
         raise PayoutAmountExceeded("Amount must be greater than 0 and within the payout bound.")
+    from app.services.payment_reservations import domain_key, reserved
+
+    source_key = domain_key(idempotency_key)
+    if source_key and await reserved(db, source_key, own_item=run_item_id):
+        raise DuplicatePayout("This earning is reserved by a payment run.")
     provider = _provider_for_destination(destination_type)
 
     # Serialize the daily-cap read+insert against concurrent creates: a
@@ -512,6 +483,11 @@ async def prepare_payout(
         maker_user_uuid=maker_user_uuid,
         gateway_contact_id=contact_id,
         gateway_fund_account_id=fund_account_id,
+        gross_amount_paise=withholding.gross if withholding else None,
+        tds_bps=withholding.bps if withholding else None,
+        tds_paise=withholding.tds if withholding else None,
+        gst_bps=withholding.gst_bps if withholding else None,
+        gst_paise=withholding.gst if withholding else None,
     )
     db.add(payout)
     try:
@@ -919,18 +895,9 @@ async def initiate_payout(payout_id: uuid.UUID) -> None:
             if payout is None:
                 return
 
-            if gateway_simulator_active():
-                # Development simulator: hand off to a synthetic gateway and wait
-                # for a tester to choose the outcome (simulate_gateway_event).
-                payout.gateway_payout_id = f"{SIMULATED_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
-                payout.gateway_status = "queued"
-                logger.info("PAYOUT_SIMULATOR_QUEUED payout_id=%s", payout.id)
-                await db.commit()
-                return
-
             if not _is_live():
                 # Mock producer: fabricate a gateway id, settle to paid, emit ledger.
-                payout.gateway_payout_id = f"pout_mock_{uuid.uuid4().hex[:14]}"
+                payout.gateway_payout_id = f"{MOCK_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
                 payout.gateway_status = "processed"
                 logger.info(
                     "PAYOUT_MOCK payout_id=%s recipient=%s type=%s amount_paise=%s dest=%s",
@@ -1078,8 +1045,9 @@ async def settle_from_webhook(
 async def reconcile_stuck_payouts() -> dict:
     """Settle live payouts stuck past the grace window from the gateway's record.
 
-    LIVE-ONLY: mock mode settles synchronously, so there is nothing to reconcile
-    and this returns immediately on ``main``. Closes the reconciliation caveat
+    Gateway keys only (test or live): mock mode settles synchronously, so there
+    is nothing to reconcile and this returns immediately. Rows with a mock or
+    training gateway id are never scanned. Closes the reconciliation caveat
     documented in initiate_payout — two stuck classes:
 
       * INITIATED with a gateway_payout_id — the ``payout.processed`` webhook was
@@ -1105,6 +1073,9 @@ async def reconcile_stuck_payouts() -> dict:
                     Payout.provider == PayoutProvider.RAZORPAYX,
                     Payout.status.in_((PayoutStatus.INITIATED, PayoutStatus.FAILED)),
                     Payout.updated_at < cutoff,
+                    # Mock and training rows never reached RazorpayX. Filtered
+                    # here, they also never use up the scan limit.
+                    _gateway_issued_id(),
                 )
                 .order_by(Payout.updated_at)
                 .limit(_RECONCILE_SCAN_LIMIT)
@@ -1163,8 +1134,9 @@ async def audit_paid_payouts_for_drift() -> dict:
     settle_from_webhook CAS reconcile_stuck_payouts uses (so a redelivered
     webhook racing this sweep can never double-clawback).
 
-    LIVE-ONLY, like reconcile_stuck_payouts: mock mode settles synchronously
-    and never reverses, so this returns immediately on ``main``/dev.
+    Gateway keys only (test or live), like reconcile_stuck_payouts: mock mode
+    settles synchronously and never reverses, so this returns immediately
+    without keys. Mock and training settlements are never scanned.
     """
     if not _is_live():
         return {"skipped": "mock", "scanned": 0, "reconciled": 0}
@@ -1183,6 +1155,8 @@ async def audit_paid_payouts_for_drift() -> dict:
                     # always takes the cheap GET-by-id path, never the
                     # reference_id search.
                     Payout.gateway_payout_id.is_not(None),
+                    # Mock and training settlements have no RazorpayX record.
+                    _gateway_issued_id(),
                 )
                 .order_by(Payout.updated_at)
                 .limit(_RECONCILE_SCAN_LIMIT)
@@ -1262,6 +1236,11 @@ async def _emit_ledger_row(db, payout: Payout) -> uuid.UUID:
         type=TransactionType(payout.type.value),
         status=TransactionStatus.PAID,
         amount_paise=payout.amount_paise,
+        gross_amount_paise=payout.gross_amount_paise,
+        tds_bps=payout.tds_bps,
+        tds_paise=payout.tds_paise,
+        gst_bps=payout.gst_bps,
+        gst_paise=payout.gst_paise,
         currency=payout.currency,
         description=_ledger_description(payout.type),
         reference=_ledger_reference(payout),
@@ -1305,6 +1284,13 @@ async def _emit_clawback_row(db, payout: Payout) -> uuid.UUID:
         type=TransactionType(payout.type.value),
         status=TransactionStatus.PAID,
         amount_paise=-payout.amount_paise,  # negative: compensating clawback entry
+        gross_amount_paise=(
+            -payout.gross_amount_paise if payout.gross_amount_paise is not None else None
+        ),
+        tds_bps=payout.tds_bps,
+        tds_paise=-payout.tds_paise if payout.tds_paise is not None else None,
+        gst_bps=payout.gst_bps,
+        gst_paise=-payout.gst_paise if payout.gst_paise is not None else None,
         currency=payout.currency,
         description=_clawback_description(payout.type),
         reference=_ledger_reference(payout),
@@ -1361,6 +1347,7 @@ async def _payout_released_hook(payout: Payout) -> None:
 
 def _ledger_description(payout_type: PayoutType) -> str:
     return {
+        PayoutType.SALARY: "Monthly salary",
         PayoutType.CASHBACK: "Cashback payout",
         PayoutType.REFERRAL_BONUS: "Referral bonus payout",
         PayoutType.COMMISSION: "Commission payout",
@@ -1540,6 +1527,9 @@ async def _razorpayx_create_gateway_payout(payout: Payout) -> tuple[str, str]:
 
 
 async def _fetch_gateway_state(payout: Payout) -> tuple[str, str] | None:
+    if is_synthetic_gateway_id(payout.gateway_payout_id):
+        # Made up locally, so the gateway has no record. Never send it out.
+        return None
     provider = payout.provider or PayoutProvider.RAZORPAYX
     return await _provider_adapter(PayoutProvider(provider)).fetch_state(payout)
 

@@ -24,7 +24,7 @@ from uuid import UUID
 
 from app.core.navigation import notification_path_or_none
 from app.db.session import AsyncSessionLocal
-from app.models.notification import Notification, NotificationType
+from app.models.notification import PRIVATE_PREVIEW_TYPES, Notification, NotificationType
 from app.models.user import User, UserStatus
 from app.services import push
 from app.services.email import send_notification_email
@@ -55,7 +55,12 @@ async def emit_notification(
             await session.commit()
             if push._is_live():
                 await push.send_to_user(
-                    session, user_uuid=user_uuid, title=title, body=body, href=href
+                    session,
+                    user_uuid=user_uuid,
+                    title=title,
+                    body=body,
+                    href=href,
+                    private_preview=notification_type in PRIVATE_PREVIEW_TYPES,
                 )
             user = await session.get(User, user_uuid)
             if user and user.status == UserStatus.ACTIVE and user.email and user.email_verified_at:

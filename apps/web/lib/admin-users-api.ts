@@ -20,6 +20,14 @@ export type AdminUserQuery = {
   createdFrom?: string;
   createdTo?: string;
   neverLoggedIn?: boolean;
+  /** Only accounts with a staff profile (the Teams page's All staff view). */
+  staffOnly?: boolean;
+  /** A staff profile's department; a dual-line profile matches either. */
+  department?: "loans" | "real_estate";
+  /** A staff profile's product specialty (a loan type id). */
+  productId?: string;
+  /** Members of a live team this Sub Admin (staff profile id) manages. */
+  teamManager?: string;
 };
 
 /**
@@ -42,6 +50,10 @@ export async function getOperationalUsers(
   // Exclusive upper bound, so the whole of the chosen day is included.
   if (query.createdTo) params.set("created_to", `${query.createdTo}T23:59:59Z`);
   if (query.neverLoggedIn !== undefined) params.set("never_logged_in", String(query.neverLoggedIn));
+  if (query.staffOnly) params.set("staff_only", "true");
+  if (query.department) params.set("department", query.department);
+  if (query.productId) params.set("product_id", query.productId);
+  if (query.teamManager) params.set("team_manager", query.teamManager);
   return apiRequest<Schemas["AdminUserListResponse"]>(`/api/v1/admin/users?${params}`);
 }
 
