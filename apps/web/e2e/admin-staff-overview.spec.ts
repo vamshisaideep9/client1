@@ -259,6 +259,53 @@ test("a delegated Admin with the grant sees the overview without contact details
   await expect(profile).not.toContainText("asha@example.test");
 });
 
+test("a delegated Admin without payroll access sees why the payroll sections are empty", async ({ page, baseURL }) => {
+  // Round 6 S6: the API withholds the payroll sections from a delegated Admin
+  // without the payroll pages' grants and names them; nothing else changes.
+  await signIn(page, baseURL, [{ action: "admin.staff_overview", scope: "loans" }]);
+  let body: unknown = {
+    ...TELECALLER,
+    profile: { ...TELECALLER.profile, mobile: null, email: null, contact_hidden: true },
+    statutory: null,
+    salary: null,
+    destination: null,
+    advances: [],
+    payslips: [],
+    payroll_hidden: true,
+    payroll_hidden_sections: ["statutory", "salary", "destination", "advances", "payslips"],
+  };
+  await mockOverview(page, () => ({ status: 200, json: body }));
+  await page.goto(`/dashboard/staff/${STAFF}`, { waitUntil: "domcontentloaded" });
+
+  await expect(page.getByRole("heading", { level: 1, name: "Asha Rao" })).toBeVisible({ timeout: 25_000 });
+  for (const title of ["Statutory", "Advances", "Payslips"]) {
+    await expect(page.getByRole("region", { name: title })).toContainText("You don't have payroll access.");
+  }
+  const salary = page.getByRole("region", { name: "Salary & bank" });
+  await expect(salary.getByText("You don't have payroll access.")).toHaveCount(2);
+  await expect(page.getByRole("main")).not.toContainText("ABCDE****F");
+  await expect(page.getByRole("main")).not.toContainText("HDFC ****6789");
+  // Not an error: the other sections still show.
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Attendance this month" })).toContainText("LT · Late login");
+  await expect(page.getByRole("region", { name: "Work" })).toContainText("2 open leads");
+
+  // A dual-line person with payroll access in one department only: the
+  // entries shown carry a note that others are hidden.
+  body = { ...TELECALLER, payroll_hidden: true, payroll_hidden_sections: ["advances", "payslips"] };
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1, name: "Asha Rao" })).toBeVisible({ timeout: 25_000 });
+  for (const title of ["Advances", "Payslips"]) {
+    const region = page.getByRole("region", { name: title });
+    await expect(region.getByRole("note")).toHaveText(
+      "You don't have payroll access for every department, so some entries are hidden.",
+    );
+  }
+  await expect(page.getByRole("region", { name: "Advances" })).toContainText("Scheduled");
+  await expect(page.getByRole("link", { name: "Open run for November 2026" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Statutory" })).toContainText("ABCDE****F");
+});
+
 test("refused, unknown and failed reads are explained", async ({ page, baseURL }) => {
   await signIn(page, baseURL);
   let failing = true;

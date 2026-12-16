@@ -12,6 +12,8 @@ export const FORM_SURFACE_REGISTRY = {
   "features/payments/run-workspace.tsx": "mutation",
   "features/payments/salary-advances.tsx": "mutation",
   "features/payments/salary-breakdown.tsx": "mutation",
+  // Round 6: name, department, product and role filters over a loaded salary run.
+  "features/payments/salary-run-table.tsx": "filter",
   "features/payments/setup.tsx": "mutation",
   // Round 4 slice 10: the statement period, department and person pickers only choose what to read.
   "features/payments/statement.tsx": "filter",

@@ -34,6 +34,7 @@ import {
   overviewBack,
   overviewErrorCopy,
   overviewSubtitle,
+  payrollAccessNote,
   payrollGap,
   payslipRunHref,
   payslipStatus,
@@ -87,6 +88,15 @@ function Facts({ facts }: { facts: Fact[] }) {
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm leading-6 text-text-secondary">{children}</p>;
+}
+
+/** A payroll section partly withheld from a delegated Admin (round 6 S6). */
+function PayrollNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="note" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-text-secondary">
+      {children}
+    </p>
+  );
 }
 
 function Subheading({ children }: { children: React.ReactNode }) {
@@ -215,7 +225,7 @@ function SalarySection({ data, gap }: { data: StaffOverview; gap: string | null 
               ) : null}
             </>
           ) : (
-            <Empty>{gap ?? "No salary structure in effect."}</Empty>
+            <Empty>{payrollAccessNote(data, "salary") ?? gap ?? "No salary structure in effect."}</Empty>
           )}
         </div>
         <div className="space-y-2">
@@ -228,7 +238,7 @@ function SalarySection({ data, gap }: { data: StaffOverview; gap: string | null 
               </StatusBadge>
             </div>
           ) : (
-            <Empty>{gap ?? "No payment destination saved."}</Empty>
+            <Empty>{payrollAccessNote(data, "destination") ?? gap ?? "No payment destination saved."}</Empty>
           )}
         </div>
       </div>
@@ -264,27 +274,31 @@ function AttendanceSection({ data, gap }: { data: StaffOverview; gap: string | n
 
 function AdvancesSection({ data, gap }: { data: StaffOverview; gap: string | null }) {
   const advances = data.advances ?? [];
+  const note = payrollAccessNote(data, "advances", advances.length > 0);
   return (
     <Section id="advances" description="Open advances first, then the most recent.">
       {advances.length === 0 ? (
-        <Empty>{data.profile.role === "admin" ? gap : "No salary advances."}</Empty>
+        <Empty>{note ?? (data.profile.role === "admin" ? gap : "No salary advances.")}</Empty>
       ) : (
-        <ul className="divide-y divide-border">
-          {advances.map((advance) => {
-            const line = advanceLine(advance);
-            return (
-              <li key={advance.id} className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-text-primary">{line.title}</p>
-                  <p className="text-sm text-text-secondary">{line.detail}</p>
-                </div>
-                <StatusBadge tone={line.open ? "warning" : advance.status === "cancelled" ? "neutral" : "success"}>
-                  {line.status}
-                </StatusBadge>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-3">
+          {note ? <PayrollNote>{note}</PayrollNote> : null}
+          <ul className="divide-y divide-border">
+            {advances.map((advance) => {
+              const line = advanceLine(advance);
+              return (
+                <li key={advance.id} className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-text-primary">{line.title}</p>
+                    <p className="text-sm text-text-secondary">{line.detail}</p>
+                  </div>
+                  <StatusBadge tone={line.open ? "warning" : advance.status === "cancelled" ? "neutral" : "success"}>
+                    {line.status}
+                  </StatusBadge>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </Section>
   );
@@ -292,10 +306,16 @@ function AdvancesSection({ data, gap }: { data: StaffOverview; gap: string | nul
 
 function PayslipsSection({ data, gap }: { data: StaffOverview; gap: string | null }) {
   const payslips = data.payslips ?? [];
+  const note = payrollAccessNote(data, "payslips", payslips.length > 0);
   return (
     <Section id="payslips" description="The latest issued payslips. Open a run to see the full payslip.">
+      {note && payslips.length > 0 ? (
+        <div className="mb-3">
+          <PayrollNote>{note}</PayrollNote>
+        </div>
+      ) : null}
       {payslips.length === 0 ? (
-        <Empty>{data.profile.role === "admin" ? gap : "No payslips issued yet."}</Empty>
+        <Empty>{note ?? (data.profile.role === "admin" ? gap : "No payslips issued yet.")}</Empty>
       ) : (
         // `relative` keeps the table's sr-only labels (absolutely positioned)
         // inside this scroller, so they cannot widen the page on phones.
@@ -358,7 +378,7 @@ function OverviewBody({ data }: { data: StaffOverview }) {
         {data.statutory ? (
           <Facts facts={statutoryFacts(data.statutory)} />
         ) : (
-          <Empty>{gap ?? "No statutory details recorded."}</Empty>
+          <Empty>{payrollAccessNote(data, "statutory") ?? gap ?? "No statutory details recorded."}</Empty>
         )}
       </Section>
       <SalarySection data={data} gap={gap} />

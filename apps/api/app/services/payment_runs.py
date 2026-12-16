@@ -14,9 +14,11 @@ from app.models.audit_log import AuditAction
 from app.models.commission import Commission, CommissionPayoutItem
 from app.models.contest import Contest, ContestResult
 from app.models.fee_cashback import FeeCashback
+from app.models.loan import LoanType
 from app.models.notification import Notification, NotificationType
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem
 from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutType
+from app.models.profile import StaffProfile
 from app.models.referral import Referral
 from app.schemas.payment_runs import (
     Candidate,
@@ -31,7 +33,7 @@ from app.services.attendance_breakdown import freeze_breakdown
 from app.services.audit_log import record
 from app.services.finance_access import finance_access, person_name
 from app.services.pay_documents import freeze_totals
-from app.services.payment_candidates import candidates, closed_revision, settle
+from app.services.payment_candidates import candidates, closed_revision, settle, staff_department
 from app.services.payroll_calculation import (
     ADVANCE_KEY,
     ADVANCE_RECOVERY_KEY,
@@ -141,14 +143,32 @@ async def locked(db, run_id, actor, *, prepare=False, admin_only=False):
 
 
 async def detail(db, run, actor):
-    rows = (
-        await db.execute(
-            select(PaymentRunItem, Payout)
-            .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
-            .where(PaymentRunItem.run_id == run.id)
-            .order_by(PaymentRunItem.source_key)
+    stmt = (
+        select(PaymentRunItem, Payout)
+        .outerjoin(Payout, Payout.id == PaymentRunItem.payout_id)
+        .where(PaymentRunItem.run_id == run.id)
+        .order_by(PaymentRunItem.source_key)
+    )
+    if run.category == "salary":
+        # Round 6: a salary item keeps the department and product it was saved
+        # with. An item saved before round 6 has neither, so read them from the
+        # staff profile it was paid as (staff codes are unique) in this query.
+        stmt = (
+            stmt.add_columns(StaffProfile.business_line, LoanType.label)
+            .outerjoin(
+                StaffProfile,
+                StaffProfile.staff_code == PaymentRunItem.snapshot["staff_code"].astext,
+            )
+            .outerjoin(LoanType, LoanType.id == StaffProfile.loan_specialty_id)
         )
-    ).all()
+    rows = [
+        (
+            item,
+            payout,
+            {"department": staff_department(profile[0]), "product": profile[1]} if profile else {},
+        )
+        for item, payout, *profile in (await db.execute(stmt)).all()
+    ]
     names = {e["actor"] for e in run.history if e["actor"]}
     from app.models.user import User
 
@@ -174,7 +194,7 @@ async def detail(db, run, actor):
         decision_reason = "A platform Admin must release this run."
     elif actor.id in preparers(run) | {run.owner_id}:
         decision_reason = "Another Admin must release this run because you helped prepare it."
-    elif any(item.user_id == actor.id for item, _ in rows):
+    elif any(item.user_id == actor.id for item, _, _ in rows):
         decision_reason = "Another Admin must release this run because it includes your payment."
     elif not release_enabled():
         decision_reason = "Release is disabled in this payment environment."
@@ -185,13 +205,16 @@ async def detail(db, run, actor):
         items=[
             Candidate.model_validate(
                 {
+                    # The saved values win; the profile only fills what an
+                    # older item lacks.
+                    **profile,
                     **item.snapshot,
                     "payout_id": item.payout_id,
                     "transfer_status": payout.status if payout else None,
                     "retryable": bool(payout and confirmed_failure(payout)),
                 }
             )
-            for item, payout in rows
+            for item, payout, profile in rows
         ],
     )
 

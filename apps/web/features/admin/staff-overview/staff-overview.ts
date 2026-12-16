@@ -111,6 +111,22 @@ export function payrollGap(profile: Profile): string | null {
   return null;
 }
 
+export type PayrollSection = NonNullable<StaffOverview["payroll_hidden_sections"]>[number];
+
+export const PAYROLL_ACCESS_COPY = "You don't have payroll access.";
+export const PAYROLL_PARTIAL_COPY =
+  "You don't have payroll access for every department, so some entries are hidden.";
+
+/**
+ * Why a payroll section is withheld from a delegated Admin (round 6 S6), or
+ * null when it is not. `shown` says whether the section still has entries
+ * from the departments the Admin may read (a dual-line person).
+ */
+export function payrollAccessNote(data: StaffOverview, section: PayrollSection, shown = false): string | null {
+  if (!data.payroll_hidden_sections?.includes(section)) return null;
+  return shown ? PAYROLL_PARTIAL_COPY : PAYROLL_ACCESS_COPY;
+}
+
 export function profileFacts(profile: Profile): Fact[] {
   const hidden = "Not shown for your access";
   return [

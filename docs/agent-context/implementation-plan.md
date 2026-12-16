@@ -73,8 +73,83 @@ Slices:
     - Not run: `pnpm build` (Windows standalone-symlink EPERM) and the full API suite (about 42 minutes).
   - PRs: [upstream #470](https://github.com/brollysolutions/client1/pull/470) and [mirror #168](https://github.com/vamshisaideep9/client1/pull/168), both against `main`; implementation commit 1e405bac.
   - Decisions to confirm: (1) a delegated Admin with the overview grant also sees statutory (masked), salary, advances and payslips for staff in its departments without a payroll grant. The grant is the Main Admin's explicit choice, but it could be split if payroll should need its own grant. (2) Delegates have no "View details" entry point yet, because Users & staff and All staff leave staff out for them; they can still open the URL. (3) Personal records (personal email, alternate number, nominee) are left out as "no new PII". (4) Payslips link to the payment run (`/dashboard/payment-runs?line=&run=`), which the Admin can already open, rather than to a payslip document. (5) The brief expected no migration, but auditing each read needed a new audit label, hence `f236a2b3c4e4`.
+- S6 `feat/round6-6-salary-run-identity` — **in review**. "Salary calculations in detail → display every employee name, id, department, product, role, and their salary." The salary payment run review now shows each employee's staff ID, department, product and role beside gross and net salary, with filters and a search. A user decision added on 2026-12-16 resolves S5 decision (1): the staff overview's payroll sections now need payroll access.
+  - API (additive contract): `Candidate.department` (`loans`, `real_estate`, `both`, or null for platform staff) and `Candidate.product` (the loan specialty label, null when there is none).
+    - `payment_candidates.payroll_roster` outer-joins `loan_types` in the existing roster query, with no N+1.
+    - Both values are frozen in the item snapshot at `reserve()`, like role and team.
+    - `payment_runs.detail()` fills items saved before S6 from the current staff profile, in the same query: an outer join on the unique `staff_code` from the server-written snapshot, for salary runs only. Values already saved win.
+    - Non-salary runs never join staff profiles, so their fields stay null.
+    - Authorization is unchanged: the run detail and eligibility endpoints keep `finance_access` (payroll for salary runs, `limit_line` for delegates). No bank data was added.
+    - No salary run export exists, so there is no export change.
+    - Loss of pay stays in the salary calculation details (`loss_units`). No new amount is computed.
+  - Web:
+    - `features/payments/salary-run-rows.ts` holds identity labels, filter options, filtering (a dual-line person counts in both departments, as on All staff), sorting, row status and the summary wording, all unit-tested.
+    - `salary-run-table.tsx` holds the filters (search name or employee ID; Department, Product and Role selects; Clear filters) and one semantic table:
+      - columns Name (row header), Employee ID, Department, Product, Role (designation beneath), Gross, Net Salary and Status;
+      - each employee is a `<tbody>` that becomes a labelled card below `xl`.
+    - `run-review.tsx`:
+      - salary runs use the table; other runs keep their list;
+      - the eligible-payments read has its own loading text, and on an error a "Try again" button;
+      - when filters match nobody, "Show all employees" resets them.
+    - Totals: the run header keeps the whole run's total ("Net Salary total for the whole run"). The line above the table totals only the rows shown (the selected rows shown while choosing) and says so.
+    - `form-surface-registry.ts` registers the new filter surface.
+  - Staff overview payroll gate (user decision):
+    - For a delegated Admin, each payroll section now also needs the grant of the payroll page it comes from. `staff_overview.payroll_lines` checks it through that page's own `finance_access` call, with `admin_action` replaced by the page's action, per department:
+      - statutory needs `payment_runs.read_statutory_profile`;
+      - salary needs `payment_runs.salary`;
+      - destination needs `payment_runs.beneficiaries`;
+      - advances need `payment_runs.list_salary_advances`;
+      - payslips need `payment_runs.read_run`.
+    - A withheld section is null or empty, and `payroll_hidden_sections` names it, with `payroll_hidden`. A section is withheld when the grant misses one of the person's departments it covers. A dual-line person then shows only the permitted department's advances and payslips.
+    - Unrestricted Admins are unaffected. The audit entry still names only the sections returned.
+    - Web: `payrollAccessNote` shows "You don't have payroll access." in a withheld section, not an error. For a partly withheld section it shows "…for every department, so some entries are hidden." in a `role="note"`.
+    - This-month attendance and leave stay on the overview grant, as in S5.
+  - Tests:
+    - `test_payment_run_identity.py` (3):
+      - saved items with and without a product, a dual-line Officer and a Sub Admin;
+      - the frozen product survives a specialty change;
+      - legacy items are filled from the profile;
+      - a delegated `payment_runs.read_run` Admin reads its department and gets 403 on the other;
+      - a Sub Admin without payroll, a Telecaller and an Officer get 403;
+      - commission items stay null.
+    - Negative check: forcing the legacy fill off fails the identity test.
+    - `test_admin_staff_overview.py` (+1, now 6):
+      - overview only: all five payroll sections withheld, no masked value in the body, attendance and work unchanged, the audit has no payroll section;
+      - with the five Loans payroll grants: all visible and audited;
+      - each section follows its own grant, and a Real Estate run grant does not show Loans payslips;
+      - a dual-line person is partly withheld;
+      - the unrestricted Admin is unaffected.
+    - Negative check: bypassing `payroll_lines` fails it.
+    - The delegated tests now activate the shared Additional Admin (`_active_delegate`). A newly created Admin waits for a password change, and `finance_access` admits only active accounts, so on a fresh database S5's delegated test had depended on the hierarchy suite running first.
+    - Web unit: `salary-run-rows.test.ts` (12) and `staff-overview.test.ts` (+2).
+    - E2E:
+      - `payroll-rules.spec.ts` (+3): the 1440 px table and filters; 390 px cards; loading, error and retry, and the selected totals;
+      - `admin-staff-overview.spec.ts` (+1): withheld and partly withheld payroll sections;
+      - `payroll-rules` and `payroll-components` locators moved from list items to row groups.
+  - Evidence, 2026-12-16:
+    - API, in the round-3 harness container, on a fresh database migrated to the single head `f236a2b3c4e4`:
+      - The overview file alone: 6 passed, exit 0. Its first run gave 2 failed, both from the pending delegate described above. S5's delegated test fails the same way with the S5 service restored.
+      - Platform-scope RLS, Admin coverage, classification, RLS, payouts RLS, Admin hierarchy and staff hierarchy: 49 passed, exit 0.
+      - 18 payment-run, identity, payroll, advance, team payroll, TDS, bulk commission, earnings, staff overview and payment seed files: 110 passed, exit 0. S5's 2 failures in this batch, from the order-dependent overview tests, are gone.
+      - The test database was dropped and the harness stopped afterwards.
+    - `ruff check --no-cache` exit 0. `ruff format --check --no-cache` exit 0 (852 files).
+    - OpenAPI export and `generate-client.sh` exit 0. Re-exporting and regenerating left no drift. The contract changes are the four additive fields only.
+    - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (207 files, 1,602 tests).
+    - Chromium against `next dev` (installed headless shell, scratch config):
+      - `admin-staff-overview` 7/7.
+      - Payment and payroll specs 22/23: `payroll-rules` 5/5 (3 new), `payroll-components` 1/1, `payment-runs` 4/4, `payroll-autodraft` 1/1, `team-payroll` 2/2, `batch4-payments` 2/2, `payslip-layout` 6/6, `salary-advance-requests` 1/2.
+      - The `salary-advance-requests` failure is a strict-mode locator: "Waiting for a decision" also matches the "You already have an advance request waiting for a decision" note. That spec and component are unchanged since d085d6a1 and untouched here.
+      - Screenshots of the salary run at 1440, 1280 and 390 px showed no sideways scroll.
+    - Not run: `pnpm build` (Windows standalone-symlink EPERM), the full API suite (about 42 minutes), and the attendance API files (not touched).
+  - PRs: [upstream #471](https://github.com/brollysolutions/client1/pull/471) and [mirror #169](https://github.com/vamshisaideep9/client1/pull/169), both against `main`; implementation commit 21069d80.
+  - Decisions to confirm:
+    1. Department is the staff profile's line ("both" for dual-line, "All departments" for platform staff). The run's payroll department stays in the run header.
+    2. The salary section uses the salary-entry grant (`payment_runs.salary`), because no salary-structure read page exists.
+    3. Per-section grants instead of one umbrella grant, so the overview never shows more than the payroll pages would.
+    4. Attendance (with loss-of-pay days) and leave stay visible with the overview grant alone.
+    5. The filtered-rows total line beside the whole-run total.
 
-Next priority: S6 `feat/round6-6-salary-run-identity`.
+Next priority: S7 `feat/round6-7-self-contests`.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.

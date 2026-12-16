@@ -7,7 +7,9 @@ its IFSC bank prefix and last four digits, a UPI ID only its handle. No KYC
 document, document URL, personal contact record or nominee is included.
 
 A section the person does not have (for example no payroll enrolment, or an
-Admin, who is not on payroll) is null or an empty list, never an error.
+Admin, who is not on payroll) is null or an empty list, never an error. So is
+a payroll section withheld from a delegated Admin without the payroll grant,
+which ``payroll_hidden_sections`` names.
 """
 
 from datetime import date, datetime
@@ -26,6 +28,9 @@ from app.schemas.payroll_components import (
 from app.schemas.profile_metadata import ProfileTeamRead
 from app.schemas.staff_information import MyHierarchy
 from app.schemas.sub_admin_access import AccessLine
+
+# The sections that need a payroll grant as well as the overview grant.
+PayrollSection = Literal["statutory", "salary", "destination", "advances", "payslips"]
 
 
 class StaffOverviewProfile(BaseModel):
@@ -147,3 +152,11 @@ class StaffOverview(BaseModel):
     # The most recent issued payslips (at most six).
     payslips: list[StaffOverviewPayslip] = Field(default_factory=list)
     work: StaffOverviewWork | None = None
+    # Round 6 S6: the payroll sections withheld from a delegated Admin that
+    # lacks, for one of this person's departments, the grant the matching
+    # payroll page needs. A withheld section comes back null or empty (or
+    # with only the departments the Admin may read); payroll_hidden says
+    # whether any was withheld. Always false and empty for an unrestricted
+    # Admin.
+    payroll_hidden: bool = False
+    payroll_hidden_sections: list[PayrollSection] = Field(default_factory=list)

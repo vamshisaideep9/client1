@@ -12355,6 +12355,22 @@
             "title": "Deductions",
             "type": "object"
           },
+          "department": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
           "designation": {
             "default": "",
             "title": "Designation",
@@ -12483,6 +12499,17 @@
               }
             ],
             "title": "Payout Id"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
           },
           "recipient_id": {
             "anyOf": [
@@ -32866,6 +32893,25 @@
               "$ref": "#/components/schemas/AttendanceBalance"
             },
             "title": "Leave",
+            "type": "array"
+          },
+          "payroll_hidden": {
+            "default": false,
+            "title": "Payroll Hidden",
+            "type": "boolean"
+          },
+          "payroll_hidden_sections": {
+            "items": {
+              "enum": [
+                "statutory",
+                "salary",
+                "destination",
+                "advances",
+                "payslips"
+              ],
+              "type": "string"
+            },
+            "title": "Payroll Hidden Sections",
             "type": "array"
           },
           "payslips": {

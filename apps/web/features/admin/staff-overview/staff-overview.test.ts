@@ -11,6 +11,9 @@ import {
   overviewBack,
   overviewErrorCopy,
   overviewSubtitle,
+  PAYROLL_ACCESS_COPY,
+  PAYROLL_PARTIAL_COPY,
+  payrollAccessNote,
   payrollGap,
   payslipRunHref,
   payslipStatus,
@@ -352,5 +355,27 @@ describe("payroll gaps", () => {
       "Not enrolled in attendance and payroll yet.",
     );
     expect(payrollGap(profile())).toBeNull();
+  });
+});
+
+describe("payroll access", () => {
+  const overview = (hidden: StaffOverview["payroll_hidden_sections"]): StaffOverview => ({
+    profile: profile(),
+    payroll_hidden: Boolean(hidden?.length),
+    payroll_hidden_sections: hidden,
+  });
+
+  it("explains only the payroll sections withheld from a delegated Admin", () => {
+    const data = overview(["statutory", "payslips"]);
+    expect(payrollAccessNote(data, "statutory")).toBe("You don't have payroll access.");
+    expect(PAYROLL_ACCESS_COPY).toBe("You don't have payroll access.");
+    expect(payrollAccessNote(data, "salary")).toBeNull();
+    expect(payrollAccessNote(data, "payslips", true)).toBe(PAYROLL_PARTIAL_COPY);
+    expect(PAYROLL_PARTIAL_COPY).toContain("some entries are hidden");
+  });
+
+  it("says nothing for an unrestricted Admin or an older response", () => {
+    expect(payrollAccessNote(overview([]), "advances")).toBeNull();
+    expect(payrollAccessNote(overview(undefined), "destination")).toBeNull();
   });
 });
