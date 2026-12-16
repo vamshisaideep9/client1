@@ -151,12 +151,11 @@ from app.services.audit_log import record
 from app.services.fee_cashbacks import create_fee_cashback
 from app.services.finance_access import finance_access
 from app.services.payment_candidates import candidates
+from app.services.payments import TRAINING_GATEWAY_PREFIX
 from app.services.payroll_calculation import totals
 from app.services.sub_admin_access import read_access, update_access
 
 IST = ZoneInfo("Asia/Kolkata")
-# A RazorpayX payout id is "pout_" and 14 characters, so these can never match one.
-TRAINING_GATEWAY_PREFIX = "pout_training_"
 NOTE = "Role walkthrough"
 
 
