@@ -245,7 +245,7 @@ Slices:
     6. Before assignment, an Officers' Team Manager sees the lead reference, department, product, notes and requester, never the client's name or mobile.
     7. Completion notifies the Telecaller and the current Team Managers of both teams, not the completing officer. An Officers' Team Manager's existing cancel stays as before and notifies no one.
     8. The rejection reason is shown only in the app, never in notifications, emails or the audit detail.
-- S9 `feat/round6-9-field-work-chain-web` — **in review**. The field-work chain screens on S8's merged API. Branched from upstream `main` 15840922. Web only: no API, contract, migration, RLS or dependency change.
+- S9 `feat/round6-9-field-work-chain-web` — **in review**. The field-work chain screens on S8's merged API. Branched from upstream `main` 15840922. Web screens plus one dev bulk-seeder fix for S8; no API route, contract, migration, RLS or dependency change.
   - My team gains a **Field tasks** tab (`?section=field-work`, the section S8's notification links already name). It holds three lists:
     - "Waiting for your approval", for the Telecaller's Team Manager: Approve, or Reject through a dialog. The reason must be 3–500 characters with no phone number or email, and errors show under the field. Server 422s map to the field; a 409 shows its reason and refreshes.
     - "Waiting for an officer", for an Officers' Team Manager: the automatic-assignment deadline ("Assigned automatically in 4 h 55 min") and an officer picker from their team. Product specialists come first, then the fewest open tasks. "Choose an officer from your team." shows under the picker.
@@ -269,6 +269,11 @@ Slices:
       - The first related-spec run (79 tests) found that "Field work" broke three `sub-admin-teams` tests: Playwright's `name: "Work"` matched it as a substring. The tab is now "Field tasks", the app's existing term.
       - Four failures remain: `dashboard-refinement` footer theme and product columns, `team-banners` "sends a banner for approval" (title focus) and `telecaller-request-workspace` "View full deal" (focus return). All four fail the same way with S9 stashed on unchanged `main` 15840922. `notification-deep-links` Admin lead and `dashboard-refinement` system appearance failed once under load, then passed alone.
     - Not run: `pnpm build` (Windows standalone-symlink EPERM; the mirror CI builds on Linux).
+  - S8 regression fixed in this slice:
+    - The mirror CI ran the full API suite on #171: 3,513 passed, 2 failed. `test_seed_bulk::test_every_phase_writes_valid_rows_in_one_transaction` broke S8's `ck_tasks_field_work_status`: the bulk seeder cycles every `TaskStatus` and gave the three chain statuses an officer and no decision. The dev droplet's `seed_bulk` would fail the same way.
+    - `_seed_tasks` now writes them validly. Waiting statuses get no officer. "Awaiting an officer" is approved by the Telecaller's bulk Team Manager (or skipped without one) with a 24-hour deadline. "Rejected" carries a decider and a reason.
+    - Evidence: on a fresh `app_test_s9` at the single head, the test failed with `main`'s seeder (1 failed, 14 passed, the same CheckViolation), then passed with the fix (15 passed, pytest exit 0). Ruff check and format are clean.
+    - The other failure, `test_payroll_rules::test_sub_admins_structured_pay_standing_deductions_and_payslip` (duplicate `pk_attendance_month_revisions`), also fails on the S7 mirror head before S8 (1 failed, 3,500 passed). Not changed here.
   - PRs: [upstream #474](https://github.com/brollysolutions/client1/pull/474) and [mirror #172](https://github.com/vamshisaideep9/client1/pull/172), both against `main`; implementation commit 508d8a92.
   - Decisions to confirm:
     1. The tab is "Field tasks", matching the Telecaller's panel; the API's notification text still says "field-work request".

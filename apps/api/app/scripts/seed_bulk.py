@@ -80,7 +80,7 @@ from app.models.referral_bonus_config import ReferralBonusConfig
 from app.models.site_visit import SiteVisit, SiteVisitStatus, SiteVisitTimeSlot
 from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.support_ticket import SupportCategory, SupportStatus, SupportTicket
-from app.models.task import BgCheckOutcome, Task, TaskStatus, TaskType
+from app.models.task import BgCheckOutcome, ManagerDecision, Task, TaskStatus, TaskType
 from app.models.transaction import Transaction, TransactionStatus, TransactionType
 from app.models.user import User, UserStatus
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
@@ -1051,10 +1051,64 @@ async def _seed_real_estate(db: AsyncSession, ctx: Ctx) -> None:
 
 TASKS_PER_LINE = 45
 
+# Round 6 field-work chain statuses: no officer yet, and the database checks
+# tie each one to the Telecaller's Team Manager's decision.
+_CHAIN_WAITING_STATUSES = frozenset(
+    {
+        TaskStatus.AWAITING_MANAGER_APPROVAL,
+        TaskStatus.AWAITING_OFFICER_ASSIGNMENT,
+        TaskStatus.REJECTED,
+    }
+)
+
+
+def _field_work_decision(
+    status: TaskStatus,
+    *,
+    manager_id: UUID | None,
+    fallback_decider_id: UUID,
+    created_at: datetime,
+) -> dict[str, object]:
+    """The decision columns a chain status needs (``ck_tasks_field_work_status``)."""
+    decided_at = created_at + timedelta(hours=2)
+    if status == TaskStatus.AWAITING_OFFICER_ASSIGNMENT:
+        # Approved by the Telecaller's Team Manager, or skipped without one.
+        return {
+            "manager_decision": ManagerDecision.APPROVED if manager_id else ManagerDecision.SKIPPED,
+            "manager_decided_by_staff_profile_uuid": manager_id,
+            "manager_decided_at": decided_at,
+            "assignment_due_at": decided_at + timedelta(hours=24),
+        }
+    if status == TaskStatus.REJECTED:
+        return {
+            "manager_decision": ManagerDecision.REJECTED,
+            "manager_decided_by_staff_profile_uuid": manager_id or fallback_decider_id,
+            "manager_decided_at": decided_at,
+            "rejection_reason": "Synthetic rejection: the documents were already collected.",
+        }
+    return {}
+
 
 async def _seed_tasks(db: AsyncSession, ctx: Ctx) -> None:
     statuses = tuple(TaskStatus)
+    # Each bulk Telecaller's Team Manager decides that Telecaller's chain requests.
+    telecaller_manager = {
+        ctx.staff[member].id: ctx.staff[team.manager_key].id
+        for team in catalog.TEAMS
+        if team.member_role == "telecaller" and team.manager_key in ctx.staff
+        for member in team.member_keys
+        if member in ctx.staff
+    }
     for line in ("loans", "real_estate"):
+        # A Telecaller outside the bulk teams has their rejection recorded under
+        # the line's first Telecaller team manager.
+        fallback_decider_id = ctx.staff[
+            next(
+                team.manager_key
+                for team in catalog.TEAMS
+                if team.business_line == line and team.member_role == "telecaller"
+            )
+        ].id
         employees = [
             ctx.staff[a.key]
             for a in catalog.accounts_by_role("employee", line)
@@ -1077,10 +1131,11 @@ async def _seed_tasks(db: AsyncSession, ctx: Ctx) -> None:
             status = statuses[number % len(statuses)]
             task_type = types[number % len(types)]
             due = ctx.now + timedelta(hours=(-50, -4, 6, 30, 80)[number % 5])
+            created_at = due - timedelta(days=3)
             row = Task(
                 id=bulk_uuid(f"task:{line}:{number}"),
                 assigned_employee_profile_uuid=None
-                if status == TaskStatus.UNASSIGNED
+                if status == TaskStatus.UNASSIGNED or status in _CHAIN_WAITING_STATUSES
                 # Offset by the status round so each Employee gets a mix of states
                 # even when the team size equals the number of statuses.
                 else employees[(number + number // len(statuses)) % len(employees)].id,
@@ -1094,7 +1149,13 @@ async def _seed_tasks(db: AsyncSession, ctx: Ctx) -> None:
                 if task_type == TaskType.BACKGROUND_CHECK and status == TaskStatus.COMPLETED
                 else None,
                 due_at=due,
-                created_at=due - timedelta(days=3),
+                created_at=created_at,
+                **_field_work_decision(
+                    status,
+                    manager_id=telecaller_manager.get(lead.assigned_telecaller_profile_uuid),
+                    fallback_decider_id=fallback_decider_id,
+                    created_at=created_at,
+                ),
             )
             task = await db.get(Task, row.id)
             if task is None:
