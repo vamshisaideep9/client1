@@ -78,6 +78,9 @@ _ERROR_STATUS = {
     payments_service.MakerCheckerViolation: status.HTTP_403_FORBIDDEN,
     payments_service.SelfPayoutForbidden: status.HTTP_403_FORBIDDEN,
     payments_service.GatewayError: status.HTTP_502_BAD_GATEWAY,
+    # 422 like PayoutCapNotConfigured. Not 503: the web client hides every 5xx
+    # detail. Not 409: the create dialogs read a 409 as "may already exist".
+    payments_service.PayoutGatewayNotConfigured: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }
 
 

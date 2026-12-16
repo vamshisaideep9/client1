@@ -6,6 +6,14 @@ mock producer runs (writes rows, no external call, no real money). The mainline
 ships empty keys, so the money path is inert on ``main`` by construction; the
 long-lived ``prod`` branch supplies real credentials via env.
 
+The mock producer settles a UPI or bank payout to paid and writes the
+recipient's ledger row, so it may run only where that is harmless:
+``mock_settlement_allowed`` (ENV=development, the rule payment runs already
+used). Elsewhere, without keys, approving an online payout is refused before
+any state change (``PayoutGatewayNotConfigured``), and initiate_payout fails a
+payout that reaches it anyway instead of settling it. Cheque payouts are
+manual and unaffected.
+
 All persistence runs on the app-superuser bypass session (``AsyncSessionLocal``),
 mirroring services.notifications.emit_notification — this is what lets the
 auth-less webhook receiver settle status, and it means only SELECT is granted to
@@ -175,6 +183,14 @@ class DuplicateManualReference(PayoutError):
     """the manual cheque reference fingerprint already belongs to a payout."""
 
 
+class PayoutGatewayNotConfigured(PayoutError):
+    """an online payout cannot be sent: no gateway keys, and mock settlement is
+    allowed only in development (``mock_settlement_allowed``)."""
+
+
+GATEWAY_UNCONFIGURED = "UPI and bank payouts can't be sent: the payout gateway is not configured."
+
+
 # ---------------------------------------------------------------------------
 # Live/mock switch
 # ---------------------------------------------------------------------------
@@ -187,6 +203,28 @@ def _is_live() -> bool:
     TWOFACTOR_API_KEY`` gate; there is no separate PAYMENTS_LIVE flag by design.
     """
     return bool(settings.RAZORPAY_KEY_ID and settings.RAZORPAY_KEY_SECRET)
+
+
+def mock_settlement_allowed() -> bool:
+    """Whether a payout may settle without a gateway (the mock producer).
+
+    Only in development: seeders, demos, the test suite and the dev droplet
+    without keys. Anywhere else a mock settlement would mark the payout paid
+    and write the recipient's ledger row while no money moves. Payment runs
+    share this rule (``payment_runs.release_enabled``).
+    """
+    return settings.ENV == "development"
+
+
+def online_payouts_enabled() -> bool:
+    """A UPI or bank payout can go out: gateway keys, or a legitimate mock."""
+    return _is_live() or mock_settlement_allowed()
+
+
+def _require_online_gateway() -> None:
+    """Refuse to authorize an online payout that could only settle as a mock."""
+    if not online_payouts_enabled():
+        raise PayoutGatewayNotConfigured(GATEWAY_UNCONFIGURED)
 
 
 def is_synthetic_gateway_id(gateway_payout_id: str | None) -> bool:
@@ -346,6 +384,10 @@ async def prepare_payout(
             )
         )
     )
+    if standalone and provider == PayoutProvider.RAZORPAYX:
+        # A standalone payout is approved here and initiated straight after
+        # commit, so it gets approve_payout's refusal before anything is written.
+        _require_online_gateway()
 
     # Guard (d): recipient must be a real, usable platform account.
     recipient_status = await db.scalar(
@@ -552,6 +594,10 @@ async def approve_payout(
     concurrent approvals can never both proceed to initiate the transfer — the
     loser gets 0 rows and a PayoutStateError. The gateway call inside
     initiate_payout is best-effort and never raises.
+
+    An online payout that could only settle as a mock outside development is
+    refused with PayoutGatewayNotConfigured before the claim: it stays pending
+    approval with no checker, audit entry or ledger row.
     """
     async with AsyncSessionLocal() as db:
         payout = await db.get(Payout, payout_id)
@@ -563,6 +609,8 @@ async def approve_payout(
             raise MakerCheckerViolation("The approver must differ from the creator.")
         if payout.recipient_user_uuid == checker_user_uuid:
             raise SelfPayoutForbidden("You cannot approve a payout to your own account.")
+        if payout.provider == PayoutProvider.RAZORPAYX:
+            _require_online_gateway()
 
         # Atomic claim: only the row still pending_approval flips to approved.
         result = await db.execute(
@@ -871,8 +919,16 @@ async def initiate_payout(payout_id: uuid.UUID) -> None:
     the later webhook cannot match it — money would have moved with no local
     record. A reconciliation job (list RazorpayX payouts by reference_id=payout.id
     for stuck FAILED rows) is REQUIRED before go-live. The mock path is unaffected.
+
+    Mock settlement runs only where ``mock_settlement_allowed``. Without keys
+    anywhere else the payout is failed, never settled: see
+    _fail_unsendable_payout.
     """
     try:
+        if not online_payouts_enabled():
+            await _fail_unsendable_payout(payout_id)
+            return
+
         async with AsyncSessionLocal() as db:
             # Atomic claim: flip APPROVED→INITIATED. rowcount 0 ⇒ another worker
             # already claimed it (or it was never approved) — do nothing.
@@ -1300,6 +1356,37 @@ async def _emit_clawback_row(db, payout: Payout) -> uuid.UUID:
     db.add(txn)
     await db.flush()  # populate txn.id
     return txn.id
+
+
+async def _fail_unsendable_payout(payout_id: uuid.UUID) -> None:
+    """Backstop for approve_payout's refusal: fail the payout, never mock-settle it.
+
+    Reached when an approved UPI or bank payout is initiated without gateway
+    keys outside development, for example after the keys were removed between
+    approval and initiation. The row is locked and moved straight from APPROVED
+    to FAILED, the end state _mark_failed gives, so it never sits INITIATED
+    without a gateway id (the reconcile sweep would leave such a row alone). A
+    concurrent caller re-reads FAILED and does nothing, so the source link is
+    released once. No gateway id, no ledger row, no paid hook. Any other status,
+    and every cheque payout, is left as it is.
+    """
+    async with AsyncSessionLocal() as db:
+        payout = await db.scalar(
+            select(Payout)
+            .where(
+                Payout.id == payout_id,
+                Payout.status == PayoutStatus.APPROVED,
+                Payout.provider == PayoutProvider.RAZORPAYX,
+            )
+            .with_for_update()
+        )
+        if payout is None:
+            return
+        payout.status = PayoutStatus.FAILED
+        payout.failure_reason = "Not sent: the payout gateway is not configured."
+        await db.commit()
+    logger.warning("payout.mock_settlement_refused payout_id=%s env=%s", payout_id, settings.ENV)
+    await _payout_released_hook(payout)
 
 
 async def _mark_failed(payout_id: uuid.UUID, reason: str) -> None:
