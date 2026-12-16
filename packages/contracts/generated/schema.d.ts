@@ -12253,6 +12253,8 @@ export interface components {
             deductions?: {
                 [key: string]: number;
             };
+            /** Department */
+            department?: ("loans" | "real_estate" | "both") | null;
             /**
              * Designation
              * @default
@@ -12325,6 +12327,8 @@ export interface components {
             payable_days: number;
             /** Payout Id */
             payout_id?: string | null;
+            /** Product */
+            product?: string | null;
             /** Recipient Id */
             recipient_id: string | null;
             /** Recoveries */
@@ -19570,6 +19574,13 @@ export interface components {
             hierarchy?: components["schemas"]["MyHierarchy"] | null;
             /** Leave */
             leave?: components["schemas"]["AttendanceBalance"][];
+            /**
+             * Payroll Hidden
+             * @default false
+             */
+            payroll_hidden: boolean;
+            /** Payroll Hidden Sections */
+            payroll_hidden_sections?: ("statutory" | "salary" | "destination" | "advances" | "payslips")[];
             /** Payslips */
             payslips?: components["schemas"]["StaffOverviewPayslip"][];
             profile: components["schemas"]["StaffOverviewProfile"];

@@ -173,7 +173,7 @@ test("an Account Manager records an advance that payroll pays, recovers and expl
 
   await page.getByRole("button", { name: "Back to payments" }).click();
   await page.getByRole("button", { name: "View details" }).first().click();
-  const row = page.getByRole("listitem").filter({ hasText: "Demo Telecaller" });
+  const row = page.getByRole("rowgroup").filter({ hasText: "Demo Telecaller" });
   await row.getByText("Salary calculation").click();
   await expect(row.getByText("Advance: ₹10,000")).toBeVisible();
   await expect(row.getByText("House Rent Allowance: ₹4,000")).toBeVisible();

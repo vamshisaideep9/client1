@@ -18,6 +18,17 @@ import {
   type FinanceSchema,
 } from "./finance-client";
 import { SalaryBreakdown, rowFromItem, selectionTotals, type Selection } from "./salary-breakdown";
+import {
+  NO_SALARY_FILTERS,
+  filterSalaryRows,
+  salaryFilterOptions,
+  salaryFiltersActive,
+  salaryRowStatus,
+  salaryViewSummary,
+  sortSalaryRows,
+  type Amounts,
+} from "./salary-run-rows";
+import { SalaryRunFilters, SalaryRunTable } from "./salary-run-table";
 
 export function RunReview({
   initial,
@@ -44,15 +55,21 @@ export function RunReview({
   const [dirty, setDirty] = React.useState(false);
   const [transferFilter, setTransferFilter] = React.useState("all");
   const [teamFilter, setTeamFilter] = React.useState("all");
+  const [salaryFilters, setSalaryFilters] = React.useState(NO_SALARY_FILTERS);
+  const [eligible, setEligible] = React.useState<"loading" | "ready" | "error">("loading");
+  const [eligibleError, setEligibleError] = React.useState("");
   const [requestsChanged, setRequestsChanged] = React.useState<string[]>([]);
   const editable = run.mine && run.state === "draft" && prepare;
   React.useEffect(() => {
     let live = true;
-    if (editable)
+    if (editable) {
+      setEligible("loading");
+      setEligibleError("");
       finance<Candidate[]>("/runs/" + run.id + "/eligible")
         .then((v) => {
           if (!live) return;
           setOptions(v);
+          setEligible("ready");
           // CS-033: fold newly accepted Team Manager requests into saved rows.
           const current = Object.fromEntries(v.map((option) => [option.key, option]));
           const changed = detail.items.filter(
@@ -82,8 +99,11 @@ export function RunReview({
           }
         })
         .catch((e) => {
-          if (live) setError(message(e));
+          if (!live) return;
+          setEligibleError(message(e));
+          setEligible("error");
         });
+    }
     if (admin && run.state === "draft")
       finance<FinanceSchema["FinancePerson"][]>(
         "/managers?line=" + run.business_line + "&payroll=" + (run.category === "salary"),
@@ -141,7 +161,8 @@ export function RunReview({
   const teams = Array.from(
     new Set((editable ? options : detail.items).map((item) => item.team ?? "")),
   ).sort();
-  const rows = (
+  const salary = run.category === "salary";
+  const viewRows = (
     editable
       ? options
       : detail.items.filter(
@@ -151,10 +172,27 @@ export function RunReview({
             transferState(item) === transferFilter,
         )
   ).filter((item) => teamFilter === "all" || (item.team ?? "") === teamFilter);
+  // Round 6: a salary run also filters by name or employee ID, department,
+  // product and role, and lists employees alphabetically.
+  const salaryBase = editable ? options : detail.items;
+  const salaryOptions = salaryFilterOptions(salaryBase);
+  const rows = salary ? sortSalaryRows(filterSalaryRows(viewRows, salaryFilters)) : viewRows;
+  const amountsFor = (item: Candidate): Amounts => {
+    if (salary && editable && selection[item.key]) {
+      const totals = selectionTotals(item, selection[item.key]);
+      return { gross: totals.gross, net: totals.net };
+    }
+    return { gross: item.gross_paise || item.amount_paise, net: item.amount_paise };
+  };
+  const salarySummary = salaryViewSummary({
+    shown: rows.length,
+    total: salaryBase.length,
+    editable,
+    counted: (editable ? rows.filter((item) => selection[item.key]) : rows).map(amountsFor),
+  });
   const eligibleRows = options.filter((item) => !item.issue);
   const blockedRows = rows.filter((item) => item.issue);
   const blockedSelection = options.some((item) => item.issue && selection[item.key]);
-  const salary = run.category === "salary";
   const negative = salary
     ? options.filter(
         (item) => selection[item.key] && selectionTotals(item, selection[item.key]).net < 0,
@@ -164,6 +202,92 @@ export function RunReview({
     run.state === "draft" &&
     [...detail.history].reverse().find((event) => event.action === "Returned")?.note;
   const recipients = run.recipient_count ?? new Set(detail.items.map((item) => item.recipient_id).filter(Boolean)).size;
+  const includeBox = (item: Candidate) => (
+    <input
+      type="checkbox"
+      aria-label={"Include " + item.name}
+      checked={Boolean(selection[item.key])}
+      aria-describedby={item.issue ? "issue-" + item.key : undefined}
+      disabled={busy || (Boolean(item.issue) && !selection[item.key])}
+      onChange={(e) => {
+        const next = { ...selection };
+        if (e.target.checked) next[item.key] = { key: item.key, reason: "" };
+        else delete next[item.key];
+        select(next);
+        setDirty(true);
+      }}
+    />
+  );
+  // A row's block, split, destination, retry and salary calculation: under the
+  // name in the list, and in the full-width row under a salary table row.
+  const rowDetails = (item: Candidate) => (
+    <>
+      {item.issue && (
+        <p
+          id={"issue-" + item.key}
+          className="break-words rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
+        >
+          <strong>Blocked</strong> —{" "}
+          {item.issue === "Verify a payment destination." ? (
+            <>
+              The recipient has no verified payment destination.
+              {editable &&
+                " The recipient can submit details in Payroll under Payment destination. Finance can verify them in Payment settings. Then refresh this run."}
+            </>
+          ) : (
+            item.issue
+          )}
+        </p>
+      )}
+      {!salary && (
+        <IncomeSplit
+          gross={item.gross_paise || item.amount_paise}
+          tds={item.deductions?.tds ?? 0}
+          bps={item.tds_bps}
+          gst={item.deductions?.gst ?? 0}
+          gstBps={item.gst_bps}
+          net={item.amount_paise}
+        />
+      )}
+      {salary
+        ? !item.issue && (
+            <p className="text-sm text-text-secondary">
+              {item.destination ? "Paid to " + item.destination : "No transfer required"}
+            </p>
+          )
+        : (!item.issue || item.transfer_status) && (
+            <p>
+              {!item.issue && (item.destination || "No transfer required")}
+              {!item.issue && item.transfer_status && " · "}
+              {item.transfer_status?.replaceAll("_", " ")}
+            </p>
+          )}
+      {item.retryable && admin && item.payout_id && (
+        <Button
+          disabled={busy || Boolean(detail.approval_blocked_reason)}
+          variant="outline"
+          onClick={() => void action("retry/" + item.payout_id)}
+        >
+          Retry {formatPaise(item.amount_paise)} to {item.name}
+        </Button>
+      )}
+      {salary && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Salary calculation</summary>
+          <SalaryBreakdown
+            item={item}
+            row={selection[item.key]}
+            editable={editable}
+            period={{ line: run.business_line, month: run.month }}
+            onChange={(row) => {
+              select({ ...selection, [item.key]: row });
+              setDirty(true);
+            }}
+          />
+        </details>
+      )}
+    </>
+  );
   return (
     <>
       <div className="flex gap-3">
@@ -192,7 +316,7 @@ export function RunReview({
                 ? "Awaiting independent Admin approval"
                 : "Approved for release"}
           </strong>{" "}
-          · {salary ? "Net Salary total " : ""}
+          · {salary ? "Net Salary total for the whole run " : ""}
           {formatPaise(run.total_paise)} · {recipients} {recipients === 1 ? "recipient" : "recipients"}
         </p>
         <p>
@@ -284,100 +408,89 @@ export function RunReview({
             selection before submitting.
           </p>
         )}
-        {rows.length === 0 && <p>No eligible payments are available in this view.</p>}
-        <ul className="divide-y">
-          {rows.map((item) => (
-            <li key={item.key} className="space-y-2 py-3">
-              <div className="flex flex-wrap justify-between gap-2">
-                <label>
-                  {editable && (
-                    <input
-                      type="checkbox"
-                      aria-label={"Include " + item.name}
-                      checked={Boolean(selection[item.key])}
-                      aria-describedby={item.issue ? "issue-" + item.key : undefined}
-                      disabled={busy || (Boolean(item.issue) && !selection[item.key])}
-                      onChange={(e) => {
-                        const next = { ...selection };
-                        if (e.target.checked) next[item.key] = { key: item.key, reason: "" };
-                        else delete next[item.key];
-                        select(next);
-                        setDirty(true);
-                      }}
-                    />
-                  )}{" "}
-                  <strong>{item.name}</strong>
-                </label>
-                <strong>
-                  {salary ? "Net Salary " : "Net Income "}
-                  {formatPaise(
-                    salary && editable && selection[item.key]
-                      ? selectionTotals(item, selection[item.key]).net
-                      : item.amount_paise,
-                  )}
-                </strong>
-              </div>
-              {item.issue && (
-                <p
-                  id={"issue-" + item.key}
-                  className="break-words rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
-                >
-                  <strong>Blocked</strong> —{" "}
-                  {item.issue === "Verify a payment destination." ? (
-                    <>
-                      The recipient has no verified payment destination.
-                      {editable &&
-                        " The recipient can submit details in Payroll under Payment destination. Finance can verify them in Payment settings. Then refresh this run."}
-                    </>
-                  ) : (
-                    item.issue
-                  )}
-                </p>
-              )}
-              {!salary && (
-                <IncomeSplit
-                  gross={item.gross_paise || item.amount_paise}
-                  tds={item.deductions?.tds ?? 0}
-                  bps={item.tds_bps}
-                  gst={item.deductions?.gst ?? 0}
-                  gstBps={item.gst_bps}
-                  net={item.amount_paise}
+        {editable && eligible === "loading" ? (
+          <p role="status">Loading eligible payments…</p>
+        ) : editable && eligible === "error" ? (
+          <div role="alert" className="space-y-2">
+            <p>Couldn’t load the eligible payments. {eligibleError}</p>
+            <Button variant="outline" disabled={busy} onClick={() => void action("refresh")}>
+              Try again
+            </Button>
+          </div>
+        ) : salary ? (
+          <>
+            {salaryBase.length > 0 && (
+              <>
+                <SalaryRunFilters
+                  value={salaryFilters}
+                  onChange={setSalaryFilters}
+                  options={salaryOptions}
                 />
-              )}
-              {(!item.issue || item.transfer_status) && (
-                <p>
-                  {!item.issue && (item.destination || "No transfer required")}
-                  {!item.issue && item.transfer_status && " · "}
-                  {item.transfer_status?.replaceAll("_", " ")}
+                <p role="status" className="mb-3 text-sm font-medium">
+                  {salarySummary}
                 </p>
-              )}
-              {item.retryable && admin && item.payout_id && (
-                <Button
-                  disabled={busy || Boolean(detail.approval_blocked_reason)}
-                  variant="outline"
-                  onClick={() => void action("retry/" + item.payout_id)}
-                >
-                  Retry {formatPaise(item.amount_paise)} to {item.name}
-                </Button>
-              )}
-              {run.category === "salary" && (
-                <details>
-                  <summary>Salary calculation</summary>
-                  <SalaryBreakdown
-                    item={item}
-                    row={selection[item.key]}
-                    editable={editable}
-                    period={{ line: run.business_line, month: run.month }}
-                    onChange={(row) => {
-                      select({ ...selection, [item.key]: row });
-                      setDirty(true);
+              </>
+            )}
+            {rows.length > 0 ? (
+              <SalaryRunTable
+                rows={rows}
+                caption={`Employees on the ${ACCESS_LINES[run.business_line]} payroll for ${run.month.slice(0, 7)}`}
+                amounts={amountsFor}
+                statusFor={(item) =>
+                  salaryRowStatus(item, { state: run.state, editable }, Boolean(selection[item.key]))
+                }
+                nameCell={(item) =>
+                  editable ? (
+                    <label className="flex items-start gap-2">
+                      {includeBox(item)}
+                      <span>{item.name}</span>
+                    </label>
+                  ) : (
+                    item.name
+                  )
+                }
+                details={(item) => <div className="space-y-2">{rowDetails(item)}</div>}
+              />
+            ) : salaryBase.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p>No employees match these filters.</p>
+                {(salaryFiltersActive(salaryFilters) ||
+                  teamFilter !== "all" ||
+                  transferFilter !== "all") && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSalaryFilters(NO_SALARY_FILTERS);
+                      setTeamFilter("all");
+                      setTransferFilter("all");
                     }}
-                  />
-                </details>
-              )}
-            </li>
-          ))}
-        </ul>
+                  >
+                    Show all employees
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p>No eligible payments are available in this view.</p>
+            )}
+          </>
+        ) : (
+          <>
+            {rows.length === 0 && <p>No eligible payments are available in this view.</p>}
+            <ul className="divide-y">
+              {rows.map((item) => (
+                <li key={item.key} className="space-y-2 py-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <label>
+                      {editable && includeBox(item)} <strong>{item.name}</strong>
+                    </label>
+                    <strong>Net Income {formatPaise(item.amount_paise)}</strong>
+                  </div>
+                  {rowDetails(item)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {editable && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span>

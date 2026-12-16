@@ -134,6 +134,14 @@ class Candidate(BaseModel):
     role: str = ""
     staff_code: str = ""
     designation: str = ""
+    # Round 6: the employee's department and product, for salary items only
+    # (null for Agent and Client payouts). Department is the staff profile's
+    # business line ("both" for dual-line staff, null for platform staff such
+    # as Sub Admins); product is the label of the profile's product specialty,
+    # null when there is none. Saved with the item like role and team; items
+    # saved before round 6 read them from the current staff profile.
+    department: Literal["loans", "real_estate", "both"] | None = None
+    product: str | None = None
     joined_on: date | None = None
     working_days: int = 0
     payable_days: int = 0

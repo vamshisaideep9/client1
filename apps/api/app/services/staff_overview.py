@@ -21,6 +21,12 @@ Access
   policy. Anyone else outside that scope, and an unknown id, get the same 404.
 * A delegated Admin does not get contact details, because Users & staff leaves
   staff accounts out for them (``contact_hidden``).
+* The payroll sections (statutory details, salary structure, payment
+  destination, advances and payslips) also need, for a delegated Admin, the
+  grant the matching payroll page needs, checked by that page's own
+  ``finance_access`` call (round 6 S6, user decision; see ``PAYROLL_PAGES``).
+  Without it, for a department of this person, the section is withheld and
+  named in ``payroll_hidden_sections``. Unrestricted Admins are unaffected.
 
 Data handling
 -------------
@@ -35,6 +41,7 @@ returned, never a value.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -65,6 +72,7 @@ from app.services.admin import operational_email_for, operational_mobile_for
 from app.services.admin_hierarchy import main_id
 from app.services.admin_powers import allowed_lines
 from app.services.audit_log import record
+from app.services.finance_access import finance_access
 from app.services.pay_documents import issued_at, issued_payslips, payslip_lines
 from app.services.payment_candidates import PAYROLL_ROLES
 from app.services.payroll_calculation import SPECIAL_ALLOWANCES
@@ -82,6 +90,19 @@ NOT_FOUND = "Staff member not found."
 OPEN_ADVANCES = ("scheduled", "recovering")
 ADVANCE_LIMIT = 10
 PAYSLIP_LIMIT = 6
+# Each payroll section, the payroll page action whose grant a delegated Admin
+# needs for it, and that page's ``finance_access`` flags (the flags only
+# matter for Sub Admins, who cannot open the overview; they are kept so the
+# check is the page's own).
+PAYROLL_PAGES = {
+    "statutory": ("payment_runs.read_statutory_profile", {"payroll": True}),
+    # Salary structures have no read page of their own: they are entered on
+    # payroll setup with the salary action.
+    "salary": ("payment_runs.salary", {"prepare": True, "payroll": True}),
+    "destination": ("payment_runs.beneficiaries", {"prepare": True}),
+    "advances": ("payment_runs.list_salary_advances", {"payroll": True}),
+    "payslips": ("payment_runs.read_run", {"payroll": True}),
+}
 
 
 def visible_departments(actor: CurrentUser) -> frozenset[str] | None:
@@ -106,6 +127,27 @@ def staff_departments(staff: StaffProfile, employment: AttendanceEmployment | No
 
 def in_scope(visible: frozenset[str] | None, departments: set) -> bool:
     return visible is None or (None not in departments and departments <= visible)
+
+
+async def payroll_lines(
+    db: AsyncSession, actor: CurrentUser, section: str, wanted
+) -> frozenset[str]:
+    """The departments of ``wanted`` in which the actor may read the payroll
+    page behind ``section``: all of them for an unrestricted Admin, otherwise
+    those the page's own ``finance_access`` check admits with the page's
+    action (a delegated Admin needs that action's grant for the department)."""
+    if actor.admin_grants is None:
+        return frozenset(wanted)
+    action, flags = PAYROLL_PAGES[section]
+    page = replace(actor, admin_action=action)
+    allowed = set()
+    for line in sorted(wanted):
+        try:
+            await finance_access(db, page, line, **flags)
+        except HTTPException:
+            continue
+        allowed.add(line)
+    return frozenset(allowed)
 
 
 async def _sees_roster(db: AsyncSession, actor: CurrentUser) -> bool:
@@ -303,29 +345,53 @@ async def overview(db: AsyncSession, actor: CurrentUser, staff_id: UUID) -> Staf
 
     statutory = salary = destination = attendance_month = None
     leave = []
+    hidden: set[str] = set()
+    concrete = frozenset(line for line in departments if line is not None)
+
+    async def readable(section: str, wanted, mine) -> frozenset[str]:
+        """The departments of ``wanted`` whose payroll page for ``section``
+        the actor may read. Leaving out one of ``mine`` (this person's
+        departments the section covers) withholds the section."""
+        allowed = await payroll_lines(db, actor, section, wanted)
+        if set(mine) - allowed:
+            hidden.add(section)
+        return allowed
+
     if pay_line is not None:
-        try:
-            statutory = await statutory_for_staff(db, pay_line, staff.id)
-        except HTTPException:
-            statutory = None
-        beneficiaries = await setup.beneficiaries(db, pay_line, user.id)
-        if beneficiaries:
-            saved = beneficiaries[0]
-            destination = StaffOverviewDestination(
-                business_line=pay_line,
-                method=saved.method,
-                hint=saved.hint,
-                verified=saved.verified,
-            )
+        if pay_line in await readable("statutory", {pay_line}, {pay_line}):
+            try:
+                statutory = await statutory_for_staff(db, pay_line, staff.id)
+            except HTTPException:
+                statutory = None
+        if pay_line in await readable("destination", {pay_line}, {pay_line}):
+            beneficiaries = await setup.beneficiaries(db, pay_line, user.id)
+            if beneficiaries:
+                saved = beneficiaries[0]
+                destination = StaffOverviewDestination(
+                    business_line=pay_line,
+                    method=saved.method,
+                    hint=saved.hint,
+                    verified=saved.verified,
+                )
         attendance_month = await _attendance(db, actor, pay_line, user.id, today.replace(day=1))
         leave = await attendance_requests.balances(db, staff.id, today)
+    advances = []
     if payroll:
         structure = await structure_today(db, staff.id, today)
-        if structure is not None and structure.business_line in lines:
-            salary = _salary(structure)
-    advances = await _advances(db, staff.id, lines) if payroll else []
-    payslips = await _payslips(db, user.id, visible)
+        # Without a structure the payroll department decides, so whether a
+        # section is withheld never depends on whether a structure exists.
+        salary_line = structure.business_line if structure is not None else pay_line
+        if salary_line in lines and salary_line in await readable(
+            "salary", {salary_line}, {salary_line}
+        ):
+            salary = _salary(structure) if structure is not None else None
+        advances = await _advances(
+            db, staff.id, await readable("advances", lines, lines & concrete)
+        )
+    slip_lines = await readable("payslips", lines, lines & concrete if payroll else ())
+    payslips = await _payslips(db, user.id, None if visible is None else slip_lines)
     work = await _work(db, staff, lines)
+    withheld = [section for section in PAYROLL_PAGES if section in hidden]
 
     result = StaffOverview(
         profile=profile,
@@ -339,6 +405,8 @@ async def overview(db: AsyncSession, actor: CurrentUser, staff_id: UUID) -> Staf
         advances=advances,
         payslips=payslips,
         work=work,
+        payroll_hidden=bool(withheld),
+        payroll_hidden_sections=withheld,
     )
     sections = sorted(
         name
@@ -355,7 +423,6 @@ async def overview(db: AsyncSession, actor: CurrentUser, staff_id: UUID) -> Staf
         )
         if getattr(result, name)
     )
-    concrete = [line for line in departments if line is not None]
     await record(
         db,
         action=AuditAction.STAFF_OVERVIEW_VIEWED,
@@ -363,7 +430,7 @@ async def overview(db: AsyncSession, actor: CurrentUser, staff_id: UUID) -> Staf
         entity_uuid=staff.id,
         actor_uuid=actor.id,
         actor_role=actor.role,
-        business_line=concrete[0] if len(concrete) == 1 else None,
+        business_line=next(iter(concrete)) if len(concrete) == 1 else None,
         # Section names only, never a value from them.
         detail={"sections": ["profile", "hierarchy", *sections]},
     )

@@ -13,6 +13,7 @@ from app.models.attendance import AttendanceDay, AttendanceEmployment, Attendanc
 from app.models.commission import Commission
 from app.models.contest import Contest, ContestResult
 from app.models.fee_cashback import FeeCashback
+from app.models.loan import LoanType
 from app.models.payment_run import PaymentDestination, PaymentRun, PaymentRunItem, SalaryStructure
 from app.models.profile import StaffProfile
 from app.models.referral import Referral
@@ -139,11 +140,18 @@ def prorate(
         return {}, str(exc)
 
 
+def staff_department(line) -> str | None:
+    """A staff profile's business line as the API's department value (None for platform staff)."""
+    return str(getattr(line, "value", line)) if line else None
+
+
 def payroll_roster(line: str, first: date, last: date):
+    """Staff employed in ``line`` during the month, with their product specialty label."""
     return (
-        select(AttendanceEmployment, StaffProfile, User)
+        select(AttendanceEmployment, StaffProfile, User, LoanType.label)
         .join(StaffProfile, StaffProfile.id == AttendanceEmployment.staff_profile_id)
         .join(User, User.id == StaffProfile.auth_user_uuid)
+        .outerjoin(LoanType, LoanType.id == StaffProfile.loan_specialty_id)
         .where(
             AttendanceEmployment.business_line == line,
             AttendanceEmployment.start_day <= last,
@@ -158,7 +166,7 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
     days = monthrange(run.month.year, run.month.month)[1]
     last = run.month.replace(day=days)
     roster = (await db.execute(payroll_roster(run.business_line, run.month, last))).all()
-    staff_ids = [staff.id for _, staff, _ in roster]
+    staff_ids = [staff.id for _, staff, _, _ in roster]
     rates, standing = await salary_structures(db, run.business_line, last, staff_ids)
     losses = await loss_units(db, run.month, last, staff_ids)
     requested = await accepted_incentives(db, run.business_line, run.month, staff_ids)
@@ -174,7 +182,7 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
     ).all():
         awards[reward.staff_profile_uuid][str(reward.id)] = reward.prize_paise
     result = []
-    for employment, staff, user in roster:
+    for employment, staff, user, product in roster:
         first = max(run.month, employment.start_day)
         end = min(last, employment.end_day or last)
         loss = {day: units for day, units in losses[staff.id].items() if first <= day <= end}
@@ -204,6 +212,8 @@ async def payroll(db: AsyncSession, run: PaymentRun) -> list[Candidate]:
             role=str(getattr(staff.role, "value", staff.role)),
             staff_code=staff.staff_code,
             designation=staff.designation or "",
+            department=staff_department(staff.business_line),
+            product=product,
             joined_on=employment.start_day,
             working_days=working_days(run.month),
             payable_days=eligible_working_days(run.month, first, end),

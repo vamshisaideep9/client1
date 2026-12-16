@@ -8,7 +8,8 @@ each read is audited with section names only; Admins and Officers get the
 sections their role has; an unknown id is a 404 with no audit; Sub Admins and
 line staff are refused. A delegated Admin needs the ``admin.staff_overview``
 grant, reads only staff wholly inside its departments (a dual-line person
-needs both, platform staff never), and gets no contact details. This month's
+needs both, platform staff never), and gets no contact details; its payroll
+sections also need the payroll pages' own grants (round 6 S6). This month's
 attendance codes and leave balances follow the recorded days. An Admin
 target's supervised Sub Admins follow the Admin supervision roster rule.
 
@@ -62,6 +63,20 @@ async def _main_admin(client: AsyncClient):
     return token, user, staff
 
 
+async def _active_delegate(client: AsyncClient):
+    """The shared Additional Admin, signed in. A freshly created Admin waits
+    for a password change, and the finance checks behind the attendance and
+    payroll reads (``finance_access``) admit only active accounts, so the
+    tests no longer depend on another suite having activated it."""
+    token, user_id, staff_id = await _additional_admin(client)
+    async with database.AsyncSessionLocal() as db, db.begin():
+        from app.models.user import User, UserStatus
+
+        user = await db.get(User, user_id)
+        user.status = UserStatus.ACTIVE
+    return token, user_id, staff_id
+
+
 async def _employ(staff_id: uuid.UUID, line: str = "loans") -> None:
     async with database.AsyncSessionLocal() as db, db.begin():
         db.add(
@@ -75,7 +90,9 @@ async def _employ(staff_id: uuid.UUID, line: str = "loans") -> None:
         )
 
 
-async def _payroll_records(client, main_token, main_user, main_staff, tele_user, tele_staff):
+async def _payroll_records(
+    client, main_token, main_user, main_staff, tele_user, tele_staff, *, month_base=1600
+):
     """Statutory details, salary, a verified bank destination, an advance and
     an issued payslip for the Telecaller, through the real paths where the
     value matters (PAN encryption, destination masking)."""
@@ -112,7 +129,7 @@ async def _payroll_records(client, main_token, main_user, main_staff, tele_user,
                 created_by=main_user.id,
             )
         )
-        month = unique_month(base=1600)
+        month = unique_month(base=month_base)
         run = PaymentRun(
             category="salary",
             business_line="loans",
@@ -249,6 +266,8 @@ async def test_admin_reads_every_section_masked_and_audited(client: AsyncClient)
     }
     assert body["attendance"]["month"] == _today().replace(day=1).isoformat()
     assert body["attendance"]["business_line"] == "loans"
+    # An unrestricted Admin never has a payroll section withheld.
+    assert body["payroll_hidden"] is False and body["payroll_hidden_sections"] == []
 
     [entry] = await _audits(tele.id)
     assert entry.actor_uuid == main_user.id and entry.actor_role == "admin"
@@ -310,7 +329,7 @@ async def test_delegated_admin_needs_the_grant_and_stays_in_its_departments(
     client: AsyncClient,
 ) -> None:
     main_token, main_user, main_staff = await _main_admin(client)
-    delegate_token, delegate_user_id, delegate = await _additional_admin(client)
+    delegate_token, delegate_user_id, delegate = await _active_delegate(client)
     _, loans_caller = await seed_staff(StaffRole.TELECALLER, business_line="loans")
     # On Loans payroll, so the delegate also reaches the payroll-backed reads.
     await _employ(loans_caller.id)
@@ -363,6 +382,107 @@ async def test_delegated_admin_needs_the_grant_and_stays_in_its_departments(
     assert await status(sub_admin.id) == 404
     assert (await client.get(URL.format(sub_admin.id), headers=main)).status_code == 200
     await _grant_powers(client, main, delegate, [])
+
+
+PAYROLL_SECTIONS = ["statutory", "salary", "destination", "advances", "payslips"]
+PAYROLL_ACTIONS = (
+    "payment_runs.read_statutory_profile",
+    "payment_runs.salary",
+    "payment_runs.beneficiaries",
+    "payment_runs.list_salary_advances",
+    "payment_runs.read_run",
+)
+
+
+@pytest.mark.asyncio
+async def test_payroll_sections_also_need_the_payroll_pages_grants(client: AsyncClient) -> None:
+    """Round 6 S6 (user decision): a delegated Admin with only the overview
+    grant gets no payroll section; each section needs the grant its payroll
+    page needs, for the person's departments. The audit names only what was
+    returned."""
+    main_token, main_user, main_staff = await _main_admin(client)
+    delegate_token, _, delegate = await _active_delegate(client)
+    tele_user, tele = await seed_staff(StaffRole.TELECALLER, business_line="loans")
+    await _employ(tele.id)
+    await _payroll_records(client, main_token, main_user, main_staff, tele_user, tele)
+    dual_user, dual = await seed_staff(StaffRole.TELECALLER, business_line="both")
+    await _employ(dual.id)
+    await _payroll_records(
+        client, main_token, main_user, main_staff, dual_user, dual, month_base=2200
+    )
+    main, mine = headers(main_token), headers(delegate_token)
+    overview = [{"action": "admin.staff_overview", "scope": "loans"}]
+    loans_payroll = [{"action": action, "scope": "loans"} for action in PAYROLL_ACTIONS]
+
+    async def read(staff_id) -> dict:
+        res = await client.get(URL.format(staff_id), headers=mine)
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    async def audited(staff_id) -> set[str]:
+        return set((await _audits(staff_id))[-1].detail["sections"])
+
+    try:
+        # The overview grant alone: every payroll section is withheld.
+        await _grant_powers(client, main, delegate, overview)
+        body = await read(tele.id)
+        assert body["payroll_hidden"] is True
+        assert body["payroll_hidden_sections"] == PAYROLL_SECTIONS
+        assert (body["statutory"], body["salary"], body["destination"]) == (None, None, None)
+        assert (body["advances"], body["payslips"]) == ([], [])
+        text = json.dumps(body)
+        assert "ABCDE****F" not in text and "6789" not in text and "100200300400" not in text
+        # The rest of the overview is unchanged.
+        assert body["profile"]["staff_code"] == tele.staff_code
+        assert body["attendance"] is not None and body["work"] is not None
+        assert (await audited(tele.id)).isdisjoint(PAYROLL_SECTIONS)
+
+        # With the payroll pages' grants for the department: all visible.
+        await _grant_powers(client, main, delegate, overview + loans_payroll)
+        body = await read(tele.id)
+        assert body["payroll_hidden"] is False and body["payroll_hidden_sections"] == []
+        assert body["statutory"]["pan_masked"] == "ABCDE****F"
+        assert body["salary"]["monthly_gross_paise"] == 3_000_000
+        assert body["destination"]["hint"] == "HDFC ****6789"
+        assert len(body["advances"]) == 1 and len(body["payslips"]) == 1
+        assert set(PAYROLL_SECTIONS) <= await audited(tele.id)
+
+        # Each section follows its own page's grant, in the person's
+        # department only: a Real Estate run grant does not show Loans payslips.
+        await _grant_powers(
+            client,
+            main,
+            delegate,
+            overview
+            + [
+                {"action": "payment_runs.read_statutory_profile", "scope": "loans"},
+                {"action": "payment_runs.read_run", "scope": "real_estate"},
+            ],
+        )
+        body = await read(tele.id)
+        assert body["payroll_hidden_sections"] == PAYROLL_SECTIONS[1:]
+        assert body["statutory"] is not None
+        assert (body["salary"], body["destination"], body["payslips"]) == (None, None, [])
+        sections = await audited(tele.id)
+        assert "statutory" in sections and sections.isdisjoint(PAYROLL_SECTIONS[1:])
+
+        # A dual-line person with Loans payroll grants only: the Loans entries
+        # show, and advances and payslips are marked as partly withheld.
+        both = overview + [{"action": "admin.staff_overview", "scope": "real_estate"}]
+        await _grant_powers(client, main, delegate, both + loans_payroll)
+        body = await read(dual.id)
+        assert body["payroll_hidden"] is True
+        assert body["payroll_hidden_sections"] == ["advances", "payslips"]
+        assert body["statutory"] is not None and body["salary"] is not None
+        assert body["destination"] is not None
+        assert len(body["advances"]) == 1 and len(body["payslips"]) == 1
+    finally:
+        await _grant_powers(client, main, delegate, [])
+
+    # An unrestricted Admin is unaffected.
+    body = (await client.get(URL.format(tele.id), headers=main)).json()
+    assert body["payroll_hidden"] is False and body["statutory"] is not None
+    assert len(body["advances"]) == 1 and len(body["payslips"]) == 1
 
 
 @pytest.mark.asyncio
