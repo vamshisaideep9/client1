@@ -257,7 +257,7 @@ Slices:
     6. Before assignment, an Officers' Team Manager sees the lead reference, department, product, notes and requester, never the client's name or mobile.
     7. Completion notifies the Telecaller and the current Team Managers of both teams, not the completing officer. An Officers' Team Manager's existing cancel stays as before and notifies no one.
     8. The rejection reason is shown only in the app, never in notifications, emails or the audit detail.
-- S9 `feat/round6-9-field-work-chain-web` — **in review**. The field-work chain screens on S8's merged API. Branched from upstream `main` 15840922. Web screens plus one dev bulk-seeder fix for S8; no API route, contract, migration, RLS or dependency change.
+- S9 `feat/round6-9-field-work-chain-web` — **merged upstream** (#474, `main` 68bc3b6a, 2026-12-16; mirror #172 open). The field-work chain screens on S8's merged API. Branched from upstream `main` 15840922. Web screens plus one dev bulk-seeder fix for S8; no API route, contract, migration, RLS or dependency change.
   - My team gains a **Field tasks** tab (`?section=field-work`, the section S8's notification links already name). It holds three lists:
     - "Waiting for your approval", for the Telecaller's Team Manager: Approve, or Reject through a dialog. The reason must be 3–500 characters with no phone number or email, and errors show under the field. Server 422s map to the field; a 409 shows its reason and refreshes.
     - "Waiting for an officer", for an Officers' Team Manager: the automatic-assignment deadline ("Assigned automatically in 4 h 55 min") and an officer picker from their team. Product specialists come first, then the fewest open tasks. "Choose an officer from your team." shows under the picker.
@@ -292,7 +292,33 @@ Slices:
     2. Every Team Manager sees all three lists, with empty states, instead of hiding a list by team role.
     3. The approval dialog tells the Team Manager that the Telecaller sees the reason. The reason stays out of notifications (S8).
 
-Next priority: S10 `feat/round6-10-loan-form-fields`.
+- S10 `feat/round6-10-loan-form-fields` — **in review**. Client asks: "In loan application forms: change the DOB from required to optional. The total work experience should be in years and months." and "In business loan application forms: change the 'business constitution' label to 'Type of ownership'." Branched from the S9 head 65b717f8; upstream merged S9 (#474) into `main` 68bc3b6a during the slice, and that merge is merged into this branch (same tree, no conflicts). The mirror PR also lists S9 until mirror #172 merges.
+  - Data migration `f239a2b3c4e7` (after `f238a2b3c4e6`, single head) publishes a new form version of every loan product that needs it, the way an Admin save does (`custom_fields` replaced, `form_version` + 1). Submitted applications keep their version, snapshot and answers. Fields match by key, so Admin-made loan products change too and every other Admin choice stays:
+    - `date_of_birth` becomes optional; a given date is still checked for an age of 18 to 100. Co-applicant and representative dates of birth stay required.
+    - `work_experience_months` ("Total Work Experience (Months)", whole number 0–11) follows `work_experience_years` in the same row, with the years field's `required` flag and condition.
+    - `business_constitution` reads "Type of Ownership" on Business Loan, OD and DOD, Equipment Financing and Real Estate Project Finance; key and options unchanged.
+    - Card and insurance forms are untouched. Each change is audited as `loan_type_updated` with no actor and the previous form and version.
+    - Downgrade restores each product still on the published version (audited), keeps a product an Admin has saved since, and refuses while any application or enquiry was submitted on a published version.
+  - Form schema: whole-number `min_value`/`max_value` (0–999999999, min ≤ max) and a layout-only `beside_previous` (two per row; not the first field; never with long text or multiple choice). Old snapshots validate unchanged.
+  - Loan applications and enquiries refused for their answers now answer 422 with each issue at `["body", "answers", "<key>"]` (round 5 pattern); messages never echo values. The apply page shows each under its input and focuses the first after the inputs re-enable.
+  - Web: years and months share a row at every width (subgrid; a wrapped label flows as text with its required mark). The Client loan page, Admin loans and Telecaller loan applications read "5 years 6 months", older applications "5 years". The Admin form builder edits bounds and "Show beside the previous field", with errors under the field.
+  - Evidence:
+    - API, harness containers on fresh `app_test_s10`: 19 affected files (new `test_loan_form_fields.py` with 13 tests, forms API, catalogue, lifecycle, loan config + RLS, per-type, loans create/API/RLS, progress, enquiries API/RLS, team lead applications, Admin operational records, audit log, seed bulk and walkthrough) 321 passed, pytest exit 0; then the Admin coverage and classification contracts, client loan copy migration, client relationship managers, public financial products and two profile files 71 passed, exit 0.
+    - `alembic heads` exit 0, one head `f239a2b3c4e7`. On a second fresh database: upgrade exit 0 (11 loan products to v2, 11 audit rows), downgrade -1 exit 0 (v1 restored, "Business Constitution" back), upgrade exit 0 (22 upgrade / 11 downgrade audit rows). On the tested database the downgrade refused with exit 1, naming the products with applications on v2, as designed.
+    - Ruff check exit 0 and format check exit 0 (860 files); `check_migration_rls.py --base-ref upstream/main` exit 0; contract regeneration exit 0 with no drift.
+    - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (212 files, 1,645 tests).
+    - Playwright (installed Chromium against `pnpm dev`): new `e2e/loan-form-fields.spec.ts` 4/4 (optional DOB, months beside years at 1440 and 360 px, client and server errors under inputs with focus, "Type of Ownership", "5 years 6 months" and older "8 years"). Related: `admin-financial-products` 10/10, `loan-per-type` 4/4, `record-references` 3/3, and the mobile `/dashboard/apply` and `/dashboard/loans/:id` routes pass. The first run of the new spec found that focus did not move after a server 422 (the inputs were still disabled from submitting) and that a lone field drifted beside a taller paired row; both are fixed. The mobile-layout sweep stopped at the 25-minute limit after 147 tests. Its failures do not import anything this slice changed and were not compared on the base: `/dashboard/relationships` has no role scenario in the spec, the calculator page has two `main` elements, the explore product page needs the live API, and two routes passed when re-run. `loan-media` registers a live account and fails without the API.
+    - Not run: `pnpm build` (Windows standalone-symlink EPERM; the mirror CI builds on Linux), the full API suite (~42 minutes), live-API browser specs (no API on :8000).
+  - Deploy: data-only migration, no restart sequence beyond the normal API restart. Until the API restarts, the old API shows months as a plain whole-number field without the 0–11 check.
+  - PRs: [upstream #476](https://github.com/brollysolutions/client1/pull/476) and [mirror #174](https://github.com/vamshisaideep9/client1/pull/174), both against `main`; implementation commit 218d231a.
+  - Decisions to confirm:
+    1. Months is required wherever years is (Personal Loan), so a client with whole years enters 0.
+    2. Only the applicant's date of birth became optional.
+    3. "Type of Ownership" replaced the label on every loan form with `business_constitution`, including any Admin-chosen label.
+    4. The form-answer 422 body is now FastAPI's located list instead of a string `detail`.
+    5. The migration's audit entries keep the previous form JSON (form definitions only, no client data).
+
+Next priority: S10b `feat/round6-10b-lead-progress-call-outcomes`.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.

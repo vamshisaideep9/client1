@@ -8,6 +8,7 @@ the client renderer, and server-side answer validation.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -34,6 +35,13 @@ class FormInputType(StrEnum):
     PHONE = "phone"
 
 
+MAX_WHOLE_NUMBER = 999_999_999
+
+# Inputs that always take a full row in the client form, so no field may sit
+# beside them.
+FULL_ROW_INPUTS = frozenset({FormInputType.TEXTAREA, FormInputType.MULTI_SELECT})
+
+
 class FormOption(BaseModel):
     value: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9_-]*$")]
     label: Annotated[str, Field(min_length=1, max_length=120)]
@@ -53,6 +61,14 @@ class FormFieldDefinition(BaseModel):
     placeholder: Annotated[str | None, Field(default=None, max_length=120)] = None
     help_text: Annotated[str | None, Field(default=None, max_length=240)] = None
     condition: FormCondition | None = None
+    # Inclusive bounds for a whole-number answer (round 6: months of work
+    # experience are 0-11). Only whole-number fields may set them.
+    min_value: Annotated[int | None, Field(default=None, ge=0, le=MAX_WHOLE_NUMBER)] = None
+    max_value: Annotated[int | None, Field(default=None, ge=0, le=MAX_WHOLE_NUMBER)] = None
+    # Layout only: show this field in the same row as the field before it
+    # (years and months of work experience side by side). It never changes
+    # which answers are accepted.
+    beside_previous: bool = False
 
     @model_validator(mode="after")
     def _options_match_input_type(self) -> FormFieldDefinition:
@@ -66,12 +82,44 @@ class FormFieldDefinition(BaseModel):
             raise ValueError("Field options must use unique values.")
         return self
 
+    @model_validator(mode="after")
+    def _bounds_and_layout_match_input_type(self) -> FormFieldDefinition:
+        bounded = self.min_value is not None or self.max_value is not None
+        if bounded and self.input_type != FormInputType.INTEGER:
+            raise ValueError("Only whole-number fields may set a minimum or maximum.")
+        if (
+            self.min_value is not None
+            and self.max_value is not None
+            and self.min_value > self.max_value
+        ):
+            raise ValueError("The minimum must not be greater than the maximum.")
+        if self.beside_previous and self.input_type in FULL_ROW_INPUTS:
+            raise ValueError(
+                "Long text and multiple-choice fields take a full row and cannot sit beside "
+                "another field."
+            )
+        return self
+
 
 class FormSectionDefinition(BaseModel):
     key: Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")]
     title: Annotated[str, Field(min_length=1, max_length=120)]
     description: Annotated[str | None, Field(default=None, max_length=240)] = None
     fields: Annotated[list[FormFieldDefinition], Field(min_length=1, max_length=30)]
+
+    @model_validator(mode="after")
+    def _validate_rows(self) -> FormSectionDefinition:
+        for index, field in enumerate(self.fields):
+            if not field.beside_previous:
+                continue
+            if index == 0:
+                raise ValueError("The first field in a section cannot sit beside a previous field.")
+            previous = self.fields[index - 1]
+            if previous.input_type in FULL_ROW_INPUTS:
+                raise ValueError("A field cannot sit beside a long text or multiple-choice field.")
+            if previous.beside_previous:
+                raise ValueError("Only two fields can share a row.")
+        return self
 
 
 class ProductFormDefinition(BaseModel):
@@ -111,10 +159,28 @@ class ProductFormDefinition(BaseModel):
 
 FormAnswer = str | list[str]
 FormAnswers = dict[str, FormAnswer]
+FormIssue = tuple[str | None, str]
 
 
 class FormAnswersValidationError(ValueError):
-    """A client answer set does not match the currently published form."""
+    """A client answer set does not match the currently published form.
+
+    ``issues`` lists every problem as ``(field key, message)`` so the API can
+    place each message under its input (the round 5 field-error pattern). A
+    ``None`` key is about the whole answer set, such as a field the form no
+    longer has. ``str()`` is the first message.
+    """
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        field_key: str | None = None,
+        issues: Sequence[FormIssue] = (),
+    ) -> None:
+        collected: tuple[FormIssue, ...] = tuple(issues) or ((field_key, message),)
+        super().__init__(collected[0][1])
+        self.issues = collected
 
 
 def _is_active(field: FormFieldDefinition, answers: FormAnswers) -> bool:
@@ -123,103 +189,132 @@ def _is_active(field: FormFieldDefinition, answers: FormAnswers) -> bool:
     return answers.get(field.condition.field_key) == field.condition.equals
 
 
+def _range_message(field: FormFieldDefinition) -> str:
+    if field.min_value is not None and field.max_value is not None:
+        return f"{field.label} must be between {field.min_value} and {field.max_value}."
+    if field.min_value is not None:
+        return f"{field.label} must be {field.min_value} or more."
+    return f"{field.label} must be {field.max_value} or less."
+
+
 def _validate_string(field: FormFieldDefinition, raw: object) -> str:
+    def invalid(message: str) -> FormAnswersValidationError:
+        return FormAnswersValidationError(message, field_key=field.key)
+
     if not isinstance(raw, str):
-        raise FormAnswersValidationError(f"{field.label} must be text.")
+        raise invalid(f"{field.label} must be text.")
     value = raw.strip()
     max_length = 2000 if field.input_type == FormInputType.TEXTAREA else 200
     if len(value) > max_length:
-        raise FormAnswersValidationError(f"{field.label} is too long.")
+        raise invalid(f"{field.label} is too long.")
     if not value:
         return value
 
     if field.input_type == FormInputType.PINCODE and re.fullmatch(r"[1-9][0-9]{5}", value) is None:
-        raise FormAnswersValidationError(f"{field.label} must be a valid 6-digit pincode.")
+        raise invalid(f"{field.label} must be a valid 6-digit pincode.")
     if field.input_type == FormInputType.PHONE and re.fullmatch(r"[6-9][0-9]{9}", value) is None:
-        raise FormAnswersValidationError(f"{field.label} must be a valid 10-digit mobile number.")
-    if field.input_type == FormInputType.INTEGER and (
-        re.fullmatch(r"[0-9]+", value) is None or int(value) > 999999999
-    ):
-        raise FormAnswersValidationError(f"{field.label} must be a valid whole number.")
+        raise invalid(f"{field.label} must be a valid 10-digit mobile number.")
+    if field.input_type == FormInputType.INTEGER:
+        if re.fullmatch(r"[0-9]+", value) is None or int(value) > MAX_WHOLE_NUMBER:
+            raise invalid(f"{field.label} must be a valid whole number.")
+        number = int(value)
+        if (field.min_value is not None and number < field.min_value) or (
+            field.max_value is not None and number > field.max_value
+        ):
+            raise invalid(_range_message(field))
     if field.input_type == FormInputType.CURRENCY:
         try:
             amount = Decimal(value)
         except InvalidOperation as exc:
-            raise FormAnswersValidationError(f"{field.label} must be a valid amount.") from exc
+            raise invalid(f"{field.label} must be a valid amount.") from exc
         if (
             not amount.is_finite()
             or amount <= 0
             or amount > Decimal("999999999999.99")
             or amount.as_tuple().exponent < -2
         ):
-            raise FormAnswersValidationError(f"{field.label} must be a valid positive amount.")
+            raise invalid(f"{field.label} must be a valid positive amount.")
         value = format(amount.quantize(Decimal("0.01")), "f")
     if field.input_type == FormInputType.DATE:
         try:
             parsed = date.fromisoformat(value)
         except ValueError as exc:
-            raise FormAnswersValidationError(f"{field.label} must be a valid date.") from exc
+            raise invalid(f"{field.label} must be a valid date.") from exc
+        # An optional date of birth is still checked when it is given.
         if field.key.endswith("date_of_birth"):
             today = date.today()
             age = today.year - parsed.year - ((today.month, today.day) < (parsed.month, parsed.day))
             if age < 18 or age > 100:
-                raise FormAnswersValidationError(
-                    f"{field.label} must correspond to an age between 18 and 100."
-                )
+                raise invalid(f"{field.label} must correspond to an age between 18 and 100.")
     if field.input_type == FormInputType.SELECT and value not in {
         option.value for option in field.options
     }:
-        raise FormAnswersValidationError(f"Choose a valid option for {field.label}.")
+        raise invalid(f"Choose a valid option for {field.label}.")
     return value
 
 
+def _validate_field(
+    field: FormFieldDefinition, answers: FormAnswers, normalized: FormAnswers
+) -> FormAnswer | None:
+    """The normalized answer for one field, or None when it has none."""
+    active = _is_active(field, {**answers, **normalized})
+    supplied = field.key in answers
+    if not active:
+        if supplied:
+            raise FormAnswersValidationError(
+                f"{field.label} is not applicable.", field_key=field.key
+            )
+        return None
+    if not supplied:
+        if field.required:
+            raise FormAnswersValidationError(f"{field.label} is required.", field_key=field.key)
+        return None
+
+    raw = answers[field.key]
+    if field.input_type == FormInputType.MULTI_SELECT:
+        invalid = FormAnswersValidationError(
+            f"Choose valid options for {field.label}.", field_key=field.key
+        )
+        if not isinstance(raw, list) or len(raw) > 10 or any(not isinstance(v, str) for v in raw):
+            raise invalid
+        allowed = {option.value for option in field.options}
+        values = list(dict.fromkeys(value.strip() for value in raw if value.strip()))
+        if any(value not in allowed for value in values):
+            raise invalid
+        if field.required and not values:
+            raise FormAnswersValidationError(f"{field.label} is required.", field_key=field.key)
+        return values
+
+    value = _validate_string(field, raw)
+    if field.required and not value:
+        raise FormAnswersValidationError(f"{field.label} is required.", field_key=field.key)
+    return value or None
+
+
 def validate_form_answers(definition: ProductFormDefinition, answers: FormAnswers) -> FormAnswers:
-    """Return trimmed, normalized answers or raise a user-safe validation error."""
+    """Return trimmed, normalized answers or raise a user-safe validation error
+    listing every problem at its field."""
     fields = definition.fields()
+    issues: list[FormIssue] = []
     known_keys = {field.key for field in fields}
-    unexpected = set(answers) - known_keys
-    if unexpected:
-        raise FormAnswersValidationError("The form contains fields that are no longer available.")
+    if set(answers) - known_keys:
+        issues.append((None, "The form contains fields that are no longer available."))
 
     normalized: FormAnswers = {}
     for field in fields:
-        active = _is_active(field, {**answers, **normalized})
-        supplied = field.key in answers
-        if not active:
-            if supplied:
-                raise FormAnswersValidationError(f"{field.label} is not applicable.")
+        try:
+            value = _validate_field(field, answers, normalized)
+        except FormAnswersValidationError as exc:
+            issues.extend(exc.issues)
             continue
-        if not supplied:
-            if field.required:
-                raise FormAnswersValidationError(f"{field.label} is required.")
-            continue
-
-        raw = answers[field.key]
-        if field.input_type == FormInputType.MULTI_SELECT:
-            if (
-                not isinstance(raw, list)
-                or len(raw) > 10
-                or any(not isinstance(v, str) for v in raw)
-            ):
-                raise FormAnswersValidationError(f"Choose valid options for {field.label}.")
-            allowed = {option.value for option in field.options}
-            values = list(dict.fromkeys(value.strip() for value in raw if value.strip()))
-            if any(value not in allowed for value in values):
-                raise FormAnswersValidationError(f"Choose valid options for {field.label}.")
-            if field.required and not values:
-                raise FormAnswersValidationError(f"{field.label} is required.")
-            normalized[field.key] = values
-            continue
-
-        value = _validate_string(field, raw)
-        if field.required and not value:
-            raise FormAnswersValidationError(f"{field.label} is required.")
-        if value:
+        if value is not None:
             normalized[field.key] = value
     departure = normalized.get("departure_date")
     return_date = normalized.get("return_date")
     if isinstance(departure, str) and isinstance(return_date, str) and departure > return_date:
-        raise FormAnswersValidationError("Return Date must be on or after Departure Date.")
+        issues.append(("return_date", "Return Date must be on or after Departure Date."))
+    if issues:
+        raise FormAnswersValidationError(issues=issues)
     return normalized
 
 

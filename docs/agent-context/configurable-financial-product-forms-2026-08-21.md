@@ -8,6 +8,33 @@ Authority: **Authoritative for the product catalogue, product-specific intake
 fields, Admin-to-Client configuration behavior, and the implementation shape
 explicitly approved when the user asked to start implementation.**
 
+## 2026-12-16 round 6 loan form amendment
+
+Client feedback round 6: "In loan application forms: change the DOB from
+required to optional. The total work experience should be in years and
+months." and "In business loan application forms: change the 'business
+constitution' label to 'Type of ownership'."
+
+Migration `f239a2b3c4e7` publishes a new form version of every loan product
+whose saved form needs it, as an Admin save would; submitted applications keep
+their own version and snapshot. Fields are matched by key, so Admin-made loan
+products with the same keys change too:
+
+- `date_of_birth` is optional. A date that is given must still mean an age of
+  18 to 100. Co-applicant and representative dates of birth are unchanged.
+- `work_experience_months` (0-11, "Total Work Experience (Months)") follows
+  `work_experience_years`, shown in the same row and required or conditional
+  exactly like the years field. Application views read "5 years 6 months";
+  applications sent before this read "5 years".
+- `business_constitution` is labelled "Type of Ownership" on every loan form that
+  has it (Business Loan, OD and DOD, Equipment Financing and Real Estate Project
+  Finance). The key and options are unchanged.
+
+The form schema gains optional whole-number bounds (`min_value`, `max_value`)
+and a layout-only `beside_previous` flag (two fields per row at most, never
+beside long text or multiple choice). The Admin form builder edits both. Card and
+insurance enquiry forms are not loan application forms and are unchanged.
+
 ## 2026-09-14 lifecycle amendment
 
 The user subsequently requested that Admin activation/deactivation change the

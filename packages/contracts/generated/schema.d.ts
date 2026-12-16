@@ -14815,6 +14815,11 @@ export interface components {
         };
         /** FormFieldDefinition */
         FormFieldDefinition: {
+            /**
+             * Beside Previous
+             * @default false
+             */
+            beside_previous: boolean;
             condition?: components["schemas"]["FormCondition"] | null;
             /** Help Text */
             help_text?: string | null;
@@ -14823,6 +14828,10 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Max Value */
+            max_value?: number | null;
+            /** Min Value */
+            min_value?: number | null;
             /** Options */
             options?: components["schemas"]["FormOption"][];
             /** Placeholder */

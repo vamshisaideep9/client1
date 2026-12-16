@@ -19022,6 +19022,11 @@
       },
       "FormFieldDefinition": {
         "properties": {
+          "beside_previous": {
+            "default": false,
+            "title": "Beside Previous",
+            "type": "boolean"
+          },
           "condition": {
             "anyOf": [
               {
@@ -19059,6 +19064,32 @@
             "minLength": 1,
             "title": "Label",
             "type": "string"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "maximum": 999999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "maximum": 999999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
           },
           "options": {
             "items": {

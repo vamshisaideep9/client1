@@ -15,7 +15,9 @@ import { FetchError } from "@/features/dashboard/fetch-error";
 import { RecordRefBadge } from "@/features/dashboard/record-ref";
 import {
   FinancialProductFormFields,
+  focusFirstInvalidField,
   validateProductAnswers,
+  visibleFieldKeys,
   type ProductAnswerErrors,
   type ProductAnswers,
 } from "@/features/dashboard/financial-product-form";
@@ -28,6 +30,8 @@ import {
   getLoanTypes,
   type FinancialProduct,
 } from "@/lib/loans";
+import type { ApiValidationIssue } from "@/lib/api/client";
+import { productAnswerServerErrors } from "@/lib/financial-product-answers";
 import { findInProgressApplicationOfType } from "@/lib/loan-application-rules";
 import { formatLastUpdated } from "@/lib/format";
 
@@ -62,6 +66,9 @@ function ApplyPageContent() {
     null,
   );
   const preselectionApplied = React.useRef(false);
+  // Set with new answer errors; the first invalid input is focused once they
+  // render and the inputs are enabled again after a submit.
+  const focusErrorsPending = React.useRef(false);
 
   const selectedProduct = products.find((product) => product.id === productId) ?? null;
   // One active application per loan product: only an in-progress application
@@ -116,6 +123,12 @@ function ApplyPageContent() {
     }
   }, [status, selectedProduct, router]);
 
+  React.useEffect(() => {
+    if (!focusErrorsPending.current || submitting || !selectedProduct) return;
+    focusErrorsPending.current = false;
+    focusFirstInvalidField(selectedProduct, answerErrors);
+  }, [answerErrors, submitting, selectedProduct]);
+
   function changeProduct() {
     const category = selectedProduct
       ? EXPLORE_CATEGORIES.find((entry) => entry.category === selectedProduct.category)
@@ -123,10 +136,22 @@ function ApplyPageContent() {
     router.push(category ? `/dashboard/explore/${category.slug}` : "/dashboard/explore");
   }
 
+  // A 422 puts each message under its input (round 5 field-error pattern);
+  // only a message no shown field owns is left to the toast.
+  function placeServerErrors(product: FinancialProduct, issues: ApiValidationIssue[] | undefined): boolean {
+    const { fieldErrors, unmapped } = productAnswerServerErrors(issues, visibleFieldKeys(product, answers));
+    if (Object.keys(fieldErrors).length === 0) return false;
+    focusErrorsPending.current = true;
+    setAnswerErrors(fieldErrors);
+    toast.error(unmapped[0] ?? "Check the highlighted fields before submitting.");
+    return true;
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!selectedProduct || !me || submitting) return;
     const errors = validateProductAnswers(selectedProduct, answers);
+    if (Object.keys(errors).length > 0) focusErrorsPending.current = true;
     setAnswerErrors(errors);
     if (Object.keys(errors).length > 0) {
       toast.error("Check the highlighted fields before submitting.");
@@ -148,6 +173,7 @@ function ApplyPageContent() {
       setSubmitting(false);
       if (!result.ok) {
         if (result.status === 409) retry();
+        if (result.status === 422 && placeServerErrors(selectedProduct, result.issues)) return;
         toast.error(result.error || "Couldn't submit your enquiry. Please try again.");
         return;
       }
@@ -173,6 +199,7 @@ function ApplyPageContent() {
         retry();
         void applications.retry();
       }
+      if (result.status === 422 && placeServerErrors(selectedProduct, result.issues)) return;
       toast.error(result.error || "Couldn't submit your application. Please try again.");
       return;
     }

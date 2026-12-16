@@ -39,6 +39,7 @@ from app.models.loan import (
     LoanType,
 )
 from app.models.loan_document import LoanDocument
+from app.schemas.field_issues import field_issues_error
 from app.schemas.loan_documents import (
     LoanDocumentCreate,
     LoanDocumentListResponse,
@@ -331,9 +332,8 @@ async def create_loan_application(
     except financial_products.StaleFormVersion as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except financial_products.InvalidFormAnswers as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+        # Each message under its input (round 5 field-error pattern).
+        raise field_issues_error(exc.field_issues()) from exc
     except financial_products.ActiveLoanApplicationExists as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -426,9 +426,8 @@ async def create_service_enquiry(
     except financial_products.StaleFormVersion as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except financial_products.InvalidFormAnswers as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+        # Each message under its input (round 5 field-error pattern).
+        raise field_issues_error(exc.field_issues()) from exc
     except financial_products.ProviderOfferUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
