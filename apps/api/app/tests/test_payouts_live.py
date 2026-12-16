@@ -7,6 +7,11 @@ Covers the two untested branches gated by ``_is_live()``:
   * the reconciliation sweep that settles stuck live payouts from the gateway's
     own record (both the webhook-lost and the response-lost cases).
 
+With RazorpayX test keys (the dev sandbox) and live keys alike, the sweeps never
+ask RazorpayX about the mock producer's or the training seeders' gateway ids,
+and the dispatcher releases only payment-run items authorized in the current
+provider mode.
+
 ``_is_live()`` is forced true by monkeypatching the RAZORPAY_* creds; every
 outbound request is served by an ``httpx.MockTransport`` handler so no network is
 touched. The real ``httpx.AsyncClient`` class is captured before patching to
@@ -16,13 +21,15 @@ avoid recursion when the factory re-instantiates it with the mock transport.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import text
 
 from app.core.config import settings
+from app.jobs import dispatch_payment_runs as dispatch_job
+from app.models.payment_run import PaymentRun, PaymentRunItem
 from app.models.payout import (
     Payout,
     PayoutDestination,
@@ -31,6 +38,7 @@ from app.models.payout import (
     PayoutType,
 )
 from app.models.transaction import Transaction, TransactionStatus, TransactionType
+from app.services import payment_runs as runs
 from app.services import payments
 from conftest import full_registration
 
@@ -593,3 +601,254 @@ async def test_audit_paid_payouts_skips_in_mock_mode() -> None:
     assert payments._is_live() is False
     summary = await payments.audit_paid_payouts_for_drift()
     assert summary["skipped"] == "mock"
+
+
+# ---------------------------------------------------------------------------
+# Synthetic gateway ids and provider-mode isolation (dev sandbox and live)
+# ---------------------------------------------------------------------------
+
+# Test keys run the dev sandbox; live keys must behave exactly the same here.
+_GATEWAY_MODES = [("rzp_test_sandbox_key", "test"), ("rzp_live_production_key", "live")]
+
+
+def _gateway_keys(monkeypatch, key_id: str) -> None:
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", key_id)
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "example-key-secret")
+    monkeypatch.setattr(settings, "RAZORPAYX_ACCOUNT_NUMBER", "2323230000000001")
+
+
+def _real_id() -> str:
+    return f"pout_{uuid.uuid4().hex[:14]}"
+
+
+def _lookalike_id() -> str:
+    """Real-shaped (pout_ + 14) id matching "pout_mock_%" if "_" were a LIKE wildcard."""
+    return f"pout_mockA{uuid.uuid4().hex[:9]}"
+
+
+async def _recipient_and_maker(client) -> tuple[str, str]:
+    _, recipient_mobile = await full_registration(client, lines=["real_estate"])
+    _, maker_mobile = await full_registration(client, lines=["loans"])
+    return await _auth_user_id(recipient_mobile), await _auth_user_id(maker_mobile)
+
+
+@pytest.mark.parametrize(
+    ("gateway_payout_id", "synthetic"),
+    [
+        (f"{payments.MOCK_GATEWAY_PREFIX}0123456789abcd", True),
+        (f"{payments.TRAINING_GATEWAY_PREFIX}0123456789abcd", True),
+        (f"{payments.TRAINING_GATEWAY_PREFIX}bulk0123456789ab", True),
+        ("pout_0123456789abcd", False),
+        ("pout_mockA012345678", False),
+        ("pout_trainingABCDEF", False),
+        (None, False),
+        ("", False),
+    ],
+)
+def test_synthetic_gateway_ids_never_match_a_razorpayx_id(gateway_payout_id, synthetic) -> None:
+    assert payments.is_synthetic_gateway_id(gateway_payout_id) is synthetic
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("key_id", "mode"), _GATEWAY_MODES)
+async def test_gateway_lookup_never_sends_a_synthetic_id(monkeypatch, key_id, mode) -> None:
+    _gateway_keys(monkeypatch, key_id)
+    assert runs.provider_mode() == mode
+    sent: list[str] = []
+    real = _real_id()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.path)
+        return httpx.Response(200, json={"id": real, "status": "processed"})
+
+    _install_transport(monkeypatch, handler)
+
+    for prefix in payments.SYNTHETIC_GATEWAY_PREFIXES:
+        payout = Payout(
+            provider=PayoutProvider.RAZORPAYX, gateway_payout_id=f"{prefix}0123456789abcd"
+        )
+        assert await payments._fetch_gateway_state(payout) is None
+    assert sent == []
+
+    real_payout = Payout(provider=PayoutProvider.RAZORPAYX, gateway_payout_id=real)
+    assert await payments._fetch_gateway_state(real_payout) == (real, "processed")
+    assert sent == [f"/v1/payouts/{real}"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("key_id", "mode"), _GATEWAY_MODES)
+async def test_reconcile_skips_synthetic_ids_and_settles_real_ones(
+    client, monkeypatch, key_id, mode
+) -> None:
+    """Seeded training and mock transfers stay untouched and are never sent to
+    RazorpayX; real RazorpayX ids, including one shaped like a LIKE-wildcard
+    match, still settle from the gateway's record."""
+    _gateway_keys(monkeypatch, key_id)
+    assert runs.provider_mode() == mode
+    recipient_uid, maker_uid = await _recipient_and_maker(client)
+    training = f"{payments.TRAINING_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
+    mock = f"{payments.MOCK_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
+    real, lookalike = _real_id(), _lookalike_id()
+    rows = {
+        gw: await _seed_stuck_payout(
+            recipient_uid=recipient_uid, maker_uid=maker_uid, gateway_payout_id=gw
+        )
+        for gw in (training, mock, real, lookalike)
+    }
+    queried: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        gw = request.url.path.rsplit("/", 1)[-1]
+        queried.append(gw)
+        if gw in (real, lookalike):
+            return httpx.Response(200, json={"id": gw, "status": "processed"})
+        if "reference_id" in request.url.params:
+            return httpx.Response(200, json={"items": []})
+        if payments.is_synthetic_gateway_id(gw):
+            # What RazorpayX answers for an id it never issued.
+            return httpx.Response(400, json={"error": {"code": "BAD_REQUEST_ERROR"}})
+        return httpx.Response(200, json={"id": gw, "status": "queued"})
+
+    _install_transport(monkeypatch, handler)
+
+    summary = await payments.reconcile_stuck_payouts()
+
+    assert not [gw for gw in queried if payments.is_synthetic_gateway_id(gw)]
+    assert real in queried and lookalike in queried
+    assert summary["reconciled"] >= 2
+    assert await _payout_row(rows[training]) == ("initiated", training)
+    assert await _payout_row(rows[mock]) == ("initiated", mock)
+    assert (await _payout_row(rows[real]))[0] == "paid"
+    assert (await _payout_row(rows[lookalike]))[0] == "paid"
+    assert await _ledger_count(recipient_uid) == 2  # only the two real settlements
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("key_id", "mode"), _GATEWAY_MODES)
+async def test_drift_audit_skips_synthetic_ids_and_checks_real_ones(
+    client, monkeypatch, key_id, mode
+) -> None:
+    """Paid training and mock transfers are never re-checked at RazorpayX; a real
+    paid payout that RazorpayX reports reversed is still clawed back once."""
+    _gateway_keys(monkeypatch, key_id)
+    assert runs.provider_mode() == mode
+    recipient_uid, maker_uid = await _recipient_and_maker(client)
+    training = f"{payments.TRAINING_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
+    mock = f"{payments.MOCK_GATEWAY_PREFIX}{uuid.uuid4().hex[:14]}"
+    real = _real_id()
+    rows = {
+        gw: await _seed_paid_payout(
+            recipient_uid=recipient_uid, maker_uid=maker_uid, gateway_payout_id=gw
+        )
+        for gw in (training, mock, real)
+    }
+    queried: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        gw = request.url.path.rsplit("/", 1)[-1]
+        queried.append(gw)
+        if gw == real:
+            return httpx.Response(200, json={"id": real, "status": "reversed"})
+        if payments.is_synthetic_gateway_id(gw):
+            return httpx.Response(400, json={"error": {"code": "BAD_REQUEST_ERROR"}})
+        return httpx.Response(200, json={"id": gw, "status": "processed"})
+
+    _install_transport(monkeypatch, handler)
+
+    summary = await payments.audit_paid_payouts_for_drift()
+
+    assert not [gw for gw in queried if payments.is_synthetic_gateway_id(gw)]
+    assert summary["reconciled"] >= 1
+    assert await _payout_row(rows[training]) == ("paid", training)
+    assert await _payout_row(rows[mock]) == ("paid", mock)
+    assert (await _payout_row(rows[real]))[0] == "reversed"
+    assert await _ledger_count(recipient_uid) == 4  # three credits + one clawback
+
+
+async def _approved_run_item(recipient_uid: str, maker_uid: str, provider_mode: str) -> uuid.UUID:
+    """An approved payment-run transfer authorized in ``provider_mode``."""
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        payout = Payout(
+            recipient_user_uuid=uuid.UUID(recipient_uid),
+            business_line="loans",
+            type=PayoutType.CASHBACK,
+            amount_paise=120_000,
+            currency="INR",
+            status=PayoutStatus.APPROVED,
+            destination_type=PayoutDestination.VPA,
+            provider=PayoutProvider.RAZORPAYX,
+            destination_hint="***@okaxis",
+            idempotency_key=uuid.uuid4().hex,
+            maker_user_uuid=uuid.UUID(maker_uid),
+            checker_user_uuid=uuid.UUID(maker_uid),
+        )
+        run = PaymentRun(
+            category="cashback",
+            business_line="loans",
+            month=date(2099, 1, 1),
+            owner_id=uuid.UUID(maker_uid),
+            state="approved",
+            version=1,
+            history=[],
+        )
+        db.add_all([payout, run])
+        await db.flush()
+        db.add(
+            PaymentRunItem(
+                run_id=run.id,
+                user_id=uuid.UUID(recipient_uid),
+                source_key=f"sandbox-test:{uuid.uuid4().hex}",
+                amount_paise=120_000,
+                snapshot={"provider_mode": provider_mode, "demo": provider_mode != "live"},
+                payout_id=payout.id,
+            )
+        )
+        await db.commit()
+        return payout.id
+
+
+async def _drop_run_items(payout_ids: list[uuid.UUID]) -> None:
+    import app.db.session as _session_mod
+
+    async with _session_mod.AsyncSessionLocal() as db:
+        params = {"ids": payout_ids}
+        run_ids = (
+            await db.execute(
+                text("DELETE FROM payment_run_items WHERE payout_id = ANY(:ids) RETURNING run_id"),
+                params,
+            )
+        ).scalars()
+        await db.execute(
+            text("DELETE FROM payment_runs WHERE id = ANY(:runs)"), {"runs": list(run_ids)}
+        )
+        await db.execute(text("DELETE FROM payouts WHERE id = ANY(:ids)"), params)
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_dispatch_releases_only_items_authorized_in_test_mode(client, monkeypatch) -> None:
+    """With sandbox keys, a transfer approved in mock mode (seeded training data
+    or earlier dev runs) is never sent to RazorpayX; one approved in test mode is."""
+    _gateway_keys(monkeypatch, "rzp_test_sandbox_key")
+    assert runs.provider_mode() == "test"
+    assert runs.release_enabled() is True  # test mode releases in development only
+    recipient_uid, maker_uid = await _recipient_and_maker(client)
+    mock_era = await _approved_run_item(recipient_uid, maker_uid, "mock")
+    sandbox = await _approved_run_item(recipient_uid, maker_uid, "test")
+    released: list[uuid.UUID] = []
+
+    async def record(payout_id: uuid.UUID) -> None:
+        released.append(payout_id)
+
+    monkeypatch.setattr(dispatch_job, "initiate_payout", record)
+
+    try:
+        await dispatch_job.dispatch_payment_runs()
+    finally:
+        # Later mock-mode tests would otherwise dispatch the mock-era transfer.
+        await _drop_run_items([mock_era, sandbox])
+
+    assert sandbox in released
+    assert mock_era not in released

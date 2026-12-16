@@ -22,6 +22,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.scripts.seed_helpers import dev_indian_mobile
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration
 
 
@@ -102,12 +103,19 @@ _ID_COLUMN = {"referrals": "id", "referral_codes": "auth_user_uuid"}
 
 
 async def _select_as(
-    table: str, *, auth_user_uuid: str, role: str, platform_scope: str = "false"
+    table: str,
+    *,
+    auth_user_uuid: str,
+    role: str,
+    platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list:
     engine = _engine()
     try:
         async with engine.begin() as conn:
             await _set_context(conn, auth_user_uuid, role, platform_scope)
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text(f"SELECT {_ID_COLUMN[table]} AS id FROM {table}"))
             return [row[0] for row in result.fetchall()]
     finally:
@@ -179,12 +187,20 @@ async def test_admin_sees_every_code_and_referral(client: AsyncClient) -> None:
     ref_id = await _seed_referral(uid_a, uid_b)
 
     codes = await _select_as(
-        "referral_codes", auth_user_uuid=str(uuid.uuid4()), role="admin", platform_scope="true"
+        "referral_codes",
+        auth_user_uuid=str(uuid.uuid4()),
+        role="admin",
+        platform_scope="true",
+        as_main_admin=True,
     )
     assert uuid.UUID(uid_a) in codes
 
     referrals = await _select_as(
-        "referrals", auth_user_uuid=str(uuid.uuid4()), role="admin", platform_scope="true"
+        "referrals",
+        auth_user_uuid=str(uuid.uuid4()),
+        role="admin",
+        platform_scope="true",
+        as_main_admin=True,
     )
     assert uuid.UUID(ref_id) in referrals
 

@@ -1,26 +1,13 @@
 "use client";
 
-import * as React from "react";
-
-import { listAgentLeads, type AgentLead } from "@/lib/agent-api";
+import { useLine } from "@/features/dashboard/line-provider";
+import { listAgentLeads } from "@/lib/agent-api";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 export function useAgentLeads() {
-  const [items, setItems] = React.useState<AgentLead[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await listAgentLeads();
-    if (res.ok) setItems(res.data);
-    else setError(res.error);
-    setLoading(false);
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { items, loading, error, reload: load };
+  const { activeLine } = useLine();
+  const { data, status, error, retry } = useWorkspaceRead(
+    () => listAgentLeads(), [activeLine],
+  );
+  return { items: data ?? [], loading: status === "loading", error, reload: retry };
 }

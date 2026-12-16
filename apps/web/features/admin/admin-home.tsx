@@ -61,7 +61,7 @@ export function AdminHome() {
     <DashboardPage>
       <DashboardHeader
         title="Admin overview"
-        description="Review approvals, resolve assignment gaps, and monitor both business lines."
+        description="Review approvals, resolve assignment gaps, and monitor both departments."
         actions={<DashboardTextLink href="/dashboard/analytics">Open analytics</DashboardTextLink>}
       />
 

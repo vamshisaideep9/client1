@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { ContactHistoryButton } from "./contact-history-dialog";
 import { TempCredentialPanel } from "./temp-credential-panel";
 import { AccountRoleBadges, type RoleProfile } from "@/features/dashboard/role-badge";
 import { StaffSpecialtyEditor } from "./staff-specialty-editor";
+import { staffOverviewHref } from "./staff-overview/staff-overview";
 
 /** Roles that get a StaffProfile, and therefore a setup link. */
 const STAFF_ROLES: readonly string[] = ["admin", "sub_admin", "telecaller", "employee"];
@@ -77,6 +79,8 @@ export function StaffAccountDialog({
 }) {
   const isStaff = user != null && user.roles.some((role) => STAFF_ROLES.includes(role));
   const name = user ? `${user.first_name} ${user.last_name}`.trim() : "";
+  // One overview per staff profile; most staff have exactly one.
+  const staffProfiles = (user?.role_profiles ?? []).filter((profile) => STAFF_ROLES.includes(profile.role));
   // Loans or dual-line Telecallers and Officers can specialise in one product.
   const specialist = user?.role_profiles?.find((profile) => (profile.role === "telecaller" || profile.role === "employee") && (profile.business_line === "loans" || profile.business_line === "both"));
 
@@ -140,6 +144,26 @@ export function StaffAccountDialog({
                       <ContactHistoryButton authUserUuid={user.id} name={name} />
                     </div>
                   </section>
+
+                  {staffProfiles.length > 0 ? (
+                    <section className="rounded-xl border border-border bg-card p-5">
+                      <h2 className="font-semibold text-text-primary">Staff details</h2>
+                      <p className="mt-1 text-sm leading-6 text-text-secondary">
+                        Profile, team, statutory, salary and bank, attendance, leave, advances, payslips and open
+                        work on one read-only page. Sensitive numbers stay masked.
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {staffProfiles.map((profile) => (
+                          <Button key={profile.profile_uuid} asChild size="sm" variant="outline">
+                            <Link href={staffOverviewHref(profile.profile_uuid, "/dashboard/users")}>
+                              View details
+                              {staffProfiles.length > 1 ? ` · ${roleLabel(profile.role)} ${profile.code}` : ""}
+                            </Link>
+                          </Button>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
 
                   {specialist && user.status !== "soft_deleted" && <StaffSpecialtyEditor key={user.id} userId={user.id} profile={specialist} onSaved={onSpecialtySaved} />}
 

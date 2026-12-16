@@ -13,15 +13,17 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import bindparam, delete, select, text
+from sqlalchemy import bindparam, delete, func, select, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit_log import AuditAction
+from app.models.lead import Lead, LeadStatus
 from app.models.profile import ProfileScope, ProfileStatus, StaffProfile, StaffRole
-from app.models.staff_team import StaffTeam, StaffTeamMember
+from app.models.staff_team import StaffTeam, StaffTeamMember, TeamMemberRole
+from app.models.task import Task, TaskStatus
 from app.models.user import User
 from app.schemas.staff_teams import (
     StaffTeamCreate,
@@ -32,6 +34,11 @@ from app.schemas.staff_teams import (
     TeamPersonRead,
 )
 from app.services.audit_log import record as record_audit
+
+# Open work, as a team manager sees and moves it (team_manager uses the same
+# statuses). It stays with the person when they leave or join a team.
+OPEN_LEAD_STATUSES = (LeadStatus.ASSIGNED, LeadStatus.WORKING)
+OPEN_TASK_STATUSES = (TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS, TaskStatus.BLOCKED)
 
 
 class TeamNotFound(Exception):
@@ -131,7 +138,67 @@ async def _with_specialty_labels(
     return people
 
 
-async def build_team_reads(db: AsyncSession, teams: list[StaffTeam]) -> list[StaffTeamRead]:
+OpenWork = dict[tuple[UUID, str], int]
+
+
+async def open_work_counts(
+    db: AsyncSession, *, telecallers: Iterable[UUID] = (), officers: Iterable[UUID] = ()
+) -> tuple[OpenWork, OpenWork]:
+    """Open leads per (Telecaller, line) and open tasks per (Officer, line).
+
+    One grouped query per kind on the caller's own RLS session. The callers
+    are platform Admin routes, which read every lead and task, so the counts
+    are what the person holds.
+    """
+    leads: OpenWork = {}
+    tasks: OpenWork = {}
+    telecaller_ids = list(set(telecallers))
+    officer_ids = list(set(officers))
+    if telecaller_ids:
+        rows = await db.execute(
+            select(Lead.assigned_telecaller_profile_uuid, Lead.business_line, func.count())
+            .where(
+                Lead.assigned_telecaller_profile_uuid.in_(telecaller_ids),
+                Lead.status.in_(OPEN_LEAD_STATUSES),
+            )
+            .group_by(Lead.assigned_telecaller_profile_uuid, Lead.business_line)
+        )
+        leads = {(owner, str(line)): count for owner, line, count in rows.all()}
+    if officer_ids:
+        rows = await db.execute(
+            select(Task.assigned_employee_profile_uuid, Task.business_line, func.count())
+            .where(
+                Task.assigned_employee_profile_uuid.in_(officer_ids),
+                Task.status.in_(OPEN_TASK_STATUSES),
+            )
+            .group_by(Task.assigned_employee_profile_uuid, Task.business_line)
+        )
+        tasks = {(owner, str(line)): count for owner, line, count in rows.all()}
+    return leads, tasks
+
+
+def _with_open_work(
+    person: TeamPersonRead,
+    *,
+    member_role: str,
+    business_line: str,
+    leads: OpenWork,
+    tasks: OpenWork,
+) -> TeamPersonRead:
+    key = (person.staff_profile_uuid, str(business_line))
+    if member_role == TeamMemberRole.TELECALLER:
+        return person.model_copy(update={"open_leads": leads.get(key, 0)})
+    return person.model_copy(update={"open_tasks": tasks.get(key, 0)})
+
+
+async def build_team_reads(
+    db: AsyncSession, teams: list[StaffTeam], *, open_work: bool = False
+) -> list[StaffTeamRead]:
+    """Teams with their manager and members.
+
+    ``open_work`` adds each member's open leads or tasks in the team's line,
+    for the Admin pages; manager views leave both null.
+    """
     if not teams:
         return []
     memberships = list(
@@ -146,15 +213,39 @@ async def build_team_reads(db: AsyncSession, teams: list[StaffTeam]) -> list[Sta
         [team.manager_staff_profile_uuid for team in teams]
         + [member.staff_profile_uuid for member in memberships],
     )
+    leads: OpenWork = {}
+    tasks: OpenWork = {}
+    if open_work:
+        role_of = {team.id: team.member_role for team in teams}
+        leads, tasks = await open_work_counts(
+            db,
+            telecallers=[
+                member.staff_profile_uuid
+                for member in memberships
+                if role_of[member.team_uuid] == TeamMemberRole.TELECALLER
+            ],
+            officers=[
+                member.staff_profile_uuid
+                for member in memberships
+                if role_of[member.team_uuid] == TeamMemberRole.EMPLOYEE
+            ],
+        )
     reads: list[StaffTeamRead] = []
     for team in teams:
-        members = [
-            TeamMemberRead(
-                **people[member.staff_profile_uuid].model_dump(), added_at=member.created_at
-            )
-            for member in memberships
-            if member.team_uuid == team.id and member.staff_profile_uuid in people
-        ]
+        members: list[TeamMemberRead] = []
+        for member in memberships:
+            if member.team_uuid != team.id or member.staff_profile_uuid not in people:
+                continue
+            person = people[member.staff_profile_uuid]
+            if open_work:
+                person = _with_open_work(
+                    person,
+                    member_role=team.member_role,
+                    business_line=team.business_line,
+                    leads=leads,
+                    tasks=tasks,
+                )
+            members.append(TeamMemberRead(**person.model_dump(), added_at=member.created_at))
         members.sort(key=lambda person: (person.first_name.lower(), person.last_name.lower()))
         reads.append(
             StaffTeamRead(
@@ -172,11 +263,21 @@ async def build_team_reads(db: AsyncSession, teams: list[StaffTeam]) -> list[Sta
     return reads
 
 
-async def list_teams(db: AsyncSession, *, include_archived: bool) -> list[StaffTeamRead]:
+async def list_teams(
+    db: AsyncSession, *, include_archived: bool, lines: Iterable[str] | None = None
+) -> list[StaffTeamRead]:
+    """Teams for the Admin Teams page.
+
+    ``lines`` limits a delegated Admin to the departments of their grant (None
+    means every department). The ``delegated_admin_line`` RLS policy on the
+    team tables enforces the same limit in the database.
+    """
     stmt = select(StaffTeam).order_by(StaffTeam.business_line, StaffTeam.name)
+    if lines is not None:
+        stmt = stmt.where(StaffTeam.business_line.in_(sorted(lines)))
     if not include_archived:
         stmt = stmt.where(StaffTeam.archived_at.is_(None))
-    return await build_team_reads(db, list(await db.scalars(stmt)))
+    return await build_team_reads(db, list(await db.scalars(stmt)), open_work=True)
 
 
 async def _active_manager(db: AsyncSession, staff_profile_uuid: UUID) -> StaffProfile:
@@ -221,7 +322,7 @@ async def _locked_live_team(db: AsyncSession, team_id: UUID) -> StaffTeam:
 
 
 async def _read_one(db: AsyncSession, team: StaffTeam) -> StaffTeamRead:
-    return (await build_team_reads(db, [team]))[0]
+    return (await build_team_reads(db, [team], open_work=True))[0]
 
 
 async def create_team(
@@ -458,7 +559,22 @@ async def eligible_people(
         .order_by(User.first_name, User.last_name)
         .limit(500)
     )
+    candidates = [_person(profile, first, last) for profile, first, last in members.all()]
+    ids = [person.staff_profile_uuid for person in candidates]
+    telecallers = member_role == TeamMemberRole.TELECALLER
+    leads, tasks = await open_work_counts(
+        db, telecallers=ids if telecallers else (), officers=() if telecallers else ids
+    )
     return TeamEligibleResponse(
         managers=[_person(profile, first, last) for profile, first, last in managers.all()],
-        members=[_person(profile, first, last) for profile, first, last in members.all()],
+        members=[
+            _with_open_work(
+                person,
+                member_role=member_role,
+                business_line=business_line,
+                leads=leads,
+                tasks=tasks,
+            )
+            for person in candidates
+        ],
     )

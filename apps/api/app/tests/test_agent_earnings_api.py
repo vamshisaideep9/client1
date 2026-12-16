@@ -16,13 +16,13 @@ from app.models.lead import Lead, LeadOrigin, LeadStatus
 from app.models.loan import LoanApplication, LoanStatus, LoanType
 from app.models.profile import AgentProfile, ClientProfile, ProfileStatus
 from app.models.user import User
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
 
-def _admin_token(user_id: str) -> str:
-    return create_access_token(
+async def _admin_token(user_id: str) -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -208,4 +208,4 @@ async def test_earnings_empty_for_agent_with_no_commissions(client: AsyncClient)
 async def _seed_admin_and_token(client: AsyncClient) -> tuple[str, str]:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _admin_token(uid), uid
+    return await _admin_token(uid), uid

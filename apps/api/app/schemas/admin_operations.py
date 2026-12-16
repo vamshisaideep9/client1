@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.core.record_reference import EnquiryRef
 from app.models.enquiry import EnquiryStatus
 from app.models.lead_activity import CallDisposition, InterestLevel
 from app.models.site_visit import SiteVisitStatus, SiteVisitTimeSlot
@@ -48,6 +49,7 @@ class AdminEnquiryListResponse(BaseModel):
 
 class AdminFinancialServiceEnquiryRead(BaseModel):
     id: UUID
+    enquiry_ref: EnquiryRef
     product_label: str
     product_category: Literal["credit_card", "insurance"]
     status: Literal["submitted"]

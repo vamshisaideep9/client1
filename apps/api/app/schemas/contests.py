@@ -14,6 +14,13 @@ reward doing less. Every populated target must be met to qualify.
 Always-on eligibility, not expressed in the grammar: an active account and
 profile on the contest's line (an Agent's line, a Telecaller or Employee
 assigned to it or to both lines, or a team on it).
+
+The models check each value on its own. Rules that compare values
+(``criteria_issues``, ``definition_issues``) return every failure at the
+request field it belongs to, so the authoring form can show it beside the
+right input. ``services/contests.py`` refuses to store or advance a
+definition with any issue, and ``checked_criteria`` re-checks stored criteria
+before they are read or scored.
 """
 
 from __future__ import annotations
@@ -41,6 +48,7 @@ from app.models.contest import (
     ContestWinMode,
 )
 from app.models.property import PROPERTY_CATEGORY_BY_SUBTYPE, PropertySubtype
+from app.schemas.field_issues import FieldIssue, Loc, unique_issues
 
 CRITERIA_VERSION = 1
 MAX_FILTER_VALUES = 50
@@ -87,14 +95,6 @@ class _CaseTargets(BaseModel):
     count_at_least: CountTarget | None = None
     count_at_most: CountTarget | None = None
 
-    def _check_counts(self) -> None:
-        if self.count_at_most is not None:
-            if self.count_at_least is None:
-                # Product decision (CS-027): "N or fewer" alone rewards doing less.
-                raise ValueError("An at-most case count needs an at-least case count as well.")
-            if self.count_at_most < self.count_at_least:
-                raise ValueError("The at-most case count is below the at-least case count.")
-
 
 class LoanCriteria(_CaseTargets):
     """Which loan cases count, at which stage, and the case targets.
@@ -114,17 +114,6 @@ class LoanCriteria(_CaseTargets):
     @classmethod
     def values_are_unique(cls, values: list[UUID]) -> list[UUID]:
         return _unique(values)
-
-    @model_validator(mode="after")
-    def ranges_are_ordered(self) -> LoanCriteria:
-        if (
-            self.case_amount_min_paise is not None
-            and self.case_amount_max_paise is not None
-            and self.case_amount_max_paise < self.case_amount_min_paise
-        ):
-            raise ValueError("The per-case maximum amount is below the minimum.")
-        self._check_counts()
-        return self
 
     @property
     def has_target(self) -> bool:
@@ -159,22 +148,6 @@ class RealEstateCriteria(_CaseTargets):
             raise ValueError("Contest filter values must be unique.")
         return values
 
-    @model_validator(mode="after")
-    def ranges_are_ordered(self) -> RealEstateCriteria:
-        if (
-            self.deal_value_min_paise is not None
-            and self.deal_value_max_paise is not None
-            and self.deal_value_max_paise < self.deal_value_min_paise
-        ):
-            raise ValueError("The per-deal maximum value is below the minimum.")
-        if self.property_categories and self.property_subtypes:
-            categories = set(self.property_categories)
-            for subtype in self.property_subtypes:
-                if PROPERTY_CATEGORY_BY_SUBTYPE[PropertySubtype(subtype)].value not in categories:
-                    raise ValueError("A property type does not belong to a chosen category.")
-        self._check_counts()
-        return self
-
     @property
     def has_target(self) -> bool:
         return self.count_at_least is not None or self.value_at_least_paise is not None
@@ -198,16 +171,6 @@ class ActivityCriteria(BaseModel):
     tasks_completed_at_least: CountTarget | None = None
     tasks_on_time_at_least: CountTarget | None = None
     site_visits_completed_at_least: CountTarget | None = None
-
-    @model_validator(mode="after")
-    def connect_rate_needs_minimum_calls(self) -> ActivityCriteria:
-        if (self.connect_rate_at_least_percent is None) != (self.connect_rate_min_calls is None):
-            raise ValueError(
-                "A connect-rate target needs a minimum number of calls, and only then."
-            )
-        if not self.populated:
-            raise ValueError("Add at least one activity target or remove the activity section.")
-        return self
 
     @property
     def populated(self) -> set[str]:
@@ -252,12 +215,6 @@ class ContestCriteria(BaseModel):
             raise ValueError("Contest criteria require an explicit version.")
         return data
 
-    @model_validator(mode="after")
-    def one_business_block(self) -> ContestCriteria:
-        if self.loans is not None and self.real_estate is not None:
-            raise ValueError("A contest counts loan cases or property deals, not both.")
-        return self
-
     @property
     def business(self) -> LoanCriteria | RealEstateCriteria | None:
         return self.loans or self.real_estate
@@ -296,7 +253,108 @@ def participant_role(audience: str, team_member_role: str | None) -> str:
     return audience
 
 
-def validate_definition(
+def _case_target_issues(block: _CaseTargets, loc: Loc) -> list[FieldIssue]:
+    if block.count_at_most is None:
+        return []
+    if block.count_at_least is None:
+        # Product decision (CS-027): "N or fewer" alone rewards doing less.
+        return [
+            FieldIssue(
+                (*loc, "count_at_most"),
+                "An at-most case count needs an at-least case count as well.",
+            )
+        ]
+    if block.count_at_most < block.count_at_least:
+        return [
+            FieldIssue(
+                (*loc, "count_at_most"), "The at-most case count is below the at-least case count."
+            )
+        ]
+    return []
+
+
+def criteria_issues(criteria: ContestCriteria) -> list[FieldIssue]:
+    """Rules inside the criteria grammar, each at its field under ``criteria``."""
+    issues: list[FieldIssue] = []
+    if criteria.loans is not None and criteria.real_estate is not None:
+        issues.append(
+            FieldIssue(
+                ("criteria", "real_estate"),
+                "A contest counts loan cases or property deals, not both.",
+            )
+        )
+    if (loans := criteria.loans) is not None:
+        loc: Loc = ("criteria", "loans")
+        if (
+            loans.case_amount_min_paise is not None
+            and loans.case_amount_max_paise is not None
+            and loans.case_amount_max_paise < loans.case_amount_min_paise
+        ):
+            issues.append(
+                FieldIssue(
+                    (*loc, "case_amount_max_paise"),
+                    "The per-case maximum amount is below the minimum.",
+                )
+            )
+        issues += _case_target_issues(loans, loc)
+    if (deals := criteria.real_estate) is not None:
+        loc = ("criteria", "real_estate")
+        if (
+            deals.deal_value_min_paise is not None
+            and deals.deal_value_max_paise is not None
+            and deals.deal_value_max_paise < deals.deal_value_min_paise
+        ):
+            issues.append(
+                FieldIssue(
+                    (*loc, "deal_value_max_paise"),
+                    "The per-deal maximum value is below the minimum.",
+                )
+            )
+        if deals.property_categories and any(
+            PROPERTY_CATEGORY_BY_SUBTYPE[PropertySubtype(subtype)].value
+            not in deals.property_categories
+            for subtype in deals.property_subtypes
+        ):
+            issues.append(
+                FieldIssue(
+                    (*loc, "property_subtypes"),
+                    "A property type does not belong to a chosen category.",
+                )
+            )
+        issues += _case_target_issues(deals, loc)
+    if (activity := criteria.activity) is not None:
+        loc = ("criteria", "activity")
+        rate, min_calls = activity.connect_rate_at_least_percent, activity.connect_rate_min_calls
+        if rate is not None and min_calls is None:
+            issues.append(
+                FieldIssue(
+                    (*loc, "connect_rate_min_calls"),
+                    "A connect-rate target needs a minimum number of calls.",
+                )
+            )
+        elif rate is None and min_calls is not None:
+            issues.append(
+                FieldIssue(
+                    (*loc, "connect_rate_min_calls"),
+                    "A minimum number of calls applies only with a connect-rate target.",
+                )
+            )
+        if not activity.populated:
+            issues.append(
+                FieldIssue(loc, "Add at least one activity target or remove the activity section.")
+            )
+    return issues
+
+
+def checked_criteria(data: object) -> ContestCriteria:
+    """Stored criteria, re-parsed and re-checked; fails closed (ValueError)."""
+    criteria = ContestCriteria.model_validate(data)
+    if issues := criteria_issues(criteria):
+        raise ValueError(" ".join(issue.message for issue in unique_issues(issues)))
+    return criteria
+
+
+def criteria_fit_issues(
     *,
     business_line: str,
     audience: str,
@@ -304,48 +362,95 @@ def validate_definition(
     metric: str,
     criteria: ContestCriteria,
     win_mode: str,
-) -> None:
-    """Cross-field rules between a contest and its criteria. Raises ValueError."""
+) -> list[FieldIssue]:
+    """Rules between a contest's line, audience, metric and its criteria."""
     role = participant_role(audience, team_member_role)
+    issues: list[FieldIssue] = []
 
     if criteria.loans is not None and business_line != "loans":
-        raise ValueError("Loan case conditions apply only to a Loans contest.")
+        issues.append(
+            FieldIssue(("criteria", "loans"), "Loan case conditions apply only to a Loans contest.")
+        )
     if criteria.real_estate is not None and business_line != "real_estate":
-        raise ValueError("Property deal conditions apply only to a Real estate contest.")
+        issues.append(
+            FieldIssue(
+                ("criteria", "real_estate"),
+                "Property deal conditions apply only to a Real estate contest.",
+            )
+        )
 
     if role == "agent":
         if criteria.business is None:
-            raise ValueError("An Agent contest counts loan cases or property deals.")
+            block = "loans" if business_line == "loans" else "real_estate"
+            issues.append(
+                FieldIssue(
+                    ("criteria", block), "An Agent contest counts loan cases or property deals."
+                )
+            )
         if criteria.activity is not None:
-            raise ValueError("Activity targets apply to Telecallers and Employees only.")
+            issues.append(
+                FieldIssue(
+                    ("criteria", "activity"),
+                    "Activity targets apply to Telecallers and Employees only.",
+                )
+            )
     if criteria.eligibility.kyc_verified and role != "agent":
-        raise ValueError("The KYC condition applies to Agent contests only.")
+        issues.append(
+            FieldIssue(
+                ("criteria", "eligibility", "kyc_verified"),
+                "The KYC condition applies to Agent contests only.",
+            )
+        )
 
-    if criteria.activity is not None:
-        allowed = TELECALLER_ACTIVITY if role == "telecaller" else EMPLOYEE_ACTIVITY
-        unsupported = criteria.activity.populated - allowed
-        if unsupported:
-            label = "Telecallers" if role == "employee" else "Employees"
-            raise ValueError(f"Those activity targets apply to {label} only.")
-        if (
-            criteria.activity.site_visits_completed_at_least is not None
-            and business_line != "real_estate"
-        ):
-            raise ValueError("Site visit targets apply to Real estate contests only.")
+    # A team without a member role is reported at team_member_role; the
+    # role-specific rules below wait until the role is known.
+    allowed = TELECALLER_ACTIVITY if role == "telecaller" else EMPLOYEE_ACTIVITY
+    if (activity := criteria.activity) is not None and role not in ("agent", ""):
+        label = "Telecallers" if role == "employee" else "Employees"
+        issues += [
+            FieldIssue(
+                ("criteria", "activity", name), f"This activity target applies to {label} only."
+            )
+            for name in ActivityCriteria.model_fields
+            if name in activity.populated - allowed
+        ]
+    if (
+        criteria.activity is not None
+        and criteria.activity.site_visits_completed_at_least is not None
+        and business_line != "real_estate"
+    ):
+        issues.append(
+            FieldIssue(
+                ("criteria", "activity", "site_visits_completed_at_least"),
+                "Site visit targets apply to Real estate contests only.",
+            )
+        )
 
     if metric in (ContestMetric.CASES, ContestMetric.AMOUNT):
         if criteria.business is None:
-            raise ValueError("Ranking by cases or amount needs loan case or deal conditions.")
-    else:
+            issues.append(
+                FieldIssue(
+                    ("metric",), "Ranking by cases or amount needs loan case or deal conditions."
+                )
+            )
+    elif role:
         target = _ACTIVITY_METRIC_TARGET[ContestMetric(metric)]
-        allowed = TELECALLER_ACTIVITY if role == "telecaller" else EMPLOYEE_ACTIVITY
         if role == "agent" or target not in allowed:
-            raise ValueError("That ranking metric does not apply to this audience.")
-        if metric == ContestMetric.SITE_VISITS_COMPLETED and business_line != "real_estate":
-            raise ValueError("Site visit targets apply to Real estate contests only.")
+            issues.append(
+                FieldIssue(("metric",), "That ranking metric does not apply to this audience.")
+            )
+        elif metric == ContestMetric.SITE_VISITS_COMPLETED and business_line != "real_estate":
+            issues.append(
+                FieldIssue(("metric",), "Site visit targets apply to Real estate contests only.")
+            )
 
     if win_mode == ContestWinMode.THRESHOLD and not criteria.has_target:
-        raise ValueError("Everyone-who-hits-the-target contests need at least one target.")
+        issues.append(
+            FieldIssue(
+                ("win_mode",), "Everyone-who-hits-the-target contests need at least one target."
+            )
+        )
+    return issues
 
 
 class ContestItemPrize(BaseModel):
@@ -375,6 +480,9 @@ class ContestScheduleAndPrize(BaseModel):
 class ContestDefinition(ContestScheduleAndPrize):
     """What a Sub Admin authors. Shared by create and full update."""
 
+    # Parsing checks each value; definition_issues() checks how they fit
+    # together, and the service refuses a definition with any issue.
+
     model_config = ConfigDict(extra="forbid")
 
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
@@ -397,77 +505,168 @@ class ContestDefinition(ContestScheduleAndPrize):
     starts_on: date
     ends_on: date
 
-    @model_validator(mode="after")
-    def definition_is_consistent(self) -> ContestDefinition:
-        if (self.audience == ContestAudience.TEAM) != (self.team_member_role is not None):
-            raise ValueError("Choose the member role for a team contest, and only then.")
-        if (self.win_mode == ContestWinMode.TOP_N) != (self.top_n is not None):
-            raise ValueError("Set how many winners for a top-N contest, and only then.")
-        if self.prize_kind == ContestPrizeKind.ITEM:
-            if any(
-                value is not None
-                for value in (
-                    self.prize_paise,
-                    self.manager_prize_paise,
-                    self.member_prize_paise,
-                    self.budget_cap_paise,
-                )
-            ):
-                raise ValueError("Cash amounts and budget caps apply to cash prizes only.")
-            if self.audience == ContestAudience.TEAM:
-                if self.item_prize or not (self.manager_item_prize or self.member_item_prize):
-                    raise ValueError("Set an item for the manager, members or both.")
-            elif not self.item_prize or self.manager_item_prize or self.member_item_prize:
-                raise ValueError("Set an item for each individual winner.")
-            if bool(self.member_item_prize) != (self.member_min_contribution is not None):
-                raise ValueError("A minimum contribution applies only with a member prize.")
-        else:
-            self._validate_cash_prizes()
-        if self.ends_on < self.starts_on:
-            raise ValueError("The end date is before the start date.")
-        if self.ends_on == self.starts_on and self.end_time < self.start_time:
-            raise ValueError("The end time is before the start time.")
-        if (self.ends_on - self.starts_on).days > MAX_DURATION_DAYS:
-            raise ValueError("A contest can run for at most 366 days.")
-        validate_definition(
-            business_line=self.business_line,
-            audience=self.audience.value,
-            team_member_role=self.team_member_role.value if self.team_member_role else None,
-            metric=self.metric.value,
-            criteria=self.criteria,
-            win_mode=self.win_mode.value,
-        )
-        return self
 
-    def _validate_cash_prizes(self) -> None:
-        if self.item_prize or self.manager_item_prize or self.member_item_prize:
-            raise ValueError("Item details apply to item prizes only.")
-        if self.audience == ContestAudience.TEAM:
-            if self.prize_paise is not None:
-                raise ValueError("A team contest pays a manager prize and a member prize.")
-            manager = self.manager_prize_paise or 0
-            member = self.member_prize_paise or 0
-            if self.manager_prize_paise is None or self.member_prize_paise is None:
-                raise ValueError("Set the manager prize and the member prize (either may be 0).")
-            if manager + member <= 0:
-                raise ValueError("A team contest needs a manager or member prize.")
-            if member > 0 and self.member_min_contribution is None:
-                raise ValueError("A member prize needs a minimum contribution per member.")
-            if member == 0 and self.member_min_contribution is not None:
-                raise ValueError("A minimum contribution applies only with a member prize.")
-            smallest_win = manager + member
-        else:
-            if self.prize_paise is None:
-                raise ValueError("Set the prize for each winner.")
-            if (
-                self.manager_prize_paise is not None
-                or self.member_prize_paise is not None
-                or self.member_min_contribution is not None
-            ):
-                raise ValueError("Manager and member prizes apply to team contests only.")
-            smallest_win = self.prize_paise
-        if self.budget_cap_paise is not None and self.budget_cap_paise < smallest_win:
-            raise ValueError("The budget cap is below a single prize.")
+_CASH_FIELDS = ("prize_paise", "manager_prize_paise", "member_prize_paise", "budget_cap_paise")
+_ITEM_FIELDS = ("item_prize", "manager_item_prize", "member_item_prize")
+_TEAM_CASH_FIELDS = ("manager_prize_paise", "member_prize_paise", "member_min_contribution")
+
+
+def _shape_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    issues: list[FieldIssue] = []
+    team = definition.audience == ContestAudience.TEAM
+    if team and definition.team_member_role is None:
+        issues.append(
+            FieldIssue(("team_member_role",), "Choose the member role for a team contest.")
+        )
+    elif not team and definition.team_member_role is not None:
+        issues.append(
+            FieldIssue(("team_member_role",), "A member role applies to team contests only.")
+        )
+    top_n_mode = definition.win_mode == ContestWinMode.TOP_N
+    if top_n_mode and definition.top_n is None:
+        issues.append(FieldIssue(("top_n",), "Set how many winners for a top-N contest."))
+    elif not top_n_mode and definition.top_n is not None:
+        issues.append(FieldIssue(("top_n",), "Set how many winners only for a top-N contest."))
+    return issues
+
+
+def _item_prize_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    issues = [
+        FieldIssue((name,), "Cash amounts and budget caps apply to cash prizes only.")
+        for name in _CASH_FIELDS
+        if getattr(definition, name) is not None
+    ]
+    if definition.audience == ContestAudience.TEAM:
+        if definition.item_prize:
+            issues.append(
+                FieldIssue(
+                    ("item_prize",), "A team contest has a manager item, a member item or both."
+                )
+            )
+        if not (definition.manager_item_prize or definition.member_item_prize):
+            issues.append(
+                FieldIssue(("manager_item_prize",), "Set an item for the manager, members or both.")
+            )
+    else:
+        if not definition.item_prize:
+            issues.append(FieldIssue(("item_prize",), "Set an item for each individual winner."))
+        issues += [
+            FieldIssue((name,), "Manager and member items apply to team contests only.")
+            for name in ("manager_item_prize", "member_item_prize")
+            if getattr(definition, name)
+        ]
+    if definition.member_item_prize and definition.member_min_contribution is None:
+        issues.append(
+            FieldIssue(
+                ("member_min_contribution",),
+                "A member item needs a minimum contribution per member.",
+            )
+        )
+    elif not definition.member_item_prize and definition.member_min_contribution is not None:
+        issues.append(
+            FieldIssue(
+                ("member_min_contribution",),
+                "A minimum contribution applies only with a member prize.",
+            )
+        )
+    return issues
+
+
+def _cash_prize_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    issues = [
+        FieldIssue((name,), "Item details apply to item prizes only.")
+        for name in _ITEM_FIELDS
+        if getattr(definition, name)
+    ]
+    smallest_win: int | None
+    if definition.audience == ContestAudience.TEAM:
+        if definition.prize_paise is not None:
+            issues.append(
+                FieldIssue(
+                    ("prize_paise",), "A team contest pays a manager prize and a member prize."
+                )
+            )
+        manager, member = definition.manager_prize_paise, definition.member_prize_paise
+        issues += [
+            FieldIssue((name,), "Set the manager prize and the member prize (either may be 0).")
+            for name, value in (("manager_prize_paise", manager), ("member_prize_paise", member))
+            if value is None
+        ]
+        minimum = definition.member_min_contribution
+        if member is not None and member > 0 and minimum is None:
+            issues.append(
+                FieldIssue(
+                    ("member_min_contribution",),
+                    "A member prize needs a minimum contribution per member.",
+                )
+            )
+        elif member == 0 and minimum is not None:
+            issues.append(
+                FieldIssue(
+                    ("member_min_contribution",),
+                    "A minimum contribution applies only with a member prize.",
+                )
+            )
+        smallest_win = None if manager is None or member is None else manager + member
+        if smallest_win is not None and smallest_win <= 0:
+            issues.append(
+                FieldIssue(
+                    ("manager_prize_paise",), "A team contest needs a manager or member prize."
+                )
+            )
+    else:
+        if definition.prize_paise is None:
+            issues.append(FieldIssue(("prize_paise",), "Set the prize for each winner."))
+        issues += [
+            FieldIssue((name,), "Manager and member prizes apply to team contests only.")
+            for name in _TEAM_CASH_FIELDS
+            if getattr(definition, name) is not None
+        ]
+        smallest_win = definition.prize_paise
+    cap = definition.budget_cap_paise
+    if cap is not None and smallest_win and cap < smallest_win:
+        issues.append(FieldIssue(("budget_cap_paise",), "The budget cap is below a single prize."))
+    return issues
+
+
+def _window_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    issues: list[FieldIssue] = []
+    if definition.ends_on < definition.starts_on:
+        issues.append(FieldIssue(("ends_on",), "The end date is before the start date."))
+    elif definition.ends_on == definition.starts_on and definition.end_time < definition.start_time:
+        issues.append(FieldIssue(("end_time",), "The end time is before the start time."))
+    if (definition.ends_on - definition.starts_on).days > MAX_DURATION_DAYS:
+        issues.append(FieldIssue(("ends_on",), "A contest can run for at most 366 days."))
+    return issues
+
+
+def definition_issues(definition: ContestDefinition) -> list[FieldIssue]:
+    """Every rule that compares a definition's values, each at the request
+    field it belongs to (``loc`` without the ``body`` prefix). Empty when the
+    definition may be stored."""
+    prizes = (
+        _item_prize_issues(definition)
+        if definition.prize_kind == ContestPrizeKind.ITEM
+        else _cash_prize_issues(definition)
+    )
+    return unique_issues(
+        [
+            *_shape_issues(definition),
+            *_window_issues(definition),
+            *prizes,
+            *criteria_issues(definition.criteria),
+            *criteria_fit_issues(
+                business_line=definition.business_line,
+                audience=definition.audience.value,
+                team_member_role=(
+                    definition.team_member_role.value if definition.team_member_role else None
+                ),
+                metric=definition.metric.value,
+                criteria=definition.criteria,
+                win_mode=definition.win_mode.value,
+            ),
+        ]
+    )
 
 
 class ContestAdminUpdate(ContestDefinition):

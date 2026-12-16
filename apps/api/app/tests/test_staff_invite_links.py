@@ -16,7 +16,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_email, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_email, unique_mobile
 
 _STRONG_PASSWORD = "Onboard@2026x"
 
@@ -51,8 +51,8 @@ async def _expire_link(link_id: str) -> None:
         await db.commit()
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -78,7 +78,7 @@ async def _provision_staff(client: AsyncClient, headers: dict[str, str]) -> tupl
 
 async def _admin_headers(client: AsyncClient) -> dict[str, str]:
     _, admin_mobile = await full_registration(client)
-    return {"Authorization": f"Bearer {_admin_token(await _auth_user_uuid(admin_mobile))}"}
+    return {"Authorization": f"Bearer {await _admin_token(await _auth_user_uuid(admin_mobile))}"}
 
 
 @pytest.mark.asyncio
