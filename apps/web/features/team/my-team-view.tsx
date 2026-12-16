@@ -37,6 +37,7 @@ import {
 } from "@/lib/staff-teams-api";
 
 import { TeamContestsPanel } from "@/features/contests/team-contests-panel";
+import { FieldWorkPanel } from "@/features/field-work/field-work-panel";
 
 import {
   TeamAnalyticsFilterBar,
@@ -257,7 +258,8 @@ function TeamOverviewPanel({ team }: { team: StaffTeam }) {
   );
 }
 
-const TEAM_SECTIONS = ["overview", "work", "payroll"] as const;
+// Round 6: "field-work" holds the field-work approval and assignment queues.
+const TEAM_SECTIONS = ["overview", "work", "field-work", "payroll"] as const;
 type TeamSection = (typeof TEAM_SECTIONS)[number];
 type MyTeamUrlState = TeamWorkUrlState & { team: string; section: TeamSection };
 
@@ -278,15 +280,21 @@ export function MyTeamView() {
   const [view, updateView] = useUrlFilters(MY_TEAM_URL_SCHEMA, DEFAULT_MY_TEAM_URL_STATE);
   const section = view.section;
   const setSelected = (id: string) => updateView({ ...DEFAULT_TEAM_WORK_URL_STATE, team: id, section });
-  const setSection = (next: TeamSection) => updateView({ section: next });
+  const [linkedTaskId, clearLinkedTask] = useLinkedRecord("task");
+  const setSection = (next: TeamSection) => {
+    // A field-work link belongs to the Field tasks tab: leaving that tab forgets
+    // it, so the Work tab does not try to open the request as team work.
+    if (section === "field-work" && next !== "field-work" && linkedTaskId) clearLinkedTask();
+    updateView({ section: next });
+  };
   const team = teams?.find((candidate) => candidate.id === view.team) ?? teams?.[0] ?? null;
   // A notification link (`?lead=` / `?task=`, round 4) opens that work's
-  // details, which live on the Work tab.
+  // details, which live on the Work tab. A field-work notice (round 6)
+  // names its own section and opens the request there.
   const [linkedLeadId] = useLinkedRecord("lead");
-  const [linkedTaskId] = useLinkedRecord("task");
   const linked = linkedLeadId ?? linkedTaskId;
   React.useEffect(() => {
-    if (linked && section !== "work") updateView({ section: "work" });
+    if (linked && section !== "work" && section !== "field-work") updateView({ section: "work" });
   }, [linked, section, updateView]);
 
   return (
@@ -337,6 +345,7 @@ export function MyTeamView() {
             <TabsList aria-label="Team sections">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="work">Work</TabsTrigger>
+              <TabsTrigger value="field-work">Field tasks</TabsTrigger>
               <TabsTrigger value="payroll">Payroll</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="mt-5">
@@ -344,6 +353,9 @@ export function MyTeamView() {
             </TabsContent>
             <TabsContent value="work" className="mt-5">
               <TeamWorkList key={team.id} team={team} />
+            </TabsContent>
+            <TabsContent value="field-work" className="mt-5">
+              <FieldWorkPanel />
             </TabsContent>
             <TabsContent value="payroll" className="mt-5">
               <TeamPayrollPanel key={team.id} teamId={team.id} />

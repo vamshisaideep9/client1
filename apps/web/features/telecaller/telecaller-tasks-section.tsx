@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,18 +16,20 @@ import type { Task, TaskCreate } from "@/lib/telecaller-api";
 
 import { validateFieldTask } from "./telecaller-lead-detail-validation";
 import { StaffCounterpart } from "@/features/dashboard/staff-counterpart";
+import { FIELD_WORK_STATUS_LABEL } from "@/features/field-work/field-work-timeline";
+import { FieldWorkTimelineView } from "@/features/field-work/field-work-timeline-view";
 
-const STATUS_LABEL: Record<string, string> = {
-  unassigned: "Unassigned",
-  awaiting_manager_approval: "Awaiting manager approval",
-  awaiting_officer_assignment: "Awaiting an officer",
-  rejected: "Rejected",
-  assigned: "Assigned",
-  in_progress: "In progress",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  blocked: "Blocked",
-};
+// Round 6: one vocabulary for the field-work chain's statuses everywhere.
+const STATUS_LABEL: Record<string, string> = FIELD_WORK_STATUS_LABEL;
+
+/** Who the request is waiting on, before an officer has it. */
+function officerFallback(task: Task): string {
+  if (task.assigned_employee_profile_uuid) return "Not available";
+  if (task.status === "awaiting_manager_approval") return "After your team manager approves";
+  if (task.status === "rejected") return "None (rejected)";
+  if (task.status === "cancelled") return "None";
+  return "Awaiting assignment";
+}
 
 function statusVariant(status: string): "secondary" | "default" | "outline" {
   if (status === "completed") return "default";
@@ -83,7 +85,9 @@ export function TelecallerTasksSection({
     });
     setSaving(false);
     if (res.ok) {
-      toast.success("Field task raised");
+      toast.success("Field task raised", {
+        description: "Its progress shows below, starting with your team manager's approval when you have one.",
+      });
       setNotes("");
       setNotesError(undefined);
       setDueAt("");
@@ -111,7 +115,7 @@ export function TelecallerTasksSection({
       description={
         readOnly
           ? "Document-collection visits raised on this lead."
-          : "Raise a document-collection visit for automatic Officer assignment."
+          : "Raise a document-collection visit. Your team manager approves it, then an officer is assigned."
       }
     >
       {readOnly || !onRaiseTask ? null : (
@@ -163,19 +167,34 @@ export function TelecallerTasksSection({
         {tasks.length === 0 ? (
           <p className="text-sm text-text-secondary">No field tasks raised yet.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2" aria-label="Field tasks on this lead">
             {tasks.map((task) => (
               <li
                 key={task.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3"
+                className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border p-3"
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm text-text-primary">{task.notes || "Document collection"}</p>
-                  <StaffCounterpart label="Officer" name={task.assigned_employee_name} code={task.assigned_employee_code} fallback={task.assigned_employee_profile_uuid ? "Not available" : "Awaiting assignment"} />
+                  <StaffCounterpart label="Officer" name={task.assigned_employee_name} code={task.assigned_employee_code} fallback={officerFallback(task)} />
                   {task.due_at ? (
                     <p className="mt-1 text-xs text-text-secondary">
                       Due: {formatDateTime(task.due_at)}
                     </p>
+                  ) : null}
+                  {task.field_work?.approval === "rejected" && task.field_work.rejection_reason ? (
+                    <p className="mt-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-sm text-text-primary">
+                      <span className="font-medium">Reason: </span>
+                      {task.field_work.rejection_reason}
+                    </p>
+                  ) : null}
+                  {task.field_work ? (
+                    <details className="group mt-2">
+                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm text-brand-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                        <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+                        Progress<span className="sr-only"> of this field task</span>
+                      </summary>
+                      <FieldWorkTimelineView timeline={task.field_work} showReason={false} className="mt-1" />
+                    </details>
                   ) : null}
                 </div>
                 <Badge variant={statusVariant(task.status)}>

@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LongNoteField } from "@/features/dashboard/long-note-field";
 import { staffNoteLimitError } from "@/features/dashboard/long-note";
 import { DashboardBackLink, DashboardPage, DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { FieldWorkTimelineView } from "@/features/field-work/field-work-timeline-view";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
@@ -308,6 +309,15 @@ export function EmployeeTaskDetailView({ taskId }: { taskId: string }) {
         </dl>
       </DashboardPanel>
 
+      {/* Round 6: a field-work request shows who asked, approved and assigned it. */}
+      {task.field_work && task.field_work.approval !== "not_required" ? (
+        <DashboardPanel
+          title="Request progress"
+          description="Who asked for this visit, who approved it and who assigned it to you."
+        >
+          <FieldWorkTimelineView timeline={task.field_work} />
+        </DashboardPanel>
+      ) : null}
       <ManagerNotesPanel notes={task.manager_notes} />
       <DashboardPanel title="Notes">
         {task.status === "cancelled" && <div className="mb-4"><ReopenTaskDialog taskId={task.id} onReopened={retry} /></div>}

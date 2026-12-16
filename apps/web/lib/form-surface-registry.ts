@@ -189,6 +189,9 @@ export const FORM_SURFACE_REGISTRY = {
   "features/team-banners/team-banner-form.tsx": "mutation",
   "features/team-banners/team-banner-media-field.tsx": "composite",
   "features/team-banners/team-banner-review.tsx": "mutation",
+  // Round 6 field-work chain: a Team Manager approves or rejects (with a
+  // reason) a Telecaller's request, or picks the officer who works it.
+  "features/field-work/field-work-panel.tsx": "mutation",
   "features/team/team-analytics-filter-bar.tsx": "filter",
   "features/team/my-team-view.tsx": "filter",
   "features/team/team-work-list.tsx": "mutation",
