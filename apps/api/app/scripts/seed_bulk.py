@@ -1123,7 +1123,11 @@ class PayoutSpec:
 
 
 async def _payout(db: AsyncSession, ctx: Ctx, spec: PayoutSpec) -> Payout:
-    from app.services.payments import _clawback_description, _ledger_description
+    from app.services.payments import (
+        TRAINING_GATEWAY_PREFIX,
+        _clawback_description,
+        _ledger_description,
+    )
 
     payout_id = bulk_uuid(f"payout:{spec.key}")
     existing = await db.get(Payout, payout_id)
@@ -1206,7 +1210,11 @@ async def _payout(db: AsyncSession, ctx: Ctx, spec: PayoutSpec) -> Payout:
         else None,
         gateway_contact_id=f"cont_bulk{_fingerprint(spec.key)[:10]}" if gateway else None,
         gateway_fund_account_id=f"fa_bulk{_fingerprint(spec.key)[:12]}" if gateway else None,
-        gateway_payout_id=f"pout_bulk{_fingerprint(spec.key)[:12]}" if gateway else None,
+        # The shared training prefix keeps the reconcile and drift sweeps from
+        # querying RazorpayX for this id once gateway keys are set.
+        gateway_payout_id=f"{TRAINING_GATEWAY_PREFIX}bulk{_fingerprint(spec.key)[:12]}"
+        if gateway
+        else None,
         gateway_status={
             PayoutStatus.INITIATED: "queued",
             PayoutStatus.PROCESSING: "processing",
