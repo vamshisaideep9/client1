@@ -182,7 +182,7 @@ function AgentSetupLinksSection({ active }: { active: boolean }) {
     },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       render: (agent) => (
         <span className="text-text-secondary">
           {agent.business_line === "loans" ? "Loans" : "Real Estate"}
@@ -375,7 +375,7 @@ export function AgentQueueView() {
     },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       render: (application) => (
         <span className="text-text-secondary">
           {application.business_line === "loans" ? "Loans" : "Real Estate"}
@@ -581,7 +581,7 @@ export function AgentQueueView() {
                   <div className="space-y-4">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                       <div>
-                        <dt className="text-text-secondary">Business line</dt>
+                        <dt className="text-text-secondary">Department</dt>
                         <dd className="font-medium text-text-primary">
                           {active.business_line === "loans" ? "Loans" : "Real Estate"}
                         </dd>

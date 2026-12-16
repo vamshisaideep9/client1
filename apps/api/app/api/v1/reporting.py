@@ -59,9 +59,10 @@ from app.schemas.reporting import (
 )
 from app.schemas.telecaller import PropertySubtypeLiteral
 from app.services import reporting
+from app.services.admin_powers import limit_line
 from app.services.csv_export import csv_cell as _csv_cell
 from app.services.csv_export import csv_chunks as _csv_chunks
-from app.services.staff_analytics import AMOUNT_LIMIT
+from app.services.staff_analytics import AMOUNT_LIMIT, MAX_FILTER_VALUES, filter_values
 
 router = APIRouter()
 
@@ -107,17 +108,30 @@ _PropertyCategory = Literal["houses", "apartments", "villas", "plots", "commerci
 _PropertySubtype = PropertySubtypeLiteral
 
 
+# Categorical filters are repeatable (``?loan_status=sanctioned&loan_status=disbursed``):
+# values of one filter are alternatives, different filters must all match.
+# Every element is validated against its enum or as a UUID, at most
+# MAX_FILTER_VALUES per filter.
+_MAX = MAX_FILTER_VALUES
+
+
 def _lead_level(
-    telecaller_profile_uuid: list[UUID] | None = Query(default=None, max_length=50),
-    lead_source: Literal["direct", "agent", "client"] | None = None,
-    call_status: _CallStatus | None = Query(default=None, description="Latest call outcome."),
-    interest: _Interest | None = Query(default=None, description="Latest call interest level."),
+    telecaller_profile_uuid: list[UUID] | None = Query(default=None, max_length=_MAX),
+    lead_source: list[Literal["direct", "agent", "client"]] | None = Query(
+        default=None, max_length=_MAX, description="Lead referral sources (repeatable)."
+    ),
+    call_status: list[_CallStatus] | None = Query(
+        default=None, max_length=_MAX, description="Latest call outcomes (repeatable)."
+    ),
+    interest: list[_Interest] | None = Query(
+        default=None, max_length=_MAX, description="Latest call interest levels (repeatable)."
+    ),
 ) -> reporting.ReportFilters:
     return reporting.ReportFilters(
-        telecaller_profile_uuids=tuple(telecaller_profile_uuid or ()),
-        lead_source=lead_source,
-        call_status=call_status,
-        interest=interest,
+        telecaller_profile_uuids=filter_values(telecaller_profile_uuid),
+        lead_source=filter_values(lead_source),
+        call_status=filter_values(call_status),
+        interest=filter_values(interest),
     )
 
 
@@ -142,37 +156,49 @@ def _amount_range(
 
 def leads_report_filters(
     base: reporting.ReportFilters = Depends(_lead_level),
-    lead_status: _LeadStatus | None = None,
-    loan_status: _LoanStatus | None = Query(
-        default=None, description="Leads with a loan application in this status."
+    lead_status: list[_LeadStatus] | None = Query(
+        default=None, max_length=_MAX, description="Leads in any of these statuses."
     ),
-    loan_type_id: UUID | None = Query(
-        default=None, description="Leads with a loan application for this product."
+    loan_status: list[_LoanStatus] | None = Query(
+        default=None,
+        max_length=_MAX,
+        description="Leads with a loan application in any of these statuses.",
     ),
-    bank_id: UUID | None = Query(
-        default=None, description="Leads with a loan application at this bank."
+    loan_type_id: list[UUID] | None = Query(
+        default=None,
+        max_length=_MAX,
+        description="Leads with a loan application for any of these products.",
     ),
-    deal_status: _DealStatus | None = Query(
-        default=None, description="Leads with a property deal in this status."
+    bank_id: list[UUID] | None = Query(
+        default=None, max_length=_MAX, description="Leads with a loan application at these banks."
     ),
-    property_category: _PropertyCategory | None = Query(
-        default=None, description="Leads with a deal on a property of this category."
+    deal_status: list[_DealStatus] | None = Query(
+        default=None,
+        max_length=_MAX,
+        description="Leads with a property deal in any of these statuses.",
     ),
-    property_subtype: _PropertySubtype | None = Query(
-        default=None, description="Leads with a deal on a property of this subtype."
+    property_category: list[_PropertyCategory] | None = Query(
+        default=None,
+        max_length=_MAX,
+        description="Leads with a deal on a property of any of these categories.",
+    ),
+    property_subtype: list[_PropertySubtype] | None = Query(
+        default=None,
+        max_length=_MAX,
+        description="Leads with a deal on a property of any of these subtypes.",
     ),
     amount: tuple[Decimal | None, Decimal | None] = Depends(_amount_range),
 ) -> reporting.ReportFilters:
     """Loan filters must all match one application, property filters one deal."""
     return replace(
         base,
-        lead_status=lead_status,
-        loan_status=loan_status,
-        loan_type_id=loan_type_id,
-        bank_id=bank_id,
-        deal_status=deal_status,
-        property_category=property_category,
-        property_subtype=property_subtype,
+        lead_status=filter_values(lead_status),
+        loan_status=filter_values(loan_status),
+        loan_type_id=filter_values(loan_type_id),
+        bank_id=filter_values(bank_id),
+        deal_status=filter_values(deal_status),
+        property_category=filter_values(property_category),
+        property_subtype=filter_values(property_subtype),
         amount_min=amount[0],
         amount_max=amount[1],
     )
@@ -180,16 +206,16 @@ def leads_report_filters(
 
 def loans_report_filters(
     base: reporting.ReportFilters = Depends(_lead_level),
-    loan_status: _LoanStatus | None = None,
-    loan_type_id: UUID | None = None,
-    bank_id: UUID | None = None,
+    loan_status: list[_LoanStatus] | None = Query(default=None, max_length=_MAX),
+    loan_type_id: list[UUID] | None = Query(default=None, max_length=_MAX),
+    bank_id: list[UUID] | None = Query(default=None, max_length=_MAX),
     amount: tuple[Decimal | None, Decimal | None] = Depends(_amount_range),
 ) -> reporting.ReportFilters:
     return replace(
         base,
-        loan_status=loan_status,
-        loan_type_id=loan_type_id,
-        bank_id=bank_id,
+        loan_status=filter_values(loan_status),
+        loan_type_id=filter_values(loan_type_id),
+        bank_id=filter_values(bank_id),
         amount_min=amount[0],
         amount_max=amount[1],
     )
@@ -197,18 +223,18 @@ def loans_report_filters(
 
 def deals_report_filters(
     base: reporting.ReportFilters = Depends(_lead_level),
-    deal_status: _DealStatus | None = None,
+    deal_status: list[_DealStatus] | None = Query(default=None, max_length=_MAX),
     property_city: str | None = Query(default=None, min_length=1, max_length=120),
-    property_category: _PropertyCategory | None = None,
-    property_subtype: _PropertySubtype | None = None,
+    property_category: list[_PropertyCategory] | None = Query(default=None, max_length=_MAX),
+    property_subtype: list[_PropertySubtype] | None = Query(default=None, max_length=_MAX),
     amount: tuple[Decimal | None, Decimal | None] = Depends(_amount_range),
 ) -> reporting.ReportFilters:
     return replace(
         base,
-        deal_status=deal_status,
+        deal_status=filter_values(deal_status),
         property_city=property_city,
-        property_category=property_category,
-        property_subtype=property_subtype,
+        property_category=filter_values(property_category),
+        property_subtype=filter_values(property_subtype),
         amount_min=amount[0],
         amount_max=amount[1],
     )
@@ -329,6 +355,7 @@ async def get_leads_report(
     db: AsyncSession = Depends(get_db),
 ) -> LeadsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_leads_report(
@@ -363,6 +390,7 @@ async def export_leads_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -393,6 +421,7 @@ async def export_leads_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -435,6 +464,7 @@ async def get_loans_report(
     db: AsyncSession = Depends(get_db),
 ) -> LoansReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_loans_report(
@@ -469,6 +499,7 @@ async def export_loans_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -499,6 +530,7 @@ async def export_loans_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -541,6 +573,7 @@ async def get_deals_report(
     db: AsyncSession = Depends(get_db),
 ) -> DealsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary = await reporting.get_deals_report(
@@ -575,6 +608,7 @@ async def export_deals_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -605,6 +639,7 @@ async def export_deals_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -639,6 +674,7 @@ async def list_report_telecallers(
 ) -> list[ReportTelecallerOption]:
     """Telecallers for the Analytics "Telecaller" filter (platform Admin only)."""
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     rows = await reporting.list_telecaller_options(db, business_line)
     return [ReportTelecallerOption(**row) for row in rows]
 
@@ -662,6 +698,7 @@ async def get_agents_report(
     db: AsyncSession = Depends(get_db),
 ) -> AgentsReportResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.view", business_line)
     _validate_range(date_from, date_to)
     try:
         rows, total, summary, team_summaries = await reporting.get_agents_report(
@@ -695,6 +732,7 @@ async def export_agents_report(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,
@@ -722,6 +760,7 @@ async def export_agents_report_xlsx(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await require_platform_admin(current_user)
+    business_line = limit_line(current_user, "reports.export", business_line)
     _validate_range(date_from, date_to)
     rows, header, truncated = await reporting.export_report_rows(
         db,

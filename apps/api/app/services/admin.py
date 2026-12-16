@@ -168,6 +168,15 @@ async def is_primary_admin(
     )
 
 
+async def require_nonstaff_account(db: AsyncSession, target_id: UUID) -> None:
+    """Serialize identity-wide actions with role attachment to the same account."""
+    target = await db.get(User, target_id, with_for_update=True)
+    if target is None or await db.scalar(
+        select(StaffProfile.id).where(StaffProfile.auth_user_uuid == target_id).limit(1)
+    ):
+        raise AdminUserNotFound
+
+
 async def list_operational_users(
     db: AsyncSession,
     *,
@@ -180,6 +189,7 @@ async def list_operational_users(
     created_from: datetime | None = None,
     created_to: datetime | None = None,
     never_logged_in: bool | None = None,
+    exclude_staff: bool = False,
 ) -> tuple[list[tuple[User, list[str], list[ClientProfile]]], int]:
     """Operational account directory, filtered server-side.
 
@@ -196,6 +206,10 @@ async def list_operational_users(
     found by a mobile that has already been erased.
     """
     predicates = []
+    if exclude_staff:
+        predicates.append(
+            ~select(StaffProfile.id).where(StaffProfile.auth_user_uuid == User.id).exists()
+        )
 
     if search:
         pattern = f"%{search.strip()}%"
@@ -307,6 +321,25 @@ async def set_operational_user_status(
         raise AdminUserUpdateForbidden
     if target.status == target_status:
         return target
+    if target_status == UserStatus.ACTIVE and await db.scalar(
+        select(StaffProfile.id).where(
+            StaffProfile.auth_user_uuid == target.id,
+            StaffProfile.role == StaffRole.ADMIN,
+            StaffProfile.is_primary_admin.is_(False),
+        )
+    ):
+        await db.execute(text("SELECT pg_advisory_xact_lock(73190421)"))
+        count = await db.scalar(
+            select(func.count())
+            .select_from(StaffProfile)
+            .where(
+                StaffProfile.role == StaffRole.ADMIN,
+                StaffProfile.is_primary_admin.is_(False),
+                StaffProfile.status == ProfileStatus.ACTIVE,
+            )
+        )
+        if count >= ADDITIONAL_ADMIN_LIMIT:
+            raise AdminUserUpdateForbidden
     previous_status = target.status
     target.status = target_status
     profile_status = (

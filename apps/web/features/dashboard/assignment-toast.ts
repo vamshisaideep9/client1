@@ -1,4 +1,5 @@
 import type { UserRole } from "@/lib/auth";
+import { notificationHref } from "@/lib/notification-href";
 import type { AppNotification, NotificationType } from "@/lib/notifications";
 
 type AssignmentRule = {
@@ -37,16 +38,18 @@ export function pendingAssignmentToast(
 ): AssignmentToast | null {
   const rule = assignmentRuleFor(role);
   if (!rule) return null;
-  const ids = items
-    .filter((item) => item.type === rule.type && item.readAt === null && !seen.has(item.id))
-    .map((item) => item.id);
+  const pending = items.filter(
+    (item) => item.type === rule.type && item.readAt === null && !seen.has(item.id),
+  );
+  const ids = pending.map((item) => item.id);
   if (ids.length === 0) return null;
   const noun = ids.length === 1 ? rule.noun[0] : rule.noun[1];
   const verb = ids.length === 1 ? "has" : "have";
   return {
     ids,
     message: `${ids.length} new ${noun} ${verb} been assigned to you`,
-    href: rule.href,
+    // Round 5 (item 10): one new lead or task opens that record; several open the list.
+    href: (ids.length === 1 ? notificationHref(pending[0].href) : null) ?? rule.href,
   };
 }
 

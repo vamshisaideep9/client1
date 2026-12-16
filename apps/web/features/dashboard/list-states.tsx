@@ -24,12 +24,15 @@ export function ListEmptyState({
   description,
   action,
   className,
+  titleAs: Title = "h2",
 }: {
   icon: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  /** `h1` when the state replaces a whole page (a detail page that can't open). */
+  titleAs?: "h1" | "h2";
 }) {
   return (
     <div
@@ -41,7 +44,7 @@ export function ListEmptyState({
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-brand-heading">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </span>
-      <h2 className="mt-5 font-heading text-lg font-semibold text-brand-heading">{title}</h2>
+      <Title className="mt-5 font-heading text-lg font-semibold text-brand-heading">{title}</Title>
       {description ? (
         <p className="mx-auto mt-2 max-w-md text-sm text-text-secondary">{description}</p>
       ) : null}

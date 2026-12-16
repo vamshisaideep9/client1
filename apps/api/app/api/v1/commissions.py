@@ -37,6 +37,7 @@ from app.schemas.commissions import (
 from app.schemas.sub_admin_access import ScopedCommission
 from app.services import commission_payouts, commissions
 from app.services import payments as payments_service
+from app.services.admin_powers import allowed_lines
 
 router = APIRouter()
 _finance_view = require_assignment("account_manager", "view", include_admin=True)
@@ -242,7 +243,12 @@ async def _create_commission_payout(
     await require_platform_admin(current_user)
     try:
         payout_id = await commission_payouts.create_for_commissions(
-            ids, req, maker_uuid=current_user.id, maker_role=current_user.role, bulk=bulk
+            ids,
+            req,
+            maker_uuid=current_user.id,
+            maker_role=current_user.role,
+            permitted_lines=allowed_lines(current_user, current_user.admin_action),
+            bulk=bulk,
         )
     except commissions.CommissionError as exc:
         raise _map_error(exc) from exc

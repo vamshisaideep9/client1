@@ -1,5 +1,56 @@
 # Dashboard manual acceptance test plan
 
+## Manual ten-client walkthrough
+
+Use the [30-login roster and attendance setup](demo-data.md#manual-november-payroll-rehearsal). You operate each login. Before the first application, verify that November is open, the attendance check reports 450 dates, and the demo client accounts have no existing applications, deals, earnings or payments. Keep a local copy of these tables and enter your evidence as you go.
+
+**Shared hosted dev.** Follow the [droplet commands](demo-data.md#use-the-existing-database-on-devdhanadharacom) before registration and after staff activation. The 450 dates and eight salary examples are for the rehearsal roster. Existing staff also appear in department-wide reports. Use each new lead or application reference to identify the six case earnings. Apply example rates only to the relevant synthetic recipients.
+
+### Run the client cases
+
+1. For Agent cases, complete the introduction before client registration as described in the roster. Begin each client journey by signing in as that client. Submit a loan application against the published loan product or enquire about the chosen property. Copy the lead reference and application or visit ID. Use the same mobile and record throughout.
+2. As the line's Team Manager, open **My team**, check the assigned Telecaller and reassign within the team where needed. Use the case allocation in the roster. As Admin, assign field or document tasks to the designated Officer. As the Officer, open **Tasks**, record the outcome and return the reference to the Telecaller. Use fictional files for document requests.
+3. As the assigned Telecaller, open the lead and advance its linked application or deal. For a loan, enter the approved bank and amount at approval, then record the agreement stages before disbursal. For a property enquiry, create the deal on the lead for the registered client and selected listing. A visit and a deal have separate references. Record both.
+4. In each line, use its Relationship Manager login to open **Relationships**, confirm one introduced client belongs to the expected Agent and add a follow-up note. As ALL, inspect one Loans and one Real Estate handoff in the corresponding workspace and open **Campaigns** under Media Sub Admin to check its department scope. Record the two case references. Finish each case at the checkpoint below.
+
+| Client | Manual action | Expected checkpoint | Lead / application or deal / payment reference |
+| --- | --- | --- | --- |
+| L01 | Direct loan. Set a ₹2,000 processing fee with cashback outcome and disburse. As ADM, enter a ₹1,000 cashback against this application. | L01 receives one ₹1,000 cashback with the demo withholding rates set to zero. | |
+| L02 | LA1 introduces the mobile. As L02 register, apply and follow the loan to disbursal. As ADM, enter a ₹2,000 agreed commission. | LA1 receives one commission linked to L02's application. | |
+| L03 | LA2 introduces the mobile. Have LO1 flag a missing document. As L03 supply it, have staff review it and finish disbursal on the original application. Enter a ₹1,500 commission. | One application disburses, with the document follow-up recorded and one payment to LA2. | |
+| L04 | LT2 contacts the client. LO2 records the outstanding document. Place the application on hold with that reason. | L04 sees the hold. No disbursal, cashback or commission is due. | |
+| L05 | LT2 and LO2 complete review. Reject the application with a fictional reason. | L05 sees the rejection. The application generates no payment. | |
+| R01 | RA1 introduces the mobile. Request and complete a visit. Progress the deal through negotiation, booking and agreement to closure. Enter a ₹3,000 commission. | One closed deal and one commission paid to RA1. | |
+| R02 | Request a visit. Cancel the original slot and request its replacement. Complete the replacement visit and advance the deal to booked. | Both visit references are visible. The deal stays booked and has no closure commission. | |
+| R03 | RA1 introduces the mobile. As RTM reassign RT1's lead to RT2. As RT2 finish the follow-up and close the deal. Enter a ₹2,500 commission. | The handoff is visible and RA1 has one commission for this deal, separately identifiable from R01. | |
+| R04 | Complete the visit and place the negotiation on hold with a reason. | The held deal stays out of the eligible commission queue. | |
+| R05 | RA2 introduces the mobile. Close the deal and enter a ₹3,500 commission. Leave RA2's submitted cheque destination unverified for the first review. | Record the blocked reason. Verify the destination independently, refresh the draft and pay the same commission once. | |
+
+**Complete each payable case.** The recipient selects **Manual cheque** in Settings for the correct department. Finance verifies that destination under Payment settings, with the R05 exception above. ADM records each eligible earning in **Commissions** or **Fee cashbacks**. In **Payments**, the line's Account Manager prepares and submits the corresponding other-payment batch. The independent ADM approves it. In **Payouts**, record issuance with a fictional cheque number and then confirm clearance. Switch to the recipient to check the paid amount and receipt or transaction reference. Record the ID beside the case. Use the actual settlement date when filtering recipient history.
+
+### Close November and pay the eight staff members
+
+1. Open November attendance as LT1, LT2, RT1, RT2, LO1, LO2, RO1 and RO2. Compare each calendar with the preparation CSV. Review the seven Sub Admin calendars too. The full month has 25 non-Sundays. One unpaid absence costs one day and the half-day example costs half a day. Paid leave preserves full salary.
+2. As the appropriate Account Manager, set a single monthly **Basic** component of ₹25,000 effective 1 November 2026 for each of the eight recipients. For these training examples use zero deductions, withholding, advances and other components. Each recipient submits their cheque destination and Finance verifies it. Managers have attendance coverage. The two salary batches below select the four Telecallers and Officers in each line.
+3. In **My team → Payroll**, LTM and RTM each request a ₹500 allowance for Officer 1 in their own team for November. LAM and RAM accept their respective requests before submitting salary. The request window covers the current and preceding month, so do this step during December 2026. For a later rehearsal the historical allowance request is unavailable. Record that exception and compare against the base figures excluding ₹500, or enter the ₹500 manually in the draft and record its actual source.
+4. As ADM, review both lines under **Staff attendance** and close November once. Record the close revision. As LAM and RAM separately, open the November salary draft for their line, check the four recipients and their amounts, then submit. Review the following worksheet before approval.
+
+   On shared dev, coordinate the normal November close with whoever owns payroll for existing staff. It locks attendance for everyone and can generate department drafts containing other eligible recipients. Inspect the owner and full item list before claiming, editing or approving a batch. If another person owns the draft or it reserves unrelated payments, leave it with Finance. Continue rehearsal settlement when Finance has a compatible run for the named recipients. Keep existing approvals, deductions and settings intact.
+
+| Recipient | Attendance example | Loss days | Prorated basic | Allowance | Expected net | Actual net / payslip or receipt |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| LT1 | Full day of paid leave | 0 | ₹25,000 | ₹0 | ₹25,000 | |
+| LT2 | Unpaid absence | 1 | ₹24,000 | ₹0 | ₹24,000 | |
+| LO1 | Full attendance | 0 | ₹25,000 | ₹500 | ₹25,500 | |
+| LO2 | Half day | 0.5 | ₹24,500 | ₹0 | ₹24,500 | |
+| RT1 | Full day of paid leave | 0 | ₹25,000 | ₹0 | ₹25,000 | |
+| RT2 | Unpaid absence | 1 | ₹24,000 | ₹0 | ₹24,000 | |
+| RO1 | Full attendance | 0 | ₹25,000 | ₹500 | ₹25,500 | |
+| RO2 | Half day | 0.5 | ₹24,500 | ₹0 | ₹24,500 | |
+
+5. Compare gross and net with **₹99,000 per department** under these inputs. As ADM, approve both runs, record the eight fictional cheque issuances and confirm clearance individually. After issuance each transfer should be processing. After clearance, check the paid ledger entry.
+6. Sign back in as each recipient, open **My pay and payments** and match the November payslip, cheque reference and net to the corresponding Admin record. Mark a row complete after the recipient check. For the final handoff, retain the ten case outcomes, both salary run references, the attendance close revision, eight recipient checks and one observed action for each of the 30 logins.
+
 Status: **Execution-ready manual QA plan**
 
 As of: **2026-08-10**

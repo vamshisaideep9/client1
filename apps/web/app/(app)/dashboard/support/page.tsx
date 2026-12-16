@@ -21,6 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { useLinkedRecord } from "@/features/dashboard/linked-record";
 import { ListPagination } from "@/features/dashboard/list-states";
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
 import { apiIssuesToFieldErrors, focusFirstInvalidField, requiredTextError } from "@/lib/form-validation";
@@ -68,6 +69,23 @@ export default function SupportPage() {
   const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
   const { page, pageRows: pageItems, setPage, total } = useFilteredPage(tickets, null);
+  // A notification opens one ticket with `?ticket=<id>` (round 4). Only the
+  // tickets this person's own list returned can open.
+  const [linkedTicketId, clearLinkedTicket] = useLinkedRecord("ticket");
+  React.useEffect(() => {
+    if (!linkedTicketId || status !== "ready") return;
+    const linked = tickets.find((ticket) => ticket.id === linkedTicketId);
+    if (linked) {
+      setActiveTicket(linked);
+      return;
+    }
+    toast.error("This ticket is not available", { description: "It may have been removed from your account." });
+    clearLinkedTicket();
+  }, [linkedTicketId, status, tickets, clearLinkedTicket]);
+  const closeTicket = () => {
+    setActiveTicket(null);
+    if (linkedTicketId) clearLinkedTicket();
+  };
 
   const retry = React.useCallback(() => {
     setStatus("loading");
@@ -164,7 +182,7 @@ export default function SupportPage() {
           </div>
         )}
       </section>
-      <Dialog open={activeTicket !== null} onOpenChange={(open) => !open && setActiveTicket(null)}>
+      <Dialog open={activeTicket !== null} onOpenChange={(open) => !open && closeTicket()}>
         <DialogContent className={TICKET_DIALOG_CLASS} showCloseButton={false}
           onCloseAutoFocus={(event) => {
             if (ticketTriggerRef.current?.isConnected) {

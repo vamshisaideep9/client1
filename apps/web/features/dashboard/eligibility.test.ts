@@ -29,6 +29,7 @@ function lead(overrides: Partial<AgentLead> = {}): AgentLead {
     resubmittable: false,
     resubmit_count: 0,
     last_resubmitted_at: null,
+    reassign_count: 0,
     expires_at: null,
     expired_at: null,
     created_at: "2026-11-01T00:00:00Z",
@@ -138,9 +139,9 @@ describe("agent lead filters (CS-024)", () => {
   });
 
   it("matches product, bank and loan status on one application", () => {
-    expect(ids({ loanTypeId: "home" })).toEqual(["a"]);
-    expect(ids({ loanTypeId: "home", bankId: "hdfc", loanStatus: "sanctioned" })).toEqual(["a"]);
-    expect(ids({ loanTypeId: "home", loanStatus: "disbursed" })).toEqual([]);
+    expect(ids({ loanTypeIds: ["home"] })).toEqual(["a"]);
+    expect(ids({ loanTypeIds: ["home"], bankId: "hdfc", loanStatus: "sanctioned" })).toEqual(["a"]);
+    expect(ids({ loanTypeIds: ["home"], loanStatus: "disbursed" })).toEqual([]);
   });
 
   it("ignores filters of the other line", () => {

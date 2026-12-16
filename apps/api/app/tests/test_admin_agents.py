@@ -15,7 +15,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_email, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_email, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -68,8 +68,8 @@ async def _create_pending_application(
         return str(application.id)
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -87,7 +87,7 @@ async def test_admin_lists_pending_applications(client: AsyncClient) -> None:
     await _create_pending_application(mobile=unique_mobile())
     res = await client.get(
         "/api/v1/admin/agents",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert len(res.json()["applications"]) >= 1
@@ -100,7 +100,7 @@ async def test_approve_creates_new_agent_account(client: AsyncClient) -> None:
     app_id = await _create_pending_application(mobile=unique_mobile())
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     body = res.json()
@@ -123,7 +123,7 @@ async def test_approve_reuses_existing_account_no_temp_password(client: AsyncCli
     admin_uid = await _auth_user_uuid(admin_mobile)
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["temp_password"] is None
@@ -135,7 +135,7 @@ async def test_double_approve_conflicts(client: AsyncClient) -> None:
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
     app_id = await _create_pending_application(mobile=unique_mobile())
-    headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
     first = await client.post(f"/api/v1/admin/agents/{app_id}/approve", headers=headers)
     assert first.status_code == 200
     second = await client.post(f"/api/v1/admin/agents/{app_id}/approve", headers=headers)
@@ -150,7 +150,7 @@ async def test_reject_sets_status(client: AsyncClient) -> None:
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/reject",
         json={"note": "RERA number could not be verified."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["status"] == "rejected"
@@ -166,13 +166,13 @@ async def test_reject_persists_note_visible_in_detail(client: AsyncClient) -> No
     reject_res = await client.post(
         f"/api/v1/admin/agents/{app_id}/reject",
         json={"note": "RERA number could not be verified."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert reject_res.status_code == 200, reject_res.text
 
     detail_res = await client.get(
         f"/api/v1/admin/agents/{app_id}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert detail_res.status_code == 200, detail_res.text
     assert detail_res.json()["review_note"] == "RERA number could not be verified."
@@ -197,7 +197,7 @@ async def test_reject_purges_kyc_documents_from_storage(
     reject_res = await client.post(
         f"/api/v1/admin/agents/{app_id}/reject",
         json={"note": "Documents unreadable."},
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert reject_res.status_code == 200, reject_res.text
 
@@ -210,7 +210,7 @@ async def test_reject_purges_kyc_documents_from_storage(
 
     detail_res = await client.get(
         f"/api/v1/admin/agents/{app_id}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert detail_res.status_code == 200, detail_res.text
     assert detail_res.json()["documents"] == []
@@ -256,7 +256,7 @@ async def test_approve_missing_is_404(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     res = await client.post(
         f"/api/v1/admin/agents/{uuid.uuid4()}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 404
 
@@ -269,7 +269,7 @@ async def test_new_agent_logs_in_via_forced_reset(client: AsyncClient) -> None:
     app_id = await _create_pending_application(mobile=agent_mobile)
     approved = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert approved.status_code == 200, approved.text
     temp_password = approved.json()["temp_password"]
@@ -290,7 +290,7 @@ async def test_list_includes_email(client: AsyncClient) -> None:
     await _create_pending_application(mobile=unique_mobile(), email=email)
     res = await client.get(
         "/api/v1/admin/agents",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert any(a["email"] == email for a in res.json()["applications"])
@@ -303,7 +303,7 @@ async def test_get_application_detail_returns_documents(client: AsyncClient) -> 
     app_id = await _create_pending_application(mobile=unique_mobile(), with_documents=True)
     res = await client.get(
         f"/api/v1/admin/agents/{app_id}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     documents = res.json()["documents"]
@@ -325,7 +325,7 @@ async def test_get_application_detail_empty_when_no_refs(client: AsyncClient) ->
     app_id = await _create_pending_application(mobile=unique_mobile())
     res = await client.get(
         f"/api/v1/admin/agents/{app_id}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["documents"] == []
@@ -349,7 +349,7 @@ async def test_get_application_detail_missing_is_404(client: AsyncClient) -> Non
     uid = await _auth_user_uuid(mobile)
     res = await client.get(
         f"/api/v1/admin/agents/{uuid.uuid4()}",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 404
 
@@ -363,7 +363,7 @@ async def test_approve_uses_application_email(client: AsyncClient) -> None:
     app_id = await _create_pending_application(mobile=agent_mobile, email=agent_email)
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert await _user_email(agent_mobile) == agent_email
@@ -379,7 +379,7 @@ async def test_approve_email_conflict_returns_409(client: AsyncClient) -> None:
     app_id = await _create_pending_application(mobile=unique_mobile(), email=existing_email)
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 409, res.text
 
@@ -393,7 +393,7 @@ async def test_approve_legacy_null_email_still_succeeds(client: AsyncClient) -> 
     app_id = await _create_pending_application(mobile=unique_mobile(), email=None)
     res = await client.post(
         f"/api/v1/admin/agents/{app_id}/approve",
-        headers={"Authorization": f"Bearer {_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(uid)}"},
     )
     assert res.status_code == 200, res.text
     assert res.json()["temp_password"]
@@ -405,7 +405,7 @@ async def test_queue_status_filter(client: AsyncClient) -> None:
     so an Admin could never look back at what they had already decided."""
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(uid)}"}
 
     pending_id = await _create_pending_application(mobile=unique_mobile())
     rejected_id = await _create_pending_application(mobile=unique_mobile())
