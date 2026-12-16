@@ -269,6 +269,7 @@ Slices:
       - The first related-spec run (79 tests) found that "Field work" broke three `sub-admin-teams` tests: Playwright's `name: "Work"` matched it as a substring. The tab is now "Field tasks", the app's existing term.
       - Four failures remain: `dashboard-refinement` footer theme and product columns, `team-banners` "sends a banner for approval" (title focus) and `telecaller-request-workspace` "View full deal" (focus return). All four fail the same way with S9 stashed on unchanged `main` 15840922. `notification-deep-links` Admin lead and `dashboard-refinement` system appearance failed once under load, then passed alone.
     - Not run: `pnpm build` (Windows standalone-symlink EPERM; the mirror CI builds on Linux).
+  - PRs: [upstream #474](https://github.com/brollysolutions/client1/pull/474) and [mirror #172](https://github.com/vamshisaideep9/client1/pull/172), both against `main`; implementation commit 508d8a92.
   - Decisions to confirm:
     1. The tab is "Field tasks", matching the Telecaller's panel; the API's notification text still says "field-work request".
     2. Every Team Manager sees all three lists, with empty states, instead of hiding a list by team role.
