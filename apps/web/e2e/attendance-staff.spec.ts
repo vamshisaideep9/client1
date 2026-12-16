@@ -358,21 +358,50 @@ for (const boundary of [
   { label: "Login", start: "2026-11-21T03:44:59Z", opens: true },
   { label: "Logout", start: "2026-11-21T13:14:59Z", opens: false },
 ]) {
-  test(`attendance ${boundary.label} switches at the IST boundary on an open page`, async ({ page, baseURL }) => {
+  test(`attendance ${boundary.label} times out outside the IST window on an open page`, async ({ page, baseURL }) => {
     await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
     await mockMobileApi(page, "employee");
     await page.clock.install({ time: new Date("2026-11-20T23:59:00Z") });
     await page.clock.pauseAt(new Date("2026-11-21T00:00:00Z"));
     const row = boundary.opens ? null : staffDay("2026-11-21", { status: "checked_in", check_out: null });
+    const punches: string[] = [];
     await page.route("**/api/v1/attendance/me?**", (route) =>
       route.fulfill({ json: { ...myAttendance(row), server_time: boundary.start } })
     );
+    await page.route(/\/api\/v1\/attendance\/check-(in|out)$/, (route) => {
+      punches.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ json: staffDay("2026-11-21", { status: "checked_in", check_out: null }) });
+    });
     await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
     const punch = page.getByRole("button", { name: boundary.label, exact: true });
-    if (boundary.opens) await expect(punch).toBeDisabled();
-    else await expect(punch).toBeEnabled();
-    await page.clock.runFor(1_000);
-    if (boundary.opens) await expect(punch).toBeEnabled();
-    else await expect(punch).toBeDisabled();
+    const timeout = page.getByRole("status").filter({ hasText: "Timeout — attendance login opens at 9:15 am and logout closes at 6:45 pm IST." });
+    const windowNote = page.getByText("Attendance opens at 9:15 am and closes at 6:45 pm IST.");
+    // Never silently disabled: the button stays pressable on both sides of the boundary.
+    await expect(punch).toBeEnabled();
+    if (boundary.opens) {
+      // 9:14:59 am IST: the press times out here and sends nothing.
+      await expect(windowNote).toBeVisible();
+      await punch.click();
+      await expect(timeout).toBeVisible();
+      await expect(punch).toBeFocused();
+      expect(punches).toEqual([]);
+      // 9:15 am: the window opens, the notice clears and the press logs in.
+      await page.clock.runFor(1_000);
+      await expect(timeout).toHaveCount(0);
+      await expect(windowNote).toHaveCount(0);
+      await punch.click();
+      await expect(page.getByText("Attendance login recorded.")).toBeVisible();
+      expect(punches).toEqual(["/api/v1/attendance/check-in"]);
+    } else {
+      // 6:44:59 pm IST: still open, so no window note yet.
+      await expect(windowNote).toHaveCount(0);
+      // 6:45 pm: the press times out, keeps the missed-logout hint and sends nothing.
+      await page.clock.runFor(1_000);
+      await expect(punch).toBeEnabled();
+      await punch.click();
+      await expect(timeout).toBeVisible();
+      await expect(windowNote).toContainText("For a missed logout, select the date in Attendance and request an Attendance Regularization.");
+      expect(punches).toEqual([]);
+    }
   });
 }
