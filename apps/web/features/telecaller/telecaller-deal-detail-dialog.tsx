@@ -43,6 +43,9 @@ const PICKUP_LABEL: Record<string, string> = {
 
 const TASK_STATUS_LABEL: Record<string, string> = {
   unassigned: "Unassigned",
+  awaiting_manager_approval: "Awaiting manager approval",
+  awaiting_officer_assignment: "Awaiting an officer",
+  rejected: "Rejected",
   assigned: "Assigned",
   in_progress: "In progress",
   completed: "Completed",

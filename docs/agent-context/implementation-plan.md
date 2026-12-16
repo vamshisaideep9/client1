@@ -209,8 +209,44 @@ Slices:
     5. The organiser has no manager prize row, and member items carry no estimated value.
     6. Only the organiser can change a self-funded contest's funding, teams, department or member role.
     7. If authoring options fail to load, the form falls back to company funding and offers "Try again". The server still decides.
+- S8 `feat/round6-8-field-work-chain-api` — **in review**. "If a Telecaller requested a field work request → Team Manager → Officers → field officers. Once the field officer completes that task it will be displayed to everyone mentioned in the hierarchy." A Telecaller's field-work request now waits for the Telecaller's Team Manager. With no Team Manager it skips that step. Once approved, an Officers' Team Manager assigns an officer from their own team. If none is eligible, or none assigns within 24 hours, the scheduler assigns by the existing round-robin. On completion the Telecaller, both Team Managers and the officer all read the result and its timeline, and are notified.
+  - Migration `f238a2b3c4e6` (one head after `f237a2b3c4e5`):
+    - `task_status` gains `awaiting_manager_approval`, `awaiting_officer_assignment` and `rejected`; `audit_action` gains six `field_work_*` labels; `notification_type` gains `field_work_requested` and `field_work_updated`. The labels are added in an autocommit block.
+    - Seven nullable `tasks` columns: decision, decider, decided-at, rejection reason, assignment deadline, assigner, assigned-at. CHECKs tie each status to its decision and officer, and a partial pending index serves the queues.
+    - Seven SECURITY DEFINER functions with a pinned `search_path`, all revoked from PUBLIC. Three are internal: manager OK, approver, assigning teams. `api_user` executes the other four: assigner reach, review, assign, people.
+    - Two SELECT-only `tasks` policies: chain tasks raised by a managed Telecaller, and a task awaiting an officer for an eligible Officers' Team Manager. Neither reads `leads` as the caller (the round 5 recursion lesson).
+    - Downgrade refuses while any task is in a new status.
+  - API:
+    - `GET /manager/field-work` returns the approval queue, assignment queue, the caller's officers with open-task counts, and recent chain requests. `GET /manager/field-work/{id}` returns one request.
+    - `POST .../approve`, `.../reject` (reason 3–500 characters, no phone numbers or emails) and `.../assign` (an active officer of the caller's eligible team). A double decision, or assignment before approval, gives a 409 with the reason. A bad reason or officer gives a field-level 422. A request outside the caller's chain gives a 404.
+    - The Telecaller create route is unchanged. Telecaller, Team lead and Employee task reads gain an optional `field_work` timeline: requested, approval (who and when, plus the reason), assignment deadline, assigned (by whom or automatically, to whom, when) and completed.
+    - Every transition is audited: requested, approved, rejected, approval skipped, assigned, completed, and `employee_work_assigned` with `field_work_fallback`.
+    - Notifications: the Telecaller's Team Manager on a request; the Telecaller on approve, reject, assign and complete; the Officers' Team Managers when a request is ready; the officer on assignment; both Team Managers on completion. Notification and email bodies carry no client details, notes or rejection reason.
+  - Scheduler: `assign_unassigned_employee_work` first skips approval for requests whose Telecaller lost their Team Manager, then round-robin assigns requests past their 24 hours (or with no eligible Officers' Team Manager), then runs the existing pool retry. A failure in the field-work pass is logged and does not stop the pool retry.
+  - Web: labels only. Two notification types, six audit actions and the three statuses in the existing Admin and Telecaller status maps. The screens are S9.
+  - Evidence:
+    - PostgreSQL (harness container, fresh `app_test_s8` at the single head):
+      - New `test_field_work_chain.py` has 14 tests: the full chain to completion; rejection reason refusals; the wrong manager, a Telecaller or an Officer acting, double approval; assigning before approval and a non-member, inactive or Telecaller officer; the no-manager skip and the round-robin fallback; the 24-hour fallback and waiting when no officer is free; the approval skip when the manager leaves; product-specialist teams; the job end to end; the policy covering chain requests only; and the RLS visibility matrix as `api_user` for an unrelated Team Manager, Officers' Team Manager, Telecaller and officer.
+      - 32 affected files (task, Telecaller, Employee, auto-assignment, task documents and feedback, tasks RLS, Team Manager and edits, staff teams, specialty routing, lead links, leads RLS, lead lifecycle and assignment, notifications and their RLS, audit log, platform-scope RLS, Admin coverage and classification contracts, RLS coverage, route authorization, scheduler, status constants, field-work chain): 406 passed, 0 failed (23 min 28 s).
+      - After the last fixes, the chain, deep-link, scheduler and route files: 62 passed, pytest exit 0.
+    - `alembic heads` reports one head. The downgrade refused while new-status tasks existed. After clearing them, downgrade -1 and upgrade head round-trip. The catalog shows `api_user` EXECUTE only on the four API functions.
+    - `scripts/check_migration_rls.py --base-ref upstream/main` passed. `ruff check` and `ruff format --check` are clean.
+    - The OpenAPI export and `openapi-typescript@7.13.0` regeneration were committed; a re-export and regeneration matched byte for byte.
+    - Web: `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (208 files, 1,613 tests).
+    - Not run: the full API suite (about 42 minutes), `pnpm build` (Windows standalone-symlink EPERM) and browser specs (no screens in this slice).
+  - Deployment: run the migration directly against `postgres:5432`, then restart the API and scheduler twice (ADR-0004), as `f228a2b3c4dc` and `f232a2b3c4e0` needed.
+  - PRs: [upstream #473](https://github.com/brollysolutions/client1/pull/473) and [mirror #171](https://github.com/vamshisaideep9/client1/pull/171), both against `main`; implementation commit 8a3e4785.
+  - Decisions to confirm:
+    1. An Officers' Team Manager is the manager of a live Officer team in the request's department with at least one active officer and `team_manager` edit (or a legacy Sub Admin). Several eligible managers all see the request and the first to assign wins. For Loans with a known product, teams with a specialist in it go first, then teams with an unspecialised officer, then all (as in routing pools).
+    2. With no eligible Officers' Team Manager, at request or at approval, the request joins the round-robin pool at once. After 24 hours the scheduler assigns from the whole department's pool, not only that manager's team. With no free officer it keeps waiting and a manager can still pick.
+    3. If the Telecaller's Team Manager leaves while a request awaits approval, the scheduler skips approval (audited, no actor).
+    4. Approving or rejecting needs `team_manager` edit for the department. A view-only Team Manager sees the queue without the buttons.
+    5. The Telecaller's Team Manager keeps reading chain requests raised by their Telecallers after the lead moves away, while the Telecaller is in their team. Older tasks are not widened.
+    6. Before assignment, an Officers' Team Manager sees the lead reference, department, product, notes and requester, never the client's name or mobile.
+    7. Completion notifies the Telecaller and the current Team Managers of both teams, not the completing officer. An Officers' Team Manager's existing cancel stays as before and notifies no one.
+    8. The rejection reason is shown only in the app, never in notifications, emails or the audit detail.
 
-Next priority: S8 `feat/round6-8-field-work-chain-api`.
+Next priority: S9 `feat/round6-9-field-work-chain-web`.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.

@@ -3066,7 +3066,10 @@
               "in_progress",
               "completed",
               "cancelled",
-              "blocked"
+              "blocked",
+              "awaiting_manager_approval",
+              "awaiting_officer_assignment",
+              "rejected"
             ],
             "title": "Status",
             "type": "string"
@@ -9859,7 +9862,13 @@
           "team_banner_withdrawn",
           "team_banner_approved",
           "team_banner_rejected",
-          "staff_overview_viewed"
+          "staff_overview_viewed",
+          "field_work_requested",
+          "field_work_approved",
+          "field_work_rejected",
+          "field_work_approval_skipped",
+          "field_work_assigned",
+          "field_work_completed"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -16557,6 +16566,16 @@
             ],
             "title": "Due At"
           },
+          "field_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkTimelineRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -16607,7 +16626,10 @@
               "in_progress",
               "completed",
               "cancelled",
-              "blocked"
+              "blocked",
+              "awaiting_manager_approval",
+              "awaiting_officer_assignment",
+              "rejected"
             ],
             "title": "Status",
             "type": "string"
@@ -17579,6 +17601,16 @@
             ],
             "title": "Due At"
           },
+          "field_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkTimelineRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -18282,6 +18314,451 @@
         ],
         "title": "FeeOutcome",
         "type": "string"
+      },
+      "FieldWorkAssignRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "officer_staff_profile_uuid": {
+            "format": "uuid",
+            "title": "Officer Staff Profile Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "officer_staff_profile_uuid"
+        ],
+        "title": "FieldWorkAssignRequest",
+        "type": "object"
+      },
+      "FieldWorkOfficerChoice": {
+        "description": "An active officer of the caller's own Officer team in one department.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "loan_specialty_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Specialty Id"
+          },
+          "loan_specialty_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Specialty Label"
+          },
+          "open_tasks": {
+            "default": 0,
+            "title": "Open Tasks",
+            "type": "integer"
+          },
+          "staff_code": {
+            "title": "Staff Code",
+            "type": "string"
+          },
+          "staff_profile_uuid": {
+            "format": "uuid",
+            "title": "Staff Profile Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_profile_uuid",
+          "first_name",
+          "last_name",
+          "staff_code",
+          "business_line"
+        ],
+        "title": "FieldWorkOfficerChoice",
+        "type": "object"
+      },
+      "FieldWorkPersonRead": {
+        "description": "A person in the chain, by name and staff code only.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Code"
+          }
+        },
+        "title": "FieldWorkPersonRead",
+        "type": "object"
+      },
+      "FieldWorkQueueResponse": {
+        "description": "The caller's field-work queues.\n\n``approvals``: requests from the caller's Telecallers waiting for approval.\n``assignments``: approved requests waiting for an officer from the\ncaller's Officer team. ``recent``: other requests in the caller's chain,\nnewest change first (at most 50).",
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/FieldWorkRow"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/FieldWorkRow"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "officers": {
+            "items": {
+              "$ref": "#/components/schemas/FieldWorkOfficerChoice"
+            },
+            "title": "Officers",
+            "type": "array"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/FieldWorkRow"
+            },
+            "title": "Recent",
+            "type": "array"
+          }
+        },
+        "title": "FieldWorkQueueResponse",
+        "type": "object"
+      },
+      "FieldWorkRejectRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "FieldWorkRejectRequest",
+        "type": "object"
+      },
+      "FieldWorkRow": {
+        "description": "A field-work request as a Team Manager in its chain sees it.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "can_assign": {
+            "default": false,
+            "title": "Can Assign",
+            "type": "boolean"
+          },
+          "can_review": {
+            "default": false,
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Ref"
+          },
+          "lead_uuid": {
+            "format": "uuid",
+            "title": "Lead Uuid",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          },
+          "status": {
+            "enum": [
+              "unassigned",
+              "assigned",
+              "in_progress",
+              "completed",
+              "cancelled",
+              "blocked",
+              "awaiting_manager_approval",
+              "awaiting_officer_assignment",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "document_collection",
+              "property_visit",
+              "background_check"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/FieldWorkTimelineRead"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lead_uuid",
+          "business_line",
+          "task_type",
+          "status",
+          "created_at",
+          "updated_at",
+          "timeline"
+        ],
+        "title": "FieldWorkRow",
+        "type": "object"
+      },
+      "FieldWorkTimelineRead": {
+        "description": "Who did each step of a field-work request, and when.\n\n``assigned_automatically`` is true when the round-robin assigned the\nofficer (no Officers' Team Manager, or none within 24 hours).\n``assignment_due_at`` is when an Officers' Team Manager's time to pick\nends; it stays set afterwards as history.",
+        "properties": {
+          "approval": {
+            "enum": [
+              "not_required",
+              "pending",
+              "approved",
+              "rejected",
+              "skipped"
+            ],
+            "title": "Approval",
+            "type": "string"
+          },
+          "approval_decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Decided At"
+          },
+          "approval_decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkPersonRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "assigned_automatically": {
+            "default": false,
+            "title": "Assigned Automatically",
+            "type": "boolean"
+          },
+          "assigned_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkPersonRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkPersonRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignment_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Due At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkPersonRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "unassigned",
+              "assigned",
+              "in_progress",
+              "completed",
+              "cancelled",
+              "blocked",
+              "awaiting_manager_approval",
+              "awaiting_officer_assignment",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "requested_at",
+          "approval"
+        ],
+        "title": "FieldWorkTimelineRead",
+        "type": "object"
       },
       "FinancePerson": {
         "properties": {
@@ -23614,7 +24091,9 @@
           "commission_rate_submitted",
           "commission_rate_reviewed",
           "team_banner_submitted",
-          "team_banner_reviewed"
+          "team_banner_reviewed",
+          "field_work_requested",
+          "field_work_updated"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -36548,6 +37027,16 @@
             ],
             "title": "Due At"
           },
+          "field_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldWorkTimelineRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -36598,7 +37087,10 @@
               "in_progress",
               "completed",
               "cancelled",
-              "blocked"
+              "blocked",
+              "awaiting_manager_approval",
+              "awaiting_officer_assignment",
+              "rejected"
             ],
             "title": "Status",
             "type": "string"
@@ -36633,7 +37125,10 @@
           "in_progress",
           "completed",
           "cancelled",
-          "blocked"
+          "blocked",
+          "awaiting_manager_approval",
+          "awaiting_officer_assignment",
+          "rejected"
         ],
         "title": "TaskStatus",
         "type": "string"
@@ -64682,6 +65177,245 @@
         "summary": "Get My Loan Officer Contact",
         "tags": [
           "loans"
+        ]
+      }
+    },
+    "/api/v1/manager/field-work": {
+      "get": {
+        "description": "Requests waiting for the caller's approval or for an officer from the\ncaller's team, the caller's officers, and other requests in their chain.",
+        "operationId": "get_field_work_api_v1_manager_field_work_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldWorkQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Field Work",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/field-work/{task_id}": {
+      "get": {
+        "operationId": "get_field_work_request_api_v1_manager_field_work__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldWorkRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Field Work Request",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/field-work/{task_id}/approve": {
+      "post": {
+        "operationId": "approve_field_work_api_v1_manager_field_work__task_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldWorkRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Field Work",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/field-work/{task_id}/assign": {
+      "post": {
+        "operationId": "assign_field_work_api_v1_manager_field_work__task_id__assign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldWorkAssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldWorkRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Assign Field Work",
+        "tags": [
+          "manager"
+        ]
+      }
+    },
+    "/api/v1/manager/field-work/{task_id}/reject": {
+      "post": {
+        "operationId": "reject_field_work_api_v1_manager_field_work__task_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldWorkRejectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldWorkRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject Field Work",
+        "tags": [
+          "manager"
         ]
       }
     },

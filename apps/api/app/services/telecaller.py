@@ -35,7 +35,7 @@ from app.schemas.telecaller import (
     TaskCreate,
     TelecallerLeadUpdate,
 )
-from app.services.employee_assignment import assign_task_if_possible
+from app.services.field_work import after_request, plan_request, record_request
 from app.services.lead_lifecycle import (
     LeadClosedError,
     check_status_change,
@@ -501,29 +501,41 @@ async def get_deal_for_telecaller(
 
 
 async def raise_task(
-    db: AsyncSession, lead: Lead, staff_profile_uuid: UUID, payload: TaskCreate
+    db: AsyncSession,
+    lead: Lead,
+    staff_profile_uuid: UUID,
+    payload: TaskCreate,
+    *,
+    actor_uuid: UUID,
 ) -> Task:
-    """Raise a document-collection task and try automatic assignment. A closed
-    lead takes no new tasks; pass a lead read ``for_update``."""
+    """Raise a field-work request on the lead (round 6 S8 chain).
+
+    It waits for the Telecaller's Team Manager to approve; with no Team
+    Manager it goes straight to an Officers' Team Manager, and with neither it
+    joins the round-robin pool and is assigned at once when an officer is
+    free. A closed lead takes no new tasks; pass a lead read ``for_update``.
+    """
     require_open(lead)
+    plan = await plan_request(
+        raiser=staff_profile_uuid, business_line=lead.business_line, lead_id=lead.id
+    )
     task = Task(
         raised_by_staff_profile_uuid=staff_profile_uuid,
         business_line=lead.business_line,
         task_type=TaskType.DOCUMENT_COLLECTION,
         lead_uuid=lead.id,
-        status=TaskStatus.UNASSIGNED,
         notes=payload.notes,
         due_at=payload.due_at,
+        **plan.task_fields(datetime.now(UTC)),
     )
     db.add(task)
+    await db.flush()
+    await record_request(db, task, plan, actor_uuid=actor_uuid)
     await db.commit()
     await db.refresh(task)
-    try:
-        await assign_task_if_possible(task.id)
+    await after_request(task, plan)
+    if plan.status == TaskStatus.UNASSIGNED:
         await db.refresh(task)
-    except Exception:
-        # The committed task remains in the durable scheduler retry pool.
-        logger.warning("task.immediate_assignment_failed task_id=%s", task.id, exc_info=True)
     return task
 
 

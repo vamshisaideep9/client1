@@ -5325,6 +5325,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manager/field-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Field Work
+         * @description Requests waiting for the caller's approval or for an officer from the
+         *     caller's team, the caller's officers, and other requests in their chain.
+         */
+        get: operations["get_field_work_api_v1_manager_field_work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/field-work/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Field Work Request */
+        get: operations["get_field_work_request_api_v1_manager_field_work__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/field-work/{task_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Field Work */
+        post: operations["approve_field_work_api_v1_manager_field_work__task_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/field-work/{task_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Field Work */
+        post: operations["assign_field_work_api_v1_manager_field_work__task_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/field-work/{task_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Field Work */
+        post: operations["reject_field_work_api_v1_manager_field_work__task_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manager/payroll": {
         parameters: {
             query?: never;
@@ -9184,7 +9273,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
             /**
              * Task Type
              * @enum {string}
@@ -11489,7 +11578,7 @@ export interface components {
          *     `services/fee_cashbacks.py` (FR-6.6 processing-fee cashback).
          * @enum {string}
          */
-        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected" | "staff_overview_viewed";
+        AuditAction: "agent_approved" | "agent_rejected" | "admin_supervision_changed" | "staff_created" | "staff_specialty_updated" | "staff_feature_granted" | "staff_feature_revoked" | "sub_admin_access_updated" | "staff_invite_created" | "staff_invite_revoked" | "account_removed" | "account_status_updated" | "payout_approved" | "payout_rejected" | "payout_manual_issued" | "payout_manual_cleared" | "payout_manual_failed" | "payout_manual_reversed" | "property_submission_approved" | "property_submission_rejected" | "property_listing_updated" | "property_listing_corrected" | "support_ticket_advanced" | "retention_purged" | "loan_type_created" | "loan_type_updated" | "loan_type_deleted" | "bank_created" | "bank_updated" | "bank_deleted" | "bank_availability_updated" | "agent_invite_created" | "agent_invite_revoked" | "financial_product_offer_created" | "financial_product_offer_updated" | "commission_entered" | "commission_cancelled" | "fee_cashback_entered" | "fee_cashback_cancelled" | "document_verified" | "document_unverified" | "payout_link_reconciled" | "notification_broadcast" | "agent_lead_expired" | "lead_assigned" | "employee_work_assigned" | "employee_task_reopened" | "lead_details_updated" | "field_visibility_updated" | "mobile_change_verified" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "contact_history_viewed" | "vehicle_arrangement_updated" | "banner_created" | "banner_updated" | "banner_submitted" | "banner_approved" | "banner_rejected" | "banner_archived" | "banner_activated" | "banner_deleted" | "banner_template_versioned" | "referral_rule_created" | "referral_rule_updated" | "referral_rule_deleted" | "offer_created" | "offer_updated" | "offer_submitted" | "offer_approved" | "offer_rejected" | "offer_scheduled" | "offer_activated" | "offer_expired" | "offer_archived" | "offer_deleted" | "campaign_media_created" | "campaign_media_updated" | "campaign_media_archived" | "campaign_media_deleted" | "content_block_created" | "content_block_updated" | "content_block_published" | "content_block_archived" | "website_content_changed" | "loan_application_updated" | "property_deal_updated" | "agent_lead_resubmitted" | "agent_payout_details_updated" | "agent_payout_details_deleted" | "agent_payout_details_viewed" | "staff_team_created" | "staff_team_updated" | "staff_team_archived" | "staff_team_member_added" | "staff_team_member_removed" | "team_lead_viewed" | "team_lead_reassigned" | "team_task_reassigned" | "team_lead_status_updated" | "team_task_updated" | "team_note_added" | "team_task_viewed" | "client_export_downloaded" | "contest_created" | "contest_updated" | "attendance_updated" | "attendance_exported" | "contest_submitted" | "contest_deleted" | "contest_approved" | "contest_rejected" | "contest_cancelled" | "contest_went_live" | "contest_ended" | "contest_recalculated" | "contest_finalized" | "contest_prize_payout_requested" | "contest_prize_marked_paid" | "agent_leads_bulk_submitted" | "commission_rate_proposed" | "commission_rate_set" | "commission_rate_approved" | "commission_rate_rejected" | "commission_rate_withdrawn" | "staff_designation_updated" | "payroll_request_created" | "payroll_request_decided" | "tds_rate_updated" | "salary_advance_created" | "salary_advance_cancelled" | "salary_advance_settled" | "staff_statutory_updated" | "staff_personal_updated" | "gst_rate_updated" | "client_relationship_manager_set" | "salary_advance_requested" | "salary_advance_request_approved" | "salary_advance_request_rejected" | "salary_advance_request_cancelled" | "team_banner_created" | "team_banner_updated" | "team_banner_withdrawn" | "team_banner_approved" | "team_banner_rejected" | "staff_overview_viewed" | "field_work_requested" | "field_work_approved" | "field_work_rejected" | "field_work_approval_skipped" | "field_work_assigned" | "field_work_completed";
         /** AuditLogListResponse */
         AuditLogListResponse: {
             /** Entries */
@@ -13803,6 +13892,7 @@ export interface components {
             created_at: string;
             /** Due At */
             due_at: string | null;
+            field_work?: components["schemas"]["FieldWorkTimelineRead"] | null;
             /**
              * Id
              * Format: uuid
@@ -13823,7 +13913,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
             /**
              * Task Type
              * @enum {string}
@@ -14211,6 +14301,7 @@ export interface components {
             created_at: string;
             /** Due At */
             due_at: string | null;
+            field_work?: components["schemas"]["FieldWorkTimelineRead"] | null;
             /**
              * Id
              * Format: uuid
@@ -14447,6 +14538,189 @@ export interface components {
          * @enum {string}
          */
         FeeOutcome: "waived" | "cashback" | "none";
+        /** FieldWorkAssignRequest */
+        FieldWorkAssignRequest: {
+            /**
+             * Officer Staff Profile Uuid
+             * Format: uuid
+             */
+            officer_staff_profile_uuid: string;
+        };
+        /**
+         * FieldWorkOfficerChoice
+         * @description An active officer of the caller's own Officer team in one department.
+         */
+        FieldWorkOfficerChoice: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Loan Specialty Id */
+            loan_specialty_id?: string | null;
+            /** Loan Specialty Label */
+            loan_specialty_label?: string | null;
+            /**
+             * Open Tasks
+             * @default 0
+             */
+            open_tasks: number;
+            /** Staff Code */
+            staff_code: string;
+            /**
+             * Staff Profile Uuid
+             * Format: uuid
+             */
+            staff_profile_uuid: string;
+        };
+        /**
+         * FieldWorkPersonRead
+         * @description A person in the chain, by name and staff code only.
+         */
+        FieldWorkPersonRead: {
+            /** Name */
+            name?: string | null;
+            /** Staff Code */
+            staff_code?: string | null;
+        };
+        /**
+         * FieldWorkQueueResponse
+         * @description The caller's field-work queues.
+         *
+         *     ``approvals``: requests from the caller's Telecallers waiting for approval.
+         *     ``assignments``: approved requests waiting for an officer from the
+         *     caller's Officer team. ``recent``: other requests in the caller's chain,
+         *     newest change first (at most 50).
+         */
+        FieldWorkQueueResponse: {
+            /** Approvals */
+            approvals?: components["schemas"]["FieldWorkRow"][];
+            /** Assignments */
+            assignments?: components["schemas"]["FieldWorkRow"][];
+            /** Officers */
+            officers?: components["schemas"]["FieldWorkOfficerChoice"][];
+            /** Recent */
+            recent?: components["schemas"]["FieldWorkRow"][];
+        };
+        /** FieldWorkRejectRequest */
+        FieldWorkRejectRequest: {
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * FieldWorkRow
+         * @description A field-work request as a Team Manager in its chain sees it.
+         */
+        FieldWorkRow: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Can Assign
+             * @default false
+             */
+            can_assign: boolean;
+            /**
+             * Can Review
+             * @default false
+             */
+            can_review: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Due At */
+            due_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Ref */
+            lead_ref?: string | null;
+            /**
+             * Lead Uuid
+             * Format: uuid
+             */
+            lead_uuid: string;
+            /** Notes */
+            notes?: string | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Label */
+            product_label?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
+            /**
+             * Task Type
+             * @enum {string}
+             */
+            task_type: "document_collection" | "property_visit" | "background_check";
+            timeline: components["schemas"]["FieldWorkTimelineRead"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * FieldWorkTimelineRead
+         * @description Who did each step of a field-work request, and when.
+         *
+         *     ``assigned_automatically`` is true when the round-robin assigned the
+         *     officer (no Officers' Team Manager, or none within 24 hours).
+         *     ``assignment_due_at`` is when an Officers' Team Manager's time to pick
+         *     ends; it stays set afterwards as history.
+         */
+        FieldWorkTimelineRead: {
+            /**
+             * Approval
+             * @enum {string}
+             */
+            approval: "not_required" | "pending" | "approved" | "rejected" | "skipped";
+            /** Approval Decided At */
+            approval_decided_at?: string | null;
+            approval_decided_by?: components["schemas"]["FieldWorkPersonRead"] | null;
+            /** Assigned At */
+            assigned_at?: string | null;
+            /**
+             * Assigned Automatically
+             * @default false
+             */
+            assigned_automatically: boolean;
+            assigned_by?: components["schemas"]["FieldWorkPersonRead"] | null;
+            assigned_to?: components["schemas"]["FieldWorkPersonRead"] | null;
+            /** Assignment Due At */
+            assignment_due_at?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            requested_by?: components["schemas"]["FieldWorkPersonRead"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
+        };
         /** FinancePerson */
         FinancePerson: {
             /**
@@ -16154,7 +16428,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "lead_updated" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed" | "team_banner_submitted" | "team_banner_reviewed";
+        NotificationType: "site_visit_requested" | "site_visit_cancelled" | "support_ticket_received" | "lead_assigned" | "lead_released" | "lead_updated" | "agent_lead_expired" | "agent_lead_expiry_reminder" | "task_assigned" | "loan_status_updated" | "property_deal_status_updated" | "referral_converted" | "support_ticket_resolved" | "document_review_updated" | "admin_payout_reviewed" | "admin_account_action" | "admin_retention_purged" | "admin_broadcast" | "mobile_change_requested" | "mobile_changed" | "mobile_change_rejected" | "contact_changed" | "contact_change_requested" | "contact_change_rejected" | "vehicle_arrangement_updated" | "campaign_approved" | "campaign_changes_requested" | "campaign_removed" | "contest_submitted" | "contest_reviewed" | "contest_live" | "contest_updated" | "attendance_request_updated" | "contest_won" | "transaction_updated" | "payroll_updated" | "commission_rate_submitted" | "commission_rate_reviewed" | "team_banner_submitted" | "team_banner_reviewed" | "field_work_requested" | "field_work_updated";
         /** OfferCreate */
         OfferCreate: {
             audience_rules?: components["schemas"]["AudienceRules"];
@@ -20846,6 +21120,7 @@ export interface components {
             created_at: string;
             /** Due At */
             due_at: string | null;
+            field_work?: components["schemas"]["FieldWorkTimelineRead"] | null;
             /**
              * Id
              * Format: uuid
@@ -20866,7 +21141,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+            status: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
             /**
              * Task Type
              * @enum {string}
@@ -20877,7 +21152,7 @@ export interface components {
          * TaskStatus
          * @enum {string}
          */
-        TaskStatus: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked";
+        TaskStatus: "unassigned" | "assigned" | "in_progress" | "completed" | "cancelled" | "blocked" | "awaiting_manager_approval" | "awaiting_officer_assignment" | "rejected";
         /**
          * TaskType
          * @enum {string}
@@ -33732,6 +34007,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanOfficerContactRead"] | null;
+                };
+            };
+        };
+    };
+    get_field_work_api_v1_manager_field_work_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldWorkQueueResponse"];
+                };
+            };
+        };
+    };
+    get_field_work_request_api_v1_manager_field_work__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldWorkRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_field_work_api_v1_manager_field_work__task_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldWorkRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_field_work_api_v1_manager_field_work__task_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldWorkAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldWorkRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_field_work_api_v1_manager_field_work__task_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldWorkRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldWorkRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

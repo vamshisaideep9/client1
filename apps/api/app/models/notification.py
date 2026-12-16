@@ -79,6 +79,12 @@ class NotificationType(enum.StrEnum):
     # or rejected (its creator).
     TEAM_BANNER_SUBMITTED = "team_banner_submitted"
     TEAM_BANNER_REVIEWED = "team_banner_reviewed"
+    # Round 6 S8 field-work chain: a request waits for the recipient (the
+    # Telecaller's Team Manager to approve, or an Officers' Team Manager to
+    # pick an officer), or a request in the recipient's chain moved on
+    # (approved, rejected, assigned or completed).
+    FIELD_WORK_REQUESTED = "field_work_requested"
+    FIELD_WORK_UPDATED = "field_work_updated"
 
 
 PRIVATE_PREVIEW_TYPES = {

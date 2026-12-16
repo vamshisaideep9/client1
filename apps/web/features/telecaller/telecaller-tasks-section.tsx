@@ -19,6 +19,9 @@ import { StaffCounterpart } from "@/features/dashboard/staff-counterpart";
 
 const STATUS_LABEL: Record<string, string> = {
   unassigned: "Unassigned",
+  awaiting_manager_approval: "Awaiting manager approval",
+  awaiting_officer_assignment: "Awaiting an officer",
+  rejected: "Rejected",
   assigned: "Assigned",
   in_progress: "In progress",
   completed: "Completed",
@@ -28,7 +31,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 function statusVariant(status: string): "secondary" | "default" | "outline" {
   if (status === "completed") return "default";
-  if (status === "cancelled" || status === "blocked") return "outline";
+  if (status === "cancelled" || status === "blocked" || status === "rejected") return "outline";
   return "secondary";
 }
 

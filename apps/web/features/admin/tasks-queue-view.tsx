@@ -52,6 +52,9 @@ const LINE_LABEL: Record<string, string> = { loans: "Loans", real_estate: "Real 
 
 const STATUS_LABEL: Record<string, string> = {
   unassigned: "Unassigned",
+  awaiting_manager_approval: "Awaiting manager approval",
+  awaiting_officer_assignment: "Awaiting an officer",
+  rejected: "Rejected",
   assigned: "Assigned",
   in_progress: "In progress",
   blocked: "Blocked",
@@ -61,6 +64,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_TONE: Record<string, StatusTone> = {
   unassigned: "warning",
+  awaiting_manager_approval: "warning",
+  awaiting_officer_assignment: "warning",
+  rejected: "danger",
   assigned: "info",
   in_progress: "info",
   blocked: "danger",

@@ -20,6 +20,7 @@ from pydantic import (
 from app.core.lead_reference import LeadRef
 from app.core.record_reference import ApplicationRef, DealRef
 from app.schemas.client_relationships import ClientRelationshipManagerName
+from app.schemas.field_work import TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
@@ -277,10 +278,6 @@ class AdminAssignedLeadRead(BaseModel):
 # Field tasks (Telecaller Dashboard slice 2 — unassigned pool, minimal admin
 # endpoints only, no queue UI yet)
 # ---------------------------------------------------------------------------
-
-TaskStatusLiteral = Literal[
-    "unassigned", "assigned", "in_progress", "completed", "cancelled", "blocked"
-]
 
 
 class AdminTaskRead(BaseModel):

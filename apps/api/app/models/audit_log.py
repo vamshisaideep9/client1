@@ -244,6 +244,17 @@ class AuditAction(enum.StrEnum):
     # services/staff_overview.py on every read: the target staff profile id and
     # the names of the sections returned, never a value from them.
     STAFF_OVERVIEW_VIEWED = "staff_overview_viewed"
+    # Round 6 S8 field-work chain (migration f238a2b3c4e6), written by
+    # services/field_work.py against the task: the request (and whether its
+    # approval was skipped), the Telecaller's Team Manager's decision, a later
+    # skip by the scheduler, the Officers' Team Manager's pick and completion.
+    # The rejection reason stays on the task row, never in the audit detail.
+    FIELD_WORK_REQUESTED = "field_work_requested"
+    FIELD_WORK_APPROVED = "field_work_approved"
+    FIELD_WORK_REJECTED = "field_work_rejected"
+    FIELD_WORK_APPROVAL_SKIPPED = "field_work_approval_skipped"
+    FIELD_WORK_ASSIGNED = "field_work_assigned"
+    FIELD_WORK_COMPLETED = "field_work_completed"
 
 
 _ev = lambda x: [e.value for e in x]  # noqa: E731
