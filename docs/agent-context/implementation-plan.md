@@ -131,7 +131,7 @@ Slices:
       - The `salary-advance-requests` failure is a strict-mode locator: "Waiting for a decision" also matches the "You already have an advance request waiting for a decision" note. That spec and component are unchanged since d085d6a1 and untouched here.
       - Screenshots of the salary run at 1440, 1280 and 390 px showed no sideways scroll.
     - Not run: `pnpm build` (Windows standalone-symlink EPERM), the full API suite (about 42 minutes), and the attendance API files (not touched).
-  - PRs: opened against `main` in both repositories; links follow in the next docs commit.
+  - PRs: [upstream #471](https://github.com/brollysolutions/client1/pull/471) and [mirror #169](https://github.com/vamshisaideep9/client1/pull/169), both against `main`; implementation commit 21069d80.
   - Decisions to confirm:
     1. Department is the staff profile's line ("both" for dual-line, "All departments" for platform staff). The run's payroll department stays in the run header.
     2. The salary section uses the salary-entry grant (`payment_runs.salary`), because no salary-structure read page exists.
