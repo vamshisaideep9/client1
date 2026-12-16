@@ -44,6 +44,7 @@ from app.scripts.payment_demo_roster import (
 from app.services import payment_runs as runs
 from app.services import payments
 from app.services.payment_candidates import candidates
+from app.services.payments import TRAINING_GATEWAY_PREFIX
 from app.services.payroll_calculation import totals
 
 CASES = {
@@ -61,9 +62,8 @@ BULK = (
     ("referral_bonus", "loans", "returned"),
     ("contest_reward", "loans", "submitted"),
 )
-# A RazorpayX payout id is "pout_" and 14 characters, so these synthetic ids can
-# never match, or be matched by, a live payout.
-TRAINING_GATEWAY_PREFIX = "pout_training_"
+# Synthetic gateway ids start with payments.TRAINING_GATEWAY_PREFIX, which no
+# RazorpayX payout id can match and the reconcile and drift sweeps never query.
 # The RazorpayX webhook events each in-flight training transfer receives. The
 # retried transfer fails first and an independent Admin retries it.
 OUTCOMES = {
