@@ -190,7 +190,7 @@ Slices:
       - The `dialog-persistence` failure, "a form dialog ignores presses outside it", expects a toast for a title-only 422. Since round 5 that error shows under the Title input, and no toast appears.
       - This slice's only change on that path passes `fundingChoice`, so the failure predates S7.
     - Not run: `pnpm build` (Windows standalone-symlink EPERM) and the full API suite (about 42 minutes).
-  - PRs: PR_LINKS_PLACEHOLDER
+  - PRs: [upstream #472](https://github.com/brollysolutions/client1/pull/472) and [mirror #170](https://github.com/vamshisaideep9/client1/pull/170), both against `main`; implementation commit 2306dfc7.
   - Decisions to confirm:
     1. Scoped Team Managers now reach contest authoring (self-funded and own contests only) and `/my-contests`. Before this, every scoped Sub Admin was closed to contests.
     2. A legacy Sub Admin who manages a team may also self-fund, and keeps company contests.
