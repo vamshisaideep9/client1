@@ -4,10 +4,10 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   productListHref,
+  defaultProductIds,
   productParam,
   specialistTitle,
   splitProductCounts,
-  withDefaultProduct,
   withMyProductChip,
 } from "./product-specialty";
 import { ProductWorkPanels, SpecialtyChip } from "./product-work-panels";
@@ -44,13 +44,10 @@ describe("specialist product counts", () => {
 });
 
 describe("My product list default", () => {
-  it("presets the product once and never overrides a chosen one", () => {
-    expect(withDefaultProduct({ loanTypeId: "all", status: "open" }, HOME)).toEqual({
-      loanTypeId: HOME,
-      status: "open",
-    });
-    expect(withDefaultProduct({ loanTypeId: CARD }, HOME)).toEqual({ loanTypeId: CARD });
-    expect(withDefaultProduct({ loanTypeId: "all" }, null)).toEqual({ loanTypeId: "all" });
+  it("defaults the product filter to the specialty, or every product", () => {
+    expect(defaultProductIds(HOME)).toEqual([HOME]);
+    expect(defaultProductIds(null)).toEqual([]);
+    expect(defaultProductIds(undefined)).toEqual([]);
   });
 
   it("reads only a well-formed ?product= link", () => {
@@ -62,9 +59,10 @@ describe("My product list default", () => {
   it("labels the chip My product only while it shows the specialty", () => {
     const remove = () => undefined;
     const chips = [{ id: "loanTypeId", label: "Product: Home Loan", onRemove: remove }];
-    expect(withMyProductChip(chips, HOME, HOME)[0].label).toBe("My product: Home Loan");
-    expect(withMyProductChip(chips, CARD, HOME)[0].label).toBe("Product: Home Loan");
-    expect(withMyProductChip(chips, HOME, null)[0].label).toBe("Product: Home Loan");
+    expect(withMyProductChip(chips, [HOME], HOME)[0].label).toBe("My product: Home Loan");
+    expect(withMyProductChip(chips, [CARD], HOME)[0].label).toBe("Product: Home Loan");
+    expect(withMyProductChip(chips, [HOME, CARD], HOME)[0].label).toBe("Product: Home Loan");
+    expect(withMyProductChip(chips, [HOME], null)[0].label).toBe("Product: Home Loan");
   });
 });
 

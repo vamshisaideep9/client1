@@ -16,7 +16,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 _URL = "/api/v1/admin/home"
 
@@ -31,14 +31,14 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "loans", "platform_scope": "false"}
     )
 
@@ -167,7 +167,7 @@ async def _seed_pending_payout(recipient_uuid: str, maker_uuid: str) -> str:
 async def test_admin_can_load_home(client: AsyncClient) -> None:
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     assert isinstance(body["pending_review"], list)
@@ -198,7 +198,7 @@ async def test_sub_admin_cannot_load_home(client: AsyncClient) -> None:
     Sub Admin has its own composed home (test_sub_admin_home_api.py)."""
     _, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"})
     assert res.status_code == 403
 
 
@@ -224,7 +224,7 @@ async def test_pending_banner_from_another_author_appears(client: AsyncClient) -
     owner_headers = {
         "Authorization": (
             "Bearer "
-            + create_access_token(
+            + await legacy_staff_token(
                 {
                     "sub": owner_uid,
                     "role": "sub_admin",
@@ -250,7 +250,9 @@ async def test_pending_banner_from_another_author_appears(client: AsyncClient) -
 
     _, admin_mobile = await full_registration(client)
     admin_uid = await _auth_user_uuid(admin_mobile)
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"})
+    res = await client.get(
+        _URL, headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
+    )
     assert res.status_code == 200, res.text
     body = res.json()
     pending_ids = [item["id"] for item in body["pending_review"] if item["kind"] == "banner"]
@@ -315,7 +317,7 @@ async def test_pending_property_submission_from_another_submitter_appears(
     owner_headers = {
         "Authorization": (
             "Bearer "
-            + create_access_token(
+            + await legacy_staff_token(
                 {
                     "sub": owner_uid,
                     "role": "sub_admin",
@@ -346,7 +348,9 @@ async def test_pending_property_submission_from_another_submitter_appears(
 
     _, admin_mobile = await full_registration(client)
     admin_uid = await _auth_user_uuid(admin_mobile)
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"})
+    res = await client.get(
+        _URL, headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
+    )
     assert res.status_code == 200, res.text
     body = res.json()
     pending_ids = [
@@ -362,7 +366,7 @@ async def test_pending_agent_application_appears(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     app_id = await _create_pending_agent_application(mobile=unique_mobile())
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     pending_ids = [
@@ -379,7 +383,7 @@ async def test_pending_queue_is_capped_while_counts_are_not(client: AsyncClient)
     for _ in range(35):
         await _create_pending_agent_application(mobile=unique_mobile())
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     assert len(body["pending_review"]) <= 30
@@ -403,7 +407,7 @@ async def test_unassigned_counts_are_visible_to_admin(client: AsyncClient) -> No
     maker_uid = await _auth_user_uuid(maker_mobile)
     await _seed_pending_payout(recipient_uid, maker_uid)
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["unassigned_tasks_count"] >= 1
@@ -419,7 +423,7 @@ async def test_agent_application_with_null_name_does_not_500(client: AsyncClient
     uid = await _auth_user_uuid(mobile)
     app_id = await _create_pending_agent_application_with_no_name()
 
-    res = await client.get(_URL, headers={"Authorization": f"Bearer {_admin_token(uid)}"})
+    res = await client.get(_URL, headers={"Authorization": f"Bearer {await _admin_token(uid)}"})
     assert res.status_code == 200, res.text
     body = res.json()
     item = next(i for i in body["pending_review"] if i["id"] == app_id)

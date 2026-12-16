@@ -151,6 +151,15 @@ class AnalyticsWindow:
 
 LeadSource = Literal["direct", "agent", "client"]
 
+# Most values one repeatable analytics filter accepts (``?loan_status=a&loan_status=b``).
+MAX_FILTER_VALUES = 50
+
+
+def filter_values[T](values: Iterable[T] | None) -> tuple[T, ...]:
+    """The distinct values of a repeatable filter in request order; none means
+    no filter."""
+    return tuple(dict.fromkeys(values or ()))
+
 
 @dataclass(frozen=True)
 class StaffAnalyticsFilters:
@@ -163,22 +172,26 @@ class StaffAnalyticsFilters:
     category, subtype, deal status and, for a Telecaller, the quoted price.
     For an Agent, ``commission_status`` and ``amount_min/max`` (rupees) select
     commissions, and the leads are narrowed to those with such a commission.
+
+    Lead, product and status filters are tuples: values of one filter are
+    alternatives, different filters must all match, and an empty tuple does
+    not filter. Sub Admin content filters stay single values.
     """
 
     business_line: str | None = None
-    call_status: str | None = None
-    interest: str | None = None
-    loan_status: str | None = None
-    lead_source: LeadSource | None = None
-    lead_status: str | None = None
-    task_type: str | None = None
+    call_status: tuple[str, ...] = ()
+    interest: tuple[str, ...] = ()
+    loan_status: tuple[str, ...] = ()
+    lead_source: tuple[LeadSource, ...] = ()
+    lead_status: tuple[str, ...] = ()
+    task_type: tuple[str, ...] = ()
     # Product and property filters (CS-023).
-    loan_type_id: UUID | None = None
-    bank_id: UUID | None = None
-    deal_status: str | None = None
-    property_category: str | None = None
-    property_subtype: str | None = None
-    commission_status: str | None = None
+    loan_type_id: tuple[UUID, ...] = ()
+    bank_id: tuple[UUID, ...] = ()
+    deal_status: tuple[str, ...] = ()
+    property_category: tuple[str, ...] = ()
+    property_subtype: tuple[str, ...] = ()
+    commission_status: tuple[str, ...] = ()
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
     # Sub Admin content filters.
@@ -256,7 +269,7 @@ def requested_filters(filters: StaffAnalyticsFilters) -> set[str]:
     return {
         name
         for name, value in vars(filters).items()
-        if name != "business_line" and value is not None
+        if name != "business_line" and value is not None and value != ()
     }
 
 
@@ -402,18 +415,18 @@ def _response(role: str, window: AnalyticsWindow, **fields: object) -> StaffAnal
 
 def _loan_matches(item: LoanItem, filters: StaffAnalyticsFilters, *, amount: bool) -> bool:
     return (
-        (filters.loan_type_id is None or item.loan_type_id == filters.loan_type_id)
-        and (filters.bank_id is None or item.bank_id == filters.bank_id)
-        and (filters.loan_status is None or item.status == filters.loan_status)
+        (not filters.loan_type_id or item.loan_type_id in filters.loan_type_id)
+        and (not filters.bank_id or item.bank_id in filters.bank_id)
+        and (not filters.loan_status or item.status in filters.loan_status)
         and (not amount or filters.amount_matches(item.amount))
     )
 
 
 def _deal_matches(item: DealItem, filters: StaffAnalyticsFilters, *, amount: bool) -> bool:
     return (
-        (filters.deal_status is None or item.status == filters.deal_status)
-        and (filters.property_category is None or item.category == filters.property_category)
-        and (filters.property_subtype is None or item.subtype == filters.property_subtype)
+        (not filters.deal_status or item.status in filters.deal_status)
+        and (not filters.property_category or item.category in filters.property_category)
+        and (not filters.property_subtype or item.subtype in filters.property_subtype)
         and (not amount or filters.amount_matches(item.amount))
     )
 
@@ -442,7 +455,7 @@ def _signal_matches(
         return False
     if filters.lead_source:
         source = signal.referrer.kind if signal.referrer else "direct"
-        if source != filters.lead_source:
+        if source not in filters.lead_source:
             return False
     return True
 
@@ -524,12 +537,12 @@ async def telecaller_analytics(
         leads = [lead for lead in leads if lead.id in subset]
         calls = [call for call in calls if call.lead_uuid in subset]
     if filters.call_status:
-        calls = [call for call in calls if call.disposition.value == filters.call_status]
+        calls = [call for call in calls if call.disposition.value in filters.call_status]
     if filters.interest:
         calls = [
             call
             for call in calls
-            if call.interest_level is not None and call.interest_level.value == filters.interest
+            if call.interest_level is not None and call.interest_level.value in filters.interest
         ]
 
     buckets = window.empty_points([series.key for series in _CALL_SERIES])
@@ -646,7 +659,7 @@ async def employee_analytics(
     if lines:
         stmt = stmt.where(Task.business_line.in_(lines))
     if filters.task_type:
-        stmt = stmt.where(Task.task_type == TaskType(filters.task_type))
+        stmt = stmt.where(Task.task_type.in_([TaskType(t) for t in filters.task_type]))
     tasks = list(await db.scalars(stmt))
     if (filters.loan_filtered or filters.deal_filtered) and tasks:
         lead_ids = list(dict.fromkeys(task.lead_uuid for task in tasks))
@@ -815,10 +828,12 @@ async def agent_analytics(
         lead_stmt = lead_stmt.where(Lead.business_line.in_(lines))
         commission_stmt = commission_stmt.where(Commission.business_line.in_(lines))
     if filters.lead_status:
-        lead_stmt = lead_stmt.where(Lead.status == LeadStatus(filters.lead_status))
+        lead_stmt = lead_stmt.where(
+            Lead.status.in_([LeadStatus(status) for status in filters.lead_status])
+        )
     if filters.commission_status:
         commission_stmt = commission_stmt.where(
-            Commission.status == CommissionStatus(filters.commission_status)
+            Commission.status.in_([CommissionStatus(s) for s in filters.commission_status])
         )
     leads = list(await db.scalars(lead_stmt))
     commissions = list(await db.scalars(commission_stmt))

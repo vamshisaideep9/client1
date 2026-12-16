@@ -81,6 +81,11 @@ async def run_attendance_rollover(now: datetime | None = None) -> int:
                 if cursor is not None:
                     day = max(day, cursor.through_day + clock.DAY)
                 through = None
+                batch_start = day
+                batch_end = min(end, day + 13 * clock.DAY)
+                before = (
+                    await clock.month_losses(db, staff_id, day, batch_end) if day <= end else {}
+                )
                 recalculate_months = set()
                 frozen_months = await clock.closed_months(db, day, end)
                 for _ in range(14):
@@ -135,12 +140,15 @@ async def run_attendance_rollover(now: datetime | None = None) -> int:
                         and row.uncovered_units is None
                     ):
                         row.uncovered_units = row.lop_units = (2 - row.leave_units) * 2
+                        # Adds the quarters of any approved loss-of-pay leave.
+                        recalculate_months.add(day.replace(day=1))
                         updated += 1
                     through = day
                     day += clock.DAY
                 if through is not None:
                     for month in sorted(recalculate_months):
                         await clock.recalculate_late_penalties(db, staff_id, month)
+                    await clock.notify_loss_changes(db, profile, batch_start, batch_end, before)
                     if cursor is None:
                         db.add(
                             AttendanceRolloverState(staff_profile_id=staff_id, through_day=through)

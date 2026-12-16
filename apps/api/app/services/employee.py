@@ -34,6 +34,7 @@ from app.models.task import BgCheckOutcome, Task, TaskDocument, TaskStatus, Task
 from app.schemas.employee import EmployeeTaskUpdate
 from app.services import storage
 from app.services.audit_log import record as record_audit
+from app.services.field_work import record_completion
 
 _TASK_DOCUMENT_KEY_PREFIX = "tasks/"
 # Well clear of the 300s presign TTL (services/storage.py::_PRESIGN_EXPIRE_SECONDS),
@@ -144,7 +145,13 @@ async def get_task_for_update(
     return await db.scalar(stmt)
 
 
-async def update_task(db: AsyncSession, task: Task, payload: EmployeeTaskUpdate) -> Task:
+async def update_task(
+    db: AsyncSession,
+    task: Task,
+    payload: EmployeeTaskUpdate,
+    *,
+    actor_uuid: UUID | None = None,
+) -> Task:
     if task.status in _TERMINAL and (
         payload.status is not None or payload.notes is not None or payload.outcome is not None
     ):
@@ -171,12 +178,16 @@ async def update_task(db: AsyncSession, task: Task, payload: EmployeeTaskUpdate)
     ):
         raise OutcomeRequired
 
+    completing = next_status == TaskStatus.COMPLETED and task.status != TaskStatus.COMPLETED
     if payload.status is not None:
         task.status = next_status
     if payload.notes is not None:
         task.notes = payload.notes
     if payload.outcome is not None:
         task.outcome = BgCheckOutcome(payload.outcome)
+    if completing and actor_uuid is not None and task.in_field_work_chain:
+        # Round 6 S8: completion is the last step of the field-work chain.
+        await record_completion(db, task, actor_uuid=actor_uuid)
 
     await db.commit()
     await db.refresh(task)

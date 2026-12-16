@@ -13,6 +13,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import type { LeadActivity, RequestKind } from "@/lib/telecaller-api";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +77,8 @@ function RequestCard({
           <span className="mt-0.5 block text-xs text-text-secondary">
             {REQUEST_KIND_LABEL[request.kind]}
             {request.detail ? ` · ${request.detail}` : ""}
+            {request.reference ? " · " : null}
+            <RecordRefText value={request.reference} />
           </span>
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
             <span>
