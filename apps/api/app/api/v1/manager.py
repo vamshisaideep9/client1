@@ -23,6 +23,13 @@ from app.core.deps import CurrentUser, check_assignment_line, require_assignment
 from app.core.lead_reference import lead_number_filter
 from app.db.session import get_db
 from app.models.staff_team import StaffTeam
+from app.schemas.field_issues import field_issues_error
+from app.schemas.field_work import (
+    FieldWorkAssignRequest,
+    FieldWorkQueueResponse,
+    FieldWorkRejectRequest,
+    FieldWorkRow,
+)
 from app.schemas.product_dashboards import ManagerProductsResponse
 from app.schemas.staff_analytics import StaffAnalyticsResponse
 from app.schemas.staff_teams import (
@@ -41,6 +48,16 @@ from app.schemas.staff_teams import (
     TeamWorkUpdateResponse,
 )
 from app.schemas.telecaller import PropertyCategoryLiteral, PropertySubtypeLiteral
+from app.services.field_work import (
+    FieldWorkConflict,
+    FieldWorkInvalid,
+    FieldWorkNotFound,
+)
+from app.services.field_work import assign as field_work_assign
+from app.services.field_work import manager_queue as field_work_queue
+from app.services.field_work import manager_row as field_work_row
+from app.services.field_work import manager_task as field_work_task
+from app.services.field_work import review as field_work_review
 from app.services.lead_lifecycle import LeadLifecycleError
 from app.services.product_dashboard import manager_products, team_scope
 from app.services.staff_analytics import (
@@ -578,3 +595,128 @@ async def post_reassign_task(
         )
     except (TeamNotFound, WorkNotFound, WorkNotReassignable, InvalidReassignTarget) as exc:
         raise _http(exc) from exc
+
+
+# --- Field-work approval chain (round 6 S8) ------------------------------------
+#
+# The Telecaller's Team Manager approves or rejects a request from their team;
+# an Officers' Team Manager then assigns an officer from their own team. Reads
+# come from the caller's RLS session (the field-work policies plus the
+# existing team reach); every action runs through a confined database
+# function that re-checks the caller, the step and the officer.
+
+
+def _edit_lines(user: CurrentUser) -> frozenset[str] | None:
+    """Departments where the caller may act (None: a legacy Sub Admin)."""
+    if user.sub_admin_access is None:
+        return None
+    return frozenset(user.sub_admin_access.lines_for("team_manager", "edit"))
+
+
+def _field_work_http(exc: Exception) -> HTTPException:
+    if isinstance(exc, FieldWorkConflict):
+        return HTTPException(status.HTTP_409_CONFLICT, exc.message)
+    if isinstance(exc, FieldWorkInvalid):
+        return field_issues_error([exc.issue])
+    return HTTPException(status.HTTP_404_NOT_FOUND, "Not found in your field-work requests.")
+
+
+async def _actionable(db: AsyncSession, task_id: UUID, user: CurrentUser):  # noqa: ANN202
+    try:
+        task = await field_work_task(db, task_id)
+    except FieldWorkNotFound as exc:
+        raise _field_work_http(exc) from exc
+    check_assignment_line(user, "team_manager", "edit", str(task.business_line))
+    return task
+
+
+@router.get("/field-work", response_model=FieldWorkQueueResponse)
+async def get_field_work(
+    response: Response,
+    current_user: CurrentUser = Depends(team_view),
+    db: AsyncSession = Depends(get_db),
+) -> FieldWorkQueueResponse:
+    """Requests waiting for the caller's approval or for an officer from the
+    caller's team, the caller's officers, and other requests in their chain."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await field_work_queue(
+        db, manager_uuid=_manager_uuid(current_user), edit_lines=_edit_lines(current_user)
+    )
+
+
+@router.get("/field-work/{task_id}", response_model=FieldWorkRow)
+async def get_field_work_request(
+    task_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(team_view),
+    db: AsyncSession = Depends(get_db),
+) -> FieldWorkRow:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await field_work_row(db, task_id, edit_lines=_edit_lines(current_user))
+    except FieldWorkNotFound as exc:
+        raise _field_work_http(exc) from exc
+
+
+@router.post("/field-work/{task_id}/approve", response_model=FieldWorkRow)
+async def approve_field_work(
+    task_id: UUID,
+    current_user: CurrentUser = Depends(_team_edit_user),
+    db: AsyncSession = Depends(get_db),
+) -> FieldWorkRow:
+    task = await _actionable(db, task_id, current_user)
+    try:
+        await field_work_review(
+            db,
+            task,
+            approve=True,
+            reason=None,
+            actor_uuid=current_user.id,
+            actor_role=current_user.role,
+        )
+        return await field_work_row(db, task_id, edit_lines=_edit_lines(current_user))
+    except (FieldWorkNotFound, FieldWorkConflict, FieldWorkInvalid) as exc:
+        raise _field_work_http(exc) from exc
+
+
+@router.post("/field-work/{task_id}/reject", response_model=FieldWorkRow)
+async def reject_field_work(
+    task_id: UUID,
+    payload: FieldWorkRejectRequest,
+    current_user: CurrentUser = Depends(_team_edit_user),
+    db: AsyncSession = Depends(get_db),
+) -> FieldWorkRow:
+    task = await _actionable(db, task_id, current_user)
+    try:
+        await field_work_review(
+            db,
+            task,
+            approve=False,
+            reason=payload.reason,
+            actor_uuid=current_user.id,
+            actor_role=current_user.role,
+        )
+        return await field_work_row(db, task_id, edit_lines=_edit_lines(current_user))
+    except (FieldWorkNotFound, FieldWorkConflict, FieldWorkInvalid) as exc:
+        raise _field_work_http(exc) from exc
+
+
+@router.post("/field-work/{task_id}/assign", response_model=FieldWorkRow)
+async def assign_field_work(
+    task_id: UUID,
+    payload: FieldWorkAssignRequest,
+    current_user: CurrentUser = Depends(_team_edit_user),
+    db: AsyncSession = Depends(get_db),
+) -> FieldWorkRow:
+    task = await _actionable(db, task_id, current_user)
+    try:
+        await field_work_assign(
+            db,
+            task,
+            payload.officer_staff_profile_uuid,
+            actor_uuid=current_user.id,
+            actor_role=current_user.role,
+        )
+        return await field_work_row(db, task_id, edit_lines=_edit_lines(current_user))
+    except (FieldWorkNotFound, FieldWorkConflict, FieldWorkInvalid) as exc:
+        raise _field_work_http(exc) from exc

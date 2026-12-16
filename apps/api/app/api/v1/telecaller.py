@@ -41,6 +41,7 @@ from app.schemas.telecaller import (
 )
 from app.services.chat_inquiries import list_chat_inquiries
 from app.services.field_visibility import effective_modes, project_values
+from app.services.field_work import timelines_for
 from app.services.lead_details import visible_requirement
 from app.services.lead_lifecycle import (
     LeadLifecycleError,
@@ -614,12 +615,16 @@ async def create_task(
     if lead is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
     try:
-        task = await raise_task(db, lead, staff_profile_uuid, payload)
+        task = await raise_task(db, lead, staff_profile_uuid, payload, actor_uuid=current_user.id)
     except LeadLifecycleError as exc:
         raise _conflict(exc) from exc
     staff = await task_staff_for_ids(db, [task.id])
+    timelines = await timelines_for(db, [task])
     return TaskRead.model_validate(task, from_attributes=True).model_copy(
-        update=staff[task.id].model_dump() if task.id in staff else {}
+        update={
+            **(staff[task.id].model_dump() if task.id in staff else {}),
+            "field_work": timelines.get(task.id),
+        }
     )
 
 

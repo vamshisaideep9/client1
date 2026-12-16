@@ -109,6 +109,14 @@ def team_task_href(team_id: UUID, task_id: UUID) -> str:
     return _team_work_href(team_id, "task", task_id)
 
 
+def field_work_href(task_id: UUID) -> str:
+    """A Team Manager's field-work request (round 6 S8) on My team's Field
+    work section: the approval or assignment queue with that request open,
+    or its timeline once it has moved on."""
+    query = urlencode({"section": "field-work", "task": _id(task_id)})
+    return _checked(f"{TEAM_PAGE}?{query}", TEAM_PAGE)
+
+
 def loan_application_href(application_id: UUID) -> str:
     """The client's loan application page."""
     # There is no /dashboard/loans index page; the client home lists applications.

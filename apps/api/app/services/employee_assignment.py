@@ -7,7 +7,7 @@ line, with one cursor per pool. Real Estate work stays line-wide.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -22,7 +22,7 @@ from app.models.profile import ProfileStatus, StaffProfile, StaffRole
 from app.models.task import EmployeeAssignmentCursor, Task, TaskStatus
 from app.models.vehicle_arrangement import VehicleArrangement, VehicleArrangementStatus
 from app.services.audit_log import record as record_audit
-from app.services.notification_links import task_href
+from app.services.notification_links import LinkAudience, lead_href, task_href
 from app.services.notifications import emit_notification
 from app.services.routing_pools import narrow_to_pool
 
@@ -37,6 +37,10 @@ class EmployeeAssignmentNotice:
     business_line: str
     # The task to open (field tasks); a vehicle pickup has no page of its own.
     work_id: UUID | None = None
+    # Round 6 S8: a field-work chain task also tells its Telecaller (on the
+    # lead page) that an officer was assigned. None for other work.
+    raiser_user_uuid: UUID | None = None
+    lead_id: UUID | None = None
 
     def __post_init__(self) -> None:
         # Round 5 (item 10): a task notification opens that task, never the
@@ -119,11 +123,25 @@ async def _select_employee(
     return selected
 
 
-async def auto_assign_locked_task(db: AsyncSession, task: Task) -> EmployeeAssignmentNotice | None:
+async def auto_assign_locked_task(
+    db: AsyncSession,
+    task: Task,
+    *,
+    fallback: str | None = None,
+    now: datetime | None = None,
+) -> EmployeeAssignmentNotice | None:
+    """Assign one locked task by round-robin.
+
+    Normally the task is in the pool (``unassigned``). Round 6 S8: with
+    ``fallback`` (why no Officers' Team Manager assigned it) a field-work task
+    still awaiting an officer is assigned directly; without an available
+    officer it keeps waiting.
+    """
+    expected = TaskStatus.AWAITING_OFFICER_ASSIGNMENT if fallback else TaskStatus.UNASSIGNED
     if (
         task.business_line not in _VALID_LINES
         or task.assigned_employee_profile_uuid is not None
-        or task.status != TaskStatus.UNASSIGNED
+        or task.status != expected
     ):
         return None
     await _lock_line(db, task.business_line)
@@ -134,9 +152,16 @@ async def auto_assign_locked_task(db: AsyncSession, task: Task) -> EmployeeAssig
     employee = await _select_employee(db, task.business_line, product_id)
     if employee is None:
         return None
+    stamp = now or datetime.now(UTC)
     task.assigned_employee_profile_uuid = employee.id
     task.status = TaskStatus.ASSIGNED
-    task.updated_at = datetime.now(UTC)
+    # NULL assigner with a time: the automatic assignment (round 6 S8).
+    task.assigned_at = stamp
+    task.assigned_by_staff_profile_uuid = None
+    task.updated_at = stamp
+    detail = {"mode": "automatic", "employee_staff_profile_uuid": str(employee.id)}
+    if fallback:
+        detail["field_work_fallback"] = fallback
     await record_audit(
         db,
         action=AuditAction.EMPLOYEE_WORK_ASSIGNED,
@@ -145,11 +170,23 @@ async def auto_assign_locked_task(db: AsyncSession, task: Task) -> EmployeeAssig
         actor_uuid=None,
         actor_role=None,
         business_line=task.business_line,
-        detail={"mode": "automatic", "employee_staff_profile_uuid": str(employee.id)},
+        detail=detail,
     )
     await db.flush()
+    raiser_user_uuid = None
+    if task.manager_decision is not None:
+        raiser_user_uuid = await db.scalar(
+            select(StaffProfile.auth_user_uuid).where(
+                StaffProfile.id == task.raised_by_staff_profile_uuid
+            )
+        )
     return EmployeeAssignmentNotice(
-        employee.auth_user_uuid, "field task", task.business_line, work_id=task.id
+        employee.auth_user_uuid,
+        "field task",
+        task.business_line,
+        work_id=task.id,
+        raiser_user_uuid=raiser_user_uuid,
+        lead_id=task.lead_uuid if raiser_user_uuid else None,
     )
 
 
@@ -207,9 +244,18 @@ async def notify_employee_assignments(notices: list[EmployeeAssignmentNotice]) -
                 else task_href(notice.work_id)  # type: ignore[arg-type]  # see __post_init__
             ),
         )
+        if notice.raiser_user_uuid is not None and notice.lead_id is not None:
+            line = "Real Estate" if notice.business_line == "real_estate" else "Loans"
+            await emit_notification(
+                user_uuid=notice.raiser_user_uuid,
+                notification_type=NotificationType.FIELD_WORK_UPDATED,
+                title="Field work assigned",
+                body=f"An officer has been assigned to your {line} field-work request.",
+                href=lead_href(LinkAudience.TELECALLER, notice.lead_id),
+            )
 
 
-async def assign_task_if_possible(task_id: UUID) -> bool:
+async def assign_task_if_possible(task_id: UUID, *, notify_raiser: bool = True) -> bool:
     notice: EmployeeAssignmentNotice | None = None
     async with db_session.AsyncSessionLocal() as session:
         business_line = await session.scalar(select(Task.business_line).where(Task.id == task_id))
@@ -221,6 +267,8 @@ async def assign_task_if_possible(task_id: UUID) -> bool:
             notice = await auto_assign_locked_task(session, task)
         await session.commit()
     if notice is not None:
+        if not notify_raiser:
+            notice = replace(notice, raiser_user_uuid=None, lead_id=None)
         await notify_employee_assignments([notice])
     return notice is not None
 

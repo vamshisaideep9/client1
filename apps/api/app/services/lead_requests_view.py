@@ -30,6 +30,7 @@ from app.schemas.telecaller import (
     TelecallerSiteVisitRead,
 )
 from app.services.field_visibility import project_values
+from app.services.field_work import timelines_for
 from app.services.profile_metadata import task_staff_for_ids
 from app.services.telecaller import (
     list_financial_enquiries_for_lead,
@@ -183,6 +184,9 @@ async def load_lead_requests(db: AsyncSession, lead: Lead, modes: FieldModes) ->
     # Raiser and Officer names come from a confined function that answers only
     # for the task's own Telecaller or Officer; other callers get no names.
     task_staff = await task_staff_for_ids(db, (task.id for task in tasks))
+    # Round 6 S8: the field-work chain timeline, from a confined function that
+    # answers only for people in each task's chain.
+    timelines = await timelines_for(db, tasks)
     return LeadRequestsView(
         loan_applications=loan_applications,
         financial_enquiries=financial_enquiries,
@@ -191,7 +195,10 @@ async def load_lead_requests(db: AsyncSession, lead: Lead, modes: FieldModes) ->
         property_deals=property_deals,
         tasks=[
             TaskRead.model_validate(task, from_attributes=True).model_copy(
-                update=task_staff[task.id].model_dump() if task.id in task_staff else {}
+                update={
+                    **(task_staff[task.id].model_dump() if task.id in task_staff else {}),
+                    "field_work": timelines.get(task.id),
+                }
             )
             for task in tasks
         ],

@@ -58,6 +58,9 @@ _LEAD_OR_TASK_TYPES = {
     NotificationType.AGENT_LEAD_EXPIRED.name,
     NotificationType.AGENT_LEAD_EXPIRY_REMINDER.name,
     NotificationType.TASK_ASSIGNED.name,
+    # Round 6 S8 field-work chain: each opens the request for its recipient.
+    NotificationType.FIELD_WORK_REQUESTED.name,
+    NotificationType.FIELD_WORK_UPDATED.name,
 }
 
 
@@ -99,8 +102,10 @@ def test_record_hrefs() -> None:
     )
     assert links.loan_application_href(LEAD_ID) == f"/dashboard/loans/{LEAD_ID}"
     assert links.support_ticket_href(TASK_ID) == f"/dashboard/support?ticket={TASK_ID}"
+    assert links.field_work_href(TASK_ID) == f"/dashboard/team?section=field-work&task={TASK_ID}"
     for href in (
         links.task_href(TASK_ID),
+        links.field_work_href(TASK_ID),
         links.team_task_href(TEAM_ID, TASK_ID),
         links.loan_application_href(LEAD_ID),
         links.support_ticket_href(TASK_ID),
@@ -343,6 +348,21 @@ async def test_employee_assignment_links_the_task(recorder: _Recorder) -> None:
     )
     assert recorder.href_for(officer) == f"/dashboard/tasks/{TASK_ID}"
     assert recorder.href_for(driver_officer) == "/dashboard/vehicle-arrangements"
+    # Round 6 S8: a field-work task also tells its Telecaller, on the lead.
+    raiser = uuid.uuid4()
+    await notify_employee_assignments(
+        [
+            EmployeeAssignmentNotice(
+                uuid.uuid4(),
+                "field task",
+                "loans",
+                work_id=TASK_ID,
+                raiser_user_uuid=raiser,
+                lead_id=LEAD_ID,
+            )
+        ]
+    )
+    assert recorder.href_for(raiser) == f"/dashboard/leads/{LEAD_ID}"
     # Round 5: a field-task notice cannot fall back to the list.
     with pytest.raises(ValueError):
         EmployeeAssignmentNotice(uuid.uuid4(), "field task", "loans")
@@ -595,7 +615,12 @@ def test_the_source_scan_finds_every_known_lead_and_task_producer() -> None:
     }
     assert by_file["jobs/expire_agent_leads.py"] >= {"AGENT_LEAD_EXPIRED", "LEAD_RELEASED"}
     assert by_file["jobs/remind_agent_lead_expiry.py"] >= {"AGENT_LEAD_EXPIRY_REMINDER"}
-    assert by_file["services/employee_assignment.py"] >= {"TASK_ASSIGNED"}
+    assert by_file["services/employee_assignment.py"] >= {"TASK_ASSIGNED", "FIELD_WORK_UPDATED"}
+    assert by_file["services/field_work.py"] >= {
+        "TASK_ASSIGNED",
+        "FIELD_WORK_REQUESTED",
+        "FIELD_WORK_UPDATED",
+    }
 
 
 def test_no_lead_or_task_notification_links_a_list() -> None:

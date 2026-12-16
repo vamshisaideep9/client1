@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.core.lead_reference import LeadRef
 from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.schemas.chat_inquiries import ChatInquiryRead
+from app.schemas.field_work import FieldWorkTimelineRead, TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.product_dashboards import ProductLeadCount, ProductRef
 from app.schemas.profile_metadata import TaskStaffRead
@@ -44,9 +45,6 @@ PropertyDealStatusLiteral = Literal[
     "on_hold",
 ]
 TaskTypeLiteral = Literal["document_collection", "property_visit", "background_check"]
-TaskStatusLiteral = Literal[
-    "unassigned", "assigned", "in_progress", "completed", "cancelled", "blocked"
-]
 # A telecaller may only move a lead through these; new/assigned/released are
 # system- or Admin-owned (design doc §4.1).
 TelecallerLeadStatusLiteral = Literal["working", "converted", "closed"]
@@ -430,6 +428,9 @@ class TaskRead(TaskStaffRead):
     due_at: datetime | None
     assigned_employee_profile_uuid: UUID | None
     created_at: datetime
+    # Round 6 S8: the field-work chain timeline (who approved, who assigned
+    # and when). Present on the Telecaller's own and their manager's reads.
+    field_work: FieldWorkTimelineRead | None = None
 
 
 VehiclePickupStatusLiteral = Literal["requested", "arranged", "assigned", "completed", "cancelled"]
