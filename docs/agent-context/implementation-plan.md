@@ -10,7 +10,7 @@
 - Verification: see `feature-status.md`. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Frazorpay-sandbox-go-live) and [mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Frazorpay-sandbox-go-live).
 - Next: review, then the user loads the test keys on dev and runs the sandbox smoke.
 
-**Feedback round 6 — 14 stacked slices (approved 2026-12-15).** Stacked on round 5 S13 (`feat/round5-13-team-banners-web`, d3caf0fa). Upstream merged round 5 (#451–#463) into `main` e28f722c on 2026-12-15, with the same tree as S13; the mirror's round 5 PRs (#149–#161) are still open. Each slice is `fix|feat/round6-N-*` with its PR against `main` in both repositories. Locked decisions: Final Loan Amount drives commission and bonus (final → sanctioned → requested); field work runs Telecaller → Telecaller's Team Manager → Officers' Team Manager → officer; leads stay with an employee who moves team; the LOP rule is a dated policy version (free late logins, then the next, the one after and every later one). Interpretation: "Timeout" keeps Login/Logout clickable and explains the 9:15 am–6:45 pm IST window instead of a silently disabled button; the server window is unchanged.
+**Feedback round 6 — 14 stacked slices (approved 2026-12-15).** Stacked on round 5 S13 (`feat/round5-13-team-banners-web`, d3caf0fa). Upstream merged round 5 (#451–#463) into `main` e28f722c on 2026-12-15, with the same tree as S13; the mirror's round 5 PRs (#149–#161) are still open. Upstream merged round 6 S1–S8 and the RazorpayX sandbox work (#464–#473) into `main` 15840922 on 2026-12-16; S9 onward branch from that `main`. Each slice is `fix|feat/round6-N-*` with its PR against `main` in both repositories. Locked decisions: Final Loan Amount drives commission and bonus (final → sanctioned → requested); field work runs Telecaller → Telecaller's Team Manager → Officers' Team Manager → officer; leads stay with an employee who moves team; the LOP rule is a dated policy version (free late logins, then the next, the one after and every later one). Interpretation: "Timeout" keeps Login/Logout clickable and explains the 9:15 am–6:45 pm IST window instead of a silently disabled button; the server window is unchanged.
 
 Slices:
 - S1 `fix/round6-1-punch-timeout` — **in review**. Login/Logout stays enabled outside 9:15 am–6:45 pm IST. A press there shows "Timeout — attendance login opens at 9:15 am and logout closes at 6:45 pm IST." in a `role="status"` notice without calling the API, on the Attendance page and the Home "Attendance today" card. The window note and the missed-logout regularization hint stay, the notice is keyed to the window phase and clears when the window opens, and the button is still disabled while a punch is in flight. The decision and result messages live in `features/attendance/attendance-punch.ts` (`punchPhase`, `punchOutcome`). The API's 409 from `require_punch_window` keeps the window and now reads "Timeout: attendance login opens at 9:15 am and logout closes at 6:45 pm IST." so a stale client sees the same words.
@@ -209,7 +209,7 @@ Slices:
     5. The organiser has no manager prize row, and member items carry no estimated value.
     6. Only the organiser can change a self-funded contest's funding, teams, department or member role.
     7. If authoring options fail to load, the form falls back to company funding and offers "Try again". The server still decides.
-- S8 `feat/round6-8-field-work-chain-api` — **in review**. "If a Telecaller requested a field work request → Team Manager → Officers → field officers. Once the field officer completes that task it will be displayed to everyone mentioned in the hierarchy." A Telecaller's field-work request now waits for the Telecaller's Team Manager. With no Team Manager it skips that step. Once approved, an Officers' Team Manager assigns an officer from their own team. If none is eligible, or none assigns within 24 hours, the scheduler assigns by the existing round-robin. On completion the Telecaller, both Team Managers and the officer all read the result and its timeline, and are notified.
+- S8 `feat/round6-8-field-work-chain-api` — **merged** (upstream #473, merge commit 15840922, 2026-12-16; mirror #171 open). "If a Telecaller requested a field work request → Team Manager → Officers → field officers. Once the field officer completes that task it will be displayed to everyone mentioned in the hierarchy." A Telecaller's field-work request now waits for the Telecaller's Team Manager. With no Team Manager it skips that step. Once approved, an Officers' Team Manager assigns an officer from their own team. If none is eligible, or none assigns within 24 hours, the scheduler assigns by the existing round-robin. On completion the Telecaller, both Team Managers and the officer all read the result and its timeline, and are notified.
   - Migration `f238a2b3c4e6` (one head after `f237a2b3c4e5`):
     - `task_status` gains `awaiting_manager_approval`, `awaiting_officer_assignment` and `rejected`; `audit_action` gains six `field_work_*` labels; `notification_type` gains `field_work_requested` and `field_work_updated`. The labels are added in an autocommit block.
     - Seven nullable `tasks` columns: decision, decider, decided-at, rejection reason, assignment deadline, assigner, assigned-at. CHECKs tie each status to its decision and officer, and a partial pending index serves the queues.
@@ -245,8 +245,36 @@ Slices:
     6. Before assignment, an Officers' Team Manager sees the lead reference, department, product, notes and requester, never the client's name or mobile.
     7. Completion notifies the Telecaller and the current Team Managers of both teams, not the completing officer. An Officers' Team Manager's existing cancel stays as before and notifies no one.
     8. The rejection reason is shown only in the app, never in notifications, emails or the audit detail.
+- S9 `feat/round6-9-field-work-chain-web` — **in review**. The field-work chain screens on S8's merged API. Branched from upstream `main` 15840922. Web only: no API, contract, migration, RLS or dependency change.
+  - My team gains a **Field tasks** tab (`?section=field-work`, the section S8's notification links already name). It holds three lists:
+    - "Waiting for your approval", for the Telecaller's Team Manager: Approve, or Reject through a dialog. The reason must be 3–500 characters with no phone number or email, and errors show under the field. Server 422s map to the field; a 409 shows its reason and refreshes.
+    - "Waiting for an officer", for an Officers' Team Manager: the automatic-assignment deadline ("Assigned automatically in 4 h 55 min") and an officer picker from their team. Product specialists come first, then the fewest open tasks. "Choose an officer from your team." shows under the picker.
+    - "Recent requests": the chain's other requests, each with a Progress timeline.
+    - Buttons follow the server's `can_review`/`can_assign`, and a view-only Team Manager reads without them. The API and RLS stay the boundary.
+  - A notification link opens and highlights its request. A request that left the caller's chain says "This request is no longer in your field-work requests." with Dismiss. Leaving the tab forgets the link, so round 4's `?task=` rule no longer sends the reader to Work.
+  - Telecaller lead page:
+    - Each field task shows its status: "Awaiting manager approval", "Awaiting an officer", "Rejected", and so on.
+    - The officer line reads "After your team manager approves" or "None (rejected)".
+    - A rejected request shows its reason.
+    - A Progress disclosure holds the timeline.
+    - The panel copy explains the approval step.
+  - The Employee task page shows "Request progress" for a chain request (approval not skipped).
+  - One timeline component everywhere, as an ordered list: requested → approved or rejected (by whom) → assigned (by whom, or "Assigned automatically", to whom) → completed, each with a `<time>`. Screen readers hear "Done", "Now", "Next" or "Stopped", and the current step has `aria-current="step"`. Timeline, deadline, reason validation and officer ordering are plain `.ts` with unit tests.
+  - Notifications already list the two S8 types (`field_work_requested`, `field_work_updated`) in the bell and the home preview.
+  - Evidence:
+    - `pnpm lint` 0, `pnpm typecheck` 0, `pnpm test --maxWorkers=2` 0 (210 files, 1,627 tests).
+    - Playwright (installed Chromium against `pnpm dev`):
+      - New `e2e/field-work-chain.spec.ts`, 6/6: approve and reject with reason validation; assign with deadline and officer order; timeline; notification link, tab exit and 404 state; 360px; Telecaller status, reason and timeline.
+      - With `sub-admin-teams.spec.ts`, 16 passed after the last edit.
+      - The first related-spec run (79 tests) found that "Field work" broke three `sub-admin-teams` tests: Playwright's `name: "Work"` matched it as a substring. The tab is now "Field tasks", the app's existing term.
+      - Four failures remain: `dashboard-refinement` footer theme and product columns, `team-banners` "sends a banner for approval" (title focus) and `telecaller-request-workspace` "View full deal" (focus return). All four fail the same way with S9 stashed on unchanged `main` 15840922. `notification-deep-links` Admin lead and `dashboard-refinement` system appearance failed once under load, then passed alone.
+    - Not run: `pnpm build` (Windows standalone-symlink EPERM; the mirror CI builds on Linux).
+  - Decisions to confirm:
+    1. The tab is "Field tasks", matching the Telecaller's panel; the API's notification text still says "field-work request".
+    2. Every Team Manager sees all three lists, with empty states, instead of hiding a list by team role.
+    3. The approval dialog tells the Team Manager that the Telecaller sees the reason. The reason stays out of notifications (S8).
 
-Next priority: S9 `feat/round6-9-field-work-chain-web`.
+Next priority: S10 `feat/round6-10-loan-form-fields`.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.
