@@ -1,19 +1,23 @@
 """Explain recorded quarters of LOP without recharging overlapping events."""
 
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, timedelta
 
 from app.schemas.payroll_components import AttendanceCodeSummary, AttendanceRatePeriod
 from app.services.attendance_codes import FIXED_CODES, leave_badge, status_code
-from app.services.attendance_sessions import late_penalty_units
+from app.services.attendance_sessions import (
+    DEFAULT_LATE_PENALTY_RULE,
+    late_penalty_text,
+    late_penalty_units,
+)
 from app.services.payroll_calculation import SUNDAY, structure_for_month
 
+LATE_RULE_NOTE = "Waived late logins are not counted. Daily LOP is capped at 1 day."
 RULES = {
     "P": "Completed working day.",
     "HD": "Credit the covered session and approved paid leave.",
-    "LT": (
-        "First three unwaived late logins are free. The fourth adds 1 day, fifth ½ day, "
-        "then ¼ day each. Daily LOP is capped at 1 day."
-    ),
+    # Replaced by the month's configured rule; this is the default rule.
+    "LT": f"{late_penalty_text(DEFAULT_LATE_PENALTY_RULE)} {LATE_RULE_NOTE}",
     "EE": "One eligible early exit may be approved each month. Approval credits the afternoon.",
     "SD": "Unapproved early exit or short attendance. Each uncovered session costs ½ day.",
     "A": "Each uncovered session costs ½ day.",
@@ -26,13 +30,43 @@ RULES = {
 }
 
 
-def monthly_summary(breakdown, rows, reads, balances, requests, session_days):
+def late_rule_summary(periods: Sequence[tuple[date, Mapping]]) -> tuple[str, int]:
+    """The LT explanation and monthly allowance for the late-login rules in
+    force during a month, given as (version start, rule) in order. A month
+    with a new rule part way through names the date it changed."""
+    merged: list[tuple[date, Mapping]] = []
+    for start, rule in periods or [(date.min, DEFAULT_LATE_PENALTY_RULE)]:
+        if not merged or merged[-1][1] != rule:
+            merged.append((start, rule))
+    if len(merged) == 1:
+        text = late_penalty_text(merged[0][1])
+    else:
+        parts = [f"Before {merged[1][0]:%d %b %Y}: {late_penalty_text(merged[0][1])}"]
+        parts += [f"From {start:%d %b %Y}: {late_penalty_text(rule)}" for start, rule in merged[1:]]
+        text = " ".join(parts)
+    return f"{text} {LATE_RULE_NOTE}", merged[-1][1]["free"]
+
+
+def monthly_summary(
+    breakdown,
+    rows,
+    reads,
+    balances,
+    requests,
+    session_days: Collection[date],
+    late_rules: Mapping[date, Mapping] | None = None,
+    rule_periods: Sequence[tuple[date, Mapping]] = (),
+):
+    """``late_rules`` gives the late-login rule in force on each session-clock
+    day and ``rule_periods`` the rules of the month for its explanation; both
+    default to the rule used before it could be configured."""
     fixed = {
         code: AttendanceCodeSummary(code=code, label=label, rule=RULES[code])
         for code, label in FIXED_CODES.items()
     }
-    fixed["LT"].allowance = 3
+    fixed["LT"].rule, fixed["LT"].allowance = late_rule_summary(rule_periods)
     fixed["EE"].allowance = 1
+    late_rules = late_rules or {}
     leaves = {}
 
     def leave(kind):
@@ -99,7 +133,8 @@ def monthly_summary(breakdown, rows, reads, balances, requests, session_days):
                 notes.append("Late login waived")
             elif d.day in session_days:
                 ordinal += 1
-                late_loss = min(remaining - uncovered, late_penalty_units(ordinal))
+                rule = late_rules.get(d.day, DEFAULT_LATE_PENALTY_RULE)
+                late_loss = min(remaining - uncovered, late_penalty_units(ordinal, rule))
                 if d.lop_units is None:
                     notes.append(f"LT #{ordinal}: deduction pending completed attendance")
                 else:

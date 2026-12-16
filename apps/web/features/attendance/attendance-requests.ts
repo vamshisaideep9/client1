@@ -8,8 +8,8 @@ import { leaveLabel } from "./attendance-display";
  * decides, and its 409/422 message is shown when it refuses.
  */
 export type RequestKind = "leave" | AttendanceAdjustment["adjustment_type"];
-/** The "Request leave" and "Attendance Regularization" buttons. */
-export type RequestEntry = "leave" | "regularization";
+/** The "Request leave", "Attendance Regularization" and "Work on holiday" buttons. */
+export type RequestEntry = "leave" | "regularization" | "holiday_work";
 
 export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
   missed_punch: "Missed/wrong punch",
@@ -68,11 +68,12 @@ export type DayRequestContext = {
 /**
  * The requests that make sense for one calendar day, most likely first:
  * comp-off only for a day the API lists in `comp_off_days` (approved work on
- * a holiday or weekly off), work on a holiday for past or current days off,
- * a missed/wrong punch for a past or current working day that is not already
- * present (no full-day leave, no open login), the other regularizations for
- * past or current days, on duty also for future working days, and leave for
- * current or future working days.
+ * a holiday or weekly off), work on a holiday for any holiday or weekly off
+ * (also ahead, since client feedback round 6), a missed/wrong punch for a
+ * past or current working day that is not already present (no full-day
+ * leave, no open login), the other regularizations for past or current days,
+ * on duty also for future working days, and leave for current or future
+ * working days.
  */
 export function requestKindsForDay(context: DayRequestContext): RequestKind[] {
   const { date, today, calendar, day, sessionClock } = context;
@@ -81,7 +82,7 @@ export function requestKindsForDay(context: DayRequestContext): RequestKind[] {
   const has = (adjustment: AttendanceAdjustment["adjustment_type"]) => Boolean(day?.adjustments?.includes(adjustment));
   const kinds: RequestKind[] = [];
   if (context.compOffDays.includes(date)) kinds.push("comp_off");
-  if (sessionClock && !future && calendar !== "working" && !has("holiday_work")) kinds.push("holiday_work");
+  if (sessionClock && calendar !== "working" && !has("holiday_work")) kinds.push("holiday_work");
   if (missedPunchFits(context)) kinds.push("missed_punch");
   if (sessionClock && !future && day?.late && !has("late_waiver")) kinds.push("late_waiver");
   if (sessionClock && !future && day?.early_exit && !has("early_exit")) kinds.push("early_exit");
@@ -103,14 +104,38 @@ export function missedPunchFits({ date, today, calendar, day }: DayRequestContex
 }
 
 /**
- * The choices behind the "Request leave" and "Attendance Regularization"
- * buttons, which do not start from a day. Without the session clock only a
- * missed/wrong punch can be requested.
+ * The choices behind the "Request leave", "Attendance Regularization" and
+ * "Work on holiday" buttons, which do not start from a day. Without the
+ * session clock only a missed/wrong punch can be requested.
  */
 export function requestKindsForEntry(entry: RequestEntry, compOffDays: readonly string[], sessionClock = true): RequestKind[] {
+  if (entry === "holiday_work") return sessionClock ? ["holiday_work"] : [];
   if (entry !== "regularization") return [entry];
   if (!sessionClock) return ["missed_punch"];
   return REGULARIZATION_KINDS.filter((kind) => kind !== "comp_off" || compOffDays.length > 0);
+}
+
+export type HolidayWorkDateContext = {
+  date: string;
+  /** The date's calendar day, or null while that month's calendar is unknown. */
+  calendar: DayCalendar | null;
+  day?: AttendanceDay;
+  employmentStart?: string | null;
+  employmentEnd?: string | null;
+};
+
+/**
+ * Why a date cannot take a work-on-holiday request, shown under the date
+ * field: it must be a holiday or weekly off (past, today or ahead) inside the
+ * employment period, without approved work on it yet. With an unknown
+ * calendar the API decides.
+ */
+export function holidayWorkDateProblem({ date, calendar, day, employmentStart, employmentEnd }: HolidayWorkDateContext): string | null {
+  if (!date) return "Choose the holiday or weekly off.";
+  if ((employmentStart && date < employmentStart) || (employmentEnd && date > employmentEnd)) return "Choose a date within your employment period.";
+  if (calendar === "working") return "This is a working day. Choose a holiday or weekly off.";
+  if (day?.adjustments?.includes("holiday_work")) return "Work on this day is already approved.";
+  return null;
 }
 
 export type LeaveOption = Pick<AttendanceLeaveType, "leave_type" | "label" | "paid">;

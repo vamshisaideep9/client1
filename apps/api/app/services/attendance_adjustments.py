@@ -11,6 +11,12 @@ past or current scheduled working day that is not already present, without
 full-day leave or an open login, becomes present on approval. Its recorded
 punches never change, a late login keeps its late mark (a late waiver excuses
 it), and it works on session-clock and earlier (legacy) policy days alike.
+
+Work on holiday ahead (client feedback round 6): a future holiday or weekly
+off can have its work approved before the day. Approval adds a row that holds
+the approval on the day off; the day shows WOH, and can become a comp-off,
+only after it is worked. Undoing it before any login removes that row again.
+Today or earlier, approval still needs completed attendance on the day.
 """
 
 from datetime import date, datetime, timedelta
@@ -25,6 +31,27 @@ from app.services import attendance as clock
 COMP_OFF_WINDOW_DAYS = 30
 NO_HOLIDAY_WORK = "Get work on this holiday approved before requesting a comp-off."
 MISSED_PUNCH = "missed_punch"
+AHEAD_NOT_DAY_OFF = "Work on holiday can be requested ahead only for a holiday or weekly off."
+DAYS_OFF = ("holiday", "week_off")
+
+
+async def holiday_work_ahead_refusal(
+    db: AsyncSession, staff_id: UUID, day: date, business_line: str | None
+) -> clock.AttendanceError | None:
+    """The refusal of work on a future ``day`` requested ahead, if refused
+    (client feedback round 6): the day must be a holiday or weekly off for
+    this person without approved work on it yet."""
+    row = await db.get(AttendanceDay, (staff_id, day))
+    if row is not None and "holiday_work" in row.adjustments:
+        return clock.AttendanceError("Work on this holiday is already approved.")
+    if row is not None and row.calendar_status is not None:
+        calendar = row.calendar_status
+    else:
+        policy = await clock.require_policy(db, day)
+        calendar = await clock.day_without_clock(db, day, policy, business_line)
+    if calendar not in DAYS_OFF:
+        return clock.AttendanceInvalid(AHEAD_NOT_DAY_OFF)
+    return None
 
 
 async def missed_punch_problem(
@@ -167,13 +194,16 @@ async def apply(db: AsyncSession, request: AttendanceRequest, now: datetime) -> 
         else (await clock.require_policy(db, day))
     )
     category = request.adjustment_type
+    # Work on a holiday still ahead is approved before it is done (round 6):
+    # the day gets a row of its own and counts as worked only after a login.
+    ahead = category == "holiday_work" and day > clock.work_date(now)
     if category == MISSED_PUNCH:
         problem = await missed_punch_problem(
             db, request.staff_profile_id, day, request.business_line, now
         )
         if problem is not None:
             raise clock.AttendanceError(problem)
-    if category in ("on_duty", MISSED_PUNCH) and row is None:
+    if (category in ("on_duty", MISSED_PUNCH) or ahead) and row is None:
         calendar = await clock.day_without_clock(db, day, policy, request.business_line)
         row = clock.new_day(
             *key,
@@ -184,6 +214,9 @@ async def apply(db: AsyncSession, request: AttendanceRequest, now: datetime) -> 
             business_line=request.business_line,
         )
         db.add(row)
+    if row is None and category in ("holiday_work", "comp_off"):
+        # Today or earlier without any login on the day.
+        raise clock.AttendanceError("Holiday work requires completed attendance on a day off.")
     # Only a missed/wrong punch also applies to days under the earlier clock.
     if row is None or (not policy.session_clock and category != MISSED_PUNCH):
         raise clock.AttendanceError("This exception requires a session-clock attendance day.")
@@ -217,8 +250,15 @@ async def apply(db: AsyncSession, request: AttendanceRequest, now: datetime) -> 
         )
     if category == "on_duty" and MISSED_PUNCH in row.adjustments:
         raise clock.AttendanceError("An approved missed or wrong punch already covers this day.")
-    if category in ("holiday_work", "comp_off"):
-        if row.calendar_status not in ("holiday", "week_off") or not row.worked_minutes:
+    if ahead:
+        if row.calendar_status not in DAYS_OFF:
+            raise clock.AttendanceError(
+                "This day is no longer a holiday or weekly off. Reject the request."
+            )
+    elif category in ("holiday_work", "comp_off"):
+        # Today or earlier: the work must already be done. A comp-off also
+        # needs a full shift (comp_off_problem).
+        if row.calendar_status not in DAYS_OFF or not row.worked_minutes:
             raise clock.AttendanceError("Holiday work requires completed attendance on a day off.")
         if category == "comp_off":
             problem = await comp_off_problem(db, row)
@@ -294,9 +334,10 @@ async def undo(db: AsyncSession, request: AttendanceRequest, now: datetime) -> N
             # Approved before round 4: the comp-off held the worked day's WOH.
             category = "holiday_work"
     _remove(row, category, request)
-    # A row that only held this credit for today or later goes away again.
+    # A row that only held this credit for today or later goes away again,
+    # also work on holiday approved ahead and not yet worked.
     if (
-        category in ("on_duty", MISSED_PUNCH)
+        category in ("on_duty", MISSED_PUNCH, "holiday_work")
         and row.day >= clock.work_date(now)
         and row.check_in is None
         and not row.leave_units

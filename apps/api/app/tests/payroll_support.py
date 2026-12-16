@@ -31,11 +31,15 @@ def last_day(month: date) -> date:
     return month.replace(day=monthrange(month.year, month.month)[1])
 
 
-async def attendance_policy(month: date) -> int:
+async def attendance_policy(month: date, late_penalty_rule: dict | None = None) -> int:
+    """A session-clock policy version from ``month`` (any start date), with the
+    default late-login rule unless one is given."""
     async with database.AsyncSessionLocal() as db, db.begin():
         version = (await db.scalar(select(func.max(AttendancePolicy.version))) or 0) + 1
+        rule = {"late_penalty_rule": late_penalty_rule} if late_penalty_rule else {}
         db.add(
             AttendancePolicy(
+                **rule,
                 version=version,
                 effective_from=month,
                 shift_start_minute=570,

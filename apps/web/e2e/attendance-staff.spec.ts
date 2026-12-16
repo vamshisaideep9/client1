@@ -113,6 +113,8 @@ test("staff can clock in and request a half day after Admin setup", async ({ pag
   await expect(regularization.locator("input[type=datetime-local], input[type=time]")).toHaveCount(0);
   await regularization.getByRole("button", { name: "Cancel" }).click();
   await expect(regularization).toBeHidden();
+  // Work on holiday needs the session clock, so it has no button here.
+  await expect(page.getByRole("button", { name: "Work on holiday" })).toHaveCount(0);
   await page.getByRole("button", { name: "Logout", exact: true }).click();
   await expect(page.getByText("Try again.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-chimes", "523,659,");
@@ -177,7 +179,8 @@ function staffDay(day: string, extra: Record<string, unknown>) {
 function myAttendance(today: Record<string, unknown> | null = null) {
   return {
     policy: { version: 1, effective_from: "2026-01-01", session_clock: true, weekly_off: [6], shift_start_minute: 570,
-      shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24, sick: 24 } },
+      shift_minutes: 540, grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, leave_quotas: { casual: 24, sick: 24 },
+      late_penalty_rule: { free: 4, steps: [1], then: 4 } },
     server_time: NOW, work_day: "2026-11-21", today,
     days: [
       staffDay("2026-11-15", { calendar_status: "week_off", adjustments: ["holiday_work"], code: "WOH", codes: ["WOH"] }),
@@ -330,6 +333,128 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 
+test("the Work on holiday button requests work on a holiday or weekly off ahead", async ({ page, baseURL }, info) => {
+  test.setTimeout(150_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const november = myAttendance();
+  // 29 Nov (Sunday) already has work approved ahead: not worked yet, so it keeps SUN.
+  november.days.push(staffDay("2026-11-29", {
+    status: "week_off", calendar_status: "week_off", source: "correction", check_in: null, check_out: null,
+    worked_minutes: 0, morning_covered: null, afternoon_covered: null, adjustments: ["holiday_work"], code: "SUN", codes: ["SUN"],
+  }));
+  november.holidays = [{ day: "2026-11-26", name: "Founders day" }] as never[];
+  const december = { ...myAttendance(), days: [], comp_off_days: [], holidays: [{ day: "2026-12-25", name: "Christmas" }] };
+  const sent: Record<string, unknown>[] = [];
+  const monthsRead: string[] = [];
+  await page.route("**/api/v1/attendance/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/regularizations")) {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      if (body.day === "2026-12-27") return route.fulfill({ status: 422, json: { detail: "Work on holiday can be requested ahead only for a holiday or weekly off." } });
+      return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: body.day, end_day: body.day } });
+    }
+    const month = url.searchParams.get("month");
+    if (month) monthsRead.push(`${url.searchParams.get("year")}-${month}`);
+    return route.fulfill({ json: month === "12" ? december : november });
+  });
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Month", { exact: true }).fill("2026-11");
+  const calendar = page.getByRole("group", { name: "Attendance calendar" });
+  // The approved Sunday ahead shows SUN with a note, not WOH.
+  const approved = calendar.getByRole("button", { name: /^29 Nov 2026: Weekly off, work on holiday approved/ });
+  await expect(approved).toBeVisible({ timeout: 25_000 });
+  await expect(approved).toContainText("WOH approved");
+  await expect(approved.getByTitle("Work on holiday")).toHaveCount(0);
+
+  // A holiday ahead, chosen in the calendar, offers work on holiday.
+  await calendar.getByRole("button", { name: /^26 Nov 2026/ }).click();
+  const holiday = page.getByRole("dialog", { name: "Requests for 26 Nov 2026" });
+  await expect(holiday.getByText("Request type: Work on holiday")).toBeVisible();
+  await holiday.getByRole("button", { name: "Cancel" }).click();
+
+  // Leave and regularizations has a third button.
+  const panelButtons = page.getByRole("button", { name: /^(Request leave|Attendance Regularization|Work on holiday)$/ });
+  await expect(panelButtons).toHaveText(["Request leave", "Attendance Regularization", "Work on holiday"]);
+  const open = page.getByRole("button", { name: "Work on holiday", exact: true });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Work on holiday" });
+  await expect(dialog.getByText(/one ahead/).first()).toBeVisible();
+  const field = dialog.getByLabel("Holiday or weekly off");
+  await expect(field).not.toHaveAttribute("max", /./);
+  await dialog.getByLabel("Reason").fill("Year-end document drive");
+
+  // A working day is refused under the field, and nothing is sent.
+  await field.fill("2026-11-24");
+  const error = dialog.locator("#holiday-work-day-error");
+  await expect(error).toHaveText("This is a working day. Choose a holiday or weekly off.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(field).toBeFocused();
+  expect(sent).toEqual([]);
+  // A day whose work is already approved is refused too.
+  await field.fill("2026-11-29");
+  await expect(error).toHaveText("Work on this day is already approved.");
+
+  // A holiday in another month is checked against that month's calendar, then sent.
+  await field.fill("2026-12-25");
+  await expect.poll(() => monthsRead).toContain("2026-12");
+  await expect(error).toHaveText("");
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await page.screenshot({ path: info.outputPath("attendance-work-on-holiday-390.png") });
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual([{ day: "2026-12-25", adjustment_type: "holiday_work", reason: "Year-end document drive" }]);
+  await expect(page.getByText("Request submitted.")).toBeVisible();
+  await expect(open).toBeFocused();
+
+  // The API still decides: its refusal shows under the date field.
+  await page.getByLabel("Month", { exact: true }).fill("2026-11");
+  await open.click();
+  await dialog.getByLabel("Holiday or weekly off").fill("2026-12-27");
+  await dialog.getByLabel("Reason").fill("Year-end document drive");
+  await dialog.getByRole("button", { name: "Submit request" }).click();
+  await expect(dialog.locator("#holiday-work-day-error")).toHaveText("Work on holiday can be requested ahead only for a holiday or weekly off.");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByLabel("Holiday or weekly off")).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("staff read the attendance policies and rules, with the configured late-login rule", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
+  await mockMobileApi(page, "employee");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v1/attendance/**", (route) => route.fulfill({ json: myAttendance() }));
+  await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
+  const panel = page.getByRole("region", { name: "Attendance policies & rules" });
+  await expect(panel).toBeVisible({ timeout: 25_000 });
+  await expect(panel.getByText("in force since 1 Jan 2026")).toBeVisible();
+  const lateRule = "The first 4 late logins each month are free. The 5th costs ¼ day, every later one 1 day.";
+  await expect(panel.getByText(`Late logins: ${lateRule}`)).toBeVisible();
+  const sections = ["Working day", "Late logins", "Leave", "Requests and approvals"];
+  await expect(panel.getByRole("heading", { name: "Working day", level: 3 })).toBeHidden();
+  const summary = panel.getByText("All policies and rules", { exact: true });
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  for (const name of sections) await expect(panel.getByRole("heading", { name, level: 3 })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Login opens at 9:15 am and logout closes at 6:45 pm IST." })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: lateRule })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Casual: 12 days a year." })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: /within 30 days after approved work on a holiday/ })).toBeVisible();
+  await expect(panel.getByRole("listitem").filter({ hasText: /the day counts as absent \(AL\)/ })).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await summary.click();
+  await expect(panel.getByRole("heading", { name: "Working day", level: 3 })).toBeHidden();
+});
+
 test("a login on another device shows here when the window regains focus", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.clock.setFixedTime(new Date(NOW));
@@ -358,21 +483,50 @@ for (const boundary of [
   { label: "Login", start: "2026-11-21T03:44:59Z", opens: true },
   { label: "Logout", start: "2026-11-21T13:14:59Z", opens: false },
 ]) {
-  test(`attendance ${boundary.label} switches at the IST boundary on an open page`, async ({ page, baseURL }) => {
+  test(`attendance ${boundary.label} times out outside the IST window on an open page`, async ({ page, baseURL }) => {
     await page.context().addCookies([{ name: "session_hint", value: "1", url: baseURL! }]);
     await mockMobileApi(page, "employee");
     await page.clock.install({ time: new Date("2026-11-20T23:59:00Z") });
     await page.clock.pauseAt(new Date("2026-11-21T00:00:00Z"));
     const row = boundary.opens ? null : staffDay("2026-11-21", { status: "checked_in", check_out: null });
+    const punches: string[] = [];
     await page.route("**/api/v1/attendance/me?**", (route) =>
       route.fulfill({ json: { ...myAttendance(row), server_time: boundary.start } })
     );
+    await page.route(/\/api\/v1\/attendance\/check-(in|out)$/, (route) => {
+      punches.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ json: staffDay("2026-11-21", { status: "checked_in", check_out: null }) });
+    });
     await page.goto("/dashboard/attendance", { waitUntil: "domcontentloaded" });
     const punch = page.getByRole("button", { name: boundary.label, exact: true });
-    if (boundary.opens) await expect(punch).toBeDisabled();
-    else await expect(punch).toBeEnabled();
-    await page.clock.runFor(1_000);
-    if (boundary.opens) await expect(punch).toBeEnabled();
-    else await expect(punch).toBeDisabled();
+    const timeout = page.getByRole("status").filter({ hasText: "Timeout — attendance login opens at 9:15 am and logout closes at 6:45 pm IST." });
+    const windowNote = page.getByText("Attendance opens at 9:15 am and closes at 6:45 pm IST.");
+    // Never silently disabled: the button stays pressable on both sides of the boundary.
+    await expect(punch).toBeEnabled();
+    if (boundary.opens) {
+      // 9:14:59 am IST: the press times out here and sends nothing.
+      await expect(windowNote).toBeVisible();
+      await punch.click();
+      await expect(timeout).toBeVisible();
+      await expect(punch).toBeFocused();
+      expect(punches).toEqual([]);
+      // 9:15 am: the window opens, the notice clears and the press logs in.
+      await page.clock.runFor(1_000);
+      await expect(timeout).toHaveCount(0);
+      await expect(windowNote).toHaveCount(0);
+      await punch.click();
+      await expect(page.getByText("Attendance login recorded.")).toBeVisible();
+      expect(punches).toEqual(["/api/v1/attendance/check-in"]);
+    } else {
+      // 6:44:59 pm IST: still open, so no window note yet.
+      await expect(windowNote).toHaveCount(0);
+      // 6:45 pm: the press times out, keeps the missed-logout hint and sends nothing.
+      await page.clock.runFor(1_000);
+      await expect(punch).toBeEnabled();
+      await punch.click();
+      await expect(timeout).toBeVisible();
+      await expect(windowNote).toContainText("For a missed logout, select the date in Attendance and request an Attendance Regularization.");
+      expect(punches).toEqual([]);
+    }
   });
 }

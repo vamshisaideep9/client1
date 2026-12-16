@@ -9,7 +9,12 @@ from app.models.attendance import AttendanceDay, AttendancePolicy
 from app.models.profile import StaffRole
 from app.services import attendance
 from app.services.attendance_rollover import run_attendance_rollover
-from app.services.attendance_sessions import IST, late_penalty_units, session_coverage
+from app.services.attendance_sessions import (
+    DEFAULT_LATE_PENALTY_RULE,
+    IST,
+    late_penalty_units,
+    session_coverage,
+)
 from app.tests.contest_support import (
     admin_token,
     headers,
@@ -20,6 +25,8 @@ from app.tests.contest_support import (
 )
 
 BASE = "/api/v1/attendance"
+# The web shows the same wording when Login or Logout is pressed outside the window.
+PUNCH_TIMEOUT = "Timeout: attendance login opens at 9:15 am and logout closes at 6:45 pm IST."
 SESSION_POLICY = {
     "shift_start_minute": 570,
     "shift_minutes": 540,
@@ -70,7 +77,8 @@ def test_session_coverage(start, end, morning, afternoon, late, early_exit, minu
 
 
 def test_monthly_late_schedule_uses_quarter_days():
-    assert [late_penalty_units(ordinal) for ordinal in range(1, 8)] == [0, 0, 0, 4, 2, 1, 1]
+    schedule = [late_penalty_units(ordinal, DEFAULT_LATE_PENALTY_RULE) for ordinal in range(1, 8)]
+    assert schedule == [0, 0, 0, 4, 2, 1, 1]
 
 
 @pytest.mark.asyncio
@@ -163,7 +171,8 @@ async def test_session_clock_rollover_and_reviewed_attendance(
 
     sunday = first + timedelta(days=6)
     now = datetime.combine(sunday, time(9, 14, 59), IST)
-    assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 409
+    early = await client.post(f"{BASE}/check-in", headers=employee)
+    assert early.status_code == 409 and early.json()["detail"] == PUNCH_TIMEOUT, early.text
     now += timedelta(seconds=1)
     assert (await client.post(f"{BASE}/check-in", headers=employee)).status_code == 200
     now = datetime.combine(sunday, time(18, 44, 59), IST)
@@ -202,7 +211,8 @@ async def test_session_clock_rollover_and_reviewed_attendance(
     )
     assert submitted.status_code == 201, submitted.text
     now = datetime.combine(missed, time(18, 45), IST)
-    assert (await client.post(f"{BASE}/check-out", headers=employee)).status_code == 409
+    late = await client.post(f"{BASE}/check-out", headers=employee)
+    assert late.status_code == 409 and late.json()["detail"] == PUNCH_TIMEOUT, late.text
     idle_user, idle_staff = await seed_staff(StaffRole.EMPLOYEE, created_at=now)
     idle = headers(
         token_for(idle_user, "employee", business_line="loans", staff_profile=idle_staff)

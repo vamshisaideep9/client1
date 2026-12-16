@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
@@ -34,6 +35,7 @@ from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
 from app.schemas.attendance import LOP_LEAVE_TYPE, AttendancePolicyInput, AttendancePolicyState
 from app.services.attendance_sessions import (
+    DEFAULT_LATE_PENALTY_RULE,
     IST,
     late_login,
     late_penalty_units,
@@ -69,7 +71,9 @@ def utc_now() -> datetime:
 
 def require_punch_window(now: datetime) -> None:
     if not time(9, 15) <= now.astimezone(IST).time() < time(18, 45):
-        raise AttendanceError("Attendance punches open at 9:15 am and close at 6:45 pm IST.")
+        raise AttendanceError(
+            "Timeout: attendance login opens at 9:15 am and logout closes at 6:45 pm IST."
+        )
 
 
 def work_date(now: datetime) -> date:
@@ -94,6 +98,33 @@ async def policy_for(db: AsyncSession, day: date) -> AttendancePolicy | None:
         .order_by(AttendancePolicy.effective_from.desc(), AttendancePolicy.version.desc())
         .limit(1)
     )
+
+
+async def policy_periods(db: AsyncSession, start: date, end: date) -> list[AttendancePolicy]:
+    """The versions in force on some day from ``start`` to ``end``, in order.
+    Each one governs from its ``effective_from`` until the next one starts;
+    on a shared start date the higher version wins, as in ``policy_for``."""
+    periods = [policy] if (policy := await policy_for(db, start)) else []
+    for policy in await db.scalars(
+        select(AttendancePolicy)
+        .where(AttendancePolicy.effective_from > start, AttendancePolicy.effective_from <= end)
+        .order_by(AttendancePolicy.effective_from, AttendancePolicy.version)
+    ):
+        if periods and periods[-1].effective_from == policy.effective_from:
+            periods[-1] = policy
+        else:
+            periods.append(policy)
+    return periods
+
+
+def policy_in_force(periods: list[AttendancePolicy], day: date) -> AttendancePolicy | None:
+    """The version from ``policy_periods`` that governs ``day``."""
+    current = None
+    for policy in periods:
+        if policy.effective_from > day:
+            break
+        current = policy
+    return current
 
 
 async def require_policy(db: AsyncSession, day: date) -> AttendancePolicy:
@@ -297,6 +328,9 @@ async def configure_policy(
             values_dict["monthly_leave_rules"] = previous_rules
         if "certificate_retention_days" not in values.model_fields_set:
             values_dict["certificate_retention_days"] = previous_retention
+        previous_late_rule = latest.late_penalty_rule if latest else DEFAULT_LATE_PENALTY_RULE
+        if "late_penalty_rule" not in values.model_fields_set:
+            values_dict["late_penalty_rule"] = previous_late_rule
         rules = values_dict["monthly_leave_rules"]
         retention = values_dict["certificate_retention_days"]
         if (
@@ -336,8 +370,26 @@ async def configure_policy(
             updated_by=actor.id,
             **values_dict,
         )
+        if latest is not None and set(new.weekly_off) != set(latest.weekly_off):
+            # The new version decides the weekly off for every day from its start.
+            async def still_off(row: AttendanceDay) -> str:
+                return await day_without_clock(db, row.day, new, row.business_line)
+
+            await require_days_off_kept(db, [AttendanceDay.day >= effective_from], still_off)
+        # A changed late-login rule needs no recalculation of recorded loss of
+        # pay: a revision starts tomorrow at the earliest, and only a login
+        # already made can be late. Closed months end before today, so they
+        # never change; later late logins pay by the version in force that day.
+        if latest is not None and effective_from <= today:
+            raise AttendanceError("A policy revision must start after today.")
         db.add(new)
-        await audit(db, actor, "configure_policy", detail={"version": new.version})
+        detail = {"version": new.version, "effective_from": effective_from.isoformat()}
+        if new.late_penalty_rule != previous_late_rule:
+            detail["late_penalty_rule"] = {
+                "before": previous_late_rule,
+                "after": new.late_penalty_rule,
+            }
+        await audit(db, actor, "configure_policy", detail=detail)
         await db.commit()
         return await policy_state(db, can_configure_leave_rules=admin.is_primary_admin)
 
@@ -352,6 +404,27 @@ async def configure_holiday(
         if day < today:
             raise AttendanceInvalid("Holiday changes cannot alter past work dates.")
         await require_policy(db, today)
+        holiday = (
+            await db.get(AttendanceLineHoliday, (business_line, day))
+            if business_line is not None
+            else await db.get(AttendanceHoliday, day)
+        )
+        if name is None and holiday is not None:
+            criteria = [AttendanceDay.day == day]
+            if business_line is not None:
+                criteria.append(AttendanceDay.business_line == business_line)
+
+            async def still_off(row: AttendanceDay) -> str:
+                return await day_without_clock(
+                    db,
+                    row.day,
+                    await require_policy(db, row.day),
+                    row.business_line,
+                    skip_global=business_line is None,
+                    skip_line=business_line is not None,
+                )
+
+            await require_days_off_kept(db, criteria, still_off)
         recorded = select(AttendanceDay.staff_profile_id).where(AttendanceDay.day == day)
         if business_line is None:
             recorded = recorded.where(AttendanceDay.leave_units > 0)
@@ -360,11 +433,6 @@ async def configure_holiday(
         used = await db.scalar(recorded.limit(1))
         if used is not None:
             raise AttendanceError("This calendar date already has attendance or approved leave.")
-        holiday = (
-            await db.get(AttendanceLineHoliday, (business_line, day))
-            if business_line is not None
-            else await db.get(AttendanceHoliday, day)
-        )
         if name is None:
             if holiday is None:
                 raise AttendanceNotFound("Holiday not found.")
@@ -387,13 +455,26 @@ async def configure_holiday(
 
 
 async def day_without_clock(
-    db: AsyncSession, day: date, policy: AttendancePolicy, business_line: str | None = None
+    db: AsyncSession,
+    day: date,
+    policy: AttendancePolicy,
+    business_line: str | None = None,
+    *,
+    skip_global: bool = False,
+    skip_line: bool = False,
+    skip_series: UUID | None = None,
 ) -> str:
-    if business_line is not None and await db.get(AttendanceLineHoliday, (business_line, day)):
+    """The calendar day for ``business_line``. The ``skip_*`` arguments leave
+    out one holiday, to ask what the day becomes once that holiday is removed."""
+    if (
+        business_line is not None
+        and not skip_line
+        and await db.get(AttendanceLineHoliday, (business_line, day))
+    ):
         return "holiday"
-    if await db.get(AttendanceHoliday, day) is not None:
+    if not skip_global and await db.get(AttendanceHoliday, day) is not None:
         return "holiday"
-    if await recurring_holiday_on(db, day, business_line) is not None:
+    if await recurring_holiday_on(db, day, business_line, skip_series=skip_series) is not None:
         return "holiday"
     return "week_off" if day.weekday() in policy.weekly_off else "absent"
 
@@ -416,9 +497,43 @@ def _recurring_on(day: date, business_line: str | None):
 
 
 async def recurring_holiday_on(
-    db: AsyncSession, day: date, business_line: str | None
+    db: AsyncSession, day: date, business_line: str | None, *, skip_series: UUID | None = None
 ) -> AttendanceRecurringHoliday | None:
-    return await db.scalar(_recurring_on(day, business_line).limit(1))
+    query = _recurring_on(day, business_line)
+    if skip_series is not None:
+        query = query.where(AttendanceRecurringHoliday.id != skip_series)
+    return await db.scalar(query.limit(1))
+
+
+async def require_days_off_kept(
+    db: AsyncSession, criteria: list, still_off: Callable[[AttendanceDay], Awaitable[str]]
+) -> None:
+    """Refuse a calendar change that would turn a day with approved, not yet
+    worked work on holiday into a working day (client feedback round 6).
+
+    Work on holiday approved ahead keeps the day off it was approved for, so
+    without this check a removed holiday or weekly off would leave a paid day
+    off on a working day. ``still_off`` gives the row's calendar day after the
+    change. Callers hold the exclusive attendance policy lock, which every
+    request submission and decision shares."""
+    rows = list(
+        await db.scalars(
+            select(AttendanceDay)
+            .where(
+                AttendanceDay.adjustments.has_key("holiday_work"),
+                AttendanceDay.check_in.is_(None),
+                *criteria,
+            )
+            .order_by(AttendanceDay.day)
+        )
+    )
+    stranded = sorted({row.day for row in rows if await still_off(row) == "absent"})
+    if stranded:
+        dates = ", ".join(f"{day:%d %b %Y}" for day in stranded)
+        raise AttendanceError(
+            f"This change would make {dates} a working day, but work on holiday is"
+            " approved there. Cancel those work-on-holiday approvals first."
+        )
 
 
 async def _occurrence_has_attendance(
@@ -503,6 +618,28 @@ async def stop_recurring_holiday(actor: CurrentUser, holiday_id: UUID) -> None:
         today = work_date(utc_now())
         if series.ends_on is not None and series.ends_on <= today:
             raise AttendanceError("This holiday has already stopped repeating.")
+        # The occurrences after today that this series still makes holidays.
+        criteria = [
+            AttendanceDay.day > today,
+            AttendanceDay.day >= series.starts_on,
+            func.extract("month", AttendanceDay.day) == series.month,
+            func.extract("day", AttendanceDay.day) == series.day,
+        ]
+        if series.ends_on is not None:
+            criteria.append(AttendanceDay.day <= series.ends_on)
+        if series.business_line is not None:
+            criteria.append(AttendanceDay.business_line == series.business_line)
+
+        async def still_off(row: AttendanceDay) -> str:
+            return await day_without_clock(
+                db,
+                row.day,
+                await require_policy(db, row.day),
+                row.business_line,
+                skip_series=series.id,
+            )
+
+        await require_days_off_kept(db, criteria, still_off)
         if series.starts_on > today:
             await db.delete(series)
         else:
@@ -634,10 +771,24 @@ async def unpaid_leave_units(db: AsyncSession, rows: list[AttendanceDay]) -> dic
     return {day: sum(owner in unpaid for owner in values) for day, values in owners.items()}
 
 
+def late_rule_on(periods: list[AttendancePolicy], day: date) -> dict:
+    """The late-login rule of the policy version in force on ``day`` (round 6)."""
+    policy = policy_in_force(periods, day)
+    return policy.late_penalty_rule if policy is not None else DEFAULT_LATE_PENALTY_RULE
+
+
 async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date) -> None:
     """Call while holding the same staff lock used for punches and approvals.
     Loss of pay is the uncovered and late-penalty quarters outside leave, plus
-    every quarter of approved loss-of-pay leave."""
+    every quarter of approved loss-of-pay leave.
+
+    Unwaived late logins are counted across the whole calendar month, and each
+    one costs what the late-login rule of the policy version in force on its
+    day says for its place in that count (client feedback round 6). A month
+    with a new version from the 16th counts every late login from the 1st,
+    and a late login from the 16th pays by the new rule. A version never takes
+    effect on or before the day it is saved, so an earlier late day keeps the
+    rule it was calculated with, closed or reopened."""
     start = day.replace(day=1)
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     await db.flush()
@@ -655,12 +806,13 @@ async def recalculate_late_penalties(db: AsyncSession, staff_id: UUID, day: date
         )
     )
     unpaid = await unpaid_leave_units(db, rows)
+    periods = await policy_periods(db, start, end - DAY)
     ordinal = 0
     for row in rows:
         penalty = 0
         if row.late and "late_waiver" not in row.adjustments:
             ordinal += 1
-            penalty = late_penalty_units(ordinal)
+            penalty = late_penalty_units(ordinal, late_rule_on(periods, row.day))
         if row.uncovered_units is None:
             row.lop_units = None
         else:
