@@ -20,8 +20,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.campaign_artwork import ARTWORK_SPECS, spec_for
-from app.core.security import create_access_token
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -34,8 +33,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _sub_admin_token(uid: str) -> str:
-    return create_access_token(
+async def _sub_admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "sub_admin", "business_line": "both", "platform_scope": "true"}
     )
 
@@ -110,7 +109,7 @@ async def test_public_banner_accepts_media_library_artwork(
             "audience_rules": {},
             "priority": 0,
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     body = res.json()
@@ -136,7 +135,7 @@ async def test_public_banner_rejects_two_artwork_sources(client: AsyncClient) ->
             "audience_rules": {},
             "priority": 0,
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422, res.text
     assert "not both" in res.json()["detail"]
@@ -159,7 +158,7 @@ async def test_public_banner_rejects_artwork_from_another_surface(client: AsyncC
             "audience_rules": {},
             "priority": 0,
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422, res.text
 
@@ -178,7 +177,7 @@ async def test_public_banner_still_requires_some_artwork(client: AsyncClient) ->
             "audience_rules": {},
             "priority": 0,
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 422, res.text
 
@@ -187,7 +186,7 @@ async def test_public_banner_still_requires_some_artwork(client: AsyncClient) ->
 async def test_patch_swaps_template_artwork_for_media(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     created = await client.post(
         "/api/v1/banners",
         json={
@@ -234,7 +233,7 @@ async def test_dashboard_banner_uses_bundled_artwork(client: AsyncClient) -> Non
             "audience_rules": {},
             "priority": 0,
         },
-        headers={"Authorization": f"Bearer {_sub_admin_token(uid)}"},
+        headers={"Authorization": f"Bearer {await _sub_admin_token(uid)}"},
     )
     assert res.status_code == 201, res.text
     assert res.json()["image_url"] == image_ref
@@ -245,7 +244,7 @@ async def test_offer_with_bundled_artwork_can_be_submitted(client: AsyncClient) 
     """Submission readiness must accept bundled artwork, not only uploads."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     asset_id, image_ref = await _asset("dashboard_offer")
     created = await client.post(
         "/api/v1/offers",
@@ -303,7 +302,7 @@ async def test_patch_cannot_strip_a_public_banner_to_no_artwork(client: AsyncCli
     """
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_sub_admin_token(uid)}"}
+    headers = {"Authorization": f"Bearer {await _sub_admin_token(uid)}"}
     asset_id, _ = await _asset("homepage_banner")
     created = await client.post(
         "/api/v1/banners",

@@ -1,10 +1,13 @@
 "use client";
 
+import { observePublications, useMediaExpiry } from "@/lib/live-media";
+
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
 
+import { BannerVideo } from "@/components/banner-video";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -27,9 +30,9 @@ type BusinessLine = "loans" | "real_estate";
 // drift: offers stack in one column, each a horizontal banner from md up.
 export const OFFER_LIST_CLASS = "grid gap-3";
 
-// Dashboard workspaces show eligible offer cards without promotional banners.
-// The banner renderer below remains available to the campaign editing preview.
-export function PersonalizedPlacements({ businessLine }: { businessLine: BusinessLine }) {
+// Client and Agent dashboards also show eligible banners (the API applies the
+// audience rules per role). Staff workspaces show offers only.
+export function PersonalizedPlacements({ businessLine, showBanners = false }: { businessLine: BusinessLine; showBanners?: boolean }) {
   const [placement, setPlacement] = React.useState<AuthenticatedPlacement | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -37,15 +40,22 @@ export function PersonalizedPlacements({ businessLine }: { businessLine: Busines
     let active = true;
     setLoading(true);
     setPlacement(null);
-    void (async () => {
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
       const result = await listAuthenticatedPlacements(businessLine);
-      if (!active) return;
+      if (!active || request !== sequence) return;
       setPlacement(result.ok ? result.data : null);
       setLoading(false);
-    })();
-    return () => { active = false; };
+    };
+    void refresh();
+    const stop = observePublications(refresh);
+    return () => { active = false; stop(); };
   }, [businessLine]);
 
+  const items = [...(placement?.offers ?? []), ...(placement?.banners ?? [])];
+  const now = useMediaExpiry(items.map((item) => item.ends_at));
+  const visible = (item: { ends_at?: string | null }) => !item.ends_at || Date.parse(item.ends_at) > now;
   if (loading) {
     return (
       <LoadingRegion label="Loading offers" className={cn("mx-auto mb-6 w-full max-w-[1440px] px-4 sm:px-6 lg:px-8", OFFER_LIST_CLASS)}>
@@ -56,11 +66,13 @@ export function PersonalizedPlacements({ businessLine }: { businessLine: Busines
     );
   }
 
-  const offers = placement?.offers ?? [];
-  if (!offers.length) return null;
+  const offers = placement?.offers.filter(visible) ?? [];
+  const banners = showBanners ? placement?.banners.filter(visible) ?? [] : [];
+  if (!offers.length && !banners.length) return null;
 
   return (
     <section aria-label="Dashboard highlights" className="mx-auto mb-6 w-full max-w-[1440px] space-y-3 px-4 sm:px-6 lg:px-8">
+      {banners.map((banner) => <DashboardBannerCard key={banner.id} banner={banner} />)}
       <ul className={OFFER_LIST_CLASS} aria-label="Offers for you">
         {offers.map((offer) => <li key={offer.id}><DashboardOfferCard offer={offer} /></li>)}
       </ul>
@@ -92,7 +104,7 @@ export function DashboardOfferCard({ offer, interactive = true }: { offer: Authe
   }
 
   return (
-    <article
+    <article data-scheduled-media
       data-layout="offer-banner"
       className={cn(
         "grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm",
@@ -133,12 +145,39 @@ export function DashboardOfferCard({ offer, interactive = true }: { offer: Authe
 
 const DASHBOARD_CTA_CLASS = "mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-surface-sky";
 
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
 export function DashboardBannerCard({ banner, interactive = true }: { banner: AuthenticatedBanner; interactive?: boolean }) {
   const hasImage = Boolean(banner.image_url && isAllowedAssetUrl(banner.image_url));
-  const cta = resolveBannerCta({ deepLink: banner.deep_link, ctaLabel: banner.cta_label });
+  // Re-checked like the public mapper (lib/map-public-banner.ts): an id that is
+  // not exactly 11 safe characters, or an MP4 off the asset allowlist, is dropped.
+  const youtubeId = banner.youtube_video_id && YOUTUBE_ID.test(banner.youtube_video_id) ? banner.youtube_video_id : undefined;
+  const videoUrl = banner.video_url && isAllowedAssetUrl(banner.video_url) ? banner.video_url : undefined;
+  const cta = resolveBannerCta({ deepLink: banner.deep_link, ctaLabel: banner.cta_label, youtubeVideoId: youtubeId });
   const icon = cta?.external ? <ExternalLink className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />;
+  if (youtubeId || videoUrl) {
+    // Full-bleed video with no copy over it, like the public carousels. The
+    // MP4 plays once, muted, to its end (no loop) with a pause control, and
+    // does not autoplay for reduced motion or Save-Data; YouTube is a
+    // click-to-play facade. The title stays available to assistive tech.
+    return (
+      <article data-scheduled-media data-banner-media="video" className="relative overflow-hidden rounded-2xl bg-black shadow-sm">
+        <h2 className="sr-only">{banner.title}</h2>
+        <BannerVideo
+          youtubeId={youtubeId}
+          videoUrl={videoUrl}
+          poster={hasImage ? banner.image_url ?? undefined : undefined}
+          title={banner.title}
+          active={interactive}
+          preview={!interactive}
+          cta={cta ?? undefined}
+          className="aspect-video w-full sm:aspect-auto sm:h-[clamp(14rem,36vw,32.5rem)]"
+        />
+      </article>
+    );
+  }
   return (
-    <article className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy to-blue-700 p-6 text-white shadow-sm" style={hasImage ? { backgroundImage: `linear-gradient(90deg, rgba(14,35,70,.94), rgba(29,78,216,.72)), url(${JSON.stringify(banner.image_url)})`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
+    <article data-scheduled-media className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy to-blue-700 p-6 text-white shadow-sm" style={hasImage ? { backgroundImage: `linear-gradient(90deg, rgba(14,35,70,.94), rgba(29,78,216,.72)), url(${JSON.stringify(banner.image_url)})`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>
       {banner.banner_type === "action" ? <Badge className="mb-3 bg-white/15 text-white hover:bg-white/15">Next step</Badge> : null}
       <h2 className="max-w-2xl text-xl font-semibold sm:text-2xl">{banner.title}</h2>
       {banner.subtitle ? <p className="mt-2 max-w-2xl text-sm text-blue-100">{banner.subtitle}</p> : null}

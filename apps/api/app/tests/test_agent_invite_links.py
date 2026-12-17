@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 _STRONG_PASSWORD = "Agent@2026Secure"
 
@@ -46,15 +46,15 @@ async def _create_pending_application(mobile: str) -> str:
         return str(application.id)
 
 
-def _admin_token(user_uuid: str) -> str:
-    return create_access_token(
+async def _admin_token(user_uuid: str) -> str:
+    return await legacy_staff_token(
         {"sub": user_uuid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
 
 async def _admin_headers(client: AsyncClient) -> dict[str, str]:
     _, mobile = await full_registration(client)
-    return {"Authorization": f"Bearer {_admin_token(await _auth_user_uuid(mobile))}"}
+    return {"Authorization": f"Bearer {await _admin_token(await _auth_user_uuid(mobile))}"}
 
 
 async def _approve_agent(client: AsyncClient, headers: dict[str, str]) -> tuple[str, str, str]:

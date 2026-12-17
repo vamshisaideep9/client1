@@ -7,7 +7,11 @@ import type { components } from "@contracts/generated/schema";
 
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
 import type { DateRangeValue } from "@/lib/analytics-range";
-import type { StaffAnalytics, StaffAnalyticsFilterValues } from "@/lib/staff-analytics-api";
+import {
+  appendAnalyticsFilters,
+  type StaffAnalytics,
+  type StaffAnalyticsFilterValues,
+} from "@/lib/staff-analytics-api";
 
 type Schemas = components["schemas"];
 
@@ -110,9 +114,7 @@ export function removeTeamMember(
 export function analyticsQuery(range: DateRangeValue, filters: TeamAnalyticsFilters = {}): string {
   const params = new URLSearchParams({ date_from: range.dateFrom, date_to: range.dateTo });
   const { members, ...roleFilters } = filters;
-  for (const [key, value] of Object.entries(roleFilters)) {
-    if (value) params.set(key, value);
-  }
+  appendAnalyticsFilters(params, roleFilters);
   for (const member of members ?? []) params.append("member", member);
   return params.toString();
 }

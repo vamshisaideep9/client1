@@ -253,3 +253,49 @@ test("a managing Sub Admin sees team contests in My team", async ({ page, baseUR
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
+
+test("a team member sees who funds a self-funded contest and no cash prize", async ({ page, baseURL }) => {
+  // Round 6: synthetic fixtures only.
+  await signIn(page, baseURL, "telecaller");
+  const selfDetail = detail(TEAM, {
+    title: "Team lunch sprint",
+    audience: "team",
+    team_member_role: "telecaller",
+    metric: "calls_logged",
+    my_role: "team_member",
+    prize_paise: null,
+    prize_kind: "item",
+    member_item_prize: { label: "Team lunch", details: "Friday at the canteen", estimated_value_paise: null },
+    member_min_contribution: 10,
+    funding: "self",
+    funded_by_name: "Meera Rao",
+    criteria: { ...LOAN_CRITERIA, loans: null, activity: { calls_logged_at_least: 20 } },
+    me: { rank: 1, metric_value: 24, progress: { calls_logged: 24 }, qualified: true, won: null, prize_paise: null, payment_status: null, excluded_reason: null },
+    leaderboard: [{ rank: 1, name: "North callers", achieved: 24, qualified: true, is_me: true }],
+    team: {
+      team_name: "North callers",
+      rank: 1,
+      metric_value: 24,
+      progress: { calls_logged: 24 },
+      qualified: true,
+      won: null,
+      members: [{ name: "Ravi Rao", metric_value: 12, progress: { calls_logged: 12 }, meets_member_minimum: true, won: null, prize_paise: null, payment_status: null, is_me: true }],
+    },
+  });
+  await page.route("**/api/v1/my-contests**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/v1/my-contests/${TEAM}`) return route.fulfill({ json: selfDetail });
+    return route.fulfill({ json: { contests: [selfDetail] } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/contests", { waitUntil: "domcontentloaded" });
+  const card = page.getByRole("link", { name: /Team lunch sprint/ });
+  await expect(card.getByText("Self-funded by Meera Rao")).toBeVisible();
+  await expect(card.getByText(/Team lunch per member/)).toBeVisible();
+  await expect(card.getByText(/₹/)).toHaveCount(0);
+  await card.click();
+  await expect(page.getByText(/Meera Rao gives these prizes\. The company pays nothing/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});

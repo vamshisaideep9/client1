@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef
 from app.models.payout import PayoutDestination
 from app.schemas.payments import PayoutDestinationInput, validate_destination
 
@@ -27,6 +28,7 @@ class EligibleFeeApplication(BaseModel):
     loan_application_uuid: UUID
     # The loan application's lead; null only if the caller's RLS cannot read it.
     lead_ref: LeadRef | None = None
+    application_ref: ApplicationRef | None = None
     business_line: str
     client_profile_uuid: UUID
     client_name: str | None
@@ -51,6 +53,7 @@ class FeeCashbackRead(BaseModel):
     id: UUID
     loan_application_uuid: UUID
     lead_ref: LeadRef | None = None
+    application_ref: ApplicationRef | None = None
     client_profile_uuid: UUID
     client_name: str | None
     business_line: str

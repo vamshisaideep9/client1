@@ -15,6 +15,13 @@ const inrExact = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+const inrPaise = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const num = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const updatedDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 
@@ -63,6 +70,18 @@ export function formatPercent(value: number, digits = 2): string {
  */
 export function formatPaise(paise: number): string {
   return inrExact.format(paise / 100);
+}
+
+/**
+ * Exact rupees from a decimal string the API sends: "480000.00" -> "₹4,80,000",
+ * "480000.50" -> "₹4,80,000.50". Null for a missing or unreadable amount, so a
+ * caller never prints a figure it does not have.
+ */
+export function formatRupeesExact(value: string | null | undefined): string | null {
+  if (value === null || value === undefined || value.trim() === "") return null;
+  const rupees = Number(value);
+  if (!Number.isFinite(rupees)) return null;
+  return (Number.isInteger(rupees) ? inr : inrPaise).format(rupees);
 }
 
 export function formatPaiseCompact(paise: number): string {

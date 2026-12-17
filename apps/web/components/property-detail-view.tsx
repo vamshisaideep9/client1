@@ -1,3 +1,6 @@
+"use client";
+
+import { useVisiblePropertyMedia } from "@/lib/use-visible-property-media";
 import * as React from "react";
 import Link from "next/link";
 import {
@@ -47,7 +50,7 @@ type Fact = {
 };
 
 export function PropertyDetailView({
-  listing,
+  listing: source,
   backHref,
   backLabel,
   actions,
@@ -65,6 +68,7 @@ export function PropertyDetailView({
   similar?: SimilarPropertyCardData[];
   similarCta?: { href: string; label: string };
 }) {
+  const listing = useVisiblePropertyMedia(source);
   const facts: Fact[] = [
     ...(listing.bhk > 0
       ? [{ label: "Configuration", value: `${listing.bhk} BHK`, icon: BedDouble }]
@@ -151,7 +155,7 @@ export function PropertyDetailView({
         </Link>
 
         <div className="mt-3">
-          <PropertyDetailGallery title={listing.title} image={listing.image} media={listing.media} />
+          <PropertyDetailGallery propertyId={listing.id} title={listing.title} image={listing.image} media={listing.media} />
         </div>
 
         <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-10">

@@ -85,6 +85,13 @@ describe("buildReportParams()", () => {
     expect(params.has("business_line")).toBe(false);
   });
 
+  it("sends a single department but never all or both", () => {
+    const range = { dateFrom: "2026-01-01", dateTo: "2026-01-31" };
+    expect(buildReportParams({ ...range, businessLine: "real_estate" }).get("business_line")).toBe("real_estate");
+    expect(buildReportParams({ ...range, businessLine: "both" }).has("business_line")).toBe(false);
+    expect(buildReportParams({ ...range, businessLine: "all" }).has("business_line")).toBe(false);
+  });
+
   it("appends one agent_profile_uuid per id, preserving order", () => {
     const params = buildReportParams({
       dateFrom: "2026-01-01",

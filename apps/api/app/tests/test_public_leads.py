@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.models.chat_inquiry import ChatInquiry
 from app.models.lead import Lead
 from app.models.user import User
+from app.tests.contest_support import bind_main_admin_identity
 from app.tests.test_leads_rls import _seed_telecaller_staff_profile
 from conftest import unique_email, unique_mobile
 
@@ -197,6 +198,8 @@ async def test_chat_concurrent_retry_and_assigned_lead_are_preserved(client: Asy
         await db.execute(text("SELECT set_config('app.platform_scope', 'true', true)"))
         assert (await db.scalars(query)).all() == []
         await db.execute(text("SELECT set_config('app.role', 'admin', true)"))
+        assert (await db.scalars(query)).all() == []
+        await bind_main_admin_identity(db)
         assert len((await db.scalars(query)).all()) == 2
 
 

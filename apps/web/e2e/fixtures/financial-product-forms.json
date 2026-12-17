@@ -15,11 +15,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -36,7 +39,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_pincode",
@@ -46,7 +52,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "employment_type",
@@ -65,7 +74,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_salary",
@@ -75,7 +87,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "work_experience_years",
@@ -85,7 +100,23 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
+            },
+            {
+              "key": "work_experience_months",
+              "label": "Total Work Experience (Months)",
+              "input_type": "integer",
+              "required": true,
+              "options": [],
+              "placeholder": null,
+              "help_text": null,
+              "condition": null,
+              "min_value": 0,
+              "max_value": 11,
+              "beside_previous": true
             },
             {
               "key": "requested_amount",
@@ -95,7 +126,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -118,11 +152,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -139,11 +176,14 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_constitution",
-              "label": "Business Constitution",
+              "label": "Type of Ownership",
               "input_type": "select",
               "required": true,
               "options": [
@@ -178,7 +218,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_age_years",
@@ -188,7 +231,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_location",
@@ -198,7 +244,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_pincode",
@@ -208,7 +257,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -225,7 +277,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "previous_itr_income",
@@ -235,7 +290,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -245,7 +303,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "loan_purpose",
@@ -255,7 +316,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -278,11 +342,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -308,7 +375,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -321,7 +391,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -334,7 +407,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "income_documents",
@@ -361,7 +437,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -391,7 +470,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_value",
@@ -401,7 +483,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_location",
@@ -411,7 +496,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_pincode",
@@ -421,7 +509,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -431,7 +522,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -454,11 +548,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -484,7 +581,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -497,7 +597,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -510,7 +613,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "income_documents",
@@ -537,7 +643,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -571,7 +680,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "ownership_status",
@@ -594,7 +706,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_value",
@@ -604,7 +719,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_location",
@@ -614,7 +732,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_pincode",
@@ -624,7 +745,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -634,7 +758,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "loan_purpose",
@@ -644,7 +771,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -667,11 +797,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -697,7 +830,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -710,7 +846,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -723,7 +862,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -749,7 +891,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "manufacturer",
@@ -759,7 +904,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "model_variant",
@@ -769,7 +917,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "vehicle_price",
@@ -779,7 +930,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "registration_location",
@@ -789,7 +943,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "registration_pincode",
@@ -799,7 +956,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -809,7 +969,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -832,11 +995,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -853,7 +1019,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "institution_name",
@@ -863,7 +1032,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "country_of_study",
@@ -873,7 +1045,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "admission_status",
@@ -900,7 +1075,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "education_cost",
@@ -910,7 +1088,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -920,7 +1101,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -937,7 +1121,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_mobile",
@@ -947,7 +1134,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_date_of_birth",
@@ -957,7 +1147,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_relationship",
@@ -967,7 +1160,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_income_source",
@@ -986,7 +1182,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_monthly_income",
@@ -999,7 +1198,10 @@
               "condition": {
                 "field_key": "co_applicant_income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "co_applicant_annual_income",
@@ -1012,7 +1214,10 @@
               "condition": {
                 "field_key": "co_applicant_income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1035,11 +1240,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1065,7 +1273,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -1078,7 +1289,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -1091,7 +1305,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1125,7 +1342,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "vehicle_use",
@@ -1144,7 +1364,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "vehicle_condition",
@@ -1163,7 +1386,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "manufacturer",
@@ -1173,7 +1399,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "model",
@@ -1183,7 +1412,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "vehicle_price",
@@ -1193,7 +1425,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_location",
@@ -1203,7 +1438,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_pincode",
@@ -1213,7 +1451,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -1223,7 +1464,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1246,11 +1490,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1267,11 +1514,14 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_constitution",
-              "label": "Business Constitution",
+              "label": "Type of Ownership",
               "input_type": "select",
               "required": true,
               "options": [
@@ -1306,7 +1556,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_age_years",
@@ -1316,7 +1569,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "income_source",
@@ -1335,7 +1591,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -1348,7 +1607,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -1361,7 +1623,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1378,7 +1643,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "manufacturer",
@@ -1388,7 +1656,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "model",
@@ -1398,7 +1669,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "equipment_price",
@@ -1408,7 +1682,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_location",
@@ -1418,7 +1695,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_pincode",
@@ -1428,7 +1708,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -1438,7 +1721,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1465,7 +1751,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "authorized_representative_mobile",
@@ -1475,7 +1764,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "institution_name",
@@ -1485,7 +1777,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "managing_organization",
@@ -1495,7 +1790,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "registration_type",
@@ -1505,7 +1803,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "registration_number",
@@ -1515,7 +1816,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "institution_age_years",
@@ -1525,7 +1829,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "institution_location",
@@ -1535,7 +1842,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "institution_pincode",
@@ -1545,7 +1855,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1562,7 +1875,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -1572,7 +1888,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1595,11 +1914,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1616,7 +1938,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_pincode",
@@ -1626,7 +1951,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "asset_type",
@@ -1649,7 +1977,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "issuer_name",
@@ -1659,7 +1990,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "face_value",
@@ -1672,7 +2006,10 @@
               "condition": {
                 "field_key": "asset_type",
                 "equals": "bond"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "market_value",
@@ -1685,7 +2022,10 @@
               "condition": {
                 "field_key": "asset_type",
                 "equals": "security"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "deposit_value",
@@ -1698,7 +2038,10 @@
               "condition": {
                 "field_key": "asset_type",
                 "equals": "fixed_deposit"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -1708,7 +2051,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1735,7 +2081,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1761,7 +2110,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_monthly_income",
@@ -1774,7 +2126,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "salaried"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -1787,7 +2142,10 @@
               "condition": {
                 "field_key": "income_source",
                 "equals": "self_employed"
-              }
+              },
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "occupation_or_business",
@@ -1797,7 +2155,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_location",
@@ -1807,7 +2168,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_pincode",
@@ -1817,7 +2181,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "preferred_benefits",
@@ -1848,7 +2215,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1875,7 +2245,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -1901,7 +2274,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "income_source",
@@ -1920,7 +2296,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "occupation",
@@ -1930,7 +2309,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "net_annual_income",
@@ -1940,7 +2322,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "cover_term_years",
@@ -1950,7 +2335,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "coverage_amount",
@@ -1960,7 +2348,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "annual_premium_budget",
@@ -1970,7 +2361,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -1997,7 +2391,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -2027,7 +2424,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "members_to_cover",
@@ -2037,7 +2437,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_location",
@@ -2047,7 +2450,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "current_pincode",
@@ -2057,7 +2463,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "coverage_amount",
@@ -2067,7 +2476,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -2094,7 +2506,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -2124,7 +2539,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "occupancy_status",
@@ -2147,7 +2565,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_age_years",
@@ -2157,7 +2578,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_value",
@@ -2167,7 +2591,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_location",
@@ -2177,7 +2604,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "property_pincode",
@@ -2187,7 +2617,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "coverage_amount",
@@ -2197,7 +2630,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -2224,7 +2660,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -2241,7 +2680,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "trip_type",
@@ -2260,7 +2702,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "departure_location",
@@ -2270,7 +2715,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "destination_countries",
@@ -2280,7 +2728,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "departure_date",
@@ -2290,7 +2741,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "return_date",
@@ -2300,7 +2754,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "travel_purpose",
@@ -2331,7 +2788,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "primary_travel_mode",
@@ -2362,7 +2822,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "coverage_amount",
@@ -2372,7 +2835,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -2399,7 +2865,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "authorized_representative_mobile",
@@ -2409,7 +2878,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "authorized_representative_date_of_birth",
@@ -2419,7 +2891,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "developer_legal_name",
@@ -2429,11 +2904,14 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_constitution",
-              "label": "Business Constitution",
+              "label": "Type of Ownership",
               "input_type": "select",
               "required": true,
               "options": [
@@ -2468,7 +2946,10 @@
               ],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_age_years",
@@ -2478,7 +2959,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "rera_registration",
@@ -2488,7 +2972,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "completed_projects",
@@ -2498,7 +2985,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "ongoing_projects",
@@ -2508,7 +2998,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -2525,7 +3018,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "project_stage",
@@ -2535,7 +3031,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "project_value",
@@ -2545,7 +3044,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -2555,7 +3057,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "project_location",
@@ -2565,7 +3070,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "project_pincode",
@@ -2575,7 +3083,10 @@
               "options": [],
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "beside_previous": false,
+              "min_value": null,
+              "max_value": null
             }
           ]
         }
@@ -2598,11 +3109,14 @@
               "key": "date_of_birth",
               "label": "Date of Birth",
               "input_type": "date",
-              "required": true,
+              "required": false,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             }
           ]
         },
@@ -2616,13 +3130,16 @@
               "input_type": "text",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_constitution",
-              "label": "Business Constitution",
+              "label": "Type of Ownership",
               "input_type": "select",
               "options": [
                 {
@@ -2655,9 +3172,12 @@
                 }
               ],
               "required": true,
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_age_years",
@@ -2665,9 +3185,12 @@
               "input_type": "integer",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_location",
@@ -2675,9 +3198,12 @@
               "input_type": "text",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "business_pincode",
@@ -2685,9 +3211,12 @@
               "input_type": "pincode",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "annual_turnover",
@@ -2695,9 +3224,12 @@
               "input_type": "currency",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             }
           ],
           "description": null
@@ -2721,9 +3253,12 @@
                 }
               ],
               "required": true,
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "requested_amount",
@@ -2731,9 +3266,12 @@
               "input_type": "currency",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "funding_purpose",
@@ -2741,9 +3279,12 @@
               "input_type": "textarea",
               "required": true,
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
               "help_text": null,
-              "condition": null
+              "condition": null,
+              "min_value": null,
+              "max_value": null
             },
             {
               "key": "preferred_tenure_months",
@@ -2755,8 +3296,11 @@
                 "equals": "drop_line_overdraft"
               },
               "options": [],
+              "beside_previous": false,
               "placeholder": null,
-              "help_text": null
+              "help_text": null,
+              "min_value": null,
+              "max_value": null
             }
           ],
           "description": null

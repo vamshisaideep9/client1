@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import delete, text
+from sqlalchemy import delete, text, update
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
@@ -811,6 +811,89 @@ async def test_lead_history_follows_agent_field_rules(client: AsyncClient) -> No
         assert body["applications"][0]["amount_sanctioned"] is None
         assert "Wants a quick sanction" not in res.text
         assert "Tara" not in res.text
+
+
+async def test_final_loan_amount_appears_once_closure_is_confirmed(client: AsyncClient) -> None:
+    """Round 6 S13: the confirmed closing amount, on the loan it belongs to."""
+    world = await _loans_history_world()
+    lead, loan, token = world["lead"], world["loan"], world["token"]
+    url = f"/api/v1/agent/leads/{lead.id}/history"
+
+    async def set_loan(loan_id: uuid.UUID, **values: object) -> None:
+        async with _session() as db:
+            await db.execute(
+                update(LoanApplication).where(LoanApplication.id == loan_id).values(**values)
+            )
+            await db.commit()
+
+    async def final_amounts() -> dict[str, str | None]:
+        res = await client.get(url, headers=_headers(token))
+        assert res.status_code == 200, res.text
+        return {a["id"]: a["final_loan_amount"] for a in res.json()["applications"]}
+
+    # A second loan on the lead, and the same client's loan on another lead.
+    async with _session() as db:
+        other_type = LoanType(name=f"cl_{uuid.uuid4().hex[:8]}", label="Car Loan")
+        db.add(other_type)
+        await db.flush()
+        profile = await db.get(ClientProfile, loan.client_profile_uuid)
+        second = await _loan(db, lead, profile, "loans", other_type, None)
+        other_agent = await _agent(db, "loans")
+        elsewhere = await _lead(db, other_agent, "loans", "Elsewhere")
+        hidden = await _loan(db, elsewhere, profile, "loans", other_type, None)
+        await db.commit()
+    await set_loan(
+        hidden.id,
+        status=LoanStatus.CLOSED,
+        disbursed_at=datetime(2026, 9, 20, tzinfo=UTC),
+        final_loan_amount=1_616_161,
+    )
+
+    both = {str(loan.id): None, str(second.id): None}
+    assert await final_amounts() == both
+    # Awaiting confirmation, or closed without one: nothing stands in for it.
+    await set_loan(loan.id, final_amount_pending=True)
+    assert await final_amounts() == both
+    await set_loan(loan.id, status=LoanStatus.CLOSED, final_amount_pending=False)
+    assert await final_amounts() == both
+    await set_loan(loan.id, final_loan_amount=2_345_678)
+    assert await final_amounts() == {**both, str(loan.id): "2345678.00"}
+
+    res = await client.get(url, headers=_headers(token))
+    assert str(hidden.id) not in res.text and "1616161" not in res.text
+    assert set(res.json()["applications"][0]) == {
+        "id",
+        "application_ref",
+        "product_label",
+        "bank_name",
+        "status",
+        "amount_requested",
+        "amount_sanctioned",
+        "final_loan_amount",
+        "opened_at",
+        "closed_at",
+        "disbursed_at",
+    }
+    # The unrelated Agent, and the Admin's rule hiding amounts from Agents.
+    assert (await client.get(url, headers=_headers(world["other_token"]))).status_code == 404
+    async with _agent_rules(("deal", "amount")):
+        assert await final_amounts() == both
+
+
+async def test_confirmed_final_amounts_stay_on_the_authorized_lead() -> None:
+    from app.services.loan_information import confirmed_final_amounts
+
+    world, other = await _loans_history_world(), await _loans_history_world()
+    async with _session() as db:
+        await db.execute(
+            update(LoanApplication)
+            .where(LoanApplication.id.in_([world["loan"].id, other["loan"].id]))
+            .values(status=LoanStatus.CLOSED, final_loan_amount=100)
+        )
+        await db.commit()
+    ids = [world["loan"].id, other["loan"].id]
+    assert await confirmed_final_amounts(world["lead"].id, ids) == {world["loan"].id: 100}
+    assert await confirmed_final_amounts(world["lead"].id, []) == {}
 
 
 async def test_lead_history_is_only_for_the_originating_agent(client: AsyncClient) -> None:

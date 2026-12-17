@@ -18,7 +18,12 @@ from pydantic import (
 )
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef
+from app.schemas.client_relationships import ClientRelationshipManagerName
+from app.schemas.field_work import TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
+from app.schemas.lead_progress import LeadProgressLiteral
+from app.schemas.loan_information import LoanDetailsRead
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
     GrantList,
@@ -27,6 +32,7 @@ from app.schemas.sub_admin_access import (
     SubAdminTeamLink,
     validate_grants,
 )
+from app.schemas.telecaller import LeadOfficerRead
 
 # ---------------------------------------------------------------------------
 # Staff provisioning
@@ -185,6 +191,9 @@ class AdminClientProfileRead(BaseModel):
     status: Literal["active", "inactive", "pending", "suspended"]
     created_at: datetime
     updated_at: datetime
+    # Round 4 slice 11: the profile's Relationship Manager (name and staff
+    # code), if any.
+    relationship_manager: ClientRelationshipManagerName | None = None
 
 
 class AdminUserRead(BaseModel):
@@ -204,6 +213,9 @@ class AdminUserRead(BaseModel):
 class AdminUserListResponse(BaseModel):
     users: list[AdminUserRead]
     total: int
+    # True when this Admin's delegated access leaves staff accounts out of the
+    # directory, so a staff-only view can say why it is empty.
+    staff_excluded: bool = False
 
 
 class AdminUserStatusUpdateRequest(BaseModel):
@@ -227,6 +239,19 @@ class AdminLeadRead(BaseModel):
     # CS-028: Agent resubmissions after the window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters (see AdminAssignedLeadRead).
+    product_id: UUID | None = None
+    product_label: str | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
+    # Round 6 S10b: the progress people see, derived from the lead's loan
+    # applications, latest decisive call and hand-overs (services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
+    # A negative call after the loan was disbursed or closed (or the lead
+    # converted): the progress stays and the lead needs a look.
+    needs_review: bool = False
 
 
 class AdminAssignedLeadRead(BaseModel):
@@ -245,16 +270,25 @@ class AdminAssignedLeadRead(BaseModel):
     # CS-028: Agent resubmissions after the window ended (0 / null when never).
     resubmit_count: int = 0
     last_resubmitted_at: datetime | None = None
+    # Round 4 lead list filters: the lead's stored product, when the Agent's
+    # window ended (null while it runs, or for a direct lead), how often and
+    # when the lead moved to a Telecaller after a hand-over, and the Officer
+    # of its latest non-cancelled task (name and staff code only).
+    product_id: UUID | None = None
+    product_label: str | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
+    # Round 6 S10b (see AdminLeadRead).
+    lead_progress: LeadProgressLiteral
+    needs_review: bool = False
 
 
 # ---------------------------------------------------------------------------
 # Field tasks (Telecaller Dashboard slice 2 — unassigned pool, minimal admin
 # endpoints only, no queue UI yet)
 # ---------------------------------------------------------------------------
-
-TaskStatusLiteral = Literal[
-    "unassigned", "assigned", "in_progress", "completed", "cancelled", "blocked"
-]
 
 
 class AdminTaskRead(BaseModel):
@@ -307,7 +341,9 @@ LoanStatusLiteral = Literal[
 
 
 class AdminLoanApplicationRead(BaseModel):
+    details: LoanDetailsRead | None = None
     id: UUID
+    application_ref: ApplicationRef
     lead_uuid: UUID
     customer_code: str
     loan_type_id: UUID
@@ -352,6 +388,7 @@ PropertyDealStatusLiteral = Literal[
 
 class AdminPropertyDealRead(BaseModel):
     id: UUID
+    deal_ref: DealRef
     lead_uuid: UUID
     customer_code: str
     property_title: str
