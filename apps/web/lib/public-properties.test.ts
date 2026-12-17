@@ -21,6 +21,7 @@ function fakeResponse(status: number, body: unknown): Response {
 
 function wireListing(overrides: Partial<Schemas["PublicPropertyRead"]> = {}): Schemas["PublicPropertyRead"] {
   return {
+    cover_visible: true,
     id: "11111111-1111-1111-1111-111111111111",
     title: "2 BHK Apartment",
     type: "Apartment",

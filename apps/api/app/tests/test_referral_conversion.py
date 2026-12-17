@@ -19,8 +19,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_access_token
 from app.services import referrals
+from app.tests.contest_support import main_admin_token
 from conftest import full_registration, loan_application_payload, unique_mobile
 
+from .loan_information_support import DISBURSEMENT, with_information
 from .test_property_deal_progress_api import _seed_property
 from .test_property_deal_progress_api import _seed_telecaller as _seed_re_telecaller
 
@@ -51,12 +53,6 @@ async def _auth_user_uuid(mobile: str) -> str:
         ).fetchone()
         assert row is not None
         return str(row[0])
-
-
-def _admin_token(uid: str) -> str:
-    return create_access_token(
-        {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
-    )
 
 
 async def _my_code(client: AsyncClient, token: str) -> str:
@@ -211,7 +207,7 @@ async def _notification_count(auth_user_uuid: str) -> int:
 
 
 @pytest.mark.asyncio
-async def test_loan_disbursal_accrues_referral(client: AsyncClient) -> None:
+async def test_confirmed_loan_closure_accrues_referral(client: AsyncClient) -> None:
     token_a, mobile_a = await full_registration(client, lines=["loans"])
     uid_a = await _auth_user_uuid(mobile_a)
     code = await _my_code(client, token_a)
@@ -229,7 +225,7 @@ async def test_loan_disbursal_accrues_referral(client: AsyncClient) -> None:
     assert created.status_code == 201, created.text
     application_id = created.json()["id"]
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid_a)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     import app.db.session as _session_mod
 
     async with _session_mod.AsyncSessionLocal() as db:
@@ -238,8 +234,11 @@ async def test_loan_disbursal_accrues_referral(client: AsyncClient) -> None:
                 await db.execute(text("SELECT id FROM banks WHERE active = true LIMIT 1"))
             ).scalar_one()
         )
+    await with_information(application_id)
     for step in _LOAN_STEPS:
-        body: dict[str, str] = {"status": step}
+        body: dict = {"status": step}
+        if step == "disbursed":
+            body["disbursements"] = [DISBURSEMENT]
         if step == "sanctioned":
             # Sanction requires the amount and lending bank (audit finding #5).
             body.update(amount_sanctioned="500000", bank_id=bank_id)
@@ -250,6 +249,13 @@ async def test_loan_disbursal_accrues_referral(client: AsyncClient) -> None:
         )
         assert res.status_code == 200, res.text
     assert res.json()["status"] == "disbursed"
+    assert await _notification_count(uid_a) == 0
+    res = await client.patch(
+        f"/api/v1/admin/loan-applications/{application_id}",
+        json={"status": "closed", "final_loan_amount": "480000"},
+        headers=admin_headers,
+    )
+    assert res.status_code == 200, res.text
 
     row = (
         await client.get("/api/v1/referrals", headers={"Authorization": f"Bearer {token_a}"})
@@ -316,7 +322,7 @@ async def test_property_deal_closed_accrues_referral(client: AsyncClient) -> Non
     assert created.status_code == 201, created.text
     deal_id = created.json()["id"]
 
-    admin_headers = {"Authorization": f"Bearer {_admin_token(uid_a)}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
     for step in _DEAL_STEPS:
         res = await client.patch(
             f"/api/v1/admin/property-deals/{deal_id}",

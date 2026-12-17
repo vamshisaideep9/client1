@@ -193,6 +193,19 @@ password at first login:
 infra/dev-droplet/dc.sh exec api uv run python -m app.scripts.seed_admin +91XXXXXXXXXX admin@example.com
 ```
 
+For the manual ten-client rehearsal on the existing dev database, follow the
+[shared droplet procedure](../../docs/demo-data.md#use-the-existing-database-on-devdhanadharacom).
+Run the read-only readiness check before registering anyone.
+
+```bash
+infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -m app.scripts.manual_walkthrough --hosted-dev --readiness
+```
+
+After you activate the 15 named staff, repeat the command without `--readiness`
+to prepare November attendance, then with `--check` to verify all 450 dates.
+You perform the cases and payments in the app. Coordinate the database-wide
+November close with the owners of existing dev payroll.
+
 Optionally load the synthetic demo dataset (`docs/demo-data.md`). Its accounts
 use published passwords, so only do this while the allowlist is enforced:
 
@@ -246,13 +259,109 @@ infra/dev-droplet/dc.sh up -d --build web
 signatures). Then `rm .env` and repeat step 4 onward. Re-copy Caddy's
 environment file in step 5 if a host value changed.
 
-## Payout test mode
+## Payouts
 
-Payouts run in mock mode here (no Razorpay keys), and `compose.droplet.yml`
-sets `PAYOUT_GATEWAY_SIMULATOR=true`. Approving a UPI or bank payout therefore
-stops at "Initiated" and opens a "Razorpay test payout" dialog where an Admin
-picks what the gateway reports (success, failure, bank rejection, or later a
-reversal). No real money moves. The API refuses the flag outside
-`ENV=development`, and it does nothing once real Razorpay keys are set. The
-flag is an environment change, so apply it with
-`infra/dev-droplet/dc.sh up -d api scheduler` (recreate), not `restart`.
+Commission, referral, fee cashback and salary transfers go out through
+RazorpayX. The app only pays money out; it never collects any. Cheque payouts
+are a separate manual, audited flow and behave the same in every mode.
+
+The Razorpay keys in `apps/api/.env.local` decide the mode:
+
+| `RAZORPAY_KEY_ID` | Mode | An approved UPI or bank payout |
+| --- | --- | --- |
+| empty | mock | settles in the database under a `pout_mock_…` id. No outside call, no money. |
+| `rzp_test_…` | sandbox (RazorpayX Test Mode) | becomes a real RazorpayX test payout and settles from its webhook or the reconcile sweep. No money moves. |
+| `rzp_live_…` | live | never on this server. Production follows [`docs/payments-go-live.md`](../../docs/payments-go-live.md). |
+
+### Mock mode (the default)
+
+With no keys, payouts settle locally. Payment training data comes from
+`app.scripts.seed_payment_scenarios` and `app.scripts.seed_role_walkthrough`
+(see `docs/demo-data.md`). The API ignores the removed payout test-mode
+variable if a running container still has it; recreate the API and scheduler
+(`infra/dev-droplet/dc.sh up -d api scheduler`) to drop it.
+
+### Sandbox (RazorpayX Test Mode)
+
+You need a RazorpayX account switched to Test Mode, with API keys generated in
+Test Mode.
+
+1. **Seed first.** `seed_payment_scenarios`, `seed_role_walkthrough` and
+   `manual_walkthrough` refuse to run while a Razorpay key or
+   `FINANCE_RUNS_LIVE_RELEASE` is set, so load the training data you want in
+   mock mode before adding keys. Seeded transfers carry `pout_training_…` ids.
+   The reconcile and drift sweeps never send those, or `pout_mock_…` ids, to
+   RazorpayX. Bulk-dataset transfers seeded before this change carry
+   `pout_bulk…` ids instead. The sweeps still look those up; RazorpayX answers
+   with an error, and the sweep logs a warning and leaves the row unchanged.
+2. **Settle pending payouts.** Approve or reject every UPI or bank payout that
+   is awaiting approval. One raised in mock mode has no RazorpayX fund account,
+   so approving it after the switch fails and it has to be raised again (no
+   money moves).
+3. **Register the webhook** in the RazorpayX dashboard, in Test Mode:
+   - URL: `https://dev.dhanadhara.com/api/v1/payouts/webhook/razorpay`
+   - Events: the `payout.*` events. The app acts on `payout.processed`,
+     `payout.failed`, `payout.rejected` and `payout.reversed` and acknowledges
+     the rest.
+   - Secret: a new random value. It becomes `RAZORPAY_WEBHOOK_SECRET`.
+
+   Caddy answers 403 to every address outside `DEV_ALLOWED_IPS`, RazorpayX's
+   webhook senders included, so webhooks do not reach this server yet. Until
+   that changes, each sandbox payout settles from RazorpayX's own record
+   through the reconcile sweep, which runs every 15 minutes and picks up a
+   payout once it has been in flight for `PAYOUT_RECONCILE_STUCK_MINUTES`
+   (30 by default).
+4. **Add the values to `apps/api/.env.local`**, not the repository-root
+   `.env`. Compose passes `apps/api/.env.local` to the API and scheduler
+   containers; the root `.env` only fills placeholders in the compose files
+   and does not reach the app. Take each value from the RazorpayX dashboard in
+   Test Mode:
+
+   ```bash
+   RAZORPAY_KEY_ID=            # starts with rzp_test_
+   RAZORPAY_KEY_SECRET=
+   RAZORPAY_WEBHOOK_SECRET=    # the secret from step 3
+   RAZORPAYX_ACCOUNT_NUMBER=   # the Test Mode RazorpayX account number
+   PAYOUT_MAX_AMOUNT_PAISE=    # per-payout cap in paise (Rs 1 = 100)
+   PAYOUT_DAILY_CAP_PAISE=     # daily total cap in paise
+   ```
+
+   Leave `FINANCE_RUNS_LIVE_RELEASE` unset: it does nothing in test mode, and
+   the seeders refuse to run while it is true. Production refuses to start
+   unless all six values are set, but `ENV=development` skips that check, so
+   this server starts with gaps. Every value is still required here: without
+   the caps every payout is refused, without the account number RazorpayX
+   rejects the transfer, and without the webhook secret every webhook is
+   rejected.
+5. **Recreate the API and scheduler** so they read the file (`restart` does
+   not reload it), then confirm the mode. The check prints only the mode name,
+   never a key:
+
+   ```bash
+   infra/dev-droplet/dc.sh up -d api scheduler
+   infra/dev-droplet/dc.sh exec -T api uv run --no-sync python -c \
+     "from app.services.payment_runs import provider_mode; print(provider_mode())"
+   ```
+
+   Expect `test`.
+
+In sandbox mode:
+
+- Every payout shows up in the RazorpayX dashboard under Test Mode.
+  Settlement there is simulated and no money moves. The UPI or bank details
+  of each payout are sent to RazorpayX, so use synthetic or team test
+  accounts only, never a customer's. Transfers are sent with
+  `queue_if_low_balance`, so when the test balance runs low they wait as
+  `queued`; add test funds from the dashboard.
+- Payment runs approved in sandbox mode are dispatched to RazorpayX. Each
+  run item records the mode it was approved in, so runs approved in mock
+  mode, including all seeded training runs, are never dispatched or retried.
+- A smoke test: an Admin raises a small UPI payout to a test account and a
+  second Admin approves it. It moves to Initiated with a real `pout_…` id and
+  then to Paid with one ledger row once RazorpayX processes it.
+
+To go back to mock mode, blank `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` and
+recreate both services. Payouts still in flight at RazorpayX then stay
+Initiated: the sweeps pause without keys and resume once they are back. Once
+webhooks can reach this server, a verified webhook also settles them while
+`RAZORPAY_WEBHOOK_SECRET` is set.

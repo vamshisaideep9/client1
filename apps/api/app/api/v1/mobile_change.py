@@ -149,7 +149,9 @@ async def list_requests(
     current_user: CurrentUser = Depends(require_platform_admin),
 ) -> MobileChangeAdminListResponse:
     try:
-        requests = await service.list_for_admin(actor_uuid=current_user.id)
+        requests = await service.list_for_admin(
+            actor_uuid=current_user.id, nonstaff_only=current_user.admin_grants is not None
+        )
     except service.AdminReauthenticationFailed as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -190,6 +192,7 @@ async def verify_identity(
             request_id,
             actor_uuid=current_user.id,
             actor_role=current_user.role,
+            nonstaff_only=current_user.admin_grants is not None,
             proof_method=payload.proof_method,
             proof_attestation=payload.proof_attestation,
             current_password=payload.current_password,
@@ -217,6 +220,7 @@ async def complete(
             request_id,
             actor_uuid=current_user.id,
             actor_role=current_user.role,
+            nonstaff_only=current_user.admin_grants is not None,
             current_password=payload.current_password,
             cache=cache,
         )
@@ -242,6 +246,7 @@ async def reject(
             request_id,
             actor_uuid=current_user.id,
             actor_role=current_user.role,
+            nonstaff_only=current_user.admin_grants is not None,
             reason=payload.reason,
             current_password=payload.current_password,
         )

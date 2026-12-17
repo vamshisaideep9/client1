@@ -40,6 +40,7 @@ import {
 // concept never changes pictogram between role dashboards.
 export const DASHBOARD_ICONS = {
   home: House,
+  profile: UserRound,
   explore: Telescope,
   applyForLoan: FilePlus2,
   loanApplications: Landmark,

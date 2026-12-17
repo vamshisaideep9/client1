@@ -174,7 +174,7 @@ export function MediaLibraryView() {
             />
           </Label>
           <FilterSelect
-            label="Business line"
+            label="Department"
             value={line}
             options={[
               { value: "loans", label: "Loans" },
@@ -289,7 +289,7 @@ function SurfaceSection({
                     </span>
                     <span className="mt-1 block text-xs text-text-secondary">
                       {asset.business_line === "both"
-                        ? "Both lines"
+                        ? "Both departments"
                         : asset.business_line.replace("_", " ")}
                     </span>
                   </span>
@@ -471,10 +471,10 @@ function AssetDetailDialog({
                 <dl className="grid gap-3 rounded-xl border border-border p-4 text-sm sm:grid-cols-2">
                   <Detail label="Surface" value={surface.label} />
                   <Detail
-                    label="Business line"
+                    label="Department"
                     value={
                       asset.business_line === "both"
-                        ? "Both lines"
+                        ? "Both departments"
                         : asset.business_line.replace("_", " ")
                     }
                   />

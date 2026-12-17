@@ -1,5 +1,7 @@
 "use client";
 
+import { instantFromIST, timeInputIST } from "@/lib/media-time";
+
 import * as React from "react";
 import { canActOnLine, type AccessLine } from "@/lib/sub-admin-access";
 import { useRouter } from "next/navigation";
@@ -34,7 +36,7 @@ type DiscountType = "percentage" | "flat" | "cashback-tie";
 const LINE_OPTIONS = [
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
 ] as const;
 const DISCOUNT_TYPE_OPTIONS = [
   { value: "percentage", label: "Percentage" },
@@ -42,12 +44,6 @@ const DISCOUNT_TYPE_OPTIONS = [
   { value: "cashback-tie", label: "Cashback" },
 ] as const;
 
-function dateTimeLocalValue(value: string | null | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 
 export function OfferForm({
   embedded = false,
@@ -87,8 +83,8 @@ export function OfferForm({
   );
   const [code, setCode] = React.useState(() => initialOffer?.code ?? "");
   const [mediaAssetId, setMediaAssetId] = React.useState(() => initialOffer?.media_asset_id ?? "");
-  const [startsAt, setStartsAt] = React.useState(() => dateTimeLocalValue(initialOffer?.starts_at));
-  const [endsAt, setEndsAt] = React.useState(() => dateTimeLocalValue(initialOffer?.ends_at));
+  const [startsAt, setStartsAt] = React.useState(() => timeInputIST(initialOffer?.starts_at));
+  const [endsAt, setEndsAt] = React.useState(() => timeInputIST(initialOffer?.ends_at));
   const [priority, setPriority] = React.useState(() => String(initialOffer?.priority ?? 0));
   const [audienceRules, setAudienceRules] = React.useState<AudienceRules>(() =>
     initialOffer?.audience_rules ?? {
@@ -112,8 +108,8 @@ export function OfferForm({
           termsUrl !== (initialOffer?.terms_url ?? "") ||
           discountValue !== initialOffer?.discount_value ||
           code !== (initialOffer?.code ?? "") ||
-          startsAt !== dateTimeLocalValue(initialOffer?.starts_at) ||
-          endsAt !== dateTimeLocalValue(initialOffer?.ends_at) ||
+          startsAt !== timeInputIST(initialOffer?.starts_at) ||
+          endsAt !== timeInputIST(initialOffer?.ends_at) ||
           priority !== String(initialOffer?.priority ?? 0) ||
           discountType !== initialOffer?.discount_type ||
           JSON.stringify(audienceRules) !== JSON.stringify(initialOffer?.audience_rules),
@@ -154,7 +150,7 @@ export function OfferForm({
     else if (discountType === "percentage" && value > 100) next.discount = "A percentage offer cannot exceed 100.";
     const priorityValidation = integerError(priority, "Priority", { required: true, min: 0, max: 2_147_483_647 });
     if (priorityValidation) next.priority = priorityValidation;
-    if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) next.schedule = "End must be after start.";
+    if (startsAt && endsAt && new Date(endsAt + "+05:30") <= new Date(startsAt + "+05:30")) next.schedule = "End must be after start.";
     setErrors(next);
     if (Object.keys(next).length) {
       requestAnimationFrame(() => formRef.current && focusFirstInvalidField(formRef.current));
@@ -177,8 +173,8 @@ export function OfferForm({
       code: code.trim().toUpperCase(),
       audience_rules: audienceRules,
       priority: Number(priority),
-      starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-      ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+      starts_at: instantFromIST(startsAt),
+      ends_at: instantFromIST(endsAt),
     } satisfies Schemas["OfferUpdate"];
     const result = initialOffer
       ? await updateOffer(initialOffer.id, values)
@@ -256,7 +252,7 @@ export function OfferForm({
 
         <DashboardFormSection title="Benefit and artwork" description="Use clear, text-light artwork that remains readable on small dashboard cards.">
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="min-w-0"><Label htmlFor="offer-line">Business line</Label><Select name="business_line" value={businessLine} disabled={editing} onValueChange={(value) => setBusinessLine(value as typeof businessLine)}><SelectTrigger id="offer-line" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
+            <div className="min-w-0"><Label htmlFor="offer-line">Department</Label><Select name="business_line" value={businessLine} disabled={editing} onValueChange={(value) => setBusinessLine(value as typeof businessLine)}><SelectTrigger id="offer-line" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
             <div className="min-w-0"><Label htmlFor="offer-discount-type">Discount type</Label><Select name="discount_type" value={discountType} onValueChange={(value) => setDiscountType(value as typeof discountType)}><SelectTrigger id="offer-discount-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{DISCOUNT_TYPE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
             <div className="min-w-0"><Label htmlFor="offer-discount-value">Discount value <RequiredIndicator /></Label><Input id="offer-discount-value" name="discount_value" inputMode="decimal" value={discountValue} onChange={(event) => setDiscountValue(event.target.value.replace(/[^0-9.]/g, ""))} aria-invalid={Boolean(errors.discount)} aria-describedby={errors.discount ? "offer-discount-error" : undefined} /><FieldError id="offer-discount-error">{errors.discount}</FieldError></div>
           </div>
@@ -271,8 +267,8 @@ export function OfferForm({
           <div><Label htmlFor="offer-terms">Terms summary <RequiredIndicator /></Label><Textarea id="offer-terms" name="terms_summary" value={termsSummary} maxLength={1000} onChange={(event) => setTermsSummary(event.target.value)} aria-invalid={Boolean(errors.termsSummary)} aria-describedby={errors.termsSummary ? "offer-terms-error" : undefined} /><FieldError id="offer-terms-error">{errors.termsSummary}</FieldError></div>
           <TextField id="offer-terms-url" label="Full terms URL" value={termsUrl} onChange={setTermsUrl} error={errors.termsUrl} placeholder="https://partner.example/terms" maxLength={1000} />
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="min-w-0"><Label htmlFor="offer-starts">Starts at</Label><Input id="offer-starts" name="starts_at" className="min-w-0 w-full" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></div>
-            <div className="min-w-0"><Label htmlFor="offer-ends">Ends at</Label><Input id="offer-ends" name="ends_at" className="min-w-0 w-full" type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></div>
+            <div className="min-w-0"><Label htmlFor="offer-starts">Starts at (IST)</Label><Input id="offer-starts" name="starts_at" className="min-w-0 w-full" type="datetime-local" step="1" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></div>
+            <div className="min-w-0"><Label htmlFor="offer-ends">Ends at (IST)</Label><Input id="offer-ends" name="ends_at" className="min-w-0 w-full" type="datetime-local" step="1" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></div>
             <div className="min-w-0"><Label htmlFor="offer-priority">Priority</Label><Input id="offer-priority" name="priority" className="min-w-0 w-full" inputMode="numeric" value={priority} onChange={(event) => setPriority(event.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(errors.priority)} aria-describedby={errors.priority ? "offer-priority-error" : undefined} /><FieldError id="offer-priority-error">{errors.priority}</FieldError></div>
           </div>
           <FieldError id="offer-schedule-error">{errors.schedule}</FieldError>

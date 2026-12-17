@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.models.property import Property
 from app.models.property_media import PropertyMedia, PropertySubmissionMedia
 from app.models.property_submission import PropertySubmission
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration
 
 
@@ -128,6 +129,7 @@ async def _select_ids(
     role: str = "client",
     business_line: str = "both",
     platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list[uuid.UUID]:
     assert table in {"property_submission_media", "property_media"}
     engine = _engine()
@@ -151,6 +153,8 @@ async def _select_ids(
                     "platform_scope": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(connection)
             rows = await connection.scalars(text(f"SELECT id FROM {table}"))  # noqa: S608
             return list(rows)
     finally:
@@ -174,7 +178,10 @@ async def test_private_media_is_owner_or_platform_admin_only(client: AsyncClient
     assert media_id not in await _select_ids("property_submission_media", user_uuid=owner)
     assert media_id not in await _select_ids("property_submission_media", user_uuid=other)
     assert media_id in await _select_ids(
-        "property_submission_media", role="admin", platform_scope="true"
+        "property_submission_media",
+        role="admin",
+        platform_scope="true",
+        as_main_admin=True,
     )
     assert media_id not in await _select_ids(
         "property_submission_media", role="sub_admin", platform_scope="true"
@@ -250,7 +257,9 @@ async def test_public_media_requires_active_property_except_for_admin(
     active_id = await _seed_public(active=True)
     inactive_id = await _seed_public(active=False)
     client_ids = await _select_ids("property_media")
-    admin_ids = await _select_ids("property_media", role="admin", platform_scope="true")
+    admin_ids = await _select_ids(
+        "property_media", role="admin", platform_scope="true", as_main_admin=True
+    )
 
     assert active_id in client_ids
     assert inactive_id not in client_ids

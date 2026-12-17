@@ -130,27 +130,20 @@ async def _active_real_estate_employee(
     return employee
 
 
-def _has_transport_details(arrangement: VehicleArrangement) -> bool:
-    return all(
-        (
-            arrangement.vehicle_make_model,
-            arrangement.vehicle_registration,
-            arrangement.driver_name,
-            arrangement.driver_mobile,
-        )
-    )
-
-
 def _validate_status_invariants(
     arrangement: VehicleArrangement,
     status: VehicleArrangementStatus | None = None,
 ) -> None:
     effective_status = status or arrangement.status
-    if effective_status in {
-        VehicleArrangementStatus.ARRANGED,
-        VehicleArrangementStatus.ASSIGNED,
-        VehicleArrangementStatus.COMPLETED,
-    } and not _has_transport_details(arrangement):
+    if (
+        effective_status
+        in {
+            VehicleArrangementStatus.ARRANGED,
+            VehicleArrangementStatus.ASSIGNED,
+            VehicleArrangementStatus.COMPLETED,
+        }
+        and not arrangement.has_transport_details
+    ):
         raise ArrangementDetailsRequired
     if (
         effective_status

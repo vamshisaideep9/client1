@@ -72,6 +72,7 @@ _ERROR_STATUS = {
     payments_service.DuplicatePayout: status.HTTP_409_CONFLICT,
     payments_service.SelfPayoutForbidden: status.HTTP_403_FORBIDDEN,
     payments_service.GatewayError: status.HTTP_502_BAD_GATEWAY,
+    payments_service.PayoutGatewayNotConfigured: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }
 
 

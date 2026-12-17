@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export const LINE_LABEL: Record<string, string> = {
   loans: "Loans",
   real_estate: "Real Estate",
-  both: "Both lines",
+  both: "Both departments",
 };
 
 export const STATUS_STYLE: Record<string, string> = {
@@ -89,7 +89,7 @@ export function ReferralList({
         <thead className="border-b border-border text-xs uppercase tracking-wide text-text-secondary">
           <tr>
             <th className="px-5 py-3 font-medium">Referred</th>
-            <th className="hidden px-5 py-3 font-medium sm:table-cell">Line</th>
+            <th className="hidden px-5 py-3 font-medium sm:table-cell">Department</th>
             <th className="px-5 py-3 font-medium">Status</th>
             <th className="hidden px-5 py-3 font-medium sm:table-cell">Eligibility</th>
             <th className="px-5 py-3 font-medium">Bonus</th>
