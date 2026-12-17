@@ -209,8 +209,12 @@ export async function updateAdminVehicleArrangement(
 
 export async function listAdminLoans(
   statusFilter?: string,
+  applicationRef?: string,
 ): Promise<ApiResponse<AdminLoanApplication[]>> {
-  const query = statusFilter ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
+  const params = new URLSearchParams();
+  if (statusFilter) params.set("status_filter", statusFilter);
+  if (applicationRef) params.set("application_ref", applicationRef);
+  const query = params.size ? "?" + params.toString() : "";
   const res = await apiRequest<Schemas["AdminLoanApplicationListResponse"]>(
     `/api/v1/admin/loans${query}`,
   );

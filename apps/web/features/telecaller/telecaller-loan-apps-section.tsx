@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { DashboardPanel, type PanelHeadingLevel } from "@/features/dashboard/dashboard-ui";
 import { RecordRefText } from "@/features/dashboard/record-ref";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
+import { LoanIntake } from "@/features/loans/loan-intake";
+import { LoanSummary } from "@/features/loans/loan-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import type { ApiResponse } from "@/lib/api/client";
 import { formatDate as formatDay, formatINR } from "@/lib/format";
@@ -153,6 +155,7 @@ function TransactionHistory({ application }: { application: TelecallerLoanApplic
 
 export function TelecallerLoanAppsSection({
   applications,
+  intakeOpen = false,
   readOnly = false,
   onAddTxn,
   onUpdateApp,
@@ -161,6 +164,7 @@ export function TelecallerLoanAppsSection({
   headingLevel = 2,
 }: {
   applications: TelecallerLoanApplication[];
+  intakeOpen?: boolean;
   /** The lead is closed (or a manager is viewing): show the record, offer no progress or new entries. */
   readOnly?: boolean;
   /** Needed unless read-only. */
@@ -237,6 +241,12 @@ export function TelecallerLoanAppsSection({
                 </details>
               ) : null}
 
+              <LoanIntake key={application.id} details={application.details} requested={application.amount_requested}
+                save={intakeOpen && !readOnly && onUpdateApp && application.amount_requested !== undefined &&
+                  ["new","assigned","contacted"].includes(application.status)
+                  ? payload => onUpdateApp(application.id, payload) : undefined} />
+              <LoanSummary details={application.details} />
+
               {showTerms ? (
                 <section aria-labelledby={`terms-heading-${application.id}`} className="space-y-3">
                   <Sub id={`terms-heading-${application.id}`} className="text-sm font-semibold text-text-primary">
@@ -257,7 +267,11 @@ export function TelecallerLoanAppsSection({
                     </p>
                   </div>
                   <LoanProgressForm
+                    key={application.id + application.status}
                     application={{
+                      details: application.details,
+                      product: application.loan_type_name,
+                      bankName: application.bank_name,
                       id: application.id,
                       loan_type_id: application.loan_type_id,
                       status: application.status,
