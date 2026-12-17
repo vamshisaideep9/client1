@@ -259,6 +259,9 @@ class LoanApplication(Base):
     # through asyncpg as a Decimal in scientific notation for whole-rupee values
     # (e.g. "5E+5" instead of "500000.00"), which is wrong to hand a client verbatim.
     amount_requested: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    final_loan_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    final_amount_pending: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    details: Mapped[Optional["LoanApplicationDetails"]] = relationship(lazy="raise")
     amount_sanctioned: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
     interest_rate: Mapped[float | None] = mapped_column(Numeric(6, 3), nullable=True)
     processing_fee: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
@@ -301,6 +304,15 @@ class LoanApplication(Base):
     def application_ref(self) -> str:
         """``LN-00000123``: for the owning client and staff who can read it."""
         return format_application_ref(self.application_number)
+
+
+class LoanApplicationDetails(Base):
+    __tablename__ = "loan_application_details"
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("loan_applications.id", ondelete="CASCADE"), primary_key=True
+    )
+    information: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    disbursements: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class FinancialServiceEnquiry(Base):

@@ -19,6 +19,7 @@ from app.core.record_reference import ApplicationRef, EnquiryRef
 from app.models.loan import FeeOutcome, LoanStatus
 from app.schemas.financial_products import FormAnswers, ProductCategory, ProductFormDefinition
 from app.schemas.lead_progress import LeadProgressLiteral
+from app.schemas.loan_information import Disbursements, LoanInformation, PositiveMoney
 
 
 class LoanTypeSummary(BaseModel):
@@ -142,6 +143,9 @@ class LoanApplicationProgressUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    information: LoanInformation | None = None
+    disbursements: Disbursements | None = None
+    final_loan_amount: PositiveMoney | None = None
     status: LoanStatus | None = None
     status_reason: Annotated[str | None, Field(default=None, max_length=1000)] = None
     amount_sanctioned: Annotated[
@@ -162,6 +166,9 @@ class LoanApplicationProgressUpdate(BaseModel):
         if all(
             v is None
             for v in (
+                self.information,
+                self.disbursements,
+                self.final_loan_amount,
                 self.status,
                 self.status_reason,
                 self.amount_sanctioned,

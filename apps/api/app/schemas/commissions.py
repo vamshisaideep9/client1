@@ -64,7 +64,7 @@ class EligibleDeal(BaseModel):
     product_label: str | None = None
     commission_rate: EligibleDealCommissionRate | None = None
     suggested_amount_paise: int | None = None
-    suggestion_basis: Literal["sanctioned", "requested", "fixed"] | None = None
+    suggestion_basis: Literal["final", "sanctioned", "requested", "fixed"] | None = None
     basis_amount_paise: int | None = None
 
 

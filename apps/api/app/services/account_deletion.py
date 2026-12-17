@@ -82,7 +82,7 @@ from app.cache.redis_keys import (
 )
 from app.models.audit_log import AuditAction
 from app.models.auth import AuthEvent, RefreshToken
-from app.models.loan import FinancialServiceEnquiry, LoanApplication
+from app.models.loan import FinancialServiceEnquiry, LoanApplication, LoanApplicationDetails
 from app.models.loan_document import LoanDocument
 from app.models.mobile_change import MobileChangeRequest, MobileChangeStatus
 from app.models.notification import NotificationType
@@ -426,6 +426,17 @@ async def delete_account(
             # snapshot while erasing the deleted account's submitted values.
             target_client_profiles = select(ClientProfile.id).where(
                 ClientProfile.auth_user_uuid == target_auth_user_uuid
+            )
+            await session.execute(
+                update(LoanApplicationDetails)
+                .where(
+                    LoanApplicationDetails.application_id.in_(
+                        select(LoanApplication.id).where(
+                            LoanApplication.client_profile_uuid.in_(target_client_profiles)
+                        )
+                    )
+                )
+                .values(information=None)
             )
             await session.execute(
                 update(LoanApplication)

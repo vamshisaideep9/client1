@@ -195,7 +195,11 @@ async def lead_facts(lead_ids: Sequence[UUID]) -> dict[UUID, LeadFacts]:
             select(LoanApplication.lead_uuid, LoanApplication.application_number)
             .where(
                 LoanApplication.lead_uuid.in_(ids),
-                LoanApplication.status.not_in(_FINISHED_LOAN),
+                LoanApplication.status.not_in(_FINISHED_LOAN)
+                | (
+                    LoanApplication.final_amount_pending
+                    & (LoanApplication.status != LoanStatus.REJECTED)
+                ),
             )
             .order_by(LoanApplication.application_number)
         )

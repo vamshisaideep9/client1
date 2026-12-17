@@ -806,6 +806,20 @@ ADMIN_OPERATIONAL_COVERAGE: dict[str, AdminCoverageEntry] = {
             "remain outside the Admin surface."
         ),
     ),
+    "loan_application_details": _entry(
+        domain="Private loan intake and disbursements",
+        sensitivity=(DataSensitivity.FINANCIAL, DataSensitivity.IDENTITY_PII),
+        view_mode=AdminViewMode.MINIMIZED,
+        view_coverage=CoverageState.COVERED,
+        update_mode=AdminUpdateMode.WORKFLOW_COMMAND,
+        update_coverage=CoverageState.COVERED,
+        audit_coverage=CoverageState.COVERED,
+        api_surfaces=("/api/v1/admin/loans", "/api/v1/admin/loan-applications/{application_id}"),
+        ui_surfaces=("/dashboard/loan-applications",),
+        rls_expectation="Application scope plus a platform Admin, assigned Telecaller or current Team Manager. Only Telecallers edit intake.",
+        audit_expectation="Record changed sections without personal or financial values.",
+        rationale="The existing progress command handles bank disbursals and confirmation. Admin intake is read-only.",
+    ),
     "loan_applications": _entry(
         domain="Loan application progression",
         sensitivity=(DataSensitivity.FINANCIAL, DataSensitivity.IDENTITY_PII),
@@ -1614,6 +1628,7 @@ FR_2_2_DOMAIN_TABLES: dict[str, tuple[str, ...]] = {
         "lead_activities",
         "chat_inquiries",
         "loan_applications",
+        "loan_application_details",
         "loan_txn_history",
         "tasks",
         "property_submissions",

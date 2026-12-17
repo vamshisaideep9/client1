@@ -91,6 +91,7 @@ def loan_commission_eligible():
     """
     return and_(
         LoanApplication.disbursed_at.is_not(None),
+        LoanApplication.final_amount_pending.is_(False),
         Lead.origin_agent_profile_uuid.is_not(None),
     )
 
@@ -120,6 +121,7 @@ def _loan_eligible_deal(r) -> EligibleDeal:  # noqa: ANN001 — a SQLAlchemy Row
             kind=r.rate_kind,
             percent_bps=r.rate_percent_bps,
             amount_paise=r.rate_amount_paise,
+            final_loan_amount=r.final_loan_amount,
             amount_sanctioned=r.amount_sanctioned,
             amount_requested=r.amount_requested,
         )
@@ -170,6 +172,7 @@ async def list_eligible_deals(
             Lead.lead_number,
             LoanApplication.disbursed_at.label("eligible_since"),
             LoanApplication.loan_type_id,
+            LoanApplication.final_loan_amount,
             LoanApplication.amount_sanctioned,
             LoanApplication.amount_requested,
             LoanType.label.label("product_label"),
@@ -276,6 +279,8 @@ async def create_commission(
         deal = await db.get(LoanApplication, deal_uuid)
         if deal is None:
             raise DealNotFound("Loan application not found.")
+        if deal.final_amount_pending:
+            raise DealNotEligible("Confirm the final loan amount at closure first.")
         if deal.disbursed_at is None:
             raise DealNotEligible("Loan application has never been disbursed.")
         loan_application_uuid: uuid.UUID | None = deal.id
