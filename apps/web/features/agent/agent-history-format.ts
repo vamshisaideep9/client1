@@ -1,6 +1,7 @@
 // Formatting and labels for the Agent's commission, transaction and lead
 // history views (CS-022). Pure and unit-tested.
 import type { AgentLeadHistory } from "@/lib/agent-api";
+import { formatRupeesExact } from "@/lib/format";
 
 import { humanizeStatus } from "./agent-earnings-filters";
 
@@ -51,6 +52,8 @@ export type HistoryRequest = {
   kind: HistoryRequestKind;
   title: string;
   detail: string | null;
+  /** The amount confirmed when the loan closed; null for anything else (round 6 S13). */
+  finalAmount: string | null;
   /** The record's own reference (`LN-`, `CC-`/`IN-`, `RE-`), when it has one. */
   reference: string | null;
   status: string;
@@ -60,31 +63,41 @@ export type HistoryRequest = {
 /** Every application, request, deal, enquiry and visit on the lead, newest first. */
 export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
   const items: HistoryRequest[] = [
-    ...history.applications.map((a) => ({
-      key: `loan_application:${a.id}`,
-      kind: "loan_application" as const,
-      title: a.product_label ?? "Loan",
-      detail:
-        [
-          a.bank_name,
-          a.amount_sanctioned
-            ? `Sanctioned ${formatDealAmount(a.amount_sanctioned)}`
-            : a.amount_requested
-              ? `Requested ${formatDealAmount(a.amount_requested)}`
-              : null,
-          a.disbursed_at ? `Disbursed ${formatWhen(a.disbursed_at)}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || null,
-      reference: a.application_ref ?? null,
-      status: a.status,
-      at: a.opened_at,
-    })),
+    ...history.applications.map((a) => {
+      const finalAmount = a.status === "closed" ? formatRupeesExact(a.final_loan_amount) : null;
+      // The final amount replaces the earlier figures instead of joining them.
+      const earlierAmount = finalAmount
+        ? null
+        : a.amount_sanctioned
+          ? `Sanctioned ${formatDealAmount(a.amount_sanctioned)}`
+          : a.amount_requested
+            ? `Requested ${formatDealAmount(a.amount_requested)}`
+            : null;
+      return {
+        key: `loan_application:${a.id}`,
+        kind: "loan_application" as const,
+        title: a.product_label ?? "Loan",
+        detail:
+          [
+            a.bank_name,
+            earlierAmount,
+            a.disbursed_at ? `Disbursed ${formatWhen(a.disbursed_at)}` : null,
+            finalAmount && a.closed_at ? `Closed ${formatWhen(a.closed_at)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
+        finalAmount,
+        reference: a.application_ref ?? null,
+        status: a.status,
+        at: a.opened_at,
+      };
+    }),
     ...history.service_enquiries.map((s) => ({
       key: `service_enquiry:${s.id}`,
       kind: "service_enquiry" as const,
       title: s.product_label ?? "Request",
       detail: s.product_category ? humanizeStatus(s.product_category) : null,
+      finalAmount: null,
       reference: s.enquiry_ref ?? null,
       status: s.status,
       at: s.submitted_at,
@@ -101,6 +114,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
         ]
           .filter(Boolean)
           .join(" · ") || null,
+      finalAmount: null,
       reference: d.deal_ref ?? null,
       status: d.status,
       at: d.opened_at,
@@ -110,6 +124,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "property_enquiry" as const,
       title: q.title,
       detail: [q.locality, q.city].filter(Boolean).join(", ") || null,
+      finalAmount: null,
       reference: null,
       status: q.status,
       at: q.created_at,
@@ -119,6 +134,7 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "site_visit" as const,
       title: v.title,
       detail: `Visit ${formatWhen(`${v.preferred_date}T06:30:00Z`)} · ${humanizeStatus(v.preferred_time_slot)}`,
+      finalAmount: null,
       reference: null,
       status: v.status,
       at: v.created_at,

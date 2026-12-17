@@ -5,8 +5,10 @@ Every read goes through a confined SECURITY DEFINER database function
 account, Agent profile, business line) and returns only projected columns.
 New table policies were deliberately not added: they would also widen the
 RLS-only routes that serve full loan applications and property deals to any
-caller. This module runs on the request session, applies the filters and the
-Admin's Agent field rules, and never touches the bypass session.
+caller. This module runs on the request session and applies the filters and the
+Admin's Agent field rules. Its one owner-session read is the confirmed final
+amount of closed loans that ``agent_lead_history`` already returned to this
+Agent (``loan_information.confirmed_final_amounts``, round 6 S13).
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ from app.schemas.commissions import (
     AgentTransactionDetail,
     AgentTransactionItem,
 )
+from app.services.loan_information import confirmed_final_amounts
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -515,6 +518,10 @@ async def lead_history(
     def amount(value: object) -> Decimal | None:
         return _decimal(value) if amount_visible else None
 
+    # The amount confirmed at closure, under the same Admin amount rule.
+    closed = [UUID(a["id"]) for a in _section(raw, "applications") if a["status"] == "closed"]
+    final_amounts = await confirmed_final_amounts(lead.id, closed) if amount_visible else {}
+
     applications = [
         AgentHistoryApplication(
             id=a["id"],
@@ -526,6 +533,7 @@ async def lead_history(
             status=a["status"],
             amount_requested=amount(a.get("amount_requested")),
             amount_sanctioned=amount(a.get("amount_sanctioned")),
+            final_loan_amount=final_amounts.get(UUID(a["id"])),
             opened_at=a["opened_at"],
             closed_at=a.get("closed_at"),
             disbursed_at=a.get("disbursed_at"),

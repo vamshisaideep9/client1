@@ -1,10 +1,14 @@
 """Private intake, immutable disbursal terms and closure checks under the loan lock."""
 
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import NoReturn
+from uuid import UUID
 
+from sqlalchemy import ColumnElement, and_, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import session as db_session
 from app.models.field_visibility import FieldTargetRole, FieldVisibilityMode
 from app.models.lead import Lead, LeadStatus
 from app.models.loan import LoanApplication, LoanApplicationDetails, LoanStatus
@@ -28,6 +32,51 @@ def _visible(modes, *fields: str) -> bool:
     return modes is None or all(
         modes.get(("loan_application", k)) == FieldVisibilityMode.ALLOW for k in fields
     )
+
+
+def confirmed_final_amount() -> ColumnElement[Decimal | None]:
+    """The final loan amount a referrer (introducing Agent or referring Client)
+    may see: set only while the loan is Closed and the amount was confirmed.
+
+    The one rule for both referrer surfaces. It never falls back to the
+    sanctioned or requested amount, so a loan closed without a confirmed
+    amount reads as null.
+    """
+    return case(
+        (
+            and_(
+                LoanApplication.status == LoanStatus.CLOSED,
+                LoanApplication.final_amount_pending.is_(False),
+            ),
+            LoanApplication.final_loan_amount,
+        ),
+        else_=None,
+    )
+
+
+async def confirmed_final_amounts(
+    lead_id: UUID, application_ids: Iterable[UUID]
+) -> dict[UUID, Decimal]:
+    """``confirmed_final_amount`` of the given applications on one lead.
+
+    Owner session, like ``lead_progress.progress_facts``: the referrer has no
+    RLS reach into ``loan_applications``. Callers pass only a lead and
+    applications already authorized for the requester; the lead predicate keeps
+    any other application out. Nothing but the amount is read.
+    """
+    ids = list(dict.fromkeys(application_ids))
+    if not ids:
+        return {}
+    amount = confirmed_final_amount()
+    async with db_session.AsyncSessionLocal() as session:
+        rows = await session.execute(
+            select(LoanApplication.id, amount).where(
+                LoanApplication.lead_uuid == lead_id,
+                LoanApplication.id.in_(ids),
+                amount.is_not(None),
+            )
+        )
+        return dict(rows.tuples().all())
 
 
 def read_details(

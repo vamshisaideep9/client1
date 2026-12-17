@@ -6,7 +6,8 @@ import { RecordRefBadge, RecordRefList, RecordRefText } from "@/features/dashboa
 
 /**
  * A lead's read-only reference (`LD-00000123`) as the API formats it. Staff
- * and Agent screens only; the public site and client screens never show it.
+ * and Agent screens, and a referring Client's own referral details (round 6
+ * S13); the public site and other client screens never show it.
  * Thin wrappers over the shared record-reference display, kept so lead call
  * sites and their accessible names stay unchanged.
  */

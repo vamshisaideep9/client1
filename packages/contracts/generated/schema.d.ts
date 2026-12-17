@@ -7261,6 +7261,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/referrals/{referral_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Referral
+         * @description One of the caller's own referrals: the referred lead, its loan status and
+         *     the bonus. The final loan amount is set only once the loan is closed.
+         */
+        get: operations["get_referral_api_v1_referrals__referral_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/referrals/{referral_id}/payout": {
         parameters: {
             query?: never;
@@ -9943,6 +9964,8 @@ export interface components {
             closed_at: string | null;
             /** Disbursed At */
             disbursed_at: string | null;
+            /** Final Loan Amount */
+            final_loan_amount?: string | null;
             /**
              * Id
              * Format: uuid
@@ -18837,6 +18860,8 @@ export interface components {
          *     Deliberately limited to catalogue facts: the property listing's public
          *     title/location/type, or the loan product label. Never a deal value, loan
          *     amount, quoted price, status note, or anything about the referred person.
+         *     The one amount a referrer may see, the confirmed final amount of a closed
+         *     loan, is on ``ReferralLoanRead`` in the single-referral detail only.
          *     ``property_id`` is set only while the listing is still published, so the
          *     web app can link to the public page without exposing withdrawn listings.
          */
@@ -18855,10 +18880,122 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * ReferralDetailRead
+         * @description One of the caller's own referrals with the referred lead and loan.
+         */
+        ReferralDetailRead: {
+            /** Bonus Amount Paise */
+            bonus_amount_paise: number | null;
+            /** Bonus Paid At */
+            bonus_paid_at: string | null;
+            /** Business Line */
+            business_line: ("loans" | "real_estate") | null;
+            /** Conversion Status */
+            conversion_status: string;
+            /** Converted At */
+            converted_at: string | null;
+            converted_item?: components["schemas"]["ReferralConvertedItem"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Eligibility
+             * @enum {string}
+             */
+            eligibility: "eligible" | "not_eligible";
+            /** Eligibility Reason */
+            eligibility_reason?: ("already_linked" | "own_lead_window_ended" | "already_referred" | "self_referral" | "attribution_expired" | "referrer_not_client" | "below_min_conversion" | "cap_reached" | "voided") | null;
+            /** Eligibility Reason Label */
+            eligibility_reason_label?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            lead: components["schemas"]["ReferralLeadRead"] | null;
+            /**
+             * Lead State
+             * @enum {string}
+             */
+            lead_state: "available" | "not_registered" | "unavailable";
+            loan: components["schemas"]["ReferralLoanRead"] | null;
+            /** Referred Mobile Masked */
+            referred_mobile_masked: string;
+            /** Referred Name */
+            referred_name: string | null;
+        };
+        /**
+         * ReferralLeadRead
+         * @description The referred lead as its referrer sees it: reference, department,
+         *     product and the derived progress label. Never the call outcome behind the
+         *     label, who works the lead, its requirement or any contact detail.
+         */
+        ReferralLeadRead: {
+            /**
+             * Business Line
+             * @enum {string}
+             */
+            business_line: "loans" | "real_estate";
+            /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
+            /**
+             * Lead Ref
+             * @description Read-only, human-readable lead reference.
+             * @example LD-00000123
+             */
+            lead_ref: string;
+            /** Product Label */
+            product_label: string | null;
+        };
         /** ReferralListResponse */
         ReferralListResponse: {
             /** Referrals */
             referrals: components["schemas"]["ReferralRead"][];
+        };
+        /**
+         * ReferralLoanRead
+         * @description The one loan application attributed to the referral: its status with the
+         *     dates it reached each recorded stage and, once closed, the final amount.
+         *
+         *     Client decision (round 6): a referrer sees statuses, the product and the
+         *     final amount only. Never add the requested or sanctioned amount, rate, fee,
+         *     bank, disbursements, cheques, status reason, form answers or intake here.
+         */
+        ReferralLoanRead: {
+            /**
+             * Application Ref
+             * @description Read-only, human-readable loan application reference.
+             * @example LN-00000123
+             */
+            application_ref: string;
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Disbursed At */
+            disbursed_at: string | null;
+            /** Final Loan Amount */
+            final_loan_amount: string | null;
+            /** Product Label */
+            product_label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "assigned" | "contacted" | "docs_collected" | "submitted_to_bank" | "under_review" | "sanctioned" | "agreement_collected" | "agreement_submitted_to_bank" | "disbursed" | "closed" | "rejected" | "on_hold";
+            /** Submitted At */
+            submitted_at: string | null;
         };
         /** ReferralPayoutActivityListResponse */
         ReferralPayoutActivityListResponse: {
@@ -38131,6 +38268,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyReferralResponse"];
+                };
+            };
+        };
+    };
+    get_referral_api_v1_referrals__referral_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referral_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
