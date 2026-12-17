@@ -26,7 +26,9 @@ export const DISPOSITION_LABEL: Record<string, string> = {
   no_answer: "No answer",
   busy: "Busy",
   switched_off: "Switched off",
+  not_connected: "Not connected",
   wrong_number: "Wrong number",
+  number_not_exist: "Number does not exist",
   callback_requested: "Callback requested",
   not_interested: "Not interested",
 };
@@ -36,7 +38,9 @@ export const DISPOSITION_OPTIONS: { value: LeadActivityCreate["disposition"]; la
   { value: "no_answer", label: DISPOSITION_LABEL.no_answer },
   { value: "busy", label: DISPOSITION_LABEL.busy },
   { value: "switched_off", label: DISPOSITION_LABEL.switched_off },
+  { value: "not_connected", label: DISPOSITION_LABEL.not_connected },
   { value: "wrong_number", label: DISPOSITION_LABEL.wrong_number },
+  { value: "number_not_exist", label: DISPOSITION_LABEL.number_not_exist },
   { value: "callback_requested", label: DISPOSITION_LABEL.callback_requested },
   { value: "not_interested", label: DISPOSITION_LABEL.not_interested },
 ];
@@ -86,10 +90,11 @@ function fallbackChoices(status: string): LeadStatusChoice[] {
 }
 
 /**
- * Round 5 (items 11, 12): the lead status controls follow the server's
- * lifecycle rules (`lifecycle` on the lead). A closed lead is read-only; a
- * Not interested latest call or open work arrives as a refused choice with
- * its reason; a converted lead offers only Close.
+ * Round 5 (items 11, 12) and round 6 S10b: the lead status controls follow
+ * the server's lifecycle rules (`lifecycle` on the lead). A closed lead is
+ * read-only; a negative latest call (Not interested, Wrong number, Number does
+ * not exist) refuses Convert and open work refuses Close, each with its reason;
+ * a converted lead offers only Close.
  */
 export function leadStatusControls(
   status: string,
@@ -121,7 +126,9 @@ export function leadStatusControls(
 // Call-history timeline dot color, keyed off the outcome of that call.
 export function dispositionDotClass(disposition: string | null | undefined): string {
   if (disposition === "connected") return "bg-success";
-  if (disposition === "not_interested" || disposition === "wrong_number") return "bg-destructive";
+  if (disposition === "not_interested" || disposition === "wrong_number" || disposition === "number_not_exist") {
+    return "bg-destructive";
+  }
   if (disposition === "callback_requested") return "bg-warning";
   return "bg-muted-foreground";
 }

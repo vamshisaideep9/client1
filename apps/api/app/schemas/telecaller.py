@@ -14,6 +14,7 @@ from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.schemas.chat_inquiries import ChatInquiryRead
 from app.schemas.field_work import FieldWorkTimelineRead, TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.product_dashboards import ProductLeadCount, ProductRef
 from app.schemas.profile_metadata import TaskStaffRead
 
@@ -56,8 +57,9 @@ class LeadStatusChoice(BaseModel):
 
     status: TelecallerLeadStatusLiteral
     allowed: bool
-    # Why the move is refused now (the latest call was Not interested, or an
-    # application or deal is still open); null when allowed.
+    # Why the move is refused now (converting after a negative latest
+    # decisive call, or closing while an application or deal is still
+    # open); null when allowed.
     reason: str | None = None
 
 
@@ -79,6 +81,8 @@ CallDispositionLiteral = Literal[
     "wrong_number",
     "callback_requested",
     "not_interested",
+    "not_connected",
+    "number_not_exist",
 ]
 InterestLevelLiteral = Literal["hot", "warm", "cold"]
 PropertyCategoryLiteral = Literal["houses", "apartments", "villas", "plots", "commercial"]
@@ -302,6 +306,9 @@ class TelecallerLeadRead(BaseModel):
     reassign_count: int = 0
     last_reassigned_at: datetime | None = None
     officer: LeadOfficerRead | None = None
+    # Round 6 S10b: the progress people see, derived from the lead's loan
+    # applications, latest decisive call and hand-overs (services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
 
 
 class LoanTxnCreate(BaseModel):

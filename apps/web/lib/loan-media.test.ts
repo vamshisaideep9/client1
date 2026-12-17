@@ -23,6 +23,7 @@ function application(id: string, openedOn: string): LoanApplication {
   formVersion: null,
   formSchema: null,
   formAnswers: null,
+  leadProgress: null,
   };
 }
 

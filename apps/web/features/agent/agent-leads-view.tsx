@@ -21,6 +21,7 @@ import {
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
 import { compactChips, optionsFromLabels, textFilterChip, selectFilterChip } from "@/features/dashboard/filter-options";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
 import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ListEmptyState } from "@/features/dashboard/list-states";
 import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
@@ -263,14 +264,18 @@ export function AgentLeadsView() {
                                 <ResubmissionBadge count={lead.resubmit_count} at={lead.last_resubmitted_at} />
                               </td>
                               <td className="px-5 py-4">
-                                <span
-                                  className={cn(
-                                    "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
-                                    STATUS_STYLE[lead.status] ?? "bg-muted text-text-secondary",
-                                  )}
-                                >
-                                  {AGENT_LEAD_STATUS_LABEL[lead.status] ?? lead.status}
-                                </span>
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <span
+                                    className={cn(
+                                      "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
+                                      STATUS_STYLE[lead.status] ?? "bg-muted text-text-secondary",
+                                    )}
+                                  >
+                                    {AGENT_LEAD_STATUS_LABEL[lead.status] ?? lead.status}
+                                  </span>
+                                  {/* Round 6 S10b: the derived progress label only. */}
+                                  <LeadProgressBadge value={lead.lead_progress} hint={false} />
+                                </div>
                               </td>
                               <td className="px-5 py-4">
                                 <RowEligibilityBadge row={lead} />

@@ -75,6 +75,8 @@ _CallStatus = Literal[
     "wrong_number",
     "callback_requested",
     "not_interested",
+    "not_connected",
+    "number_not_exist",
 ]
 _Interest = Literal["hot", "warm", "cold"]
 _LeadStatus = Literal["new", "assigned", "working", "converted", "closed", "released"]

@@ -1,4 +1,4 @@
-"""Lead lifecycle rules (client feedback round 5, items 11 and 12).
+"""Lead lifecycle rules (client feedback round 5, items 11 and 12; round 6 S10b).
 
 The one place that decides what may still change on a lead:
 
@@ -6,9 +6,12 @@ The one place that decides what may still change on a lead:
   status change out of closed, no new call, task or property deal, no loan or
   deal progress from the lead and no detail or note edit. System updates that
   are not user edits (a client claiming an unclaimed lead) stay allowed.
-- When the lead's latest call (the newest ``lead_activities`` row, by anyone)
-  was Not interested, the lead can be neither closed nor converted; it stays
-  open for follow-up. Converted -> closed is always allowed.
+- When the lead's latest decisive call (the newest positive or negative
+  ``lead_activities`` row, by anyone) was negative (Not interested, Wrong
+  number, Number does not exist), the lead can't be converted until a later
+  positive call. Closing it (as not converted) stays allowed. Round 6 S10b
+  replaced the round 5 rule that also refused closing after Not interested.
+  Converted -> closed is always allowed.
 - Closing is refused while a loan application (not closed, rejected or
   disbursed) or a property deal (not closed or rejected) on the lead is still
   open. Enquiries do not block closing.
@@ -20,7 +23,7 @@ The Team Manager path re-checks the same rules under a row lock inside
 ``team_manager_set_lead_status``, and ``trg_leads_closed_is_final`` refuses
 any status change out of closed at the database (migration f229a2b3c4dd).
 
-The facts (latest call, open work) are read on the owner session. A
+The facts (latest decisive call, open work) are read on the owner session. A
 Telecaller's own session sees only the calls they logged
 (``lead_activities_rls``), while the rule is about the lead's latest call by
 anyone, so a reassigned lead would otherwise escape it. Callers pass only lead
@@ -41,15 +44,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.record_reference import format_application_ref, format_deal_ref
 from app.db import session as db_session
 from app.models.lead import Lead, LeadStatus
-from app.models.lead_activity import CallDisposition, LeadActivity
+from app.models.lead_activity import (
+    DECISIVE_CALLS,
+    NEGATIVE_CALLS,
+    CallDisposition,
+    LeadActivity,
+)
 from app.models.loan import LoanApplication, LoanStatus
 from app.models.property_deal import PropertyDeal, PropertyDealStatus
 from app.schemas.telecaller import LeadLifecycleRead, LeadStatusChoice
 
 CLOSED_MESSAGE = "This lead is closed. It can't be changed or reopened."
-NOT_INTERESTED_MESSAGE = (
-    "The last call was Not interested — keep following up; this lead can't be closed or converted."
-)
+_NEGATIVE_CALL_LABEL = {
+    CallDisposition.NOT_INTERESTED: "Not interested",
+    CallDisposition.WRONG_NUMBER: "Wrong number",
+    CallDisposition.NUMBER_NOT_EXIST: "Number does not exist",
+}
 CONVERTED_MESSAGE = "A converted lead can only be closed."
 NOT_ALLOWED_MESSAGE = "That status change isn't allowed from the current status."
 
@@ -85,13 +95,23 @@ class LeadStatusChangeRefused(LeadLifecycleError):
 class LeadFacts:
     """What the rules look at besides the lead's own status."""
 
+    # The newest positive or negative call (attempts that did not reach the
+    # person, such as no answer, are skipped).
     latest_disposition: CallDisposition | None = None
     # References (LN-/RE-) of loan applications and property deals still open.
     open_work: tuple[str, ...] = ()
 
     @property
-    def not_interested(self) -> bool:
-        return self.latest_disposition == CallDisposition.NOT_INTERESTED
+    def negative_call(self) -> bool:
+        return self.latest_disposition in NEGATIVE_CALLS
+
+
+def negative_call_message(disposition: CallDisposition) -> str:
+    label = _NEGATIVE_CALL_LABEL.get(disposition, "negative")
+    return (
+        f"The last decisive call was {label}. Before converting, log a connected call "
+        "or a callback request."
+    )
 
 
 def open_work_message(refs: Sequence[str]) -> str:
@@ -112,12 +132,13 @@ def refusal(current: LeadStatus, target: LeadStatus, facts: LeadFacts) -> str | 
     if current == LeadStatus.CONVERTED:
         if target != LeadStatus.CLOSED:
             return CONVERTED_MESSAGE
-        # Converted -> closed is allowed even after a Not interested call.
+        # Converted -> closed is allowed even after a negative call.
         return open_work_message(facts.open_work) if facts.open_work else None
     if current not in _OPEN_STATUSES or target not in _TARGETS:
         return NOT_ALLOWED_MESSAGE
-    if target in (LeadStatus.CONVERTED, LeadStatus.CLOSED) and facts.not_interested:
-        return NOT_INTERESTED_MESSAGE
+    if target == LeadStatus.CONVERTED and facts.negative_call:
+        assert facts.latest_disposition is not None
+        return negative_call_message(facts.latest_disposition)
     if target == LeadStatus.CLOSED and facts.open_work:
         return open_work_message(facts.open_work)
     return None
@@ -146,8 +167,8 @@ def lifecycle_read(lead: Lead, facts: LeadFacts) -> LeadLifecycleRead:
 
 
 async def lead_facts(lead_ids: Sequence[UUID]) -> dict[UUID, LeadFacts]:
-    """Latest call and open work per lead, on the owner session (see module
-    docstring). Every requested id gets an entry."""
+    """Latest decisive call and open work per lead, on the owner session (see
+    module docstring). Every requested id gets an entry."""
     ids = list(dict.fromkeys(lead_ids))
     if not ids:
         return {}
@@ -156,7 +177,10 @@ async def lead_facts(lead_ids: Sequence[UUID]) -> dict[UUID, LeadFacts]:
             (
                 await session.execute(
                     select(LeadActivity.lead_uuid, LeadActivity.disposition)
-                    .where(LeadActivity.lead_uuid.in_(ids))
+                    .where(
+                        LeadActivity.lead_uuid.in_(ids),
+                        LeadActivity.disposition.in_(DECISIVE_CALLS),
+                    )
                     .distinct(LeadActivity.lead_uuid)
                     .order_by(
                         LeadActivity.lead_uuid,

@@ -6,7 +6,7 @@ import { Car, Loader2, ScrollText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { RecordRefText } from "@/features/dashboard/record-ref";
 import { PANEL_DIALOG_CLASS, WorkspaceDialogHeader } from "@/features/dashboard/workspace-dialog";
@@ -422,10 +422,12 @@ export function DealDetailButton({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <ScrollText className="h-4 w-4" aria-hidden="true" />
-        View full deal
-      </Button>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm">
+          <ScrollText className="h-4 w-4" aria-hidden="true" />
+          View full deal
+        </Button>
+      </DialogTrigger>
       <DialogContent showCloseButton={false} className={PANEL_DIALOG_CLASS}>
         <WorkspaceDialogHeader
           title={`${title} · full deal`}

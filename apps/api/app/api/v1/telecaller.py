@@ -50,6 +50,7 @@ from app.services.lead_lifecycle import (
 )
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import lead_products
+from app.services.lead_progress import progress_for
 from app.services.lead_requests_view import (
     load_lead_requests,
     to_loan_application_read,
@@ -118,7 +119,7 @@ router = APIRouter()
 
 
 def _conflict(exc: LeadLifecycleError) -> HTTPException:
-    """A lifecycle refusal (closed lead, Not interested call, open work)."""
+    """A lifecycle refusal (closed lead, negative call, open work)."""
     return HTTPException(status.HTTP_409_CONFLICT, exc.message)
 
 
@@ -146,6 +147,7 @@ async def list_leads(
     signals_by_lead = await lead_signals(db, leads)
     products = await lead_products(db, leads)
     officers = await lead_officers(db, lead_ids)
+    progress = await progress_for(leads)
     modes = await effective_modes(db, FieldTargetRole.TELECALLER)
     out: list[TelecallerLeadRead] = []
     for lead in leads:
@@ -177,6 +179,7 @@ async def list_leads(
                 reassign_count=lead.reassign_count,
                 last_reassigned_at=lead.last_reassigned_at,
                 officer=officers.get(lead.id),
+                lead_progress=progress[lead.id].progress,
                 **project_values(
                     modes,
                     "lead",
@@ -251,6 +254,7 @@ async def get_lead(
         tasks=lead_requests.tasks,
         manager_notes=await work_notes(db, lead_id=lead.id),
         lifecycle=(await lifecycles_for([lead]))[lead.id],
+        lead_progress=(await progress_for([lead]))[lead.id].progress,
         **project_values(
             modes,
             "lead",
@@ -299,6 +303,7 @@ async def patch_lead(
         updated_at=lead.updated_at,
         resubmit_count=lead.resubmit_count,
         last_resubmitted_at=lead.last_resubmitted_at,
+        lead_progress=(await progress_for([lead]))[lead.id].progress,
         **project_values(
             modes,
             "lead",

@@ -72,12 +72,14 @@ _CALL_GROUP = {
     "callback_requested": "callback",
     "wrong_number": "lost",
     "not_interested": "lost",
+    "not_connected": "not_reached",
+    "number_not_exist": "lost",
 }
 _CALL_SERIES = [
     TrendSeries(key="connected", label="Connected"),
     TrendSeries(key="not_reached", label="Not reached"),
     TrendSeries(key="callback", label="Callback asked"),
-    TrendSeries(key="lost", label="Not interested / wrong number"),
+    TrendSeries(key="lost", label="Not interested / wrong or invalid number"),
 ]
 
 

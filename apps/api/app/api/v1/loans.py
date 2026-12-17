@@ -16,6 +16,7 @@ touched, and a concurrent duplicate surfaces as the same 409.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -62,6 +63,7 @@ from app.schemas.loans import (
 )
 from app.services import financial_products, loan_documents, storage
 from app.services.contacts import get_my_loan_officer
+from app.services.lead_progress import progress_for_lead_ids
 
 router = APIRouter()
 
@@ -247,6 +249,20 @@ async def get_my_loan_officer_contact(
     return LoanOfficerContactRead(name=contact.name, staff_code=contact.staff_code)
 
 
+async def _application_reads(
+    applications: Sequence[LoanApplication],
+) -> list[LoanApplicationRead]:
+    """Applications the caller's RLS session returned, each with the derived
+    progress label of its lead (round 6 S10b; label only)."""
+    labels = await progress_for_lead_ids(a.lead_uuid for a in applications)
+    return [
+        LoanApplicationRead.model_validate(a, from_attributes=True).model_copy(
+            update={"lead_progress": labels.get(a.lead_uuid)}
+        )
+        for a in applications
+    ]
+
+
 @router.get("/applications", response_model=LoanApplicationListResponse)
 async def list_loan_applications(
     response: Response,
@@ -266,11 +282,7 @@ async def list_loan_applications(
         stmt = stmt.where(LoanApplication.application_number == application_number)
     result = await db.execute(stmt)
     applications = result.scalars().all()
-    return LoanApplicationListResponse(
-        applications=[
-            LoanApplicationRead.model_validate(a, from_attributes=True) for a in applications
-        ]
-    )
+    return LoanApplicationListResponse(applications=await _application_reads(applications))
 
 
 @router.get("/applications/{application_id}", response_model=LoanApplicationRead)
@@ -293,7 +305,7 @@ async def get_loan_application(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Loan application not found."
         )
-    return LoanApplicationRead.model_validate(application, from_attributes=True)
+    return (await _application_reads([application]))[0]
 
 
 @router.post(
@@ -359,7 +371,7 @@ async def create_loan_application(
         .where(LoanApplication.id == application_id)
     )
     created = result.scalar_one()
-    return LoanApplicationRead.model_validate(created, from_attributes=True)
+    return (await _application_reads([created]))[0]
 
 
 @router.get("/enquiries", response_model=FinancialServiceEnquiryListResponse)

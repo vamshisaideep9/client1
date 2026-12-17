@@ -24,6 +24,7 @@ from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.models.lead_activity import CallDisposition, InterestLevel
 from app.models.property import PropertySubtype
 from app.schemas.eligibility import EligibilityReasonLiteral, RowEligibilityLiteral
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.telecaller import LeadFacets
 
 LeadStatusLiteral = Literal[
@@ -406,6 +407,9 @@ class AgentLeadRead(BaseModel):
     product_label: str | None = None
     telecaller: AgentLeadStaff | None = None
     officer: AgentLeadStaff | None = None
+    # Round 6 S10b: the lead's derived progress label only (never the call
+    # outcome or anything else behind it; services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
 
 
 # ---------------------------------------------------------------------------

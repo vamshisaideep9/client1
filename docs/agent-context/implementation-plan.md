@@ -318,7 +318,7 @@ Slices:
     4. The form-answer 422 body is now FastAPI's located list instead of a string `detail`.
     5. The migration's audit entries keep the previous form JSON (form definitions only, no client data).
 
-Next priority: S10b `feat/round6-10b-lead-progress-call-outcomes`.
+- **Round 6 S10B ? in review** (2026-12-17). Lead progress reflects loan stages, handovers and the last decisive call. Telecallers can log Not connected or Number does not exist. Negative calls prevent conversion until a positive call. Closing still requires all work to be finished. After disbursal or closure, a negative call flags the lead for a Team Manager or Admin. Clients and Agents get only the label on their own records. Fixed focus return on the Telecaller deal dialog. Ruff, formatting, the single f240a2b3c4e8 migration upgrade, downgrade and upgrade, 439 affected API tests and a 216-test rerun after the wording fix passed. Contract regeneration was clean. Web lint, typecheck, 1,659 unit tests and 23 mocked Chromium journeys passed. Windows pnpm build generated 128 pages then failed with EPERM creating standalone symlinks. The full API suite, live browser suite and aggregate CI gate were not run locally. [Upstream review](https://github.com/brollysolutions/client1/pulls?q=head%3Afeat%2Fround6-10b-lead-progress-call-outcomes) and [Mirror review](https://github.com/vamshisaideep9/client1/pulls?q=head%3Afeat%2Fround6-10b-lead-progress-call-outcomes). Next is S11, the loan information API.
 
 **Feedback round 5 — 13 stacked slices (approved 2026-12-11).** Client items 1–15 (no 14) ship as `fix|feat/round5-N-*`, each PR against `main`. Locked decisions:
 - Staff request salary advances. The Account Manager approves, up to one month's gross pay, repaid over 1–12 months.

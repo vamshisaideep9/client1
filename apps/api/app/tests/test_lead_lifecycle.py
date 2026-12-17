@@ -2,9 +2,13 @@
 
 - Closed is final for everyone: no status change, call, task, property deal,
   loan or deal progress, manager note or Admin detail edit on a closed lead.
-- A lead whose latest call (by anyone) was Not interested can be neither
-  closed nor converted; working stays allowed; converted -> closed is always
-  allowed.
+- A lead whose latest decisive call (by anyone) was negative (Not interested,
+  Wrong number, Number does not exist) can't be converted; it can be closed
+  as not converted. Round 6 S10b replaced the round-5 rule, which refused
+  closing too: the tests that asserted it now assert the relaxed rule.
+  Attempts that never reached the person (no answer, busy, switched off, not
+  connected) don't count. Working stays allowed; converted -> closed is
+  always allowed.
 - Closing is refused while a loan application or property deal on the lead
   is still open, naming it.
 - The Team Manager database function applies the same rules, and
@@ -37,9 +41,16 @@ from app.tests.test_telecaller_api import (
 from conftest import full_registration, legacy_staff_token, unique_mobile
 
 CLOSED = "This lead is closed. It can't be changed or reopened."
-NOT_INTERESTED = (
-    "The last call was Not interested — keep following up; this lead can't be closed or converted."
-)
+
+
+def _negative(label: str) -> str:
+    return (
+        f"The last decisive call was {label}. Before converting, log a connected call "
+        "or a callback request."
+    )
+
+
+NOT_INTERESTED = _negative("Not interested")
 
 
 def _tc_headers(auth_uuid: str, staff_uuid: str, line: str = "loans") -> dict[str, str]:
@@ -226,7 +237,9 @@ async def test_closed_lead_refuses_loan_and_deal_progress_from_the_lead(
 
 
 @pytest.mark.asyncio
-async def test_not_interested_latest_call_blocks_close_and_convert(client: AsyncClient) -> None:
+async def test_not_interested_latest_call_blocks_convert_but_not_close(
+    client: AsyncClient,
+) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     headers = _tc_headers(auth_uuid, staff_uuid)
     lead_id = await _seed_assigned_lead("loans", staff_uuid, status="assigned")
@@ -238,10 +251,9 @@ async def test_not_interested_latest_call_blocks_close_and_convert(client: Async
     assert logged.status_code == 201, logged.text
     assert await _lead_status(lead_id) == "working"
 
-    for target in ("converted", "closed"):
-        res = await client.patch(base, json={"status": target}, headers=headers)
-        assert res.status_code == 409, (target, res.text)
-        assert res.json()["detail"] == NOT_INTERESTED
+    res = await client.patch(base, json={"status": "converted"}, headers=headers)
+    assert res.status_code == 409, res.text
+    assert res.json()["detail"] == NOT_INTERESTED
     assert await _lead_status(lead_id) == "working"
 
     detail = (await client.get(base, headers=headers)).json()
@@ -249,9 +261,10 @@ async def test_not_interested_latest_call_blocks_close_and_convert(client: Async
         "read_only": False,
         "status_choices": [
             {"status": "converted", "allowed": False, "reason": NOT_INTERESTED},
-            {"status": "closed", "allowed": False, "reason": NOT_INTERESTED},
+            {"status": "closed", "allowed": True, "reason": None},
         ],
     }
+    assert detail["lead_progress"] == "not_converted"
 
     # Working stays allowed for follow-up (a no-op here), and a later call
     # that is not "Not interested" lifts the block.
@@ -264,6 +277,39 @@ async def test_not_interested_latest_call_blocks_close_and_convert(client: Async
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("disposition", "label"),
+    [
+        ("not_interested", "Not interested"),
+        ("wrong_number", "Wrong number"),
+        ("number_not_exist", "Number does not exist"),
+    ],
+)
+async def test_a_negative_call_lead_can_be_closed_as_not_converted(
+    client: AsyncClient, disposition: str, label: str
+) -> None:
+    auth_uuid, staff_uuid = await _seed_telecaller("loans")
+    headers = _tc_headers(auth_uuid, staff_uuid)
+    lead_id = await _seed_assigned_lead("loans", staff_uuid, status="working")
+    base = f"/api/v1/telecaller/leads/{lead_id}"
+    logged = await client.post(
+        f"{base}/activities", json={"disposition": disposition}, headers=headers
+    )
+    assert logged.status_code == 201, logged.text
+    # An attempt that never reached the person does not lift the block.
+    await _call(lead_id, staff_uuid, "not_connected", minutes_ago=-1)
+
+    refused = await client.patch(base, json={"status": "converted"}, headers=headers)
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == _negative(label)
+    closed = await client.patch(base, json={"status": "closed"}, headers=headers)
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status"] == "closed"
+    assert closed.json()["lead_progress"] == "not_converted"
+    assert await _lead_status(lead_id) == "closed"
+
+
+@pytest.mark.asyncio
 async def test_only_the_newest_call_counts_whoever_logged_it(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     _, previous_staff = await _seed_telecaller("loans")
@@ -273,10 +319,10 @@ async def test_only_the_newest_call_counts_whoever_logged_it(client: AsyncClient
     recovered = await _seed_assigned_lead("loans", staff_uuid, status="working")
     await _call(recovered, staff_uuid, "not_interested", minutes_ago=60)
     await _call(recovered, staff_uuid, "connected", minutes_ago=5)
-    closed = await client.patch(
-        f"/api/v1/telecaller/leads/{recovered}", json={"status": "closed"}, headers=headers
+    converted = await client.patch(
+        f"/api/v1/telecaller/leads/{recovered}", json={"status": "converted"}, headers=headers
     )
-    assert closed.status_code == 200, closed.text
+    assert converted.status_code == 200, converted.text
 
     # The newest call was logged by the lead's previous Telecaller, whose
     # calls the current one cannot read: it still counts.
@@ -284,12 +330,14 @@ async def test_only_the_newest_call_counts_whoever_logged_it(client: AsyncClient
     await _call(handed_over, staff_uuid, "connected", minutes_ago=60)
     await _call(handed_over, previous_staff, "not_interested", minutes_ago=5)
     refused = await client.patch(
-        f"/api/v1/telecaller/leads/{handed_over}", json={"status": "closed"}, headers=headers
+        f"/api/v1/telecaller/leads/{handed_over}", json={"status": "converted"}, headers=headers
     )
     assert refused.status_code == 409
     assert refused.json()["detail"] == NOT_INTERESTED
     detail = await client.get(f"/api/v1/telecaller/leads/{handed_over}", headers=headers)
     assert len(detail.json()["activities"]) == 1  # own calls only, unchanged
+    # The previous Telecaller's call also decides the derived progress.
+    assert detail.json()["lead_progress"] == "not_converted"
 
 
 @pytest.mark.asyncio
@@ -396,16 +444,21 @@ async def test_manager_api_applies_the_same_rules(client: AsyncClient) -> None:
 
     not_interested = await _seed_lead(asha, status="assigned")
     await _call(not_interested, asha, "not_interested", minutes_ago=1)
-    for target in ("converted", "closed"):
-        res = await client.patch(
-            f"{base}/{not_interested}", headers=_headers(token), json={"status": target}
-        )
-        assert res.status_code == 409, res.text
-        assert res.json()["detail"] == NOT_INTERESTED
+    res = await client.patch(
+        f"{base}/{not_interested}", headers=_headers(token), json={"status": "converted"}
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["detail"] == NOT_INTERESTED
     working = await client.patch(
         f"{base}/{not_interested}", headers=_headers(token), json={"status": "working"}
     )
     assert working.status_code == 200, working.text
+    # Round 6 S10b: closing as not converted is allowed.
+    closed_cold = await client.patch(
+        f"{base}/{not_interested}", headers=_headers(token), json={"status": "closed"}
+    )
+    assert closed_cold.status_code == 200, closed_cold.text
+    assert await _lead_status(not_interested) == "closed"
 
     with_loan = await _seed_lead(asha, status="converted")
     application_id = await _seed_loan_application(str(with_loan))
@@ -460,12 +513,27 @@ async def test_manager_database_function_enforces_the_rules(client: AsyncClient)
     cold = await _seed_lead(asha, status="assigned")
     await _call(cold, asha, "connected", minutes_ago=30)
     await _call(cold, asha, "not_interested", minutes_ago=1)
-    for target in ("converted", "closed"):
-        with pytest.raises(DBAPIError, match="latest call was not interested"):
-            await _as_manager(manager_auth, manager, set_status, {"id": cold, "status": target})
+    with pytest.raises(DBAPIError, match="latest decisive call was negative"):
+        await _as_manager(manager_auth, manager, set_status, {"id": cold, "status": "converted"})
     assert await _as_manager(
         manager_auth, manager, set_status, {"id": cold, "status": "working"}
     ) == [("assigned",)]
+    # Round 6 S10b: closing as not converted is allowed after a negative call.
+    assert await _as_manager(
+        manager_auth, manager, set_status, {"id": cold, "status": "closed"}
+    ) == [("working",)]
+
+    # The new negative outcome counts; a later attempt that never reached the
+    # person does not lift it; a later positive call does.
+    lost = await _seed_lead(asha, status="working")
+    await _call(lost, asha, "number_not_exist", minutes_ago=5)
+    await _call(lost, asha, "not_connected", minutes_ago=1)
+    with pytest.raises(DBAPIError, match="latest decisive call was negative"):
+        await _as_manager(manager_auth, manager, set_status, {"id": lost, "status": "converted"})
+    await _call(lost, asha, "callback_requested", minutes_ago=0)
+    assert await _as_manager(
+        manager_auth, manager, set_status, {"id": lost, "status": "converted"}
+    ) == [("working",)]
 
     warm = await _seed_lead(asha, status="working")
     await _call(warm, asha, "not_interested", minutes_ago=30)

@@ -59,6 +59,8 @@ _CallStatus = Literal[
     "wrong_number",
     "callback_requested",
     "not_interested",
+    "not_connected",
+    "number_not_exist",
 ]
 _LoanStatus = Literal[
     "new",

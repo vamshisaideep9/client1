@@ -12,6 +12,9 @@ import {
 } from "@/features/dashboard/data-table";
 import { FetchError } from "@/features/dashboard/fetch-error";
 import { FilterBar, filtersAreActive, matchesSearch, type FilterBarValue } from "@/features/dashboard/filter-bar";
+import { FilterSelect } from "@/features/dashboard/filter-select";
+import { leadProgressFilterOptions, matchesLeadProgress } from "@/features/dashboard/lead-progress";
+import { LeadProgressBadge, NeedsReviewMarker } from "@/features/dashboard/lead-progress-badge";
 import { compactChips, filterAriaLabel, selectFilterChip } from "@/features/dashboard/filter-options";
 import { ListEmptyState, ListLoadingState, ListPagination } from "@/features/dashboard/list-states";
 import { leadStatusRank } from "@/features/dashboard/list-order";
@@ -55,6 +58,8 @@ const STATUS_OPTIONS = [
   { value: "assigned", label: "Assigned" },
   { value: "working", label: "Working" },
 ];
+// Round 6 S10b: progress labels plus "Needs review".
+const PROGRESS_OPTIONS = leadProgressFilterOptions(true);
 
 /** No column: the default lead order from `list-order`. */
 const DEFAULT_SORT_KEY = "default";
@@ -75,7 +80,7 @@ const LINE_OPTIONS = [
 // rows here.
 export function AssignedLeadsView() {
   const [view, updateView] = useUrlFilters(ASSIGNED_LEADS_URL_SCHEMA, DEFAULT_ASSIGNED_LEADS_URL_STATE, "page");
-  const { resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes } = view;
+  const { resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes, progress } = view;
   const serverFilters = React.useMemo(
     () =>
       assignedLeadsServerFilters({ resubmission, expired, reassigned, productIds, telecallerCodes, officerCodes }),
@@ -107,6 +112,7 @@ export function AssignedLeadsView() {
     const rows = leads.filter((lead) => {
       if (filters.line !== "all" && lead.business_line !== filters.line) return false;
       if (filters.status !== "all" && lead.status !== filters.status) return false;
+      if (!matchesLeadProgress(lead, progress)) return false;
       if (!isInDateRange(lead.created_at, filters.from, filters.to)) return false;
       return (
         matchesSearch(
@@ -137,14 +143,15 @@ export function AssignedLeadsView() {
               : left.created_at.localeCompare(right.created_at);
       return result * direction || left.created_at.localeCompare(right.created_at);
     });
-  }, [filters, leads, sort]);
+  }, [filters, leads, sort, progress]);
 
   // Clamped for display only, so a list still loading never rewrites the URL.
   const total = filtered.length;
   const page = clampPaginationPage(view.page, total, LIST_PAGE_SIZE);
   const pageRows = React.useMemo(() => paginateItems(filtered, page, LIST_PAGE_SIZE), [filtered, page]);
   const setPage = (next: number) => updateView({ page: next });
-  const anyFilter = filtersAreActive(filters) || assignedLeadsServerFiltersActive(view);
+  const localFilters = filtersAreActive(filters) || progress !== "all";
+  const anyFilter = localFilters || assignedLeadsServerFiltersActive(view);
   const peopleActive = (telecallerCodes.length > 0 ? 1 : 0) + (officerCodes.length > 0 ? 1 : 0);
   const chips = compactChips([
     selectFilterChip("telecallerCodes", "Telecaller", telecallerCodes, telecallerOptions, () =>
@@ -226,6 +233,16 @@ export function AssignedLeadsView() {
       ),
     },
     {
+      key: "progress",
+      header: "Progress",
+      render: (lead) => (
+        <div className="flex flex-wrap gap-1.5">
+          <LeadProgressBadge value={lead.lead_progress} />
+          <NeedsReviewMarker show={lead.needs_review} />
+        </div>
+      ),
+    },
+    {
       key: "created_at",
       header: "Created",
       sortable: true,
@@ -254,6 +271,12 @@ export function AssignedLeadsView() {
         dateToLabel="Created to"
         extra={
           <>
+            <FilterSelect
+              label="Progress"
+              value={progress}
+              options={PROGRESS_OPTIONS}
+              onValueChange={(value) => updateView({ progress: value })}
+            />
             <LeadHistoryFilterFields filters={view} onChange={updateView} />
             <MultiSelect
               label="Product"
@@ -265,7 +288,7 @@ export function AssignedLeadsView() {
             />
           </>
         }
-        hasExternalFilters={assignedLeadsServerFiltersActive(view)}
+        hasExternalFilters={assignedLeadsServerFiltersActive(view) || progress !== "all"}
         more={[
           leadPeopleFilterGroup({
             filters: view,
@@ -299,7 +322,7 @@ export function AssignedLeadsView() {
       ) : (
         <DashboardPanel
           title="Assignments"
-          description={filtersAreActive(filters) ? `${total} of ${leads.length} leads` : `${leads.length} leads`}
+          description={localFilters ? `${total} of ${leads.length} leads` : `${leads.length} leads`}
           bodyClassName="p-0"
         >
           <DataTable
@@ -313,7 +336,7 @@ export function AssignedLeadsView() {
             }}
             onRowClick={(lead) => setActiveId(lead.id)}
             rowActionLabel="Correct lead details"
-            minWidth="min-w-[880px]"
+            minWidth="min-w-[1000px]"
           />
           <div className="px-5 pb-4">
             <ListPagination page={page} total={total} onPageChange={setPage} />

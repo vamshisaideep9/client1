@@ -14,6 +14,9 @@ import { compactChips, selectFilterChip } from "@/features/dashboard/filter-opti
 import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { FilterSelect } from "@/features/dashboard/filter-select";
+import { leadProgressFilterOptions } from "@/features/dashboard/lead-progress";
+import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
 import { useLine } from "@/features/dashboard/line-provider";
 import { useProductCatalogue } from "@/features/dashboard/use-product-catalogue";
 import { withMyProductChip } from "@/features/dashboard/product-specialty";
@@ -53,6 +56,7 @@ import { REQUEST_KIND_LABEL, formatAppliedAt } from "./telecaller-requests";
 import { useTelecallerLeads } from "./use-telecaller-leads";
 
 const STATUS_FILTER_OPTIONS = TELECALLER_LEAD_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }));
+const PROGRESS_FILTER_OPTIONS = leadProgressFilterOptions(false);
 
 const COLUMNS: { key: TelecallerLeadSortKey; label: string }[] = [
   { key: "name", label: "Lead" },
@@ -229,7 +233,17 @@ export function TelecallerLeadsView() {
             searchPlaceholder="Name, mobile or lead ref"
             statusOptions={STATUS_FILTER_OPTIONS}
             showLine={false}
-            extra={<LeadHistoryFilterFields filters={filters} onChange={patchFilters} />}
+            extra={
+              <>
+                <FilterSelect
+                  label="Progress"
+                  value={filters.progress}
+                  options={PROGRESS_FILTER_OPTIONS}
+                  onValueChange={(value) => patchFilters({ progress: value })}
+                />
+                <LeadHistoryFilterFields filters={filters} onChange={patchFilters} />
+              </>
+            }
             dateFromLabel="Follow-up from date"
             dateToLabel="Follow-up to date"
             more={[
@@ -274,7 +288,13 @@ export function TelecallerLeadsView() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border text-text-secondary">
                     <tr>
-                      {COLUMNS.map((column) => (
+                      {COLUMNS.slice(0, 2).map((column) => (
+                        <SortableHeader key={column.key} column={column} sort={sort} onSort={onSort} />
+                      ))}
+                      <th className="px-5 py-3 text-xs font-medium uppercase tracking-wide text-text-secondary">
+                        Progress
+                      </th>
+                      {COLUMNS.slice(2).map((column) => (
                         <SortableHeader key={column.key} column={column} sort={sort} onSort={onSort} />
                       ))}
                       {/* Trailing affordance column — no header label, just the
@@ -334,6 +354,9 @@ export function TelecallerLeadsView() {
                           >
                             {STATUS_LABEL[lead.status] ?? lead.status}
                           </span>
+                        </td>
+                        <td className="px-5 py-4">
+                          <LeadProgressBadge value={lead.lead_progress} />
                         </td>
                         <td className="px-5 py-4 text-text-secondary">
                           {lead.last_disposition ? DISPOSITION_LABEL[lead.last_disposition] : "Not called yet"}

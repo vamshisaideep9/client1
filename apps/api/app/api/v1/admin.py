@@ -200,6 +200,7 @@ from app.services.lead_details import (
 from app.services.lead_lifecycle import CLOSED_MESSAGE as CLOSED_LEAD_MESSAGE
 from app.services.lead_list_filters import STAFF_CODE_PATTERN, LeadListFilters, lead_officers
 from app.services.lead_products import product_labels
+from app.services.lead_progress import progress_for
 from app.services.leads import list_assigned_leads, list_unassigned_leads
 from app.services.loan_applications import (
     ActiveApplicationOfSameType,
@@ -1259,12 +1260,26 @@ async def list_leads(
     leads = await list_unassigned_leads(db, limit, offset, lead_number=lead_number, filters=filters)
     labels = await product_labels(db, (lead.product_id for lead in leads))
     officers = await lead_officers(db, (lead.id for lead in leads))
+    progress = await progress_for(leads)
     return [
-        AdminLeadRead.model_validate(lead, from_attributes=True).model_copy(
-            update={
-                "product_label": labels.get(lead.product_id) if lead.product_id else None,
-                "officer": officers.get(lead.id),
-            }
+        AdminLeadRead(
+            id=lead.id,
+            lead_ref=lead.lead_ref,
+            name=lead.name,
+            mobile=lead.mobile,
+            business_line=lead.business_line,
+            origin=lead.origin,
+            created_at=lead.created_at,
+            resubmit_count=lead.resubmit_count,
+            last_resubmitted_at=lead.last_resubmitted_at,
+            product_id=lead.product_id,
+            product_label=labels.get(lead.product_id) if lead.product_id else None,
+            agent_expired_at=lead.agent_expired_at,
+            reassign_count=lead.reassign_count,
+            last_reassigned_at=lead.last_reassigned_at,
+            officer=officers.get(lead.id),
+            lead_progress=progress[lead.id].progress,
+            needs_review=progress[lead.id].needs_review,
         )
         for lead in leads
     ]
@@ -1282,6 +1297,7 @@ async def list_assigned(
     rows = await list_assigned_leads(db, limit, offset, lead_number=lead_number, filters=filters)
     labels = await product_labels(db, (lead.product_id for lead, _, _ in rows))
     officers = await lead_officers(db, (lead.id for lead, _, _ in rows))
+    progress = await progress_for([lead for lead, _, _ in rows])
     return [
         AdminAssignedLeadRead(
             id=lead.id,
@@ -1306,6 +1322,8 @@ async def list_assigned(
             reassign_count=lead.reassign_count,
             last_reassigned_at=lead.last_reassigned_at,
             officer=officers.get(lead.id),
+            lead_progress=progress[lead.id].progress,
+            needs_review=progress[lead.id].needs_review,
         )
         for lead, staff, user in rows
     ]

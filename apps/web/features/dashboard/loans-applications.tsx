@@ -19,6 +19,7 @@ import { DashboardHeader, DashboardPage } from "./dashboard-ui";
 import { FetchError } from "./fetch-error";
 import { sinkFinishedLoans } from "./list-order";
 import { ListPagination, useListPagination } from "./list-pagination";
+import { LeadProgressBadge } from "./lead-progress-badge";
 import { STATUS_STYLES, formatAmount, formatDate } from "./loan-format";
 
 
@@ -137,6 +138,7 @@ export function LoansApplications() {
                       >
                         {s.label}
                       </span>
+                      <LeadProgressBadge value={a.leadProgress} hint={false} className="ml-1.5" />
                       {(a.status === "rejected" || a.status === "on_hold") && a.statusReason ? (
                         <p className="mt-1 text-xs text-text-secondary">{a.statusReason}</p>
                       ) : null}

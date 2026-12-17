@@ -72,6 +72,7 @@ from app.services.lead_lifecycle import (
 )
 from app.services.lead_list_filters import lead_officers
 from app.services.lead_products import product_labels
+from app.services.lead_progress import progress_for
 from app.services.lead_requests_view import load_lead_requests
 from app.services.lead_signals import facets, team_lead_signals_for_ids, transaction_summary
 from app.services.leads import lead_number_predicates
@@ -468,6 +469,8 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
     hidden = await _hidden_fields(db, team, ("name", "referrer"))
     # Round 5 (items 11, 12): the status changes the lifecycle rules allow.
     lifecycles = await lifecycles_for(leads)
+    # Round 6 S10b: derived progress and the needs-review flag.
+    progress = await progress_for(leads)
     rows: list[TeamLeadRow] = []
     for lead in leads:
         call = last.get(lead.id)
@@ -504,6 +507,8 @@ async def _lead_rows(db: AsyncSession, team: StaffTeamRead, leads: list[Lead]) -
                 last_reassigned_at=lead.last_reassigned_at,
                 officer=officers.get(lead.id),
                 lifecycle=lifecycles[lead.id],
+                lead_progress=progress[lead.id].progress,
+                needs_review=progress[lead.id].needs_review,
             )
         )
     return rows
@@ -969,9 +974,9 @@ async def set_lead_status(
     team = await _my_team(db, team_id, manager_uuid)
     lead, member = await _team_lead(db, team, lead_id)
     previous = lead.status.value
-    # Round 5 (items 11, 12): closed is final, a Not interested latest call
-    # blocks converting and closing, open work blocks closing, and a
-    # converted lead can still be closed. The database function re-checks
+    # Round 5 (items 11, 12) and round 6 S10b: closed is final, a negative
+    # latest decisive call blocks converting, open work blocks closing, and
+    # a converted lead can still be closed. The database function re-checks
     # all of it under a row lock.
     require_open(lead)
     if status == previous:

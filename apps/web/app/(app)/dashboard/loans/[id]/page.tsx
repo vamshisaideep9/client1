@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { getLoanApplication, type LoanApplication } from "@/lib/loans";
 
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
 import { RecordRefBadge } from "@/features/dashboard/record-ref";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { DashboardHeader, DashboardPage, DashboardPanel, MetricCard, MetricGrid } from "@/features/dashboard/dashboard-ui";
@@ -72,6 +73,7 @@ function LoanDetail({ application: a }: { application: LoanApplication }) {
             <span className={cn("inline-flex rounded-full px-3 py-1 text-xs font-medium", s.className)}>
               {s.label}
             </span>
+            <LeadProgressBadge value={a.leadProgress} hint={false} />
           </div>
         }
       />
