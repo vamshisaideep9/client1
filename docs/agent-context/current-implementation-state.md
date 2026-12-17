@@ -1135,6 +1135,101 @@ at `5c5c4467` passes all 2,884 tests with no failures/errors/skips and one
 Alembic head. The web slice follows; this session stops after Batch 2, with
 Batches 3–6 reserved for a new session.
 
+### CS-031 — Payroll rules: Sub Admins, working-day proration, Gross and Net Salary
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 1 on top of
+upstream #424):** Narrowly amends the #424 payroll calculation.
+
+- *Who is paid.* Payroll covers Officers, Telecallers and Sub Admins (Team
+  Manager, Media, Relationship Manager and Account Manager) enrolled in
+  attendance for the department. Platform Admins are not on payroll. The #424
+  self-protection is unchanged: someone else enters an Account Manager's
+  salary and designation, and a preparer's own pay needs a different preparer.
+- *Proration.* The per-day rate is the monthly amount divided by the month's
+  working days (calendar days minus Sundays). Only unpaid quarter-days
+  (`lop_units`, including the unchanged late-mark rule) and working days
+  outside the employment window reduce pay. Sundays, holidays and approved
+  leave are paid, and a full month with no loss of pay is exactly the
+  monthly structure. Pay never falls below zero.
+- *Gross Salary* = prorated salary + contest prize + allowance + performance
+  bonus + petrol allowance (Officers only, entered monthly). These are named
+  incentive fields; free-label adjustments remain for one-off items but may
+  not imitate a named field.
+- *Net Salary* = Gross Salary − Provident Fund − Gratuity − Professional Tax −
+  TDS. PF, Gratuity and PT are fixed rupee amounts and TDS is a percentage of
+  Gross Salary, stored with the effective-dated salary structure and pre-filled
+  in every run. The Account Manager may change them in a run with a reason.
+  A Net Salary below zero blocks saving and submission. Rates are
+  user-entered; the system encodes no statutory thresholds.
+- *Payslip.* The print view follows a standard Indian payslip: employee
+  number, date joined, department, designation, payment mode and masked bank
+  details (bank, IFSC, last four digits; no PAN), working and payable days,
+  earnings with paid and structure amounts, deductions, Net Salary in figures
+  and Indian-numbered words, and year-to-date figures. Designation is optional
+  free text (80 characters) set by an Account Manager with the payroll grant or
+  an Admin and audited. No PDF dependency is added.
+
+Evidence is listed in `feature-status.md` under "Payroll rules".
+
+### CS-032 — Automatic payroll drafts and Account Manager month close
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 2):** Amends
+the #424 Admin-only attendance close and manual claim.
+
+- On the 1st (Asia/Kolkata) the scheduler drafts each department's regular
+  payroll for the previous month when its attendance is closed and notifies
+  the department's Account Managers; otherwise it reminds them and the Admins
+  to close attendance. Closing attendance drafts immediately. Drafts are
+  unowned until the first Account Manager claims one; generation never moves
+  money and is idempotent.
+- An Account Manager with the payroll grant may close or reopen the month
+  only when the grant covers every department in it, because the close is
+  month-wide. Their reopen is refused once that month's regular salary run is
+  submitted or approved. Platform Admin powers are unchanged, so released
+  months are corrected through supplemental payroll.
+
+Evidence is listed in `feature-status.md` under "Automatic payroll drafts".
+
+### CS-033 — Team Manager payroll status and amount requests
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 3):** Narrowly
+amends CS-019, which kept payouts away from Team Managers.
+
+- A Team Manager may read, for their own live team members only, the month's
+  payroll state, inclusion, Gross and Net Salary and transfer state. They
+  cannot change payroll.
+- They may request a performance bonus, allowance or (Officers only) petrol
+  allowance for last month's or this month's payroll. An Account Manager with
+  the payroll grant for that department accepts (optionally changing the
+  amount with a note) or rejects it; the requester cannot decide it. Accepted
+  amounts pre-fill the member's named incentives in that month's regular
+  payroll, still subject to independent Admin approval. Requests are closed
+  once that payroll is submitted.
+- Relationship Managers keep no payment powers.
+
+Evidence is listed in `feature-status.md` under "Team payroll requests".
+
+### CS-034 — TDS on Agent and Client payouts
+
+**Decision (2026-12-02, user-approved; payroll gap-fill slice 4):** Replaces
+the earlier position that tax handling (GST/TDS) was outside the functional
+scope (supplied Agent dashboard design, "Tax handling (GST/TDS) is out of
+functional scope (SRS 5.5, CA sign-off)"), for TDS on Agent and Client
+payouts only. GST remains out of scope.
+
+- Finance (an Account Manager for the department, or an Admin) enters a TDS
+  rate per department for commission, cashback, referral bonus and Agent
+  contest prize, and may set an individual's rate with a reason.
+- Every Agent or Client payout pays the Net Income = Gross Income − TDS,
+  whichever screen creates it, and records the Gross Income, rate and TDS.
+  Labels are Gross Income, TDS and Net Income. Payouts made before this
+  change keep their amounts and show no TDS.
+- Rates are user-entered. The system encodes no statutory thresholds,
+  sections, PAN rules or filings; confirming rates and remitting TDS with a
+  chartered accountant is the business's responsibility.
+
+Evidence is listed in `feature-status.md` under "Agent and Client TDS".
+
 ## 3. Previously open items settled by current behavior
 
 The following entries may still be labelled “open,” “assumed,” or “pending” in

@@ -29,7 +29,8 @@ export function mapPublicListing(raw: Schemas["PublicPropertyRead"]): PropertyLi
     catalogTypeCode: raw.catalog_type_code ?? undefined,
     saleClassification: raw.sale_classification,
     meta: raw.meta ?? undefined,
-    image:
+    coverEndsAt: raw.cover_ends_at,
+    image: raw.cover_visible === false ? undefined :
       media.find((item) => item.kind === "image")?.url ??
       raw.media_urls?.find(isAllowedAssetUrl) ??
       (raw.image?.startsWith("/") ? raw.image : undefined),
@@ -48,7 +49,7 @@ export function mapPublicListing(raw: Schemas["PublicPropertyRead"]): PropertyLi
 export async function getPublicListings(): Promise<PropertyListing[]> {
   const res = await serverFetchJson<Schemas["PublicPropertyListResponse"]>(
     "/api/v1/public/properties",
-    { revalidate: 300 },
+    { revalidate: 0 },
   );
   if (!res.ok) return [];
   return res.data.properties.map(mapPublicListing);

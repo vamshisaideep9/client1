@@ -8,13 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 AccessLine = Literal["loans", "real_estate"]
 Assignment = Literal["team_manager", "media_sub_admin", "account_manager", "relationship_manager"]
-AccessAction = Literal["view", "edit", "review", "prepare", "follow_up"]
+AccessAction = Literal["view", "edit", "review", "prepare", "follow_up", "payroll"]
 AccessStatus = Literal["pending", "active", "inactive"]
 
 ASSIGNMENT_ACTIONS: dict[Assignment, frozenset[AccessAction]] = {
     "team_manager": frozenset(("view", "edit", "review")),
     "media_sub_admin": frozenset(("view", "edit")),
-    "account_manager": frozenset(("view", "prepare")),
+    "account_manager": frozenset(("view", "prepare", "payroll")),
     "relationship_manager": frozenset(("view", "follow_up")),
 }
 

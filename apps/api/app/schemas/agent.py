@@ -20,9 +20,11 @@ from pydantic import (
 )
 
 from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef, DealRef, EnquiryRef
 from app.models.lead_activity import CallDisposition, InterestLevel
 from app.models.property import PropertySubtype
 from app.schemas.eligibility import EligibilityReasonLiteral, RowEligibilityLiteral
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.telecaller import LeadFacets
 
 LeadStatusLiteral = Literal[
@@ -381,6 +383,10 @@ class AgentLeadRead(BaseModel):
     # when never), for a "Resubmitted ×N" badge and client-side filters.
     resubmit_count: int
     last_resubmitted_at: datetime | None
+    # Round 4 lead list filters: how often and when the lead moved to a
+    # Telecaller after a hand-over (0 / null when never).
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
     expires_at: datetime | None
     expired_at: datetime | None
     created_at: datetime
@@ -401,6 +407,9 @@ class AgentLeadRead(BaseModel):
     product_label: str | None = None
     telecaller: AgentLeadStaff | None = None
     officer: AgentLeadStaff | None = None
+    # Round 6 S10b: the lead's derived progress label only (never the call
+    # outcome or anything else behind it; services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
 
 
 # ---------------------------------------------------------------------------
@@ -414,11 +423,15 @@ class AgentLeadRead(BaseModel):
 
 class AgentHistoryApplication(BaseModel):
     id: UUID
+    application_ref: ApplicationRef | None = None
     product_label: str | None
     bank_name: str | None
     status: str
     amount_requested: Decimal | None
     amount_sanctioned: Decimal | None
+    # Round 6 S13: the amount confirmed when the loan was closed. Null until
+    # then, and when the Admin hides deal amounts from Agents.
+    final_loan_amount: Decimal | None = None
     opened_at: datetime
     closed_at: datetime | None
     disbursed_at: datetime | None
@@ -426,6 +439,7 @@ class AgentHistoryApplication(BaseModel):
 
 class AgentHistoryServiceEnquiry(BaseModel):
     id: UUID
+    enquiry_ref: EnquiryRef | None = None
     product_label: str | None
     product_category: str | None
     status: str
@@ -434,6 +448,7 @@ class AgentHistoryServiceEnquiry(BaseModel):
 
 class AgentHistoryDeal(BaseModel):
     id: UUID
+    deal_ref: DealRef | None = None
     property_title: str | None
     property_category: str | None
     status: str

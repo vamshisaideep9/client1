@@ -148,12 +148,18 @@ test("telecaller analytics shows figures, a daily chart and breakdowns", async (
 
   // Role filters sit behind "More filters" and travel to the API.
   await page.getByRole("button", { name: "More filters" }).click();
-  await page.getByRole("combobox", { name: "Filter by call status" }).click();
-  await page.getByRole("option", { name: "Busy", exact: true }).click();
+  await page.getByRole("button", { name: /^Filter by call status/ }).click();
+  await page.getByRole("checkbox", { name: "Busy", exact: true }).click();
   await expect.poll(() => requested.some((params) => params.get("call_status") === "busy")).toBe(true);
+  // Several outcomes at once: one repeated parameter per value.
+  await page.getByRole("checkbox", { name: "No answer", exact: true }).click();
+  await expect
+    .poll(() => requested.some((params) => params.getAll("call_status").join(",") === "busy,no_answer"))
+    .toBe(true);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "More filters (1)" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Call status: Busy");
+  await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Call status: Busy +1");
   await page.getByRole("button", { name: "Clear all" }).click();
   await expect.poll(() => requested.at(-1)?.has("call_status")).toBe(false);
 });

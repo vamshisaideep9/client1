@@ -28,7 +28,9 @@ Business credit, by audience:
   (security review). Activity counts tasks by ``completed_at`` too.
 - Teams: the union of the current members' cases (a case shared by two
   members counts once) and the sum of their activity. A team managed by the
-  contest's maker takes no part (a maker cannot win their own contest).
+  contest's maker takes no part (a maker cannot win their own contest),
+  except in a self-funded contest, where only the maker's chosen teams take
+  part and the maker has no manager prize row.
 
 Sub Admin managers can reassign a member's open task inside their team and
 move its due date later (both audited as team edits); they cannot complete a
@@ -62,6 +64,7 @@ from app.models.contest import (
     Contest,
     ContestAudience,
     ContestExclusion,
+    ContestFunding,
     ContestMetric,
     ContestResultKind,
     ContestWinMode,
@@ -263,9 +266,22 @@ async def _teams(
 ) -> tuple[list[Participant], list[Participant], dict[uuid.UUID, list[Participant]]]:
     """Live teams on the line for the member role: the team rows, the manager
     rows (an active managing Sub Admin) and each team's eligible members.
-    Teams managed by the contest's maker are left out (conflict of interest)."""
+    Teams managed by the contest's maker are left out (conflict of interest).
+
+    A self-funded contest (round 6) is the reverse: only its chosen teams that
+    the maker still manages take part, and there is no manager row, because
+    the organiser funds the prizes and cannot win their own contest."""
     maker_profiles = select(StaffProfile.id).where(
         StaffProfile.auth_user_uuid == contest.created_by_uuid
+    )
+    self_funded = contest.funding == ContestFunding.SELF
+    manager_filter = (
+        [
+            StaffTeam.id.in_(contest.team_ids or []),
+            StaffTeam.manager_staff_profile_uuid.in_(maker_profiles),
+        ]
+        if self_funded
+        else [StaffTeam.manager_staff_profile_uuid.not_in(maker_profiles)]
     )
     teams = list(
         await db.execute(
@@ -273,7 +289,7 @@ async def _teams(
                 StaffTeam.business_line == contest.business_line,
                 StaffTeam.member_role == contest.team_member_role,
                 StaffTeam.archived_at.is_(None),
-                StaffTeam.manager_staff_profile_uuid.not_in(maker_profiles),
+                *manager_filter,
             )
         )
     )
@@ -324,7 +340,7 @@ async def _teams(
                 team_name=team.name,
             )
         )
-        manager = managers.get(team.manager_staff_profile_uuid)
+        manager = None if self_funded else managers.get(team.manager_staff_profile_uuid)
         if manager is not None:
             manager_rows.append(
                 Participant(

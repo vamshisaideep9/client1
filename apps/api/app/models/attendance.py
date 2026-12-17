@@ -35,6 +35,12 @@ class AttendancePolicy(Base):
     session_clock: Mapped[bool] = mapped_column(Boolean, default=False)
     monthly_leave_rules: Mapped[dict[str, dict]] = mapped_column(JSONB, default=dict)
     certificate_retention_days: Mapped[int | None] = mapped_column(SmallInteger)
+    # Late-login loss of pay in quarter days (client feedback round 6). The
+    # default is the migration's server default and
+    # ``attendance_sessions.DEFAULT_LATE_PENALTY_RULE``.
+    late_penalty_rule: Mapped[dict] = mapped_column(
+        JSONB, default=lambda: {"free": 3, "steps": [4, 2], "then": 1}
+    )
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("auth_users.id", ondelete="SET NULL")
     )

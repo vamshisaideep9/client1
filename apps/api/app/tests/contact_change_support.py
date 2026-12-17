@@ -53,7 +53,14 @@ async def execute(sql: str, params: dict) -> None:
         await db.commit()
 
 
-def role_token(uid: str, role: str, *, platform_scope: str = "false", version: int = 1) -> str:
+def role_token(
+    uid: str,
+    role: str,
+    *,
+    platform_scope: str = "false",
+    version: int = 1,
+    staff_id: str | None = None,
+) -> str:
     """A signed session for an account under a role (claims only)."""
     return create_access_token(
         {
@@ -62,6 +69,7 @@ def role_token(uid: str, role: str, *, platform_scope: str = "false", version: i
             "business_line": "" if role in ("admin", "sub_admin") else "loans",
             "platform_scope": platform_scope,
             "session_version": version,
+            **({"staff_profile_uuid": staff_id} if staff_id else {}),
         }
     )
 
@@ -72,6 +80,7 @@ async def make_staff(
     """A real active staff profile. Returns (token, auth_user_uuid, mobile)."""
     _, mobile = await full_registration(client, email=email)
     uid = await user_id(mobile)
+    staff_id = uuid.uuid4()
     business_line = None if scope == "platform" else "loans"
     await execute(
         "INSERT INTO staff_profiles "
@@ -79,7 +88,7 @@ async def make_staff(
         "created_at, updated_at) VALUES "
         "(:id, :uid, :role, :scope, :line, :code, 'active', now(), now())",
         {
-            "id": uuid.uuid4(),
+            "id": staff_id,
             "uid": uid,
             "role": role,
             "scope": scope,
@@ -88,7 +97,12 @@ async def make_staff(
         },
     )
     platform_scope = "true" if scope == "platform" else "false"
-    return role_token(uid, role, platform_scope=platform_scope), uid, mobile
+    if role == "admin" and scope == "platform":
+        # These scenarios exercise the existing Admin contact workflow before cutover.
+        await execute(
+            "UPDATE admin_authorities SET legacy=true WHERE staff_id=:id", {"id": staff_id}
+        )
+    return role_token(uid, role, platform_scope=platform_scope, staff_id=str(staff_id)), uid, mobile
 
 
 async def make_admin(client: AsyncClient) -> tuple[str, str, str]:

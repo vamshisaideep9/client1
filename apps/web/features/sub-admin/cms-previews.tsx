@@ -33,8 +33,9 @@ export type BannerPreviewValue = Pick<
 > & {
   image_url?: string | null;
   rera_verified?: boolean;
-  /** Attached YouTube video; with no destination it becomes the CTA. */
+  /** Attached YouTube video (public or dashboard); with no destination it becomes the CTA. */
   youtube_video_id?: string | null;
+  video_url?: string | null;
 };
 export type OfferPreviewValue = Pick<
   Offer,
@@ -56,7 +57,7 @@ export function BannerPreview({
   const cta = resolveBannerCta({
     deepLink: banner.deep_link,
     ctaLabel: banner.cta_label,
-    youtubeVideoId: context === "public" ? banner.youtube_video_id : null,
+    youtubeVideoId: banner.youtube_video_id,
   });
   if (context === "dashboard") {
     const value: AuthenticatedBanner = {
@@ -67,6 +68,8 @@ export function BannerPreview({
       cta_label: cta?.label ?? null,
       deep_link: cta?.href ?? null,
       image_url: banner.image_url ?? null,
+      youtube_video_id: banner.youtube_video_id ?? null,
+      video_url: banner.video_url ?? null,
     };
     return (
       <DashboardPreviewChrome>
@@ -80,6 +83,8 @@ export function BannerPreview({
     title: banner.title || "Banner title",
     subtitle: banner.subtitle || undefined,
     image: banner.image_url || undefined,
+    youtubeId: banner.youtube_video_id || undefined,
+    videoUrl: banner.video_url || undefined,
     reraVerified: banner.rera_verified,
     cta: cta ?? undefined,
   };

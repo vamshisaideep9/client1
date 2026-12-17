@@ -9,6 +9,7 @@ import {
   focusFirstInvalidField,
   integerError,
   piiFreeOperationalTextError,
+  placeApiErrors,
   requiredTextError,
 } from "./form-validation";
 
@@ -79,6 +80,51 @@ describe("shared form validation", () => {
         { "destination.ifsc": "ifsc" },
       ),
     ).toEqual({ ifsc: "Field required" });
+  });
+
+  it("places every API message once: under its input, or in the form message", () => {
+    const fields = { "destination.ifsc": "ifsc", grants: "grants" } as const;
+    expect(
+      placeApiErrors(
+        {
+          error: "Enter an 11-character IFSC, like HDFC0001234.",
+          issues: [
+            { field: "destination.ifsc", message: "Enter an 11-character IFSC, like HDFC0001234." },
+            { field: "grants.0.actions", message: "Choose at least one action." },
+            { field: "grants.1.actions", message: "Choose at least one action." },
+            { field: "grants.1.agent_profile_ids", message: "Choose existing Agents." },
+            { field: "destination", message: "Field required" },
+            { field: "unknown", message: "Not shown here." },
+          ],
+        },
+        fields,
+      ),
+    ).toEqual({
+      fieldErrors: {
+        ifsc: "Enter an 11-character IFSC, like HDFC0001234.",
+        grants: "Choose at least one action. Choose existing Agents.",
+      },
+      formError: "Field required Not shown here.",
+    });
+  });
+
+  it("keeps a failure without a located issue as the form message", () => {
+    const fields = { name: "name" } as const;
+    expect(placeApiErrors({ error: "This team is archived." }, fields)).toEqual({
+      fieldErrors: {},
+      formError: "This team is archived.",
+    });
+    // A rule about the whole body has no location, so only its message arrives.
+    expect(
+      placeApiErrors(
+        { error: "Choose one payment method.", issues: [{ field: "name", message: "Name is required." }] },
+        fields,
+      ),
+    ).toEqual({ fieldErrors: { name: "Name is required." }, formError: "Choose one payment method." });
+    // A location can never reach a field through the prototype.
+    expect(
+      placeApiErrors({ error: "Bad.", issues: [{ field: "constructor", message: "Bad." }] }, fields),
+    ).toEqual({ fieldErrors: {}, formError: "Bad." });
   });
 
   it("drops malformed or out-of-range optional numeric filters", () => {

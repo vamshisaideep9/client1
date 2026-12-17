@@ -1,16 +1,21 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
+import { useDraftText } from "@/lib/use-draft-text";
 import { FilePenLine, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useLine } from "@/features/dashboard/line-provider";
+import { fieldErrorProps, focusFirstInvalidField, placeApiErrors, type FieldErrors } from "@/lib/form-validation";
 import {
   getClientLeadDetails,
   updateClientLeadDetails,
@@ -39,44 +44,31 @@ function OwnerBadge({ owner }: { owner?: string }) {
 
 export function JourneyDetailsCard() {
   const { activeLine } = useLine();
-  const [details, setDetails] = React.useState<LeadDetails | null>(null);
-  const [name, setName] = React.useState("");
-  const [notes, setNotes] = React.useState("");
-  const [loading, setLoading] = React.useState(true);
+  const { data: details, error, status, retry: load } = useWorkspaceRead(
+    () => getClientLeadDetails(activeLine), [activeLine],
+  );
+  const [name, setName, resetName] = useDraftText(details?.id, details?.name ?? "");
+  const [notes, setNotes, resetNotes] = useDraftText(details?.id, details ? notesFrom(details) : "");
   const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<FieldErrors<"name" | "notes">>({});
+  const formRef = React.useRef<HTMLFormElement>(null);
   const requestId = React.useRef(0);
-
-  const load = React.useCallback(async () => {
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setSaving(false);
-    setError(null);
-    const result = await getClientLeadDetails(activeLine);
-    if (currentRequest !== requestId.current) return;
-    setLoading(false);
-    if (!result.ok) {
-      setDetails(null);
-      setError(result.error);
-      return;
-    }
-    setDetails(result.data);
-    setName(result.data.name ?? "");
-    setNotes(notesFrom(result.data));
-  }, [activeLine]);
-
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    setSaving(false);
+    setErrors({});
+    resetName();
+    resetNotes();
+    return () => { requestId.current += 1; };
+  }, [activeLine, resetName, resetNotes]);
 
-  if (loading) return <Skeleton className="h-72 rounded-xl" />;
+  if (status === "loading") return <Skeleton className="h-72 rounded-xl" />;
 
   if (error || !details) {
     return (
       <section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-text-primary">Journey details</h2>
         <p className="mt-2 text-sm text-text-secondary">
-          {error ?? "No journey details are available for this business line."}
+          {error ?? "No journey details are available for this department."}
         </p>
         <Button type="button" variant="outline" className="mt-4" onClick={() => void load()}>
           Try again
@@ -102,22 +94,33 @@ export function JourneyDetailsCard() {
 
     const currentRequest = ++requestId.current;
     setSaving(true);
+    setErrors({});
     const result = await updateClientLeadDetails(activeLine, payload);
     if (currentRequest !== requestId.current) return;
-    setSaving(false);
     if (!result.ok) {
-      toast.error("Could not update journey details", { description: result.error });
+      const { fieldErrors, formError } = placeApiErrors<"name" | "notes">(result, {
+        ...(canEditName ? { name: "name" } : {}),
+        ...(canEditNotes ? { notes: "notes" } : {}),
+      });
+      flushSync(() => {
+        setErrors(fieldErrors);
+        setSaving(false);
+      });
+      if (formRef.current) focusFirstInvalidField(formRef.current);
+      if (formError) toast.error("Could not update journey details", { description: formError });
       if (result.status === 403 || result.status === 409) void load();
       return;
     }
-    setDetails(result.data);
-    setName(result.data.name ?? "");
-    setNotes(notesFrom(result.data));
+    await load();
+    if (currentRequest !== requestId.current) return;
+    resetName();
+    resetNotes();
+    setSaving(false);
     toast.success("Journey details updated");
   }
 
   return (
-    <form onSubmit={save} className="space-y-5 rounded-xl border border-border bg-card p-6">
+    <form ref={formRef} onSubmit={save} className="space-y-5 rounded-xl border border-border bg-card p-6">
       <div className="flex items-start gap-3">
         <FilePenLine className="mt-0.5 h-5 w-5 text-brand-link" aria-hidden="true" />
         <div>
@@ -136,12 +139,17 @@ export function JourneyDetailsCard() {
         </div>
         <Input
           id="journey-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          value={canEditName ? name : details.name ?? ""}
+          onChange={(event) => {
+            setName(event.target.value);
+            setErrors((current) => ({ ...current, name: undefined }));
+          }}
           disabled={!canEditName || saving}
           maxLength={100}
           autoComplete="name"
+          {...fieldErrorProps("journey-name-error", errors.name)}
         />
+        <FieldError id="journey-name-error">{errors.name}</FieldError>
       </div>
 
       <div className="space-y-2">
@@ -151,13 +159,18 @@ export function JourneyDetailsCard() {
         </div>
         <Textarea
           id="journey-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          value={canEditNotes ? notes : notesFrom(details)}
+          onChange={(event) => {
+            setNotes(event.target.value);
+            setErrors((current) => ({ ...current, notes: undefined }));
+          }}
           disabled={!canEditNotes || saving}
           maxLength={1000}
           rows={4}
           placeholder="Add information that will help us understand your requirement."
+          {...fieldErrorProps("journey-notes-error", errors.notes)}
         />
+        <FieldError id="journey-notes-error">{errors.notes}</FieldError>
       </div>
 
       {!canEditName && !canEditNotes ? (

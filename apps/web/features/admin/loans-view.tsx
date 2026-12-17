@@ -38,11 +38,14 @@ import {
   WorkspaceDialogHeader,
   WorkspaceLayout,
 } from "@/features/dashboard/workspace-dialog";
+import { RecordRefBadge, RecordRefText } from "@/features/dashboard/record-ref";
+import { AdminIntake, LoanSummary } from "@/features/loans/loan-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 import type { AdminLoanApplication } from "@/lib/admin-api";
 import { isInDateRange } from "@/lib/date-range";
 import { formatDate, formatINR } from "@/lib/format";
+import { matchesRecordRef } from "@/lib/record-ref";
 
 import {
   EMPTY_ADMIN_LOAN_DETAIL,
@@ -137,10 +140,11 @@ export function AdminLoansView() {
         isInDateRange(application.opened_at, filters.from, filters.to) &&
         (filters.line === "all" || application.business_line === filters.line) &&
         matchesAdminLoanDetail(application, detail) &&
-        matchesSearch(
+        (matchesSearch(
           `${application.customer_code} ${application.loan_type_label} ${application.bank_name ?? ""}`,
           filters.search,
-        ),
+        ) ||
+          matchesRecordRef(filters.search, application.application_ref)),
     );
     const direction = sort.dir === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => {
@@ -181,7 +185,13 @@ export function AdminLoansView() {
       render: (application) => (
         <DataTablePrimaryCell
           title={application.customer_code}
-          subtitle={application.loan_type_label}
+          subtitle={
+            <>
+              {application.loan_type_label}
+              {application.application_ref ? " · " : null}
+              <RecordRefText value={application.application_ref} />
+            </>
+          }
         />
       ),
     },
@@ -204,7 +214,7 @@ export function AdminLoansView() {
     },
     {
       key: "business_line",
-      header: "Line",
+      header: "Department",
       render: (application) => (
         <span className="text-text-secondary">
           {LINE_LABEL[application.business_line] ?? application.business_line}
@@ -243,7 +253,7 @@ export function AdminLoansView() {
         value={filters}
         onChange={setFilters}
         searchLabel="Search loan applications"
-        searchPlaceholder="Customer, product, or lender"
+        searchPlaceholder="Customer, product, lender or LN- ref"
         statusOptions={STATUS_OPTIONS}
         lineOptions={[
           { value: "loans", label: "Loans" },
@@ -345,17 +355,26 @@ export function AdminLoansView() {
                 title={`${active.customer_code} · ${active.loan_type_label}`}
                 description={`${active.bank_name ?? "Lender not set"} · opened ${formatDate(active.opened_at)}`}
                 actions={
-                  <StatusBadge tone={STATUS_TONE[active.status] ?? "neutral"}>
-                    {STATUS_LABEL[active.status] ?? active.status}
-                  </StatusBadge>
+                  <>
+                    <RecordRefBadge value={active.application_ref} name="application reference" />
+                    <StatusBadge tone={STATUS_TONE[active.status] ?? "neutral"}>
+                      {STATUS_LABEL[active.status] ?? active.status}
+                    </StatusBadge>
+                  </>
                 }
                 closeLabel="Close application"
               />
               <WorkspaceLayout
                 editor={
                   <div className="mx-auto w-full max-w-3xl space-y-4">
+                    <AdminIntake key={active.id} application={active} />
+                    <LoanSummary details={active.details} />
                     <LoanProgressForm
+                      key={active.id + active.status}
                       application={{
+                        details: active.details,
+                        product: active.loan_type_label,
+                        bankName: active.bank_name,
                         id: active.id,
                         loan_type_id: active.loan_type_id,
                         status: active.status,
