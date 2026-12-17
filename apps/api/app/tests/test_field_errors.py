@@ -137,7 +137,7 @@ def test_staff_account_rules_point_at_their_field(body: dict, field: str) -> Non
 
 
 def test_profile_rules_point_at_their_field() -> None:
-    tomorrow = str(DAY + timedelta(days=1))
+    tomorrow = str(today_ist() + timedelta(days=1))
     nominee = {
         "name": "Example Nominee",
         "date_of_birth": tomorrow,
