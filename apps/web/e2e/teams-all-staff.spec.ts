@@ -83,7 +83,9 @@ async function mockTeams(page: Page) {
     }
     if (method === "POST" && url.pathname.includes("/members/")) {
       calls.added.push(url.pathname);
-      return route.fulfill({ status: 409, json: { detail: "This person is already in a team in this business line." } });
+      return route.fulfill({ status: 422, json: { detail: [
+        { loc: ["path", "staff_profile_uuid"], msg: "This person is already in a team in this business line.", type: "value_error" },
+      ] } });
     }
     return route.fulfill({ json: { teams: [callers, officers], can_edit: true } });
   });

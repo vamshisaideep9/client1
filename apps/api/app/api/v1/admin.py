@@ -85,6 +85,7 @@ from app.schemas.client_relationships import (
 )
 from app.schemas.contact_change import ContactHistoryResponse
 from app.schemas.employee import TaskFeedbackMediaRead
+from app.schemas.field_issues import FieldIssue, field_issues_error
 from app.schemas.financial_catalog import (
     AdminProviderOfferListResponse,
     AdminProviderOfferRead,
@@ -368,13 +369,20 @@ async def create_staff_user(
             actor_staff_profile_uuid=current_user.staff_profile_uuid,
         )
     except InvalidLoanSpecialty as exc:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Choose an active product for this Telecaller or Officer.",
+        raise field_issues_error(
+            [
+                FieldIssue(
+                    ("loan_specialty_id",),
+                    "Choose an active product for this Telecaller or Officer.",
+                )
+            ]
         ) from exc
     except InvalidSubAdminAgents as exc:
-        raise HTTPException(422, detail="Choose existing Agents in the assigned line.") from exc
+        raise field_issues_error(
+            [FieldIssue(("sub_admin_grants",), "Choose existing Agents in the assigned line.")]
+        ) from exc
     except StaffAlreadyExists as exc:
+        # Not located: the same answer covers an email already in use.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This mobile number already has an active staff account.",
@@ -458,7 +466,9 @@ async def update_sub_admin_dashboard(
     except SubAdminAccessTargetMissing as exc:
         raise HTTPException(404, detail="Sub Admin account not found.") from exc
     except InvalidSubAdminAgents as exc:
-        raise HTTPException(422, detail="Choose existing Agents in the assigned line.") from exc
+        raise field_issues_error(
+            [FieldIssue(("grants",), "Choose existing Agents in the assigned line.")]
+        ) from exc
     except SubAdminTeamsNeedReassignment as exc:
         raise HTTPException(
             409, detail="Reassign this Sub Admin’s live teams before deactivation."
@@ -860,9 +870,13 @@ async def update_staff_loan_specialty(
             status.HTTP_404_NOT_FOUND, "Active Telecaller or Officer not found."
         ) from exc
     except InvalidLoanSpecialty as exc:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Choose an active product for a Loans Telecaller or Officer.",
+        raise field_issues_error(
+            [
+                FieldIssue(
+                    ("loan_specialty_id",),
+                    "Choose an active product for a Loans Telecaller or Officer.",
+                )
+            ]
         ) from exc
     return (await role_profiles_for_users(db, [auth_user_uuid])).get(auth_user_uuid, [])
 

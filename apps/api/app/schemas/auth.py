@@ -9,6 +9,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 
 from app.core.security import REFERRAL_CODE_RE, normalize_referral_code
 from app.schemas.admin_hierarchy import Grant
+from app.schemas.field_issues import FieldIssue, located_errors
 from app.schemas.pincodes import PincodePlaceRead, PincodeValue
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.staff_information import MaritalStatus, today_ist
@@ -314,7 +315,14 @@ class MeUpdateRequest(BaseModel):
             if "gender_self_description" in fields and "gender" not in fields:
                 raise ValueError("Gender must be supplied with its description.")
             if self.gender == "self_described" and not self.gender_self_description:
-                raise ValueError("Describe your gender when self-described is selected.")
+                raise located_errors(
+                    [
+                        FieldIssue(
+                            ("gender_self_description",),
+                            "Describe your gender when self-described is selected.",
+                        )
+                    ]
+                )
             if self.gender != "self_described" and self.gender_self_description is not None:
                 raise ValueError("A gender description is only valid for self-described gender.")
 

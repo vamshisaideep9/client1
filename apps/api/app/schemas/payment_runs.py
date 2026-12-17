@@ -2,10 +2,18 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from app.models.payout import PayoutDestination
 from app.schemas.agent_payout_details import AccountNumber, Ifsc, UpiId
+from app.schemas.field_issues import FieldIssue, located_errors
 from app.schemas.payments import PayoutDestinationInput, validate_destination
 from app.schemas.sub_admin_access import AccessLine
 from app.services.payroll_calculation import structure_component_problem
@@ -60,25 +68,47 @@ class PayrollEmployee(BaseModel):
     designation: str | None = None
 
 
+_DestinationRules = dict[str, tuple[TypeAdapter[str], str]]
+_VPA_RULES: _DestinationRules = {
+    "vpa": (TypeAdapter(UpiId), "Enter a UPI ID like name@bank."),
+}
+_BANK_RULES: _DestinationRules = {
+    "account_number": (TypeAdapter(AccountNumber), "Enter a 6 to 18 digit account number."),
+    "ifsc": (TypeAdapter(Ifsc), "Enter an 11-character IFSC, like HDFC0001234."),
+}
+
+
 class BeneficiaryInput(BaseModel):
     method: PayoutDestination
     destination: PayoutDestinationInput
 
     @model_validator(mode="after")
     def check_details(self):
-        validate_destination(self.method, self.destination)
         if self.method == PayoutDestination.VPA:
-            self.destination.vpa = TypeAdapter(UpiId).validate_python(self.destination.vpa)
+            self._normalize(_VPA_RULES)
             if self.destination.account_number or self.destination.ifsc:
                 raise ValueError("Choose one payment method.")
         elif self.method == PayoutDestination.BANK_ACCOUNT:
-            self.destination.ifsc = TypeAdapter(Ifsc).validate_python(self.destination.ifsc)
-            self.destination.account_number = TypeAdapter(AccountNumber).validate_python(
-                self.destination.account_number
-            )
+            self._normalize(_BANK_RULES)
             if self.destination.vpa:
                 raise ValueError("Choose one payment method.")
+        else:
+            validate_destination(self.method, self.destination)
         return self
+
+    def _normalize(self, rules: _DestinationRules) -> None:
+        """Check and normalize each detail the method needs, with every problem
+        at its own field. The submitted value is never part of the error."""
+        issues = []
+        for name, (adapter, message) in rules.items():
+            try:
+                value = adapter.validate_python(getattr(self.destination, name))
+            except ValidationError:
+                issues.append(FieldIssue(("destination", name), message))
+            else:
+                setattr(self.destination, name, value)
+        if issues:
+            raise located_errors(issues)
 
 
 class RunPeriod(BaseModel):

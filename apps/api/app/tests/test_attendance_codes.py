@@ -661,6 +661,7 @@ async def test_comp_off_needs_approved_holiday_work(client, clock_at, attendance
     for end_day in (sunday, sunday + timedelta(days=31), sunday + timedelta(days=7), tuesday):
         response = await regularize("comp_off", sunday, end_day=str(end_day))
         assert response.status_code == 422, (end_day, response.text)
+        assert [issue["loc"] for issue in response.json()["detail"]] == [["body", "end_day"]]
 
     # By default, the next scheduled working day.
     default = await regularize("comp_off", sunday)
@@ -699,6 +700,7 @@ async def test_comp_off_needs_approved_holiday_work(client, clock_at, attendance
     )
     assert (day_off["leave_units"], day_off["lop_units"]) == (2, 0)
     assert mine["comp_off_days"] == []
+    # The worked day is already used, so this stays a state conflict.
     again = await regularize("comp_off", sunday, end_day=str(sunday + timedelta(days=4)))
     assert again.status_code == 409 and "already" in again.json()["detail"], again.text
 
@@ -817,11 +819,36 @@ async def test_work_on_holiday_requested_ahead(client, clock_at, attendance_worl
         # A future working day is refused; other regularizations still need the day done.
         working = await regularize("holiday_work", wednesday)
         assert working.status_code == 422, working.text
-        assert "only for a holiday or weekly off" in working.json()["detail"]
-        assert (await regularize("late_waiver", sunday)).status_code == 422
+        (refusal,) = working.json()["detail"]
+        assert refusal["loc"] == ["body", "day"]
+        assert "only for a holiday or weekly off" in refusal["msg"]
+        early = await regularize("late_waiver", sunday)
+        assert early.status_code == 422
+        assert [(issue["loc"], issue["msg"]) for issue in early.json()["detail"]] == [
+            (["body", "day"], "Choose an eligible work date.")
+        ]
         # Ahead work stays inside the recorded employment period.
         outside = await regularize("holiday_work", sunday, leaver_headers)
         assert outside.status_code == 422 and "employment period" in outside.text, outside.text
+        assert [issue["loc"] for issue in outside.json()["detail"]] == [["body", "day"]]
+        for start, end, field in (
+            (monday, sunday, "end_day"),
+            (wednesday, thursday, "end_day"),
+            (monday - timedelta(days=1), monday, "start_day"),
+        ):
+            refused = await client.post(
+                f"{BASE}/leave",
+                headers=leaver_headers,
+                json={
+                    "start_day": str(start),
+                    "end_day": str(end),
+                    "leave_type": "lop",
+                    "half_day": False,
+                    "reason": "Synthetic leave",
+                },
+            )
+            assert refused.status_code == 422, refused.text
+            assert [i["loc"] for i in refused.json()["detail"]] == [["body", field]], refused.text
 
         sunday_request = await approved_ahead(sunday)
         thursday_request = await approved_ahead(thursday)
@@ -987,6 +1014,27 @@ async def test_loss_of_pay_leave_is_unpaid_and_never_quota_checked(
         )
         assert response.status_code == 201, response.text
         return response.json()["id"]
+
+    async def refused_leave(start: date, kind: str, **extra) -> list[list[str]]:
+        response = await client.post(
+            f"{BASE}/leave",
+            headers=employee,
+            json={
+                "start_day": str(start),
+                "end_day": str(start),
+                "leave_type": kind,
+                "half_day": False,
+                "reason": "Synthetic leave",
+                **extra,
+            },
+        )
+        assert response.status_code == 422, response.text
+        return [issue["loc"] for issue in response.json()["detail"]]
+
+    yesterday = clock_at["value"].astimezone(IST).date() - timedelta(days=1)
+    assert await refused_leave(yesterday, "lop") == [["body", "start_day"]]
+    assert await refused_leave(week[0], "unknown_leave") == [["body", "leave_type"]]
+    assert await refused_leave(week[0], "lop", half_day=True) == [["body", "leave_session"]]
 
     # Ten units of unpaid leave with no lop quota at all; sick allows only two.
     unpaid_week = await request_leave(week[0], week[-1], "lop")

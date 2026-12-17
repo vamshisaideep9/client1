@@ -20,7 +20,7 @@ export async function finance<T>(path: string, options?: Parameters<typeof apiRe
   return result.data;
 }
 export const selectClass =
-  "rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground";
+  "rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground aria-invalid:border-destructive";
 export function message(error: unknown) {
   return error instanceof Error ? error.message : "Could not load finance data.";
 }

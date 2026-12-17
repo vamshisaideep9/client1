@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,10 +30,26 @@ import { AppearanceSettingsCard } from "@/features/settings/appearance-settings-
 import { ContactDetailsCard } from "@/features/settings/contact-details-card";
 import { updateProfile, type Me } from "@/lib/auth";
 import {
-  apiIssuesToFieldErrors,
+  fieldErrorProps,
   focusFirstInvalidField,
+  placeApiErrors,
   requiredTextError,
+  type FieldErrors,
 } from "@/lib/form-validation";
+
+type ProfileField = "firstName" | "lastName" | "birth" | "marital" | keyof OptionalProfileDraft;
+const NAME_FIELDS: Record<string, ProfileField> = { first_name: "firstName", last_name: "lastName" };
+const PERSONAL_FIELDS: Record<string, ProfileField> = {
+  date_of_birth: "birth",
+  marital_status: "marital",
+  gender: "gender",
+  income_source: "incomeSource",
+  income_amount_minor: "incomeAmountRupees",
+  income_period: "incomePeriod",
+  occupation: "occupation",
+  location: "location",
+  pincode: "pincode",
+};
 
 export default function SettingsPage() {
   const { session } = useAuth();
@@ -203,7 +220,7 @@ function ProfileForm({
     pincode: initialPincode ?? "",
   });
   const [saving, setSaving] = React.useState(false);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors<ProfileField>>({});
   const formRef = React.useRef<HTMLFormElement>(null);
 
   const optionalChanged = includePersonalDetails && (
@@ -221,29 +238,31 @@ function ProfileForm({
     firstName.trim() !== initialFirst || lastName.trim() !== initialLast || optionalChanged;
   const canSave = dirty && !saving;
 
+  // Render the messages and the enabled inputs, then move to the first one.
+  function showErrors(next: FieldErrors<ProfileField>) {
+    flushSync(() => {
+      setFieldErrors(next);
+      setSaving(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
+
   function validate() {
-    const next: Record<string, string> = {};
+    const next: FieldErrors<ProfileField> = {};
     const firstNameError = requiredTextError(firstName, "First name", 100);
     const lastNameError = requiredTextError(lastName, "Last name", 100);
     if (firstNameError) next.firstName = firstNameError;
     if (lastNameError) next.lastName = lastNameError;
     if (includePersonalDetails) Object.assign(next, validateOptionalProfile(optionalProfile));
-    setFieldErrors(next);
-    if (Object.keys(next).length > 0) {
-      requestAnimationFrame(() => {
-        if (formRef.current) focusFirstInvalidField(formRef.current);
-      });
-    }
+    showErrors(next);
     return Object.keys(next).length === 0;
   }
 
-  function clearError(field: string) {
-    setFieldErrors((current) => {
-      if (!current[field]) return current;
-      const next = { ...current };
-      delete next[field];
-      return next;
-    });
+  function clearError(...fields: ProfileField[]) {
+    setFieldErrors((current) => ({
+      ...current,
+      ...Object.fromEntries(fields.map((field) => [field, undefined])),
+    }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -258,9 +277,7 @@ function ProfileForm({
     if (includePersonalDetails) {
       const parsed = optionalProfilePayload(optionalProfile);
       if (!parsed.ok) {
-        setSaving(false);
-        setFieldErrors((current) => ({ ...current, [parsed.field]: parsed.error }));
-        toast.error(parsed.error);
+        showErrors({ [parsed.field]: parsed.error });
         return;
       }
       res = await updateProfile({
@@ -271,26 +288,22 @@ function ProfileForm({
     } else {
       res = await updateProfile(basePayload);
     }
-    setSaving(false);
     if (res.ok) {
+      setSaving(false);
       onSaved(res.data);
       toast.success("Profile updated.", { description: "Your details have been saved." });
     } else {
-      const serverErrors = apiIssuesToFieldErrors(res.issues, {
-        date_of_birth: "birth",
-        first_name: "firstName",
-        last_name: "lastName",
-        gender_self_description: "genderSelfDescription",
-        income_amount_minor: "incomeAmountRupees",
-        income_period: "incomePeriod",
-        occupation: "occupation",
-        location: "location",
-        pincode: "pincode",
+      const placed = placeApiErrors<ProfileField>(res, {
+        ...NAME_FIELDS,
+        ...(includePersonalDetails ? PERSONAL_FIELDS : {}),
+        ...(includePersonalDetails && optionalProfile.gender === "self_described"
+          ? { gender_self_description: "genderSelfDescription" }
+          : {}),
       });
-      if (Object.keys(serverErrors).length > 0) setFieldErrors(serverErrors);
-      toast.error(res.error || "Couldn't save your changes.", {
-        description: "Please check your details and try again.",
-      });
+      showErrors(placed.fieldErrors);
+      if (placed.formError) {
+        toast.error("Couldn't save your changes.", { description: placed.formError });
+      }
     }
   }
 
@@ -356,27 +369,34 @@ function ProfileForm({
                 <Label htmlFor="profile-birth">Date of birth</Label>
                 <Input id="profile-birth" type="date" autoComplete="bday" value={birth} disabled={saving}
                   onChange={event => { setBirth(event.target.value); clearError("birth"); }}
-                  aria-invalid={Boolean(fieldErrors.birth)} aria-describedby="profile-birth-error" />
+                  {...fieldErrorProps("profile-birth-error", fieldErrors.birth)} />
                 <FieldError id="profile-birth-error">{fieldErrors.birth}</FieldError>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="profile-marital">Marital status</Label>
-                <select id="profile-marital" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={marital} disabled={saving} onChange={event => setMarital(event.target.value as typeof marital)}>
+                <select id="profile-marital" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm aria-invalid:border-destructive"
+                  value={marital} disabled={saving}
+                  onChange={event => { setMarital(event.target.value as typeof marital); clearError("marital"); }}
+                  {...fieldErrorProps("profile-marital-error", fieldErrors.marital)}>
                   <option value="">Not supplied</option>
                   <option value="single">Single</option><option value="married">Married</option>
                   <option value="divorced">Divorced</option><option value="widowed">Widowed</option>
                 </select>
+                <FieldError id="profile-marital-error">{fieldErrors.marital}</FieldError>
               </div>
             </div>
             <OptionalProfileFields
               idPrefix="settings-profile"
               value={optionalProfile}
-              onChange={(next) => { setOptionalProfile(next); setFieldErrors((current) => {
-                const remaining = { ...current };
-                for (const key of Object.keys(next)) delete remaining[key];
-                return remaining;
-              }); }}
+              onChange={(next) => {
+                setOptionalProfile(next);
+                // One choice can change another (income source and amount).
+                clearError(
+                  ...(Object.keys(next) as (keyof OptionalProfileDraft)[]).filter(
+                    (key) => next[key] !== optionalProfile[key],
+                  ),
+                );
+              }}
               disabled={saving}
               errors={fieldErrors}
               initialPlace={place}

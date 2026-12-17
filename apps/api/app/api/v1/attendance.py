@@ -59,6 +59,7 @@ from app.schemas.attendance import (
     RequestStatus,
     SubAdminGroup,
 )
+from app.schemas.field_issues import FieldIssue, field_issues_error
 from app.services import (
     attendance,
     attendance_certificates,
@@ -82,6 +83,8 @@ class AttendanceRoute(APIRoute):
             try:
                 return await route_handler(request)
             except attendance.AttendanceError as exc:
+                if exc.field is not None:
+                    raise field_issues_error([FieldIssue((exc.field,), str(exc))]) from exc
                 raise HTTPException(exc.status, detail=str(exc)) from exc
 
         return handle

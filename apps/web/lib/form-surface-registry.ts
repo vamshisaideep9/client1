@@ -108,6 +108,7 @@ export const FORM_SURFACE_REGISTRY = {
   "features/admin/lead-details-dialog.tsx": "mutation",
   "features/admin/listing-approvals-view.tsx": "mutation",
   "features/admin/product-specialty-select.tsx": "composite",
+  "features/admin/staff-specialty-editor.tsx": "mutation",
   "features/products/assign-specialist-dialog.tsx": "mutation",
   "features/products/product-dashboard-view.tsx": "filter",
   "features/products/product-staffing-view.tsx": "filter",

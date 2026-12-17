@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AttendanceBreakdownDialog } from "@/features/payments/attendance-breakdown";
@@ -8,6 +9,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -22,6 +24,7 @@ import {
   cancelAttendanceRequest, getMyAttendance, requestAttendanceAdjustment,
   requestAttendanceLeave, setAttendanceClock, type AttendanceDay, type AttendanceLeave, type AttendanceMine,
 } from "@/lib/attendance-api";
+import { fieldErrorProps, focusFirstInvalidField, placeApiErrors, type FieldErrors } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
 import {
   ATTENDANCE_CODES, ATTENDANCE_STATUS, attendanceBadges, attendanceDate, attendanceLegend, attendanceTime, dayCodes,
@@ -34,7 +37,8 @@ import { prepareAttendanceChime } from "./attendance-chime";
 import { PUNCH_TIMEOUT_MESSAGE, punchBoundaries, punchOutcome, punchPhase, type PunchPhase } from "./attendance-punch";
 import {
   COMP_OFF_WINDOW_DAYS, REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, holidayWorkDateProblem, leaveGroups,
-  requestKindsForDay, requestKindsForEntry, type RequestEntry, type RequestKind,
+  requestFieldErrors, requestKindsForDay, requestKindsForEntry, requestServerFields,
+  type RequestEntry, type RequestField, type RequestKind,
 } from "./attendance-requests";
 import { useAttendanceState } from "./use-attendance-state";
 
@@ -303,7 +307,7 @@ export function StaffAttendanceView() {
   );
 }
 
-const selectClass = "mt-1 min-h-10 w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const selectClass = "mt-1 min-h-10 w-full rounded-md border border-input bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive";
 
 const KIND_HELP: Record<RequestKind, string> = {
   missed_punch: "For a working day when your login or logout was missed or recorded wrongly. Approval marks the day present. Your recorded times stay as they are, and a late login still needs a late waiver.",
@@ -335,7 +339,10 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
   saved: (day: string, certificate: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  // The message under each input, and the form message for what has no input.
+  const [errors, setErrors] = useState<FieldErrors<RequestField>>({});
   const [error, setError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   const today = istDay(new Date(payload.server_time));
   const groups = leaveGroups(payload);
   const compOffDays = payload.comp_off_days ?? [];
@@ -358,8 +365,6 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
   // Work on holiday without a calendar date: the date is chosen and checked here.
   const pickingHolidayWork = kind === "holiday_work" && !date;
   const [workDate, setWorkDate] = useState("");
-  const [dateError, setDateError] = useState("");
-  const dateInput = useRef<HTMLInputElement>(null);
   const [calendars, setCalendars] = useState<Record<string, AttendanceMine>>(() => (month ? { [month]: payload } : {}));
   const workMonth = workDate.slice(0, 7);
   const monthCalendar = workMonth ? calendars[workMonth] : undefined;
@@ -378,8 +383,14 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     day: monthCalendar?.days.find((day) => day.day === workDate),
     employmentStart: payload.employment_start, employmentEnd: payload.employment_end,
   });
-  const shownDateError = dateError || (pickingHolidayWork && workDate ? holidayWorkProblem() ?? "" : "");
-  const showDateError = (problem: string) => { setDateError(problem); dateInput.current?.focus(); };
+  const shownDateError = errors.day || (pickingHolidayWork && workDate ? holidayWorkProblem() ?? "" : "");
+  const clear = (...fields: RequestField[]) =>
+    setErrors((current) => ({ ...current, ...Object.fromEntries(fields.map((field) => [field, undefined])) }));
+  // Render the messages and the enabled inputs first, then move to the first one.
+  function showErrors(fieldErrors: FieldErrors<RequestField>, formError = "") {
+    flushSync(() => { setErrors(fieldErrors); setError(formError); setBusy(false); });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -388,35 +399,42 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
     const field = (name: string) => String(form.get(name) ?? "");
     const reason = field("reason").trim();
     const leaveSession = field("leave_session") as NonNullable<AttendanceLeave["leave_session"]> | "";
+    const halfDay = form.has("half") || Boolean(leaveSession);
+    const found = requestFieldErrors(kind, {
+      start: field("start"), end: field("end"), day: field("day"), end_day: field("end_day"), reason, halfDay,
+    }, today);
     const dateProblem = pickingHolidayWork ? holidayWorkProblem() : null;
-    if (dateProblem) { showDateError(dateProblem); return; }
-    if (reason.length < 3) { setError("Enter a reason of at least three characters."); return; }
+    if (dateProblem) found.day = dateProblem;
+    if (Object.keys(found).length > 0) { showErrors(found); return; }
     setBusy(true);
+    setErrors({});
     setError("");
-    setDateError("");
     const response = kind === "leave" ? await requestAttendanceLeave({
-      start_day: field("start"), end_day: field("end"), half_day: form.has("half") || Boolean(leaveSession),
+      start_day: field("start"), end_day: field("end"), half_day: halfDay,
       leave_type: leaveType, reason, leave_session: leaveSession || null,
     }) : await requestAttendanceAdjustment({
       day: field("day"), adjustment_type: kind, reason,
       ...(kind === "comp_off" && field("end_day") ? { end_day: field("end_day") } : {}),
     });
-    setBusy(false);
     if (!response.ok) {
+      // A conflict over a chosen work-on-holiday date is about that date.
+      if (response.status === 409 && pickingHolidayWork) { showErrors({ day: response.error }); return; }
+      const { fieldErrors, formError } = placeApiErrors(response, requestServerFields(kind));
       const refused = response.status === 409 || response.status === 422;
-      // A refused work-on-holiday request is about its date: say so under the field.
-      if (refused && pickingHolidayWork) showDateError(response.error);
-      else setError(refused ? `This request could not be sent: ${response.error}` : response.error);
+      showErrors(fieldErrors, refused && formError ? `This request could not be sent: ${formError}` : formError);
       return;
     }
+    setBusy(false);
     saved(response.data.start_day, Boolean(response.data.certificate_required));
     close();
   }
 
   const dayField = (id: string, max?: string) => <div><Label htmlFor={id}>Work date</Label>
     <Input id={id} name="day" type="date" required readOnly={Boolean(date)} max={max}
-      defaultValue={date ?? payload.work_day} aria-describedby={date ? `${id}-fixed` : undefined} />
+      defaultValue={date ?? payload.work_day} onChange={() => clear("day", "end_day")}
+      {...fieldErrorProps(`${id}-error`, errors.day, date ? `${id}-fixed` : undefined)} />
     {date ? <p id={`${id}-fixed`} className="mt-1 text-xs text-text-secondary">From the date you chose in the calendar.</p> : null}
+    <FieldError id={`${id}-error`} className="mt-1">{errors.day}</FieldError>
   </div>;
 
   return (
@@ -432,16 +450,17 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
               : "Leave is for today or later. Work on holiday is for a holiday or weekly off, also ahead. Other regularizations are for today or earlier (on duty also ahead), and a comp-off needs a full shift of approved work on a holiday first."}
           </p>
           <DialogFooter><Button variant="outline" type="button" onClick={close}>Close</Button></DialogFooter>
-        </> : <form onSubmit={(event) => void submit(event)} className="space-y-4">
+        </> : <form ref={formRef} noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
           {kinds.length > 1 ? <div><Label htmlFor="request-kind">Request type</Label>
-            <select id="request-kind" className={selectClass} value={kind} onChange={(event) => { setChosen(event.target.value as RequestKind); setError(""); }}>
+            <select id="request-kind" className={selectClass} value={kind} onChange={(event) => { setChosen(event.target.value as RequestKind); setErrors({}); setError(""); }}>
               {kinds.map((value) => <option key={value} value={value}>{REQUEST_KIND_LABELS[value]}</option>)}
             </select></div>
             : date || entry === "regularization" ? <p className="text-sm"><span className="text-text-secondary">Request type: </span>{REQUEST_KIND_LABELS[kind]}</p> : null}
           {kind === "leave" ? <>
             <div><Label htmlFor="leave-type">Leave type</Label>
               <select id="leave-type" name="type" required className={selectClass} value={leaveType}
-                aria-describedby="leave-type-help" onChange={(event) => setLeaveType(event.target.value)}>
+                {...fieldErrorProps("leave-type-error", errors.leave_type, "leave-type-help")}
+                onChange={(event) => { setLeaveType(event.target.value); clear("leave_type"); }}>
                 {groups.paid.length ? <optgroup label="Paid leave">
                   {groups.paid.map((type) => <option key={type.leave_type} value={type.leave_type}>{type.label}</option>)}
                 </optgroup> : null}
@@ -452,40 +471,55 @@ export function AttendanceRequestDialog({ entry = "leave", date, trigger, payloa
               <p id="leave-type-help" className="mt-1 text-xs text-text-secondary">
                 {unpaid ? "Loss of pay is unpaid leave: it uses no leave balance, still needs approval, and each day is deducted from your salary."
                   : balance ? `Paid leave. ${balance}.` : "Paid leave."}
-              </p></div>
+              </p>
+              <FieldError id="leave-type-error" className="mt-1">{errors.leave_type}</FieldError></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label htmlFor="leave-start">First day</Label><Input id="leave-start" name="start" type="date" required min={today} defaultValue={leaveStart} /></div>
-              <div><Label htmlFor="leave-end">Last day</Label><Input id="leave-end" name="end" type="date" required min={today} defaultValue={leaveStart} /></div>
+              <div><Label htmlFor="leave-start">First day</Label><Input id="leave-start" name="start" type="date" required min={today} defaultValue={leaveStart}
+                onChange={() => clear("start", "end", "session")} {...fieldErrorProps("leave-start-error", errors.start)} />
+                <FieldError id="leave-start-error" className="mt-1">{errors.start}</FieldError></div>
+              <div><Label htmlFor="leave-end">Last day</Label><Input id="leave-end" name="end" type="date" required min={today} defaultValue={leaveStart}
+                onChange={() => clear("end", "session")} {...fieldErrorProps("leave-end-error", errors.end)} />
+                <FieldError id="leave-end-error" className="mt-1">{errors.end}</FieldError></div>
             </div>
             {sessionClock ? (
               <div><Label htmlFor="leave-session">Leave duration</Label>
-                <select id="leave-session" name="leave_session" className={selectClass}>
+                <select id="leave-session" name="leave_session" className={selectClass}
+                  onChange={() => clear("session")} {...fieldErrorProps("leave-session-error", errors.session)}>
                   <option value="">Full day</option>
                   <option value="morning">Morning half day</option>
                   <option value="afternoon">Afternoon half day</option>
-                </select></div>
-            ) : <div className="flex items-center gap-2"><input id="leave-half" name="half" type="checkbox" /><Label htmlFor="leave-half">Half day on one date</Label></div>}
+                </select>
+                <FieldError id="leave-session-error" className="mt-1">{errors.session}</FieldError></div>
+            ) : <div>
+              <div className="flex items-center gap-2"><input id="leave-half" name="half" type="checkbox"
+                onChange={() => clear("session")} {...fieldErrorProps("leave-half-error", errors.session)} /><Label htmlFor="leave-half">Half day on one date</Label></div>
+              <FieldError id="leave-half-error" className="mt-1">{errors.session}</FieldError></div>}
           </> : kind === "comp_off" ? <>
             {date ? dayField("comp-off-day") : <div><Label htmlFor="comp-off-day">Holiday worked</Label>
-              <select id="comp-off-day" name="day" required className={selectClass} value={workedDay} onChange={(event) => setWorkedDay(event.target.value)}>
+              <select id="comp-off-day" name="day" required className={selectClass} value={workedDay}
+                {...fieldErrorProps("comp-off-day-error", errors.day)} onChange={(event) => { setWorkedDay(event.target.value); clear("day", "end_day"); }}>
                 {compOffDays.map((day) => <option key={day} value={day}>{attendanceDate(day)}</option>)}
-              </select></div>}
+              </select>
+              <FieldError id="comp-off-day-error" className="mt-1">{errors.day}</FieldError></div>}
             <div><Label htmlFor="comp-off-end">Day off (optional)</Label>
               <Input key={workedDay} id="comp-off-end" name="end_day" type="date" min={addDays(workedDay, 1)} max={addDays(workedDay, COMP_OFF_WINDOW_DAYS)}
-                aria-describedby="comp-off-end-help" />
+                onChange={() => clear("end_day")} {...fieldErrorProps("comp-off-end-error", errors.end_day, "comp-off-end-help")} />
               <p id="comp-off-end-help" className="mt-1 text-xs text-text-secondary">
                 A scheduled working day within {COMP_OFF_WINDOW_DAYS} days after the holiday. Leave it empty to take the next working day.
-              </p></div>
+              </p>
+              <FieldError id="comp-off-end-error" className="mt-1">{errors.end_day}</FieldError></div>
           </> : pickingHolidayWork ? <div><Label htmlFor="holiday-work-day">Holiday or weekly off</Label>
-            <Input ref={dateInput} id="holiday-work-day" name="day" type="date" required value={workDate}
+            <Input id="holiday-work-day" name="day" type="date" required value={workDate}
               min={payload.employment_start ?? undefined} max={payload.employment_end ?? undefined}
               aria-invalid={shownDateError ? true : undefined}
               aria-describedby={shownDateError ? "holiday-work-day-help holiday-work-day-error" : "holiday-work-day-help"}
-              onChange={(event) => { setWorkDate(event.target.value); setDateError(""); }} />
+              onChange={(event) => { setWorkDate(event.target.value); clear("day"); }} />
             <p id="holiday-work-day-help" className="mt-1 text-xs text-text-secondary">A past day off you worked, today, or a holiday or weekly off ahead.</p>
             <p id="holiday-work-day-error" aria-live="polite" className={shownDateError ? "mt-1 text-sm text-destructive" : "sr-only"}>{shownDateError}</p>
           </div> : dayField("regularization-day", kind === "on_duty" || kind === "holiday_work" ? undefined : today)}
-          <div><Label htmlFor="attendance-reason">Reason</Label><Textarea id="attendance-reason" name="reason" maxLength={500} required /></div>
+          <div><Label htmlFor="attendance-reason">Reason</Label><Textarea id="attendance-reason" name="reason" maxLength={500} required
+            onChange={() => clear("reason")} {...fieldErrorProps("attendance-reason-error", errors.reason)} />
+            <FieldError id="attendance-reason-error" className="mt-1">{errors.reason}</FieldError></div>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>
             <Button variant="outline" disabled={busy} type="button" onClick={close}>Cancel</Button>

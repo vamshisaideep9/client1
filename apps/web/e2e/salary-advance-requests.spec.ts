@@ -101,7 +101,7 @@ test("a staff member requests an advance with a live deduction preview", async (
   await panel.getByRole("button", { name: "Request advance" }).click();
   await expect(panel.getByRole("status").first()).toContainText("Request sent");
   expect(sent).toEqual([{ amount_paise: 1_000_000, months: 3, reason: "Synthetic medical bill" }]);
-  await expect(panel.getByText("Waiting for a decision")).toBeVisible();
+  await expect(panel.getByText("Waiting for a decision", { exact: true })).toBeVisible();
   await expect(panel.getByRole("note")).toContainText("already have an advance request");
   await expect(panel.getByRole("button", { name: "Request advance" })).toBeDisabled();
   await expect(panel.getByRole("button", { name: "Withdraw request" })).toBeVisible();

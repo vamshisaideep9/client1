@@ -131,7 +131,7 @@ async def _comp_off_end_day(
             db, values.day, end_day, business_line
         )
         if problem is not None:
-            raise clock.AttendanceInvalid(problem)
+            raise clock.AttendanceInvalid(problem, field="end_day")
     target = await db.get(AttendanceDay, (staff_id, end_day))
     if target is not None and (
         target.check_in is not None
@@ -139,7 +139,9 @@ async def _comp_off_end_day(
         or target.adjustments
         or target.business_line not in (None, business_line)
     ):
-        raise clock.AttendanceError("The comp-off date already has work, leave or an exception.")
+        raise clock.AttendanceInvalid(
+            "The comp-off date already has work, leave or an exception.", field="end_day"
+        )
     return end_day
 
 
@@ -162,21 +164,29 @@ async def submit(
         await db.execute(select(func.pg_advisory_xact_lock_shared(ATTENDANCE_POLICY_LOCK)))
         if isinstance(values, AttendanceLeaveInput):
             if values.start_day < today:
-                raise clock.AttendanceInvalid("Choose a current or future leave date.")
+                raise clock.AttendanceInvalid(
+                    "Choose a current or future leave date.", field="start_day"
+                )
             policy = await clock.require_policy(db, values.start_day)
             end_policy = await clock.require_policy(db, values.end_day)
             if policy.session_clock != end_policy.session_clock:
-                raise clock.AttendanceInvalid("Submit separate requests across the policy change.")
+                raise clock.AttendanceInvalid(
+                    "Submit separate requests across the policy change.", field="end_day"
+                )
             if policy.session_clock and values.half_day and values.leave_session is None:
-                raise clock.AttendanceInvalid("Choose a morning or afternoon session.")
+                raise clock.AttendanceInvalid(
+                    "Choose a morning or afternoon session.", field="leave_session"
+                )
             unpaid = values.leave_type == LOP_LEAVE_TYPE
             if unpaid:
                 # Loss of pay is recorded per quarter-day only by the session clock.
                 if not policy.session_clock:
-                    raise clock.AttendanceInvalid("Loss-of-pay leave opens with the session clock.")
+                    raise clock.AttendanceInvalid(
+                        "Loss-of-pay leave opens with the session clock.", field="leave_type"
+                    )
             elif values.leave_type not in policy.leave_quotas:
                 raise clock.AttendanceInvalid(
-                    "This leave type is unavailable for the requested dates."
+                    "This leave type is unavailable for the requested dates.", field="leave_type"
                 )
             rule = None if unpaid else attendance_leave_policy.rule_for(policy, values.leave_type)
             end_rule = (
@@ -186,10 +196,12 @@ async def submit(
                 rule and policy.certificate_retention_days != end_policy.certificate_retention_days
             ):
                 raise clock.AttendanceInvalid(
-                    "Submit separate requests across the leave policy change."
+                    "Submit separate requests across the leave policy change.", field="end_day"
                 )
             if rule and values.end_day.year > 9998:
-                raise clock.AttendanceInvalid("Choose leave dates before the year 9999.")
+                raise clock.AttendanceInvalid(
+                    "Choose leave dates before the year 9999.", field="end_day"
+                )
             required = (
                 rule is not None
                 and rule.certificate_after_days is not None
@@ -211,7 +223,7 @@ async def submit(
             if values.day < first_day or (
                 values.day > today and values.adjustment_type not in ("on_duty", "holiday_work")
             ):
-                raise clock.AttendanceInvalid("Choose an eligible work date.")
+                raise clock.AttendanceInvalid("Choose an eligible work date.", field="day")
             policy = await clock.require_policy(db, values.day)
             missed_punch = values.adjustment_type == attendance_adjustments.MISSED_PUNCH
             # A missed/wrong punch also regularizes days under the earlier clock.
@@ -245,7 +257,12 @@ async def submit(
             )
         else:
             raise clock.AttendanceInvalid("Choose leave or an Attendance Regularization.")
-        clock.require_employment_days(employment, request.start_day, request.end_day)
+        if request.kind == "leave":
+            fields = ("start_day", "end_day")
+        else:
+            # Only a comp-off has a second date, its day off.
+            fields = ("day", "end_day" if request.adjustment_type == "comp_off" else "day")
+        clock.require_employment_days(employment, request.start_day, request.end_day, fields=fields)
         await clock.ensure_period_open(db, request.start_day, request.end_day)
         if not clock.allows_personal_attendance(profile.role, policy):
             raise clock.AttendanceError("This date predates attendance for Sub Admins.")

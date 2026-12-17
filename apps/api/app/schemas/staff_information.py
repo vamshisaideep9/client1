@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
+from app.schemas.field_issues import FieldIssue, located_errors
 from app.schemas.payroll_components import Gender, StatutoryProfileRead
 from app.schemas.sub_admin_access import AccessLine, Assignment
 
@@ -30,7 +31,9 @@ class StaffNominee(BaseModel):
     @model_validator(mode="after")
     def validate_birth(self):
         if not date(1900, 1, 1) <= self.date_of_birth <= today_ist():
-            raise ValueError("Enter a valid nominee date of birth.")
+            raise located_errors(
+                [FieldIssue(("date_of_birth",), "Enter a valid nominee date of birth.")]
+            )
         return self
 
 
@@ -50,7 +53,9 @@ class StaffPersonalDetails(BaseModel):
         if self.marital_status != "married":
             self.marriage_date = None
         elif self.marriage_date and self.marriage_date > today_ist():
-            raise ValueError("Marriage date must be today or earlier.")
+            raise located_errors(
+                [FieldIssue(("marriage_date",), "Marriage date must be today or earlier.")]
+            )
         return self
 
 

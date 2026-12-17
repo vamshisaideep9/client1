@@ -20,6 +20,7 @@ from pydantic import (
 from app.core.lead_reference import LeadRef
 from app.core.record_reference import ApplicationRef, DealRef
 from app.schemas.client_relationships import ClientRelationshipManagerName
+from app.schemas.field_issues import FieldIssue, located_errors
 from app.schemas.field_work import TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.lead_progress import LeadProgressLiteral
@@ -62,20 +63,35 @@ class StaffCreateRequest(BaseModel):
     @model_validator(mode="after")
     def check_business_line_matches_role(self) -> StaffCreateRequest:
         if self.sub_admin_grants is not None and self.role != "sub_admin":
-            raise ValueError("Only Sub Admins may receive dashboard grants.")
+            raise located_errors(
+                [FieldIssue(("sub_admin_grants",), "Only Sub Admins may receive dashboard grants.")]
+            )
         if self.loan_specialty_id is not None and (
             self.role not in ("telecaller", "employee")
             or self.business_line not in ("loans", "both")
         ):
-            raise ValueError(
-                "Only Loans or dual-line Telecallers and Officers may have a product specialty."
+            raise located_errors(
+                [
+                    FieldIssue(
+                        ("loan_specialty_id",),
+                        "Only Loans or dual-line Telecallers and Officers may have a product "
+                        "specialty.",
+                    )
+                ]
             )
         if self.role in ("admin", "sub_admin"):
             if self.business_line is not None:
-                raise ValueError("Platform Admin staff must not provide a business_line.")
+                raise located_errors(
+                    [
+                        FieldIssue(
+                            ("business_line",),
+                            "Platform Admin staff must not provide a business_line.",
+                        )
+                    ]
+                )
         else:
             if self.business_line is None:
-                raise ValueError("A business_line is required for this role.")
+                raise located_errors([FieldIssue(("business_line",), "Choose a department.")])
         return self
 
 

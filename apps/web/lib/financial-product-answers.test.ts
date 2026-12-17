@@ -5,6 +5,7 @@ import {
   integerRangeMessage,
   isOutsideRange,
   productAnswerServerErrors,
+  answerErrorsAfterEdit,
 } from "./financial-product-answers";
 
 type Field = { key: string; input_type: "text" | "integer" | "textarea" | "multi_select"; beside_previous?: boolean };
@@ -65,29 +66,57 @@ describe("whole-number bounds", () => {
 });
 
 describe("productAnswerServerErrors", () => {
-  it("places each located issue under its shown input and keeps the rest for a toast", () => {
-    const shown = new Set(["date_of_birth", "work_experience_months"]);
+  it("places each located issue under its shown input and keeps the rest for the form", () => {
+    const shown = new Set(["date_of_birth", "work_experience_months", "purposes"]);
+    const months = "Total Work Experience (Months) must be between 0 and 11.";
     expect(
       productAnswerServerErrors(
-        [
-          { field: "answers.work_experience_months", message: "Total Work Experience (Months) must be between 0 and 11." },
-          { field: "answers.work_experience_months", message: "A second message for the same field." },
-          { field: "answers.date_of_birth", message: "Date of Birth must correspond to an age between 18 and 100." },
-          { field: "answers", message: "The form contains fields that are no longer available." },
-          { field: "answers.hidden_field", message: "Hidden Field is not applicable." },
-        ],
+        {
+          error: months,
+          issues: [
+            { field: "answers.work_experience_months", message: months },
+            { field: "answers.date_of_birth", message: "Date of Birth must correspond to an age between 18 and 100." },
+            { field: "answers.purposes.0", message: "Choose valid options for Purposes." },
+            { field: "answers", message: "The form contains fields that are no longer available." },
+            { field: "answers.hidden_field", message: "Hidden Field is not applicable." },
+          ],
+        },
         shown,
       ),
     ).toEqual({
       fieldErrors: {
-        work_experience_months: "Total Work Experience (Months) must be between 0 and 11.",
+        work_experience_months: months,
         date_of_birth: "Date of Birth must correspond to an age between 18 and 100.",
+        purposes: "Choose valid options for Purposes.",
       },
-      unmapped: ["The form contains fields that are no longer available.", "Hidden Field is not applicable."],
+      formError: "The form contains fields that are no longer available. Hidden Field is not applicable.",
     });
   });
 
-  it("returns nothing for a response without issues", () => {
-    expect(productAnswerServerErrors(undefined, new Set())).toEqual({ fieldErrors: {}, unmapped: [] });
+  it("keeps a failure without a field as the form message", () => {
+    const error = "Can't reach the server. Check your connection and try again.";
+    expect(productAnswerServerErrors({ error }, new Set(["city"]))).toEqual({ fieldErrors: {}, formError: error });
+  });
+});
+
+describe("answerErrorsAfterEdit", () => {
+  const shown = new Set(["city", "pincode", "return_date", "departure_date"]);
+  const errors = { city: "We do not lend in this city yet.", pincode: "Enter a valid 6-digit PIN code." };
+
+  it("clears only the edited field and keeps the other messages", () => {
+    expect(answerErrorsAfterEdit(errors, { city: "A", pincode: "1" }, { city: "AB", pincode: "1" }, shown)).toEqual({
+      pincode: "Enter a valid 6-digit PIN code.",
+    });
+  });
+
+  it("drops the message of a field the edit hid", () => {
+    expect(answerErrorsAfterEdit(errors, {}, { kind: "other" }, new Set(["city"]))).toEqual({ city: errors.city });
+  });
+
+  it("clears the return date's message when the departure date changes", () => {
+    const travel = { return_date: "Return Date must be on or after Departure Date." };
+    expect(
+      answerErrorsAfterEdit(travel, { departure_date: "2027-01-05" }, { departure_date: "2027-01-01" }, shown),
+    ).toEqual({});
   });
 });

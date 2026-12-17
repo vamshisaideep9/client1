@@ -50,7 +50,7 @@ async def holiday_work_ahead_refusal(
         policy = await clock.require_policy(db, day)
         calendar = await clock.day_without_clock(db, day, policy, business_line)
     if calendar not in DAYS_OFF:
-        return clock.AttendanceInvalid(AHEAD_NOT_DAY_OFF)
+        return clock.AttendanceInvalid(AHEAD_NOT_DAY_OFF, field="day")
     return None
 
 
