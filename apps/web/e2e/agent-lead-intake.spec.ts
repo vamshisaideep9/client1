@@ -207,6 +207,7 @@ for (const role of ["agent", "telecaller"] as const) {
     ] }));
     await page.goto("/dashboard/leads");
     await expect(page.getByText("Resubmitted ×2")).toBeVisible();
+    if (role === "agent") await page.getByRole("button", { name: /^More filters/ }).click();
     await page.getByRole("combobox", { name: "Filter by resubmission" }).click();
     await page.getByRole("option", { name: "Resubmitted", exact: true }).click();
     await expect(page.getByText("Fresh Lead", { exact: true })).toHaveCount(0);

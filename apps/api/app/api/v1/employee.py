@@ -36,6 +36,7 @@ from app.schemas.employee import (
     TaskTypeLiteral,
 )
 from app.schemas.field_visibility import ContactShareLinkRead
+from app.schemas.field_work import FieldWorkTimelineRead
 from app.schemas.profile_metadata import TaskStaffRead
 from app.services import storage
 from app.services.employee import (
@@ -71,6 +72,7 @@ from app.services.field_visibility import (
 from app.services.field_visibility import (
     create_contact_share_link as create_contact_share_link_record,
 )
+from app.services.field_work import notify_completed, timelines_for
 from app.services.lead_products import (
     NO_PRODUCT,
     LeadProduct,
@@ -149,6 +151,7 @@ def _to_read(
     signals: LeadSignals | None = None,
     staff: TaskStaffRead | None = None,
     product: LeadProduct = NO_PRODUCT,
+    field_work: FieldWorkTimelineRead | None = None,
 ) -> EmployeeTaskRead:
     mode = contact_mode(modes)
     lead_values: dict[str, object] = {"name": lead_name, "mobile": lead_mobile}
@@ -177,6 +180,7 @@ def _to_read(
         due_at=task.due_at,
         created_at=task.created_at,
         updated_at=task.updated_at,
+        field_work=field_work,
         **{
             f"lead_{field_key}": value
             for field_key, value in project_values(
@@ -201,6 +205,7 @@ async def list_tasks(
     signals = await lead_signals_for_ids(db, (task.lead_uuid for task, _, _ in rows))
     staff = await task_staff_for_ids(db, (task.id for task, _, _ in rows))
     products = await lead_products_for_ids(db, (task.lead_uuid for task, _, _ in rows))
+    timelines = await timelines_for(db, (task for task, _, _ in rows))
     return [
         _to_read(
             task,
@@ -210,6 +215,7 @@ async def list_tasks(
             signals.get(task.lead_uuid, EMPTY_SIGNALS),
             staff.get(task.id),
             products.get(task.lead_uuid, NO_PRODUCT),
+            timelines.get(task.id),
         )
         for task, name, mobile in rows
     ]
@@ -235,6 +241,7 @@ async def get_task(
         signals.get(row[0].lead_uuid, EMPTY_SIGNALS),
         staff.get(task_id),
         products.get(row[0].lead_uuid, NO_PRODUCT),
+        (await timelines_for(db, [row[0]])).get(task_id),
     )
     read.manager_notes = await work_notes(db, task_id=task_id)
     return read
@@ -269,6 +276,7 @@ async def reopen_employee_task(
         signals.get(task.lead_uuid, EMPTY_SIGNALS),
         (await task_staff_for_ids(db, [task.id])).get(task.id),
         (await lead_products(db, [lead]))[lead.id] if lead else NO_PRODUCT,
+        (await timelines_for(db, [task])).get(task.id),
     )
 
 
@@ -285,8 +293,9 @@ async def patch_task(
     task = await get_task_for_update(db, task_id, staff_profile_uuid)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found.")
+    was = task.status
     try:
-        task = await update_task(db, task, payload)
+        task = await update_task(db, task, payload, actor_uuid=current_user.id)
     except IllegalTransition as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -307,6 +316,10 @@ async def patch_task(
             status.HTTP_409_CONFLICT,
             "This task is already closed; no further changes are allowed.",
         ) from exc
+    newly_completed = was != TaskStatus.COMPLETED and task.status == TaskStatus.COMPLETED
+    if newly_completed and task.in_field_work_chain:
+        # Round 6 S8: the Telecaller and both Team Managers hear of it.
+        await notify_completed(task, actor_user_uuid=current_user.id)
     lead = await db.get(Lead, task.lead_uuid)
     modes = await effective_modes(db, FieldTargetRole.EMPLOYEE)
     signals = await lead_signals_for_ids(db, [task.lead_uuid])
@@ -318,6 +331,7 @@ async def patch_task(
         signals.get(task.lead_uuid, EMPTY_SIGNALS),
         (await task_staff_for_ids(db, [task.id])).get(task.id),
         (await lead_products(db, [lead]))[lead.id] if lead else NO_PRODUCT,
+        (await timelines_for(db, [task])).get(task.id),
     )
 
 

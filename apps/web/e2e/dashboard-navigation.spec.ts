@@ -211,6 +211,7 @@ async function createClientLoanApplication(
           employment_type: "salaried",
           net_monthly_salary: "75000",
           work_experience_years: "8",
+          work_experience_months: "4",
           requested_amount: "500000",
         },
       },
@@ -605,7 +606,7 @@ test.describe("role-aware dashboard navigation", () => {
       await logIn(page, account);
 
       for (const surface of [
-        { path: "/dashboard", heading: "Your loan journey" },
+        { path: "/dashboard", heading: "Welcome, Navigation Browser" },
         { path: `/dashboard/loans/${application.id}`, heading: application.label },
         { path: "/dashboard/explore", heading: "Explore" },
         { path: `/dashboard/apply?product=${personalLoanId}`, heading: "Apply for a financial product" },
@@ -719,7 +720,8 @@ test.describe("role-aware dashboard navigation", () => {
       await page.getByRole("combobox", { name: /Employment Type/ }).click();
       await page.getByRole("option", { name: "Salaried", exact: true }).click();
       await page.getByLabel(/Net Monthly Salary/).fill("75000");
-      await page.getByLabel(/Total Work Experience/).fill("8");
+      await page.getByLabel(/Total Work Experience \(Years\)/).fill("8");
+      await page.getByLabel(/Total Work Experience \(Months\)/).fill("4");
       await page.getByLabel(/Requested Loan Amount/).fill("500000");
 
       await expect(page.getByText("KYC documents", { exact: true })).toHaveCount(0);
@@ -731,6 +733,7 @@ test.describe("role-aware dashboard navigation", () => {
         page.getByRole("heading", { name: "Submitted application details", exact: true }),
       ).toBeVisible();
       await expect(page.getByText("Pune", { exact: true })).toBeVisible();
+      await expect(page.getByText("8 years 4 months", { exact: true })).toBeVisible();
       await expect(
         page.getByText("₹5,00,000", { exact: true }).first(),
       ).toBeVisible();
@@ -818,11 +821,8 @@ test.describe("role-aware dashboard navigation", () => {
       // so this exercises the real empty-state path against the live API
       // (only /api/v1/properties is stubbed, for the Explore assertions below).
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "Your property journey" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Welcome, Navigation Browser" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Find your next property" })).toHaveCount(0);
-      // The real-estate client home no longer carries a placement banner, so the
-      // seeded demo campaign must not reach this screen.
-      await expect(page.getByText("Demo Real Estate workspace")).toHaveCount(0);
       // Scoped to <main>: the sidebar already has its own "Bookmarks" /
       // "My Enquiries" / "Site Visits" nav links, which would otherwise
       // collide with these same-ish names on the Metric cards.

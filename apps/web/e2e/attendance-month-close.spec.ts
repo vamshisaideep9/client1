@@ -10,7 +10,7 @@ test("platform Admin closes and reopens a month, then sees revisions in Analytic
   await mockMobileApi(page, "admin");
   const month = "2026-10-01";
   const report: AttendanceMonth = { month, can_close: true, revisions: [], totals: [
-    { business_line: "loans", worked_minutes: 480, recorded_days: 2, leave_units: 1, sandwich_units: 0, lop_units: 0, late_days: 0, absences: 0 },
+    { business_line: "loans", worked_minutes: 480, recorded_days: 2, leave_units: 1, sandwich_units: 0, lop_units: 0, late_days: 0, absences: 0, auto_logouts: 0 },
   ] };
   await page.route("**/api/v1/attendance/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -55,7 +55,7 @@ test("platform Admin closes and reopens a month, then sees revisions in Analytic
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/analytics", { waitUntil: "domcontentloaded" });
   await page.getByRole("tab", { name: "Attendance", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Monthly totals by business line" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Monthly totals by department" })).toBeVisible();
   await page.getByLabel("Report version").selectOption("1");
   await expect(page.getByText("Closed revision 1", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close month", exact: true })).toHaveCount(0);

@@ -30,6 +30,8 @@ export type WorkspaceRequest = LeadRequestSummary & {
   key: string;
   finished: boolean;
   detail: string | null;
+  /** The record's own reference (`LN-`, `CC-`/`IN-`, `RE-`), when it has one. */
+  reference: string | null;
 };
 
 export function requestKey(ref: Pick<RequestRef, "kind" | "id">): string {
@@ -50,8 +52,16 @@ export function statusLabel(status: string): string {
   return toTitleCase(status);
 }
 
+/** The request lists a lead detail carries (the Telecaller's, or a Team Manager's read-only copy). */
+export type LeadRequestLists = Partial<
+  Pick<
+    TelecallerLeadDetail,
+    "loan_applications" | "financial_enquiries" | "property_enquiries" | "site_visits" | "property_deals"
+  >
+>;
+
 /** Every request on the lead, newest first, with whether it is finished. */
-export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceRequest[] {
+export function buildWorkspaceRequests(lead: LeadRequestLists): WorkspaceRequest[] {
   const items: WorkspaceRequest[] = [];
   const push = (
     kind: RequestKind,
@@ -60,6 +70,7 @@ export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceReq
     status: string,
     appliedAt: string,
     detail: string | null,
+    reference: string | null = null,
   ) =>
     items.push({
       kind,
@@ -70,10 +81,19 @@ export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceReq
       key: requestKey({ kind, id }),
       finished: FINISHED_STATUSES[kind].has(status),
       detail,
+      reference,
     });
 
   for (const app of lead.loan_applications ?? []) {
-    push("loan_application", app.id, app.loan_type_name, app.status, app.opened_at, app.bank_name ?? null);
+    push(
+      "loan_application",
+      app.id,
+      app.loan_type_name,
+      app.status,
+      app.opened_at,
+      app.bank_name ?? null,
+      app.application_ref ?? null,
+    );
   }
   for (const enquiry of lead.financial_enquiries ?? []) {
     push(
@@ -83,6 +103,7 @@ export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceReq
       enquiry.status,
       enquiry.submitted_at,
       toTitleCase(enquiry.product_category),
+      enquiry.enquiry_ref ?? null,
     );
   }
   for (const enquiry of lead.property_enquiries ?? []) {
@@ -99,7 +120,15 @@ export function buildWorkspaceRequests(lead: TelecallerLeadDetail): WorkspaceReq
     push("site_visit", visit.id, visit.title, visit.status, visit.created_at, `${visit.locality}, ${visit.city}`);
   }
   for (const deal of lead.property_deals ?? []) {
-    push("property_deal", deal.id, deal.property_title, deal.status, deal.opened_at, deal.property_location);
+    push(
+      "property_deal",
+      deal.id,
+      deal.property_title,
+      deal.status,
+      deal.opened_at,
+      deal.property_location,
+      deal.deal_ref ?? null,
+    );
   }
 
   return items.sort((a, b) => Date.parse(b.applied_at) - Date.parse(a.applied_at));

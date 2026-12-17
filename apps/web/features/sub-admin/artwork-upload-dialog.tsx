@@ -237,7 +237,7 @@ export function ArtworkUploadDialog({
                 </div>
               )}
               <div>
-                <Label htmlFor="artwork-line">Business line</Label>
+                <Label htmlFor="artwork-line">Department</Label>
                 <Select
                   name="business_line"
                   value={line}
@@ -247,7 +247,7 @@ export function ArtworkUploadDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(!allowedLines || canActOnLine(allowedLines, "both")) ? <SelectItem value="both">Both lines</SelectItem> : null}
+                    {(!allowedLines || canActOnLine(allowedLines, "both")) ? <SelectItem value="both">Both departments</SelectItem> : null}
                     {(!allowedLines || canActOnLine(allowedLines, "loans")) ? <SelectItem value="loans">Loans</SelectItem> : null}
                     {(!allowedLines || canActOnLine(allowedLines, "real_estate")) ? <SelectItem value="real_estate">Real Estate</SelectItem> : null}
                   </SelectContent>

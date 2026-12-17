@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import date, datetime, time
 
 import pytest
@@ -42,13 +44,14 @@ async def test_month_close_reopen_and_immutable_export(client, monkeypatch):
         assert waiting.status_code == 409 and "rollover" in waiting.text
         for _ in range(3):
             await run_attendance_rollover(now)
+        # Round 5: an Attendance Regularization (missed/wrong punch) for a day
+        # the rollover recorded as absent.
         correction = {
             "day": str(worked_day),
-            "check_in": f"{worked_day}T09:30:00+05:30",
-            "check_out": f"{worked_day}T18:30:00+05:30",
-            "reason": "Correct punches",
+            "adjustment_type": "missed_punch",
+            "reason": "Worked the day; the punches were missed",
         }
-        submitted = await client.post(f"{BASE}/corrections", headers=owner, json=correction)
+        submitted = await client.post(f"{BASE}/regularizations", headers=owner, json=correction)
         assert submitted.status_code == 201, submitted.text
         pending = await client.post(f"{endpoint}/close", headers=headers(admin), json=note)
         assert pending.status_code == 409 and "pending" in pending.text
@@ -59,7 +62,7 @@ async def test_month_close_reopen_and_immutable_export(client, monkeypatch):
         assert closed.status_code == 200, closed.text
         assert closed.json()["revisions"][0]["version"] == 1
         assert sum(line["worked_minutes"] for line in closed.json()["totals"]) == 0
-        locked = await client.post(f"{BASE}/corrections", headers=owner, json=correction)
+        locked = await client.post(f"{BASE}/regularizations", headers=owner, json=correction)
         assert locked.status_code == 409 and "reopen" in locked.text
         assert (
             await client.post(f"{endpoint}/reopen", headers=headers(admin), json=note)
@@ -68,7 +71,7 @@ async def test_month_close_reopen_and_immutable_export(client, monkeypatch):
         reopened = await client.post(f"{endpoint}/reopen", headers=headers(admin), json=note)
         assert reopened.status_code == 200, reopened.text
         assert reopened.json()["revisions"][0]["reopened_at"]
-        corrected = await client.post(f"{BASE}/corrections", headers=owner, json=correction)
+        corrected = await client.post(f"{BASE}/regularizations", headers=owner, json=correction)
         assert corrected.status_code == 201, corrected.text
         review_path = f"{BASE}/requests/{corrected.json()['id']}/decision"
         decision = {"status": "approved", "note": "Reviewed work", "expected_decisions": 0}
@@ -84,7 +87,14 @@ async def test_month_close_reopen_and_immutable_export(client, monkeypatch):
         assert reclosed.status_code == 200, reclosed.text
         second, first = reclosed.json()["revisions"]
         assert (second["version"], first["version"]) == (2, 1)
-        assert sum(line["worked_minutes"] for line in second["totals"]) == 480
+
+        def total(revision: dict, key: str) -> int:
+            return sum(line[key] for line in revision["totals"])
+
+        # The day is present without any recorded work: punches never change.
+        assert total(second, "worked_minutes") == total(first, "worked_minutes") == 0
+        assert total(second, "absences") == total(first, "absences") - 1
+        assert total(second, "lop_units") == total(first, "lop_units") - 4
         assert first["totals"] == closed.json()["revisions"][0]["totals"]
         old_csv = await client.get(
             f"{endpoint}/export", headers=headers(admin), params={"version": 1}
@@ -93,7 +103,8 @@ async def test_month_close_reopen_and_immutable_export(client, monkeypatch):
             old_csv.status_code == 200
             and "revision-1.csv" in old_csv.headers["content-disposition"]
         )
-        assert "worked_minutes" in old_csv.text and "480" not in old_csv.text
+        old_rows = list(csv.DictReader(io.StringIO(old_csv.text.lstrip("﻿"))))
+        assert sum(int(row["lop_quarter_days"]) for row in old_rows) == total(first, "lop_units")
         assert (await client.get(f"{endpoint}/export", headers=headers(manager))).status_code == 403
     finally:
         async with db_session.AsyncSessionLocal() as db:

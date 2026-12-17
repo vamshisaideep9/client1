@@ -53,6 +53,7 @@ export type PropertyListing = {
   saleClassification?: SaleType | null;
   meta?: string; // "2 bed · 1,120 sqft"
   /** Resolved image URL; undefined ⇒ cream placeholder band. */
+  coverEndsAt?: string | null;
   image?: string;
   /** Approved public images and equirectangular panoramas in display order. */
   media?: PropertyMediaItem[];

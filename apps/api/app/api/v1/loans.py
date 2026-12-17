@@ -7,13 +7,16 @@ client's own rows, a line staff member's own line, or Admin/Sub Admin
 POST /applications (migration 8b9c1d2e3f4a) is client self-service only: it
 resolves/creates the client's loans lead (the lead spine every application
 must hang off of, see services.leads.resolve_loans_lead), then inserts the
-application stamped with the caller's own client_profile_uuid. The DB's
-partial-unique index allows only one non-terminal application per client
-profile; a second attempt surfaces as 409, not a raw integrity error.
+application stamped with the caller's own client_profile_uuid. A Client may
+hold one active application per loan type (anything not closed, rejected or
+disbursed; partial-unique index from migration f227a2b3c4db). A second one of
+the same type is refused with a 409 naming the product, before the lead is
+touched, and a concurrent duplicate surfaces as the same 409.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -23,6 +26,11 @@ from sqlalchemy.orm import joinedload
 
 from app.cache.redis_keys import RedisCache
 from app.core.deps import CurrentUser, get_active_user, get_cache
+from app.core.record_reference import (
+    EnquiryRefSearch,
+    application_number_filter,
+    enquiry_ref_filter,
+)
 from app.db.session import get_db
 from app.models.loan import (
     Bank,
@@ -32,6 +40,7 @@ from app.models.loan import (
     LoanType,
 )
 from app.models.loan_document import LoanDocument
+from app.schemas.field_issues import field_issues_error
 from app.schemas.loan_documents import (
     LoanDocumentCreate,
     LoanDocumentListResponse,
@@ -54,6 +63,7 @@ from app.schemas.loans import (
 )
 from app.services import financial_products, loan_documents, storage
 from app.services.contacts import get_my_loan_officer
+from app.services.lead_progress import progress_for_lead_ids
 
 router = APIRouter()
 
@@ -239,24 +249,40 @@ async def get_my_loan_officer_contact(
     return LoanOfficerContactRead(name=contact.name, staff_code=contact.staff_code)
 
 
+async def _application_reads(
+    applications: Sequence[LoanApplication],
+) -> list[LoanApplicationRead]:
+    """Applications the caller's RLS session returned, each with the derived
+    progress label of its lead (round 6 S10b; label only)."""
+    labels = await progress_for_lead_ids(a.lead_uuid for a in applications)
+    return [
+        LoanApplicationRead.model_validate(a, from_attributes=True).model_copy(
+            update={"lead_progress": labels.get(a.lead_uuid)}
+        )
+        for a in applications
+    ]
+
+
 @router.get("/applications", response_model=LoanApplicationListResponse)
 async def list_loan_applications(
     response: Response,
     current_user: CurrentUser = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
+    application_number: int | None = Depends(application_number_filter),
 ) -> LoanApplicationListResponse:
     _private_no_store(response)
-    result = await db.execute(
+    stmt = (
         select(LoanApplication)
         .options(joinedload(LoanApplication.loan_type))
         .order_by(LoanApplication.opened_at.desc())
     )
+    # Narrows the caller's RLS-scoped rows; another client's reference
+    # matches nothing.
+    if application_number is not None:
+        stmt = stmt.where(LoanApplication.application_number == application_number)
+    result = await db.execute(stmt)
     applications = result.scalars().all()
-    return LoanApplicationListResponse(
-        applications=[
-            LoanApplicationRead.model_validate(a, from_attributes=True) for a in applications
-        ]
-    )
+    return LoanApplicationListResponse(applications=await _application_reads(applications))
 
 
 @router.get("/applications/{application_id}", response_model=LoanApplicationRead)
@@ -279,7 +305,7 @@ async def get_loan_application(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Loan application not found."
         )
-    return LoanApplicationRead.model_validate(application, from_attributes=True)
+    return (await _application_reads([application]))[0]
 
 
 @router.post(
@@ -318,13 +344,12 @@ async def create_loan_application(
     except financial_products.StaleFormVersion as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except financial_products.InvalidFormAnswers as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except financial_products.ActiveLoanApplicationExists:
+        # Each message under its input (round 5 field-error pattern).
+        raise field_issues_error(exc.field_issues()) from exc
+    except financial_products.ActiveLoanApplicationExists as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="You already have an active loan application in progress.",
+            detail=f"You already have an active {exc.product_label} application in progress.",
         ) from None
     except financial_products.ProviderOfferUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -346,7 +371,7 @@ async def create_loan_application(
         .where(LoanApplication.id == application_id)
     )
     created = result.scalar_one()
-    return LoanApplicationRead.model_validate(created, from_attributes=True)
+    return (await _application_reads([created]))[0]
 
 
 @router.get("/enquiries", response_model=FinancialServiceEnquiryListResponse)
@@ -354,13 +379,21 @@ async def list_service_enquiries(
     response: Response,
     current_user: CurrentUser = Depends(get_active_user),  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
+    enquiry_ref: EnquiryRefSearch | None = Depends(enquiry_ref_filter),
 ) -> FinancialServiceEnquiryListResponse:
     _private_no_store(response)
-    result = await db.execute(
+    stmt = (
         select(FinancialServiceEnquiry)
         .options(joinedload(FinancialServiceEnquiry.product))
         .order_by(FinancialServiceEnquiry.submitted_at.desc())
     )
+    if enquiry_ref is not None:
+        stmt = stmt.where(FinancialServiceEnquiry.enquiry_number == enquiry_ref.number)
+        if enquiry_ref.product_category is not None:
+            stmt = stmt.where(
+                FinancialServiceEnquiry.product_category == enquiry_ref.product_category
+            )
+    result = await db.execute(stmt)
     enquiries = result.scalars().all()
     return FinancialServiceEnquiryListResponse(
         enquiries=[
@@ -405,9 +438,8 @@ async def create_service_enquiry(
     except financial_products.StaleFormVersion as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except financial_products.InvalidFormAnswers as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+        # Each message under its input (round 5 field-error pattern).
+        raise field_issues_error(exc.field_issues()) from exc
     except financial_products.ProviderOfferUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
