@@ -1,14 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { Loader2 } from "lucide-react";
 
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import { CallLogList } from "@/features/telecaller/telecaller-call-log";
 import { formatAppliedAt } from "@/features/telecaller/telecaller-requests";
-import { getAgentLeadHistory, type AgentLeadHistory } from "@/lib/agent-api";
+import { getAgentLeadHistory } from "@/lib/agent-api";
 import type { LeadActivity } from "@/lib/telecaller-api";
 
 import { humanizeStatus } from "./agent-earnings-filters";
@@ -19,32 +21,13 @@ import {
   timelineLabel,
 } from "./agent-history-format";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "ready"; data: AgentLeadHistory }
-  | { status: "error"; error: string; code: number | null };
-
 /**
  * Everything that happened to a lead the Agent introduced (CS-022): what the
  * client applied for, the status timeline and the telecaller's calls. The
  * request and call layout follows the Telecaller client history.
  */
 export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
-  const [state, setState] = React.useState<LoadState>({ status: "loading" });
-
-  const load = React.useCallback(async () => {
-    setState({ status: "loading" });
-    const res = await getAgentLeadHistory(leadId);
-    setState(
-      res.ok
-        ? { status: "ready", data: res.data }
-        : { status: "error", error: res.error, code: res.status },
-    );
-  }, [leadId]);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { state, retry: load } = useWorkspaceRead(() => getAgentLeadHistory(leadId), [leadId]);
 
   if (state.status === "error") {
     return (
@@ -96,6 +79,7 @@ export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
               >
                 <div className="min-w-0">
                   <p className="font-medium break-words text-text-primary">{request.title}</p>
+                  <RecordRefText value={request.reference} className="block" />
                   <p className="text-xs text-text-secondary">
                     {HISTORY_KIND_LABEL[request.kind]} · {formatAppliedAt(request.at)}
                   </p>

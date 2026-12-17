@@ -481,10 +481,28 @@ async def test_delete_flips_staff_profile_inactive(client: AsyncClient) -> None:
     access_token, mobile = await full_registration(client)
     uid = await _auth_user_uuid(mobile)
     await _seed_staff_profile(uid)
+    from app.db import session as database
+    from app.models.staff_personal_details import StaffPersonalRecord
+    from app.models.statutory_profile import StaffStatutoryProfile
+
+    async with database.AsyncSessionLocal() as db, db.begin():
+        staff = await db.scalar(
+            text("SELECT id FROM staff_profiles WHERE auth_user_uuid = :uid"), {"uid": uid}
+        )
+        db.add(StaffPersonalRecord(staff_profile_uuid=staff, mobile="9000000000"))
+        db.add(
+            StaffStatutoryProfile(
+                staff_profile_uuid=staff, updated_by=uid, aadhaar_last_four="0123"
+            )
+        )
 
     await _delete_me(client, access_token)
 
     assert await _staff_profile_status(uid) == "inactive"
+    async with database.AsyncSessionLocal() as db:
+        assert await db.get(StaffPersonalRecord, staff) is None
+        statutory = await db.get(StaffStatutoryProfile, staff)
+        assert statutory.aadhaar_last_four is None
 
 
 @pytest.mark.parametrize("role", ["telecaller", "employee", "sub_admin"])

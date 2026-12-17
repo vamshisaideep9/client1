@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@contracts/generated/schema";
 import { ACCESS_LINES, ASSIGNMENTS, type SubAdminGrant } from "@/lib/sub-admin-access";
 import { getSubAdminAccessHistory, setSubAdminAccess } from "@/lib/admin-api";
+import { AdminHierarchy, loadHierarchy, type Hierarchy } from "./admin-hierarchy";
 import { SubAdminGrantEditor } from "./sub-admin-grant-editor";
 import { formatDate } from "@/lib/format";
 import { Loader2, Maximize2, ShieldCheck, UserPlus } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FilterSelect } from "@/features/dashboard/filter-select";
+import { JobHierarchyPanel } from "@/features/dashboard/job-hierarchy";
 import {
   DashboardHeader,
   DashboardPage,
@@ -113,7 +115,17 @@ export function UserProvisioningView() {
 
   const needsLine = form.role !== "admin" && form.role !== "sub_admin";
   const canSpecialize = specialtyAllowed(form.role, form.business_line);
-  const visibleRoleOptions = access
+  const [hierarchy, setHierarchy] = React.useState<Hierarchy | null>(null);
+  const [hierarchyError, setHierarchyError] = React.useState("");
+  const refreshHierarchy = React.useCallback(async () => {
+    const response = await loadHierarchy();
+    setHierarchy(response.ok ? response.data : null);
+    setHierarchyError(response.ok ? "" : response.error);
+  }, []);
+  React.useEffect(() => { void refreshHierarchy(); }, [refreshHierarchy]);
+  const managed = hierarchy?.managed;
+  const canCreate = managed ? hierarchy.powers.some(g => g.action === "staff.create") : Boolean(hierarchy || access);
+  const visibleRoleOptions = managed ? ROLE_OPTIONS.filter(option => option.value === "sub_admin") : access
     ? ROLE_OPTIONS
     : ROLE_OPTIONS.filter((option) => option.value !== "admin");
 
@@ -177,7 +189,7 @@ export function UserProvisioningView() {
     if (lastNameError) next.last_name = lastNameError;
     if (mobileError) next.mobile = mobileError;
     if (nextEmailError) next.email = nextEmailError;
-    if (needsLine && !form.business_line) next.business_line = "Choose a business line.";
+    if (needsLine && !form.business_line) next.business_line = "Choose a department.";
     setFieldErrors(next);
     if (Object.keys(next).length > 0) {
       requestAnimationFrame(() => {
@@ -205,6 +217,7 @@ export function UserProvisioningView() {
       setForm(EMPTY_FORM);
       setSubAdminGrants([]);
       void refreshAccess();
+      void refreshHierarchy();
     } else {
       const serverErrors = apiIssuesToFieldErrors(res.issues, {
         first_name: "first_name",
@@ -231,16 +244,19 @@ export function UserProvisioningView() {
     <DashboardPage>
       <DashboardHeader
         title="Users & staff"
-        description="Provision operational accounts, assign business-line scope, and manage delegated access."
+        description="Provision operational accounts, assign department scope, and manage delegated access."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             Create staff account
           </Button>
         }
       />
 
-      <MetricGrid>
+      {hierarchy && <AdminHierarchy data={hierarchy} reload={refreshHierarchy} />}
+      {hierarchyError && <p role="alert">{hierarchyError} <Button variant="outline" onClick={() => void refreshHierarchy()}>Retry supervision</Button></p>}
+      <JobHierarchyPanel title="Your position" description="Who you report to and who reports to you, with their IDs." />
+      {!managed && <MetricGrid>
         <MetricCard
           label="Provisionable roles"
           value={visibleRoleOptions.length}
@@ -248,7 +264,7 @@ export function UserProvisioningView() {
           icon={DASHBOARD_ICONS.usersAndStaff}
         />
         <MetricCard
-          label="Line-scoped roles"
+          label="Department-scoped roles"
           value="2"
           hint="Telecaller and Officer"
           icon={DASHBOARD_ICONS.accessControl}
@@ -265,10 +281,10 @@ export function UserProvisioningView() {
           hint={access ? `${subAdmins.length} active Sub Admins` : "Main Admin view only"}
           icon={DASHBOARD_ICONS.payouts}
         />
-      </MetricGrid>
+      </MetricGrid>}
 
       <Dialog
-        open={createOpen}
+        open={createOpen && canCreate}
         onOpenChange={(open) => {
           if (!open && submitting) return;
           setCreateOpen(open);
@@ -284,13 +300,13 @@ export function UserProvisioningView() {
             description={
               result
                 ? "Share the one-use setup link below. The account remains available if link creation needs a retry."
-                : "Assign the narrowest role and business-line scope needed for this account."
+                : "Assign the narrowest role and department scope needed for this account."
             }
             closeLabel="Close staff creation"
           />
           <div className="min-h-0 overflow-y-auto py-1">
             {result ? (
-              <ProvisioningResult result={result} onReset={() => setResult(null)} />
+              <ProvisioningResult result={result} managed={Boolean(managed)} onReset={() => setResult(null)} />
             ) : (
               <form ref={formRef} className="space-y-5" onSubmit={(event) => void onSubmit(event)} noValidate>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -397,7 +413,7 @@ export function UserProvisioningView() {
 
                   {needsLine ? (
                     <div>
-                        <Label htmlFor="business_line">Business line<RequiredIndicator /></Label>
+                        <Label htmlFor="business_line">Department<RequiredIndicator /></Label>
                       <Select
                         name="business_line"
                         value={form.business_line}
@@ -409,7 +425,7 @@ export function UserProvisioningView() {
                         }
                       >
                           <SelectTrigger id="business_line" aria-required="true" aria-invalid={Boolean(fieldErrors.business_line)} aria-describedby={fieldErrors.business_line ? "business-line-error" : undefined}>
-                          <SelectValue placeholder="Choose a line" />
+                          <SelectValue placeholder="Choose a department" />
                         </SelectTrigger>
                         <SelectContent>
                           {LINE_OPTIONS.map((option) => (
@@ -453,6 +469,7 @@ export function UserProvisioningView() {
         </DialogContent>
       </Dialog>
 
+      {!managed && <>
       <DashboardPanel
         title="Staff access"
         description="Admin hierarchy and delegated operational capabilities"
@@ -535,6 +552,8 @@ export function UserProvisioningView() {
         />
       ) : null}
 
+      </>}
+      {(!managed || hierarchy?.powers.some(g => g.action === "admin.list_users")) && <>
       <DashboardPanel
         title="Operational accounts"
         description="Platform-wide account oversight. Suspending an account immediately invalidates its sessions; deleted and Main Admin accounts are protected."
@@ -560,15 +579,18 @@ export function UserProvisioningView() {
           </div>
         </DialogContent>
       </Dialog>
+      </>}
     </DashboardPage>
   );
 }
 
 function ProvisioningResult({
+  managed,
   result,
   onReset,
 }: {
   result: StaffCreateResponse;
+  managed: boolean;
   onReset: () => void;
 }) {
   return (
@@ -589,7 +611,7 @@ function ProvisioningResult({
         </p>
       </div>
 
-      {result.temp_password ? null : (
+      {managed ? <p>Open My Sub Admins to manage onboarding.</p> : result.temp_password ? null : (
         <p className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-text-secondary">
           This mobile number already had an account. Its existing password still works, so no new
           credential was issued.
@@ -598,12 +620,12 @@ function ProvisioningResult({
 
       {/* The link half is reachable either way — an account that kept its old
           password still needs a route to the setup handoff. */}
-      <TempCredentialPanel
+      {!managed && <TempCredentialPanel
         mobile={result.mobile}
         tempPassword={result.temp_password ?? undefined}
         authUserUuid={result.auth_user_uuid}
         autoCreate
-      />
+      />}
 
       <Button variant="outline" onClick={onReset}>
         <UserPlus className="h-4 w-4" aria-hidden="true" />

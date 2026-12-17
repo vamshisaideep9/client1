@@ -25,7 +25,7 @@ from app.models.loan import FeeOutcome, LoanApplication, LoanStatus, LoanType
 from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutType
 from app.models.profile import ClientProfile, ProfileStatus
 from app.models.user import User
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -46,8 +46,8 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _admin_token(user_id: str, *, platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _admin_token(user_id: str, *, platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": "admin", "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -55,7 +55,7 @@ def _admin_token(user_id: str, *, platform_scope: str = "true") -> str:
 async def _make_admin(client: AsyncClient) -> tuple[str, str]:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _admin_token(uid), uid
+    return await _admin_token(uid), uid
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -340,7 +340,7 @@ async def test_line_scoped_admin_rejected(client: AsyncClient) -> None:
     admin bypass requires platform_scope='true', not just role='admin'."""
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    token = _admin_token(uid, platform_scope="line")
+    token = await _admin_token(uid, platform_scope="line")
 
     res = await client.get("/api/v1/admin/fee-cashbacks/eligible", headers=_headers(token))
     assert res.status_code == 403

@@ -36,6 +36,41 @@ test("campaign tabs show one panel and remain usable on a narrow screen", async 
   await noOverflow(page);
 });
 
+test("Admin reviews the submission and explicitly approves the saved banner version", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, "admin");
+  let banner = {
+    id: FIXTURE_ID, title: "New loan campaign", status: "pending_approval", version: 2,
+    placement: "dashboard", business_line: "loans", banner_type: "default", audience_rules: {},
+    priority: 1, creator_name: "Campaign Author", created_by_uuid: FIXTURE_ID,
+    created_at: "2026-12-07T10:11:12Z", submitted_at: "2026-12-08T02:04:05Z",
+    starts_at: "2026-12-08T05:20:21Z", ends_at: "2026-12-09T06:22:23Z", updated_at: "2026-12-08T02:04:05Z",
+  };
+  let approvedVersion: string | null = null;
+  await page.route("**/api/v1/banners", route => route.fulfill({ json: { banners: [banner] } }));
+  await page.route(`**/api/v1/banners/${FIXTURE_ID}/review`, route => {
+    const changes = route.request().postDataJSON();
+    expect(changes.expected_version).toBe(banner.version);
+    banner = { ...banner, title: changes.title, version: banner.version + 1 };
+    return route.fulfill({ json: banner });
+  });
+  await page.route(`**/api/v1/banners/${FIXTURE_ID}/approve?**`, route => {
+    approvedVersion = new URL(route.request().url()).searchParams.get("expected_version");
+    return route.fulfill({ json: { ...banner, status: "approved" } });
+  });
+  await page.goto("/dashboard/campaign-approvals");
+  await page.getByText("New loan campaign", { exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Campaign Author")).toBeVisible();
+  await expect(dialog.getByText(/07:34:05 IST/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit banner" }).click();
+  await dialog.getByLabel("Title", { exact: false }).first().fill("Reviewed loan campaign");
+  await expect(dialog.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog.getByRole("heading", { name: "Reviewed loan campaign" }).first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect.poll(() => approvedVersion).toBe("3");
+});
+
 test("opening a notification reduces the badge, removes its preview and preserves history", async ({ page, baseURL }) => {
   await signIn(page, baseURL!, "client");
   const items = [1, 2].map((index) => ({ id: `${FIXTURE_ID.slice(0, -1)}${index}`, type: "admin_broadcast", title: `Update ${index}`, body: "Synthetic notification", href: "/dashboard/notifications", read_at: null as string | null, created_at: "2026-09-14T10:00:00Z" }));
@@ -52,6 +87,7 @@ test("opening a notification reduces the badge, removes its preview and preserve
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Notifications, 2 unread" }).click();
   await page.getByRole("link", { name: /Update 1/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\/notifications$/, { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
   const popover = page.locator('[data-slot="popover-content"]');
@@ -178,6 +214,22 @@ test("sub admin can inspect bonus rules and payout history without a payout acti
   await page.route("**/api/v1/referral-bonus-config", (route) => route.fulfill({ json: { configs: [{ id: FIXTURE_ID, bonus_amount: "2500", business_line: "loans", rule: { minimum_disbursal: 100000 }, active: true, is_referenced: true, created_at: "2026-09-01T12:00:00Z", updated_at: "2026-09-14T12:00:00Z" }] } }));
   await page.route("**/api/v1/referral-bonus-config/payout-activity/recent", (route) => route.fulfill({ json: { activity: [{ id: FIXTURE_ID, description: "Sample referral settlement", business_line: "loans", amount_paise: 250000, currency: "INR", status: "paid", created_at: "2026-09-14T12:00:00Z" }] } }));
   await page.goto("/dashboard/referral-rules");
+  await page.getByRole("button", { name: "About live referral rules" }).click();
+  await expect(page.getByText(/The live rule sets the reward/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "New rule" }).click();
+  const form = page.getByRole("dialog", { name: "New bonus rule" });
+  await expect(
+    form.getByRole("checkbox", { name: "Make this rule live immediately" }),
+  ).toBeDisabled();
+  await expect(form.getByText(/The ₹2500 rule is live for Loans/)).toBeVisible();
+  await form.getByRole("combobox", { name: "Department" }).click();
+  await page.getByRole("option", { name: "Real Estate" }).click();
+  await expect(
+    form.getByRole("checkbox", { name: "Make this rule live immediately" }),
+  ).toBeEnabled();
+  await form.getByRole("button", { name: "Close referral rule workspace" }).click();
+  await page.getByRole("button", { name: "Discard rule" }).click();
   await page.getByRole("link").filter({ hasText: "minimum disbursal" }).click();
   await expect(page.getByRole("heading", { name: "Bonus rule details" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("bonus-rule.png") });
