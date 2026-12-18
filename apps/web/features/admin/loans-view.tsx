@@ -39,6 +39,7 @@ import {
   WorkspaceLayout,
 } from "@/features/dashboard/workspace-dialog";
 import { RecordRefBadge, RecordRefText } from "@/features/dashboard/record-ref";
+import { AdminIntake, LoanSummary } from "@/features/loans/loan-summary";
 import { LoanProgressForm } from "@/features/loans/loan-progress-form";
 import { FormAnswerSummary } from "@/features/loans/form-answer-summary";
 import type { AdminLoanApplication } from "@/lib/admin-api";
@@ -366,8 +367,14 @@ export function AdminLoansView() {
               <WorkspaceLayout
                 editor={
                   <div className="mx-auto w-full max-w-3xl space-y-4">
+                    <AdminIntake key={active.id} application={active} />
+                    <LoanSummary details={active.details} />
                     <LoanProgressForm
+                      key={active.id + active.status}
                       application={{
+                        details: active.details,
+                        product: active.loan_type_label,
+                        bankName: active.bank_name,
                         id: active.id,
                         loan_type_id: active.loan_type_id,
                         status: active.status,

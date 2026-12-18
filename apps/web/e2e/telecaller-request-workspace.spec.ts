@@ -524,3 +524,104 @@ test("View full deal says when the deal is no longer available", async ({ page, 
   await expect(dialog.getByText("This deal is no longer available.")).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Stage timeline" })).toHaveCount(0);
 });
+
+// Synthetic intake and payment records. The browser must send only the edited section.
+test("loan information validates nested fields and counts a credit card once at 360px",async({page,baseURL},testInfo)=>{
+  const lead=rulesLead("working",{read_only:false,status_choices:[]});
+  lead.lead_progress="open";
+  lead.loan_applications[0].status=lead.latest_request.status="contacted";
+  await mockRulesLead(page,lead);
+  const requests: unknown[]=[];
+  await page.route("**/api/v1/telecaller/loan-applications/"+RULES_APP,async route=>{
+    requests.push(route.request().postDataJSON());
+    if(requests.length===1) return route.fulfill({status:422,json:{detail:[
+      {loc:["body","information","employment","salaried","pin"],msg:"Check your work PIN."}
+    ]}});
+    return route.fulfill({json:{}});
+  });
+  await openLead(page,baseURL!,360,RULES_LEAD);
+  await page.getByText(/Loan information · Complete/).click();
+  const save=page.getByRole("button",{name:"Save loan information"});
+  await save.click();
+  await expect(page.getByLabel("Gender")).toBeFocused();
+  await page.getByLabel("Employment type").selectOption("self_employed");
+  await expect(page.getByLabel(/GST turnover/)).toHaveCount(6);
+  await expect(page.getByLabel(/ITR income/)).toHaveCount(2);
+  await page.getByLabel("Employment type").selectOption("salaried");
+  await page.getByRole("button",{name:"Add loan or card"}).click();
+  await page.getByLabel("Loan or card type").selectOption("cc");
+  const field=(key:string)=>page.locator('[name="information.'+key+'"]');
+  for(const [key,val] of Object.entries({
+    gender:"Female",marital_status:"Single",qualification:"Graduate",dob:"1990-02-02",
+    address:"Sample address",pin:"500001","employment.employer":"Example",
+    "employment.net_monthly_salary":"35000","employment.total_months":"4",
+    "employment.location":"Sample","employment.pin":"50001",
+    "debts.0.bank":"Example","debts.0.outstanding":"123.25","debts.0.emi":"100.15"
+  }))await field(key).fill(val);
+  await field("employment.total_months.months").selectOption("3");
+  await expect(page.getByText("Outstanding ₹123.25 · Monthly EMI ₹100.15")).toBeVisible();
+  await save.click();
+  await expect(field("employment.pin")).toBeFocused();
+  await expect(page.getByText("Check your work PIN.")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.screenshot({path:testInfo.outputPath("intake.png")});
+  await field("employment.pin").fill("500001");
+  await save.click();
+  await expect.poll(()=>requests.length).toBe(2);
+  expect(requests[1]).toMatchObject({information:{employment:{total_months:51},debts:[{kind:"cc",emi:"100.15"}]}});
+});
+
+test("disbursement review locks a returned cheque until replacement and confirmation",async({page,baseURL},testInfo)=>{
+  const lead=rulesLead("working",{read_only:false,status_choices:[]});
+  const app=lead.loan_applications[0];
+  app.status=lead.latest_request.status="agreement_submitted_to_bank";
+  Object.assign(app,{bank_id:FIXTURE_ID,amount_sanctioned:"18000.00"});
+  await mockRulesLead(page,lead);
+  const requests: unknown[]=[];
+  await page.route("**/api/v1/telecaller/loan-applications/"+RULES_APP,async route=>{
+    const body=route.request().postDataJSON();
+    requests.push(body);
+    app.status=lead.latest_request.status=body.status;
+    Object.assign(app,{details:{disbursements:body.disbursements,pending_confirmation:body.status==="disbursed", final_loan_amount:body.final_loan_amount}});
+    return route.fulfill({json:{}});
+  });
+  await openLead(page,baseURL!,1440,RULES_LEAD);
+  const status=page.locator("#loan-progress-status-"+RULES_APP);
+  await status.click();
+  await page.getByRole("option",{name:"Disbursed",exact:true}).click();
+  await page.getByLabel("Disbursement type").selectOption("bt_fresh");
+  await page.getByLabel("Disbursement date").fill("2026-01-02");
+  await page.getByLabel("Annual interest (%)",{exact:true}).fill("8.5");
+  await page.getByLabel("Tenure in months").fill("36");
+  await page.getByLabel("Balance transfer amount").fill("10000.10");
+  await page.getByLabel("Direct amount").fill("1000.20");
+  await page.getByLabel("Balance transfer cheque").selectOption("deposited");
+  await page.getByLabel("Direct cheque").selectOption("returned");
+  const save=page.getByRole("button",{name:"Save changes",exact:true});
+  await page.getByLabel("Direct amount").fill("1e3");
+  await save.click();
+  await expect(page.getByLabel("Direct amount")).toBeFocused();
+  await page.getByLabel("Direct amount").fill("1000.20");
+  await save.click();
+  const dialog=page.getByRole("dialog",{name:"Review disbursements"});
+  await expect(dialog).toContainText("Total ₹11000.30");
+  expect(requests).toHaveLength(0);
+  await page.screenshot({path:testInfo.outputPath("review.png")});
+  await dialog.getByRole("button",{name:"Save disbursements"}).click();
+  await expect(page.getByText(/Disbursements · confirmation pending/)).toBeVisible();
+  await status.click();
+  await page.getByRole("option",{name:"Closed",exact:true}).click();
+  const confirm=page.getByLabel(/Confirm final loan amount/);
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByLabel("Direct amount")).toBeDisabled();
+  await save.click();
+  await expect(page.getByText("Record each deposited replacement before closing.")).toBeVisible();
+  await page.getByLabel("Direct cheque").selectOption("deposited");
+  await save.click();
+  await expect(page.getByText("Confirm the final loan amount to close this application.")).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await confirm.check();
+  await save.click();
+  await expect(page.getByText("Final loan amount ₹11000.30")).toBeVisible();
+  expect(requests[1]).toMatchObject({status:"closed",final_loan_amount:"11000.30",disbursements:[{direct_cheque:"deposited"}]});
+});

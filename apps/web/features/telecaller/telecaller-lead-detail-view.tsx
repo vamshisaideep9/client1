@@ -99,6 +99,7 @@ function RequestWorkspace({
       return application ? (
         <TelecallerLoanAppsSection
           applications={[application]}
+          intakeOpen={lead.lead_progress === "open"}
           readOnly={readOnly}
           onAddTxn={actions.addTxn}
           onUpdateApp={actions.updateApp}
