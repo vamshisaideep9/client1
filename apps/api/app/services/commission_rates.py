@@ -566,7 +566,7 @@ async def reject(
 # Commission entry pre-fill
 # ---------------------------------------------------------------------------
 
-SuggestionBasis = Literal["sanctioned", "requested", "fixed"]
+SuggestionBasis = Literal["final", "sanctioned", "requested", "fixed"]
 
 
 def _paise(amount_rupees: Decimal | float | None) -> int | None:
@@ -583,11 +583,12 @@ def suggest_commission(
     amount_paise: int | None,
     amount_sanctioned: Decimal | float | None,
     amount_requested: Decimal | float | None,
+    final_loan_amount: Decimal | float | None = None,
 ) -> tuple[int | None, SuggestionBasis | None, int | None]:
     """(suggested paise, basis, basis amount in paise) for one disbursed loan.
 
     A fixed rate suggests its amount. A percent rate applies to the
-    sanctioned amount, or the requested amount when no sanction was recorded
+    confirmed final amount, falling back to sanctioned then requested
     (the contest "true amount" rule); integer paise, rounded half up, capped
     at the per-commission ceiling. No usable amount means no suggestion.
     """
@@ -595,8 +596,10 @@ def suggest_commission(
         return amount_paise, "fixed", None
     if percent_bps is None:
         return None, None, None
-    basis: SuggestionBasis = "sanctioned"
-    basis_paise = _paise(amount_sanctioned)
+    basis: SuggestionBasis = "final"
+    basis_paise = _paise(final_loan_amount)
+    if basis_paise is None:
+        basis, basis_paise = "sanctioned", _paise(amount_sanctioned)
     if basis_paise is None:
         basis, basis_paise = "requested", _paise(amount_requested)
     if basis_paise is None:

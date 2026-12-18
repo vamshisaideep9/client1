@@ -1,8 +1,9 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { AmountRangeFields } from "@/features/dashboard/amount-range-fields";
-import { optionsFromLabels } from "@/features/dashboard/filter-options";
+import { filterAriaLabel, optionsFromLabels, type FilterOption } from "@/features/dashboard/filter-options";
 import { DateRangeFields, FilterSelect } from "@/features/dashboard/filter-select";
 import type { MoreFilterGroup } from "@/features/dashboard/more-filters";
 import {
@@ -14,13 +15,19 @@ import {
 
 import {
   CALL_STATUS_FILTER_LABEL,
+  EXPIRED_OPTIONS,
   INTEREST_LABEL,
   LOAN_STATUS_LABEL,
   NO_LEAD_SIGNAL_OPTIONS,
+  REASSIGNED_OPTIONS,
   REFERRER_SOURCE_LABEL,
+  RESUBMISSION_OPTIONS,
+  type LeadHistoryFilters,
+  type LeadPeopleFilters,
   type LeadSignalFilters,
   type LeadSignalOptions,
   type LeadSignalScope,
+  type YesNoFilter,
 } from "./lead-signal-filters";
 
 const CALL_STATUS_OPTIONS = optionsFromLabels(CALL_STATUS_FILTER_LABEL);
@@ -97,11 +104,13 @@ export function leadSignalFilterGroups({
       title: "Product",
       content: (
         <>
-          <FilterSelect
+          <MultiSelect
             label="Product"
-            value={filters.loanTypeId}
+            ariaLabel={filterAriaLabel("Product")}
             options={options.loanTypes}
-            onValueChange={(loanTypeId) => onChange({ loanTypeId })}
+            value={filters.loanTypeIds}
+            onChange={(loanTypeIds) => onChange({ loanTypeIds })}
+            emptyText="No products yet."
           />
           <FilterSelect
             label="Bank"
@@ -190,4 +199,93 @@ export function leadSignalFilterGroups({
     });
   }
   return groups;
+}
+
+/**
+ * Round 4 lead-history filters for a filter bar's `extra` slot: Resubmission,
+ * Expired and Reassigned (yes / no / either). `only` limits them, e.g. to the
+ * ones a list's rows can answer.
+ */
+export function LeadHistoryFilterFields({
+  filters,
+  onChange,
+  only = ["resubmission", "expired", "reassigned"],
+}: {
+  filters: LeadHistoryFilters;
+  onChange: (patch: Partial<LeadHistoryFilters>) => void;
+  only?: readonly (keyof LeadHistoryFilters)[];
+}) {
+  return (
+    <>
+      {only.includes("resubmission") ? (
+        <FilterSelect
+          label="Resubmission"
+          value={filters.resubmission}
+          options={RESUBMISSION_OPTIONS}
+          onValueChange={(value) => onChange({ resubmission: value as YesNoFilter })}
+        />
+      ) : null}
+      {only.includes("expired") ? (
+        <FilterSelect
+          label="Expiry"
+          value={filters.expired}
+          options={EXPIRED_OPTIONS}
+          onValueChange={(value) => onChange({ expired: value as YesNoFilter })}
+        />
+      ) : null}
+      {only.includes("reassigned") ? (
+        <FilterSelect
+          label="Reassignment"
+          value={filters.reassigned}
+          options={REASSIGNED_OPTIONS}
+          onValueChange={(value) => onChange({ reassigned: value as YesNoFilter })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The "People" group of "More filters" (round 4): the assigned Telecaller and
+ * the lead's Officer, each a multi-select of staff codes. Either list may be
+ * left out (`telecallers` / `officers` undefined).
+ */
+export function leadPeopleFilterGroup({
+  filters,
+  onChange,
+  telecallers,
+  officers,
+}: {
+  filters: LeadPeopleFilters;
+  onChange: (patch: Partial<LeadPeopleFilters>) => void;
+  telecallers?: readonly FilterOption[];
+  officers?: readonly FilterOption[];
+}): MoreFilterGroup {
+  return {
+    title: "People",
+    content: (
+      <>
+        {telecallers ? (
+          <MultiSelect
+            label="Telecaller"
+            ariaLabel={filterAriaLabel("Telecaller")}
+            options={telecallers}
+            value={filters.telecallerCodes}
+            onChange={(telecallerCodes) => onChange({ telecallerCodes })}
+            emptyText="No telecallers yet."
+          />
+        ) : null}
+        {officers ? (
+          <MultiSelect
+            label="Officer"
+            ariaLabel={filterAriaLabel("Officer")}
+            options={officers}
+            value={filters.officerCodes}
+            onChange={(officerCodes) => onChange({ officerCodes })}
+            emptyText="No officers yet."
+          />
+        ) : null}
+      </>
+    ),
+  };
 }

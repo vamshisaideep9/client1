@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -12,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { fieldErrorProps } from "@/lib/form-validation";
 import { listAdminLoanTypes, type AdminLoanType } from "@/lib/loan-config-api";
 
 type ProductCategory = AdminLoanType["category"];
@@ -36,8 +38,10 @@ export function specialtyGroups(products: readonly AdminLoanType[]) {
  * Officer: any active loan, credit card or insurance product. The API and the
  * database re-check the role, line and product.
  */
-export function ProductSpecialtySelect({ id, value, onChange, disabled, currentLabel }: {
+export function ProductSpecialtySelect({ id, value, onChange, disabled, currentLabel, fieldError }: {
   id: string; value: string; onChange: (value: string) => void; disabled?: boolean; currentLabel?: string | null;
+  /** Why the chosen product was refused, shown under the select. */
+  fieldError?: string;
 }) {
   const [products, setProducts] = React.useState<AdminLoanType[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -58,7 +62,7 @@ export function ProductSpecialtySelect({ id, value, onChange, disabled, currentL
   return <div className="space-y-2">
     <Label htmlFor={id}>Product specialty (optional)</Label>
     <Select value={value || "none"} onValueChange={(next) => onChange(next === "none" ? "" : next)} disabled={disabled || loading}>
-      <SelectTrigger id={id} aria-describedby={`${id}-help`}><SelectValue placeholder="No specialty" /></SelectTrigger>
+      <SelectTrigger id={id} {...fieldErrorProps(`${id}-error`, fieldError, `${id}-help`)}><SelectValue placeholder="No specialty" /></SelectTrigger>
       <SelectContent>
         <SelectItem value="none">No specialty</SelectItem>
         {missing && <SelectItem value={value} disabled>{currentLabel ?? "Current specialty"}{loading ? "" : " (unavailable)"}</SelectItem>}
@@ -69,6 +73,7 @@ export function ProductSpecialtySelect({ id, value, onChange, disabled, currentL
       </SelectContent>
     </Select>
     <p id={`${id}-help`} aria-live="polite" className="text-xs leading-5 text-text-secondary">{loading ? "Loading products…" : !error && products.length === 0 ? "No active products are available. You can leave this blank." : "New work for this product goes to its specialists first. Existing work stays where it is."}</p>
+    <FieldError id={`${id}-error`}>{fieldError}</FieldError>
     {error && <div role="alert" className="space-y-2 text-sm text-error"><p>Could not load products. {error}</p><Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => { setLoading(true); setRetry((key) => key + 1); }}>Retry products</Button></div>}
   </div>;
 }

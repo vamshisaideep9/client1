@@ -1,42 +1,13 @@
 "use client";
 
-import * as React from "react";
-
-import { getAdminHome, type AdminHome } from "@/lib/admin-api";
+import { useLine } from "@/features/dashboard/line-provider";
+import { getAdminHome } from "@/lib/admin-api";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 
 export function useAdminHome() {
-  const [home, setHome] = React.useState<AdminHome | null>(null);
-  const [status, setStatus] = React.useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = React.useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = React.useState<number | null>(null);
-  const [reloadKey, setReloadKey] = React.useState(0);
-
-  const retry = React.useCallback(() => {
-    setStatus("loading");
-    setError(null);
-    setErrorStatus(null);
-    setReloadKey((k) => k + 1);
-  }, []);
-
-  React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const res = await getAdminHome();
-      if (!active) return;
-      if (!res.ok) {
-        setError(res.error);
-        setErrorStatus(res.status);
-        setStatus("error");
-        return;
-      }
-      setHome(res.data);
-      setStatus("ready");
-    };
-    void run();
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
-
+  const { activeLine } = useLine();
+  const { data: home, status, error, errorStatus, retry } = useWorkspaceRead(
+    () => getAdminHome(), [activeLine],
+  );
   return { home, status, error, errorStatus, retry };
 }

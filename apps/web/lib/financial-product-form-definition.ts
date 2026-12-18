@@ -1,9 +1,12 @@
+import { isFullRowField } from "@/lib/financial-product-answers";
 import type {
   ProductCategory,
   ProductFormDefinition,
 } from "@/lib/loan-config-api";
 
 export type ProductFormDefinitionErrors = Record<string, string>;
+
+export const MAX_WHOLE_NUMBER = 999_999_999;
 
 const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
 const OPTION_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
@@ -83,6 +86,33 @@ export function validateProductFormDefinition(
         if (invalid) {
           errors[`${fieldPath}.options`] =
             "Use unique option keys and non-empty labels within the supported lengths.";
+        }
+      }
+
+      const min = field.min_value ?? null;
+      const max = field.max_value ?? null;
+      if ((min !== null || max !== null) && field.input_type !== "integer") {
+        errors[`${fieldPath}.bounds`] = "Only whole-number fields may set a minimum or maximum.";
+      } else if (
+        [min, max].some(
+          (bound) => bound !== null && (!Number.isInteger(bound) || bound < 0 || bound > MAX_WHOLE_NUMBER),
+        )
+      ) {
+        errors[`${fieldPath}.bounds`] = `Use whole numbers from 0 to ${MAX_WHOLE_NUMBER}.`;
+      } else if (min !== null && max !== null && min > max) {
+        errors[`${fieldPath}.bounds`] = "The minimum must not be greater than the maximum.";
+      }
+
+      if (field.beside_previous) {
+        const previous = section.fields[fieldIndex - 1];
+        if (!previous) {
+          errors[`${fieldPath}.layout`] = "The first field in a section cannot sit beside a previous field.";
+        } else if (isFullRowField(field)) {
+          errors[`${fieldPath}.layout`] = "Long text and multiple-choice fields take a full row.";
+        } else if (isFullRowField(previous)) {
+          errors[`${fieldPath}.layout`] = "A field cannot sit beside a long text or multiple-choice field.";
+        } else if (previous.beside_previous) {
+          errors[`${fieldPath}.layout`] = "Only two fields can share a row.";
         }
       }
 

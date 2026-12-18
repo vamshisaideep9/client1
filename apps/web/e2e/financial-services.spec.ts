@@ -67,8 +67,10 @@ test("catalogue cards and provider applications remain inside Dhanadhara", async
   await expect(page).toHaveURL(new RegExp(`${detailPath}$`), { timeout: 90_000 });
 
   await expect(page.getByText("Compare here. Continue here.")).toBeVisible();
+  // Since c2b9fb24 a loan's hero offers only an enquiry and each provider card
+  // carries its own internal application; other services keep the hero quote.
   const internalAction = page
-    .getByRole("link", { name: /Apply inside Dhanadhara|Request a quote/ })
+    .getByRole("link", { name: /Apply with this option|Request a quote/ })
     .first();
   await expect(internalAction).toHaveAttribute(
     "href",

@@ -15,8 +15,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.record_reference import ApplicationRef, EnquiryRef
 from app.models.loan import FeeOutcome, LoanStatus
 from app.schemas.financial_products import FormAnswers, ProductCategory, ProductFormDefinition
+from app.schemas.lead_progress import LeadProgressLiteral
+from app.schemas.loan_information import Disbursements, LoanInformation, PositiveMoney
 
 
 class LoanTypeSummary(BaseModel):
@@ -42,6 +45,7 @@ class PreferredProviderOfferSnapshot(BaseModel):
 
 class LoanApplicationRead(BaseModel):
     id: UUID
+    application_ref: ApplicationRef
     loan_type: LoanTypeSummary
     status: LoanStatus
     status_reason: str | None
@@ -56,6 +60,10 @@ class LoanApplicationRead(BaseModel):
     form_schema_snapshot: ProductFormDefinition | None
     form_answers: FormAnswers | None
     provider_offer_snapshot: PreferredProviderOfferSnapshot | None
+    # Round 6 S10b: the derived progress of the Client's own lead behind this
+    # application (label only; services/lead_progress.py). Set by every
+    # /loans/applications response.
+    lead_progress: LeadProgressLiteral | None = None
 
 
 class LoanApplicationListResponse(BaseModel):
@@ -93,6 +101,7 @@ class FinancialServiceEnquiryCreate(BaseModel):
 
 class FinancialServiceEnquiryRead(BaseModel):
     id: UUID
+    enquiry_ref: EnquiryRef
     product: LoanTypeSummary
     status: str
     form_version: int
@@ -134,6 +143,9 @@ class LoanApplicationProgressUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    information: LoanInformation | None = None
+    disbursements: Disbursements | None = None
+    final_loan_amount: PositiveMoney | None = None
     status: LoanStatus | None = None
     status_reason: Annotated[str | None, Field(default=None, max_length=1000)] = None
     amount_sanctioned: Annotated[
@@ -154,6 +166,9 @@ class LoanApplicationProgressUpdate(BaseModel):
         if all(
             v is None
             for v in (
+                self.information,
+                self.disbursements,
+                self.final_loan_amount,
                 self.status,
                 self.status_reason,
                 self.amount_sanctioned,

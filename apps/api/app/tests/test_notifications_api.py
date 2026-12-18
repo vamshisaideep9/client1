@@ -17,7 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
-from conftest import full_registration
+from conftest import full_registration, legacy_staff_token
 
 _TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 
@@ -32,8 +32,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _admin_token(uid: str) -> str:
-    return create_access_token(
+async def _admin_token(uid: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -137,16 +137,19 @@ async def test_support_ticket_create_emits_notification(client: AsyncClient) -> 
     token, _ = await full_registration(client, lines=["real_estate"])
     headers = {"Authorization": f"Bearer {token}"}
 
-    await client.post(
+    created = await client.post(
         "/api/v1/support-tickets/tickets",
         headers=headers,
         json={"category": "general", "subject": "Help", "body": "I need help with my account."},
     )
+    assert created.status_code == 201, created.text
 
     listed = await client.get("/api/v1/notifications", headers=headers)
     notifications = listed.json()["notifications"]
     assert len(notifications) == 1
     assert notifications[0]["type"] == "support_ticket_received"
+    # Round 4: the notification opens this ticket on the Support page.
+    assert notifications[0]["href"] == f"/dashboard/support?ticket={created.json()['id']}"
 
 
 @pytest.mark.asyncio
@@ -262,7 +265,7 @@ async def test_platform_admin_list_and_count_are_own_only(client: AsyncClient) -
 
     _, admin_mobile = await full_registration(client, lines=["real_estate"])
     admin_uid = await _auth_user_uuid(admin_mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     listed = await client.get("/api/v1/notifications", headers=admin_headers)
     assert listed.json() == {"notifications": []}
@@ -290,7 +293,7 @@ async def test_platform_admin_read_all_does_not_touch_other_users(client: AsyncC
 
     _, admin_mobile = await full_registration(client, lines=["real_estate"])
     admin_uid = await _auth_user_uuid(admin_mobile)
-    admin_headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    admin_headers = {"Authorization": f"Bearer {await _admin_token(admin_uid)}"}
 
     resp = await client.post("/api/v1/notifications/read-all", headers=admin_headers)
     assert resp.status_code == 204
@@ -316,7 +319,7 @@ async def test_platform_admin_can_audit_notifications_without_mutating_owner_fee
     admin_uid = await _auth_user_uuid(admin_mobile)
     audited = await client.get(
         "/api/v1/notifications/admin/audit",
-        headers={"Authorization": f"Bearer {_admin_token(admin_uid)}"},
+        headers={"Authorization": f"Bearer {await _admin_token(admin_uid)}"},
     )
     assert audited.status_code == 200, audited.text
     item = next(

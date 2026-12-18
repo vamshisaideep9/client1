@@ -1,4 +1,6 @@
 "use client";
+
+import { instantFromIST } from "@/lib/media-time";
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
@@ -44,6 +46,7 @@ import { DESTINATION_HINT, DestinationInput } from "./destination-input";
 import { cn } from "@/lib/utils";
 
 import { AudienceRuleFields, emptyAudienceRules } from "./audience-rule-fields";
+import { BannerVideoFields, bannerVideoPayload } from "./banner-video-fields";
 import { CampaignMediaPicker } from "./campaign-media-picker";
 import { CampaignPreviewPanel } from "./campaign-preview-panel";
 import { BannerPreview, placementLabel } from "./cms-previews";
@@ -103,7 +106,7 @@ const PLACEMENT_ORDER: readonly Placement[] = [
 ];
 
 const LINE_OPTIONS: readonly { value: BusinessLine; label: string }[] = [
-  { value: "both", label: "Both lines" },
+  { value: "both", label: "Both departments" },
   { value: "loans", label: "Loans" },
   { value: "real_estate", label: "Real Estate" },
 ];
@@ -174,6 +177,7 @@ export function BannerForm({
   const [mediaPreviewUrl, setMediaPreviewUrl] = React.useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = React.useState("");
   const [videoAssetId, setVideoAssetId] = React.useState("");
+  const [videoPreviewUrl, setVideoPreviewUrl] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<BannerTemplate[]>([]);
   const [properties, setProperties] = React.useState<AdminProperty[]>([]);
   const [catalogLoading, setCatalogLoading] = React.useState(true);
@@ -214,7 +218,7 @@ export function BannerForm({
   function choosePlacement(next: Placement) {
     const requiredLine = forcedLine(next);
     if (allowedLines && requiredLine && !canActOnLine(allowedLines, requiredLine)) {
-      toast.error("This placement requires access to its business line.");
+      toast.error("This placement requires access to its department.");
       return;
     }
 
@@ -313,7 +317,7 @@ export function BannerForm({
         max: 2_147_483_647,
       });
       if (priorityError) next.priority = priorityError;
-      if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
+      if (startsAt && endsAt && new Date(endsAt + "+05:30") <= new Date(startsAt + "+05:30")) {
         next.schedule = "End must be after start.";
       }
       if (bannerType === "personalized" && !audienceRules.user_types?.length) {
@@ -387,13 +391,12 @@ export function BannerForm({
       cta_label: ctaLabel.trim() || null,
       image_key: null,
       media_asset_id: mediaAssetId || null,
-      youtube_url: isPublic && youtubeUrl.trim() ? youtubeUrl.trim() : null,
-      video_media_asset_id: isPublic && !youtubeUrl.trim() && videoAssetId ? videoAssetId : null,
+      ...bannerVideoPayload(youtubeUrl, videoAssetId),
       deep_link: propertyId ? null : deepLink.trim() || null,
       audience_rules: bannerType === "personalized" ? audienceRules : emptyAudienceRules(),
       priority: Number(priority) || 0,
-      starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-      ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+      starts_at: instantFromIST(startsAt),
+      ends_at: instantFromIST(endsAt),
     });
     if (!result.ok) {
       setSubmitting(false);
@@ -471,7 +474,8 @@ export function BannerForm({
                 : deepLink || null,
               image_url: previewImage,
               rera_verified: selectedProperty?.rera_verification_status === "verified",
-              youtube_video_id: isPublic ? youtubeIdFromLink(youtubeUrl) : null,
+              youtube_video_id: youtubeIdFromLink(youtubeUrl),
+              video_url: !youtubeUrl.trim() && videoAssetId ? videoPreviewUrl : null,
             }}
           />
         </CampaignPreviewPanel>
@@ -535,7 +539,7 @@ export function BannerForm({
             </div>
 
             <div className="rounded-xl border border-border p-4">
-              <Label>Business line</Label>
+              <Label>Department</Label>
               {forcedLine(placement) ? (
                 <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--nav-tint)] px-3 py-1 text-sm font-medium text-brand-link">
                   {LINE_OPTIONS.find((option) => option.value === forcedLine(placement))?.label}
@@ -546,7 +550,7 @@ export function BannerForm({
               ) : (
                 <div
                   role="radiogroup"
-                  aria-label="Business line"
+                  aria-label="Department"
                   className="mt-2 flex flex-wrap gap-2"
                 >
                   {LINE_OPTIONS.filter((option) => !allowedLines || canActOnLine(allowedLines, option.value)).map((option) => (
@@ -691,49 +695,18 @@ export function BannerForm({
             />
             <FieldError id="banner-artwork-error">{fieldErrors.artwork}</FieldError>
 
-            {isPublic ? (
-              <section className="space-y-4 rounded-xl border border-border p-4" aria-labelledby="banner-video-heading">
-                <div>
-                  <h3 id="banner-video-heading" className="text-sm font-semibold text-text-primary">
-                    Video (optional)
-                  </h3>
-                  <p className="mt-1 text-xs text-text-secondary">
-                    Add a YouTube link or an uploaded MP4. The artwork above becomes the video&apos;s
-                    poster. YouTube loads only when a visitor presses play.
-                  </p>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="banner-youtube-url">YouTube link</Label>
-                  <Input
-                    id="banner-youtube-url"
-                    type="url"
-                    inputMode="url"
-                    value={youtubeUrl}
-                    maxLength={300}
-                    onChange={(event) => setYoutubeUrl(event.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=..."
-                    aria-invalid={Boolean(fieldErrors.video)}
-                    aria-describedby={fieldErrors.video ? "banner-video-error" : undefined}
-                  />
-                </div>
-                {youtubeUrl.trim() ? (
-                  <p className="text-xs text-text-secondary">
-                    Using the YouTube link. Clear it to choose an uploaded video instead.
-                  </p>
-                ) : (
-                  <CampaignMediaPicker
-                    usageTypes={["banner_video"]}
-                    businessLine={businessLine}
-                    value={videoAssetId}
-                    onChange={(id) => setVideoAssetId(id)}
-                    label="Uploaded video"
-                    invalid={Boolean(fieldErrors.video)}
-                    describedBy={fieldErrors.video ? "banner-video-error" : undefined}
-                  />
-                )}
-                <FieldError id="banner-video-error">{fieldErrors.video}</FieldError>
-              </section>
-            ) : null}
+            <BannerVideoFields
+              audience={isPublic ? "public" : "dashboard"}
+              businessLine={businessLine}
+              youtubeUrl={youtubeUrl}
+              onYoutubeUrlChange={setYoutubeUrl}
+              videoAssetId={videoAssetId}
+              onVideoAssetChange={(id, previewUrl) => {
+                setVideoAssetId(id);
+                setVideoPreviewUrl(previewUrl);
+              }}
+              error={fieldErrors.video}
+            />
 
             {allowsProperty ? (
               <div className="rounded-xl border border-border p-4">
@@ -891,11 +864,11 @@ export function BannerForm({
                   </FieldError>
                 </div>
                 <div>
-                  <Label htmlFor="starts-at">Goes live at</Label>
+                  <Label htmlFor="starts-at">Goes live at (IST)</Label>
                   <Input
                     id="starts-at"
                     name="starts_at"
-                    type="datetime-local"
+                    type="datetime-local" step="1"
                     value={startsAt}
                     onChange={(event) => {
                       setStartsAt(event.target.value);
@@ -910,11 +883,11 @@ export function BannerForm({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ends-at">Archives at</Label>
+                  <Label htmlFor="ends-at">Archives at (IST)</Label>
                   <Input
                     id="ends-at"
                     name="ends_at"
-                    type="datetime-local"
+                    type="datetime-local" step="1"
                     value={endsAt}
                     onChange={(event) => {
                       setEndsAt(event.target.value);

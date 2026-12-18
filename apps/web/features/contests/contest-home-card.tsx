@@ -9,6 +9,8 @@ import { StatusBadge } from "@/features/dashboard/status-badge";
 import { formatContestDates, formatMetricValue, STATUS_LABEL, STATUS_TONE } from "@/lib/contest-rules";
 import { listMyContests, type MyContestSummary } from "@/lib/contests-api";
 
+import { FundingBadge } from "./funding-badge";
+
 const SHOWN = 3;
 
 /**
@@ -48,6 +50,7 @@ export function ContestHomeCard() {
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-text-primary">{contest.title}</span>
                   <StatusBadge tone={STATUS_TONE[contest.status]}>{STATUS_LABEL[contest.status]}</StatusBadge>
+                  <FundingBadge contest={contest} />
                 </span>
                 <span className="block text-sm text-text-secondary">
                   {contest.me

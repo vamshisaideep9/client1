@@ -3,11 +3,22 @@
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
+import { fieldErrorProps } from "@/lib/form-validation";
 import { ACCESS_LINES, ACTION_LABELS, ASSIGNMENTS, listSelectedRelationshipAgents, searchRelationshipAgents, type AccessLine, type Assignment, type RelationshipAgent, type SubAdminGrant } from "@/lib/sub-admin-access";
 
 const assignments = Object.keys(ASSIGNMENTS) as Assignment[];
 const lines = Object.keys(ACCESS_LINES) as AccessLine[];
+
+function newGrant(assignment: Assignment, line: AccessLine): SubAdminGrant {
+  return {
+    assignment,
+    business_line: line,
+    // Payroll requires a separate choice for each department.
+    actions: assignment === "account_manager" ? ["view", "prepare"] : ["view", ...ASSIGNMENTS[assignment].actions],
+  };
+}
 
 function AgentAssignments({ grant, onChange }: { grant: SubAdminGrant; onChange: (grant: SubAdminGrant) => void }) {
   const [query, setQuery] = React.useState("");
@@ -111,9 +122,12 @@ function AssignedAgentList({ ids, known, label, onRemove }: {
   );
 }
 
-export function SubAdminGrantEditor({ grants, onChange, disabled }: {
+export function SubAdminGrantEditor({ grants, onChange, disabled, error }: {
   grants: SubAdminGrant[]; onChange: (grants: SubAdminGrant[]) => void; disabled?: boolean;
+  /** Why the API refused these grants, shown under them. */
+  error?: string;
 }) {
+  const errorId = React.useId();
   function save(assignment: Assignment, line: AccessLine, grant?: SubAdminGrant) {
     const remaining = grants.filter((item) => item.assignment !== assignment || item.business_line !== line);
     onChange(grant ? [...remaining, grant] : remaining);
@@ -131,8 +145,8 @@ export function SubAdminGrantEditor({ grants, onChange, disabled }: {
               return (
                 <div key={line}>
                   <label className="flex min-h-9 items-center gap-2 text-sm">
-                    <input type="checkbox" checked={Boolean(grant)}
-                      onChange={(event) => save(assignment, line, event.target.checked ? { assignment, business_line: line, actions: ["view", ...ASSIGNMENTS[assignment].actions] } : undefined)} />
+                    <input type="checkbox" checked={Boolean(grant)} {...fieldErrorProps(errorId, error)}
+                      onChange={(event) => save(assignment, line, event.target.checked ? newGrant(assignment, line) : undefined)} />
                     {ACCESS_LINES[line]}
                   </label>
                   {grant ? ASSIGNMENTS[assignment].actions.map((action) => (
@@ -150,6 +164,7 @@ export function SubAdminGrantEditor({ grants, onChange, disabled }: {
           </fieldset>
         ))}
       </div>
+      <FieldError id={errorId}>{error}</FieldError>
       <div aria-live="polite" className="rounded-lg bg-muted/50 p-3 text-sm">
         <p className="font-medium">Dashboard preview</p>
         {grants.length ? (

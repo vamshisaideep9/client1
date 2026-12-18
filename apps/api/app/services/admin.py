@@ -38,13 +38,14 @@ from app.models.profile import (
     SubAdminAccessProfile,
     SubmissionStatus,
 )
-from app.models.staff_team import StaffTeam
+from app.models.staff_team import StaffTeam, StaffTeamMember
 from app.models.user import User, UserStatus
 from app.schemas.admin import StaffCreateRequest
 from app.services import storage
 from app.services.admin_notify import notify_admins
 from app.services.agent_applications import scrub_documents
 from app.services.audit_log import record as record_audit
+from app.services.leads import lock_lead_mobile
 from app.services.sub_admin_access import read_access, validate_assigned_agents
 
 
@@ -168,6 +169,15 @@ async def is_primary_admin(
     )
 
 
+async def require_nonstaff_account(db: AsyncSession, target_id: UUID) -> None:
+    """Serialize identity-wide actions with role attachment to the same account."""
+    target = await db.get(User, target_id, with_for_update=True)
+    if target is None or await db.scalar(
+        select(StaffProfile.id).where(StaffProfile.auth_user_uuid == target_id).limit(1)
+    ):
+        raise AdminUserNotFound
+
+
 async def list_operational_users(
     db: AsyncSession,
     *,
@@ -180,6 +190,11 @@ async def list_operational_users(
     created_from: datetime | None = None,
     created_to: datetime | None = None,
     never_logged_in: bool | None = None,
+    exclude_staff: bool = False,
+    staff_only: bool = False,
+    department: str | None = None,
+    product_id: UUID | None = None,
+    team_manager: UUID | None = None,
 ) -> tuple[list[tuple[User, list[str], list[ClientProfile]]], int]:
     """Operational account directory, filtered server-side.
 
@@ -194,8 +209,19 @@ async def list_operational_users(
     anything else would widen a PII surface for no operational gain. It is also
     applied to the tombstoned column values, so a soft-deleted account cannot be
     found by a mobile that has already been erased.
+
+    The staff filters (round 6, the Teams page's All staff view) all match one
+    staff profile: `staff_only` keeps accounts that have one, `department` its
+    line (a dual-line profile matches either), `product_id` its product
+    specialty and `team_manager` membership of a live team that Sub Admin
+    manages. A staff `role` joins the same profile. `business_line` still
+    means a Client profile's line. `exclude_staff` wins over all of them.
     """
     predicates = []
+    if exclude_staff:
+        predicates.append(
+            ~select(StaffProfile.id).where(StaffProfile.auth_user_uuid == User.id).exists()
+        )
 
     if search:
         pattern = f"%{search.strip()}%"
@@ -226,13 +252,30 @@ async def list_operational_users(
         predicates.append(
             select(ClientProfile.id).where(ClientProfile.auth_user_uuid == User.id).exists()
         )
-    elif role is not None:
+
+    staff_conditions = []
+    if role is not None and role not in ("agent", "client"):
+        staff_conditions.append(StaffProfile.role == StaffRole(role))
+    if department is not None:
+        staff_conditions.append(StaffProfile.business_line.in_((department, "both")))
+    if product_id is not None:
+        staff_conditions.append(StaffProfile.loan_specialty_id == product_id)
+    if team_manager is not None:
+        staff_conditions.append(
+            StaffProfile.id.in_(
+                select(StaffTeamMember.staff_profile_uuid)
+                .join(StaffTeam, StaffTeam.id == StaffTeamMember.team_uuid)
+                .where(
+                    StaffTeam.manager_staff_profile_uuid == team_manager,
+                    StaffTeam.archived_at.is_(None),
+                    StaffTeamMember.business_line == StaffTeam.business_line,
+                )
+            )
+        )
+    if staff_conditions or staff_only:
         predicates.append(
             select(StaffProfile.id)
-            .where(
-                StaffProfile.auth_user_uuid == User.id,
-                StaffProfile.role == StaffRole(role),
-            )
+            .where(StaffProfile.auth_user_uuid == User.id, *staff_conditions)
             .exists()
         )
 
@@ -307,6 +350,25 @@ async def set_operational_user_status(
         raise AdminUserUpdateForbidden
     if target.status == target_status:
         return target
+    if target_status == UserStatus.ACTIVE and await db.scalar(
+        select(StaffProfile.id).where(
+            StaffProfile.auth_user_uuid == target.id,
+            StaffProfile.role == StaffRole.ADMIN,
+            StaffProfile.is_primary_admin.is_(False),
+        )
+    ):
+        await db.execute(text("SELECT pg_advisory_xact_lock(73190421)"))
+        count = await db.scalar(
+            select(func.count())
+            .select_from(StaffProfile)
+            .where(
+                StaffProfile.role == StaffRole.ADMIN,
+                StaffProfile.is_primary_admin.is_(False),
+                StaffProfile.status == ProfileStatus.ACTIVE,
+            )
+        )
+        if count >= ADDITIONAL_ADMIN_LIMIT:
+            raise AdminUserUpdateForbidden
     previous_status = target.status
     target.status = target_status
     profile_status = (
@@ -378,6 +440,10 @@ def operational_email_for(user: User) -> str | None:
 def operational_mobile_for(user: User) -> str | None:
     """Never return the internal deleted-{uuid} account-deletion tombstone."""
     return None if user.status == UserStatus.SOFT_DELETED else user.mobile
+
+
+class AgentApplicationAccountConflict(Exception):
+    """The applicant needs a separate, independently verified Agent login."""
 
 
 class AgentApplicationAlreadyReviewed(Exception):
@@ -731,6 +797,43 @@ async def set_staff_feature(
     await db.commit()
 
 
+async def _agent_upgrade_candidate(db: AsyncSession, application: AgentApplication) -> User | None:
+    """Return an eligible same-line Client, or None for an unused mobile (SRS §5.9)."""
+    if application.mobile:
+        # Use registration's lock even when there is no user row to lock yet.
+        await lock_lead_mobile(db, application.mobile)
+    if application.applicant_auth_user_uuid is not None:
+        user = await db.get(User, application.applicant_auth_user_uuid, with_for_update=True)
+        if user is None or (application.mobile and user.mobile != application.mobile):
+            raise AgentApplicationAccountConflict
+    elif application.mobile:
+        user = await db.scalar(
+            select(User).where(User.mobile == application.mobile).with_for_update()
+        )
+        if user is None:
+            return None
+    else:
+        raise AgentApplicationAccountConflict
+
+    # Even an inactive second line carries history. An Agent login takes
+    # precedence over Client access, so never convert a multi-line account.
+    clients = (
+        await db.scalars(
+            select(ClientProfile).where(ClientProfile.auth_user_uuid == user.id).with_for_update()
+        )
+    ).all()
+    if (
+        user.status != UserStatus.ACTIVE
+        or len(clients) != 1
+        or clients[0].status != ProfileStatus.ACTIVE
+        or clients[0].business_line != application.business_line
+        or await db.scalar(select(StaffProfile.id).where(StaffProfile.auth_user_uuid == user.id))
+        or await db.scalar(select(AgentProfile.id).where(AgentProfile.auth_user_uuid == user.id))
+    ):
+        raise AgentApplicationAccountConflict
+    return user
+
+
 async def approve_agent_application(
     db: AsyncSession,
     application_id: UUID,
@@ -749,15 +852,10 @@ async def approve_agent_application(
         raise AgentApplicationAlreadyReviewed
 
     temp_password: str | None = None
-    user: User | None = None
-    if application.applicant_auth_user_uuid is not None:
-        user = await db.get(User, application.applicant_auth_user_uuid)
-    elif application.mobile:
-        user = await db.scalar(select(User).where(User.mobile == application.mobile))
-
+    user = await _agent_upgrade_candidate(db, application)
+    converted_from_client = user is not None
     if user is None:
-        if not application.mobile:
-            raise ValueError("Application has no applicant account and no mobile to create one.")
+        assert application.mobile
         temp_password = generate_temp_password(application.mobile)
         # The public intake endpoint (migration c1d2e3f4a5b6) now collects a
         # real email; use it so the new agent can actually receive
@@ -794,8 +892,16 @@ async def approve_agent_application(
         except IntegrityError as exc:
             raise AgentApplicationEmailConflict from exc
 
+    if converted_from_client:
+        # A Client session must not survive or refresh into a privileged role.
+        from app.services.auth_service import _revoke_all_refresh_tokens
+
+        user.session_version += 1
+        await _revoke_all_refresh_tokens(db, user.id, commit=False)
+
     profile = AgentProfile(
         auth_user_uuid=user.id,
+        converted_from_client=converted_from_client,
         agent_code="",
         business_line=application.business_line,
         application_uuid=application.id,

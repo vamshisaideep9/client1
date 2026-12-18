@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.staff_analytics import AnalyticsKpi, StaffAnalyticsResponse
 from app.schemas.telecaller import (
     STAFF_NOTE_MAX_CHARS,
@@ -21,11 +22,19 @@ from app.schemas.telecaller import (
     InterestLevelLiteral,
     LeadActivityRead,
     LeadFacets,
+    LeadLifecycleRead,
+    LeadOfficerRead,
     LeadReferrerRead,
     LeadRequestSummary,
     LeadTransactionSummary,
     LoanStatusLiteral,
     ManagerNoteRead,
+    TaskRead,
+    TelecallerFinancialEnquiryRead,
+    TelecallerLoanApplicationRead,
+    TelecallerPropertyDealRead,
+    TelecallerPropertyEnquiryRead,
+    TelecallerSiteVisitRead,
 )
 
 TeamLine = Literal["loans", "real_estate"]
@@ -48,6 +57,13 @@ class TeamPersonRead(BaseModel):
     staff_code: str
     status: str
     business_line: str | None
+    # Admin team reads and the add-member picker only (null elsewhere): the
+    # person's open work in the team's line, which stays with them when they
+    # leave or join a team (round 6). A Telecaller team counts open leads
+    # (assigned or working), an Officer team open tasks (assigned, in progress
+    # or blocked): the work a team manager can see and move.
+    open_leads: int | None = None
+    open_tasks: int | None = None
 
 
 class TeamMemberRead(TeamPersonRead):
@@ -179,6 +195,24 @@ class TeamLeadRow(BaseModel):
     assigned_to: TeamAssignee | None = None
     signals: TeamLeadSignals = Field(default_factory=TeamLeadSignals)
     hidden_fields: list[str] = Field(default_factory=list)
+    # Round 4 lead list filters: Agent resubmissions, when the Agent's window
+    # ended, moves to a Telecaller after a hand-over, and the lead's current
+    # Officer (name and staff code only, through lead_list_officers).
+    resubmit_count: int = 0
+    last_resubmitted_at: datetime | None = None
+    agent_expired_at: datetime | None = None
+    reassign_count: int = 0
+    last_reassigned_at: datetime | None = None
+    officer: LeadOfficerRead | None = None
+    # Round 5 (items 11, 12): which status changes the lifecycle rules allow
+    # now; a closed lead is read-only.
+    lifecycle: LeadLifecycleRead | None = None
+    # Round 6 S10b: the progress people see, derived from the lead's loan
+    # applications, latest decisive call and hand-overs (services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
+    # A negative call after the loan was disbursed or closed (or the lead
+    # converted): the progress stays, and the manager should look at it.
+    needs_review: bool = False
 
 
 class TeamTaskRow(BaseModel):
@@ -220,11 +254,33 @@ class TeamWorkResponse(BaseModel):
 TeamWorkNoteRead = ManagerNoteRead
 
 
+class TeamLeadActivityRead(LeadActivityRead):
+    """A call on the lead, with the team member who logged it. Null when the
+    caller is not on this team: a member of another team the same manager
+    runs (calls by people outside the manager's teams are not readable)."""
+
+    caller: TeamAssignee | None = None
+
+
 class TeamLeadDetailResponse(BaseModel):
+    """One team lead, read-only, as its Telecaller sees it (round 5, item 13).
+
+    Applications, enquiries, visits, deals, transactions and field tasks come
+    from the manager's own RLS session through the Telecaller's mappers and
+    the Telecaller field rules; a field those rules hide is null here. Calls
+    are every call on the lead logged by a member of the team, newest first,
+    each with the request it was about."""
+
     lead: TeamLeadRow
     assigned_to: TeamMemberRead
-    activities: list[LeadActivityRead]
+    activities: list[TeamLeadActivityRead]
     notes: list[TeamWorkNoteRead] = Field(default_factory=list)
+    loan_applications: list[TelecallerLoanApplicationRead] = Field(default_factory=list)
+    financial_enquiries: list[TelecallerFinancialEnquiryRead] = Field(default_factory=list)
+    property_enquiries: list[TelecallerPropertyEnquiryRead] = Field(default_factory=list)
+    site_visits: list[TelecallerSiteVisitRead] = Field(default_factory=list)
+    property_deals: list[TelecallerPropertyDealRead] = Field(default_factory=list)
+    tasks: list[TaskRead] = Field(default_factory=list)
 
 
 class TeamTaskDetailResponse(BaseModel):

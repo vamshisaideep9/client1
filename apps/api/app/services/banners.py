@@ -334,6 +334,7 @@ async def submit_banner(
         offer_id=banner.offer_id,
         property_id=banner.property_id,
         allow_legacy=banner.template_id is None and banner.category_key is None,
+        has_media_asset=banner.media_asset_id is not None,
     )
     try:
         rules = AudienceRules.model_validate(banner.audience_rules)
@@ -359,15 +360,27 @@ async def submit_banner(
     return banner
 
 
-async def approve_banner(banner_id: UUID, reviewer_uuid: UUID) -> Banner | None:
+async def approve_banner(
+    banner_id: UUID,
+    reviewer_uuid: UUID,
+    *,
+    permitted_lines: set[str] | None = None,
+    expected_version: int | None = None,
+) -> Banner | None:
     async with AsyncSessionLocal() as session:
         # FOR UPDATE: serialize concurrent approvals so a second reviewer sees
         # status != pending_approval.
         banner = await session.get(Banner, banner_id, with_for_update=True)
+        if banner is not None and permitted_lines is not None:
+            line = banner.business_line
+            if line not in permitted_lines and not (line == "both" and len(permitted_lines) == 2):
+                return None
         if banner is None:
             return None
         if banner.status != BannerStatus.PENDING_APPROVAL:
             raise BannerAlreadyReviewed
+        if expected_version is not None and banner.version != expected_version:
+            raise BannerChanged
         await validate_banner_configuration(
             session,
             placement=banner.placement,
@@ -376,6 +389,7 @@ async def approve_banner(banner_id: UUID, reviewer_uuid: UUID) -> Banner | None:
             offer_id=banner.offer_id,
             property_id=banner.property_id,
             allow_legacy=banner.template_id is None and banner.category_key is None,
+            has_media_asset=banner.media_asset_id is not None,
         )
         try:
             rules = AudienceRules.model_validate(banner.audience_rules)
@@ -421,9 +435,15 @@ async def approve_banner(banner_id: UUID, reviewer_uuid: UUID) -> Banner | None:
         return banner
 
 
-async def reject_banner(banner_id: UUID, reviewer_uuid: UUID, note: str) -> Banner | None:
+async def reject_banner(
+    banner_id: UUID, reviewer_uuid: UUID, note: str, *, permitted_lines: set[str] | None = None
+) -> Banner | None:
     async with AsyncSessionLocal() as session:
         banner = await session.get(Banner, banner_id, with_for_update=True)
+        if banner is not None and permitted_lines is not None:
+            line = banner.business_line
+            if line not in permitted_lines and not (line == "both" and len(permitted_lines) == 2):
+                return None
         if banner is None:
             return None
         if banner.status != BannerStatus.PENDING_APPROVAL:
@@ -541,10 +561,16 @@ async def archive_banner(banner_id: UUID, actor_uuid: UUID, actor_role: str) -> 
         return banner
 
 
-async def remove_banner(banner_id: UUID, reviewer_uuid: UUID, note: str) -> Banner | None:
+async def remove_banner(
+    banner_id: UUID, reviewer_uuid: UUID, note: str, *, permitted_lines: set[str] | None = None
+) -> Banner | None:
     """Hide a campaign immediately while preserving its review and audit history."""
     async with AsyncSessionLocal() as session:
         banner = await session.get(Banner, banner_id, with_for_update=True)
+        if banner is not None and permitted_lines is not None:
+            line = banner.business_line
+            if line not in permitted_lines and not (line == "both" and len(permitted_lines) == 2):
+                return None
         if banner is None or banner.removed_at is not None:
             return None
         removed_at = datetime.now(UTC)

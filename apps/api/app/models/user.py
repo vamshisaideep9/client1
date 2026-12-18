@@ -1,6 +1,6 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text
@@ -108,6 +108,8 @@ class User(Base):
     income_source: Mapped[str | None] = mapped_column(String(32), nullable=True)
     income_amount_minor: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     income_period: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_of_birth: Mapped[date | None]
+    marital_status: Mapped[str | None] = mapped_column(String(10))
     occupation: Mapped[str | None] = mapped_column(String(120), nullable=True)
     location: Mapped[str | None] = mapped_column(Text, nullable=True)
     # CS-026: optional six-digit pincode. Its place name comes from the
