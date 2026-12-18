@@ -141,6 +141,7 @@ from app.services.admin import (
     AdditionalAdminLimitReached,
     AdminUserNotFound,
     AdminUserUpdateForbidden,
+    AgentApplicationAccountConflict,
     AgentApplicationAlreadyReviewed,
     AgentApplicationEmailConflict,
     InvalidLoanSpecialty,
@@ -1124,6 +1125,15 @@ async def approve_agent(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This application has already been reviewed.",
+        ) from exc
+    except AgentApplicationAccountConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This account cannot be upgraded to Agent. Ask the applicant to apply again "
+                "with a different mobile number, verify it by OTP and use an email address "
+                "that is not linked to another account."
+            ),
         ) from exc
     except AgentApplicationEmailConflict as exc:
         raise HTTPException(
