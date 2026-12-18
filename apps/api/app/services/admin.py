@@ -45,6 +45,7 @@ from app.services import storage
 from app.services.admin_notify import notify_admins
 from app.services.agent_applications import scrub_documents
 from app.services.audit_log import record as record_audit
+from app.services.leads import lock_lead_mobile
 from app.services.sub_admin_access import read_access, validate_assigned_agents
 
 
@@ -441,6 +442,10 @@ def operational_mobile_for(user: User) -> str | None:
     return None if user.status == UserStatus.SOFT_DELETED else user.mobile
 
 
+class AgentApplicationAccountConflict(Exception):
+    """The applicant needs a separate, independently verified Agent login."""
+
+
 class AgentApplicationAlreadyReviewed(Exception):
     """Raised when approve/reject targets a row that is no longer pending."""
 
@@ -792,6 +797,43 @@ async def set_staff_feature(
     await db.commit()
 
 
+async def _agent_upgrade_candidate(db: AsyncSession, application: AgentApplication) -> User | None:
+    """Return an eligible same-line Client, or None for an unused mobile (SRS §5.9)."""
+    if application.mobile:
+        # Use registration's lock even when there is no user row to lock yet.
+        await lock_lead_mobile(db, application.mobile)
+    if application.applicant_auth_user_uuid is not None:
+        user = await db.get(User, application.applicant_auth_user_uuid, with_for_update=True)
+        if user is None or (application.mobile and user.mobile != application.mobile):
+            raise AgentApplicationAccountConflict
+    elif application.mobile:
+        user = await db.scalar(
+            select(User).where(User.mobile == application.mobile).with_for_update()
+        )
+        if user is None:
+            return None
+    else:
+        raise AgentApplicationAccountConflict
+
+    # Even an inactive second line carries history. An Agent login takes
+    # precedence over Client access, so never convert a multi-line account.
+    clients = (
+        await db.scalars(
+            select(ClientProfile).where(ClientProfile.auth_user_uuid == user.id).with_for_update()
+        )
+    ).all()
+    if (
+        user.status != UserStatus.ACTIVE
+        or len(clients) != 1
+        or clients[0].status != ProfileStatus.ACTIVE
+        or clients[0].business_line != application.business_line
+        or await db.scalar(select(StaffProfile.id).where(StaffProfile.auth_user_uuid == user.id))
+        or await db.scalar(select(AgentProfile.id).where(AgentProfile.auth_user_uuid == user.id))
+    ):
+        raise AgentApplicationAccountConflict
+    return user
+
+
 async def approve_agent_application(
     db: AsyncSession,
     application_id: UUID,
@@ -810,15 +852,10 @@ async def approve_agent_application(
         raise AgentApplicationAlreadyReviewed
 
     temp_password: str | None = None
-    user: User | None = None
-    if application.applicant_auth_user_uuid is not None:
-        user = await db.get(User, application.applicant_auth_user_uuid)
-    elif application.mobile:
-        user = await db.scalar(select(User).where(User.mobile == application.mobile))
-
+    user = await _agent_upgrade_candidate(db, application)
+    converted_from_client = user is not None
     if user is None:
-        if not application.mobile:
-            raise ValueError("Application has no applicant account and no mobile to create one.")
+        assert application.mobile
         temp_password = generate_temp_password(application.mobile)
         # The public intake endpoint (migration c1d2e3f4a5b6) now collects a
         # real email; use it so the new agent can actually receive
@@ -855,8 +892,16 @@ async def approve_agent_application(
         except IntegrityError as exc:
             raise AgentApplicationEmailConflict from exc
 
+    if converted_from_client:
+        # A Client session must not survive or refresh into a privileged role.
+        from app.services.auth_service import _revoke_all_refresh_tokens
+
+        user.session_version += 1
+        await _revoke_all_refresh_tokens(db, user.id, commit=False)
+
     profile = AgentProfile(
         auth_user_uuid=user.id,
+        converted_from_client=converted_from_client,
         agent_code="",
         business_line=application.business_line,
         application_uuid=application.id,
