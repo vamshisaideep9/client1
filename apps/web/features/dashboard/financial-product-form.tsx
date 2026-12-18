@@ -12,14 +12,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  fieldCells,
+  integerRangeMessage,
+  isFullRowField,
+  isOutsideRange,
+} from "@/lib/financial-product-answers";
 import type { FinancialProduct } from "@/lib/loans";
 import { isValidMobile } from "@/lib/phone";
 
 export type ProductAnswers = Record<string, string | string[]>;
 export type ProductAnswerErrors = Record<string, string>;
+type ProductField = FinancialProduct["form_schema"]["sections"][number]["fields"][number];
 
 function isVisible(
-  field: FinancialProduct["form_schema"]["sections"][number]["fields"][number],
+  field: ProductField,
   answers: ProductAnswers,
 ): boolean {
   return !field.condition || answers[field.condition.field_key] === field.condition.equals;
@@ -83,6 +90,8 @@ export function validateProductAnswers(
         (!/^[0-9]+$/.test(value.trim()) || Number(value) > 999_999_999)
       ) {
         errors[field.key] = `${field.label} must be a whole number no greater than 999999999.`;
+      } else if (field.input_type === "integer" && isOutsideRange(field, Number(value.trim()))) {
+        errors[field.key] = integerRangeMessage(field) ?? `Enter a valid ${field.label.toLowerCase()}.`;
       } else if (field.input_type === "date") {
         const normalized = value.trim();
         const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
@@ -189,141 +198,47 @@ export function FinancialProductFormFields({
             <p className="text-sm text-text-secondary">{section.description}</p>
           ) : null}
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {section.fields.map((field) => {
-              if (!isVisible(field, answers)) return null;
-              const id = `product-field-${field.key}`;
-              const errorId = `${id}-error`;
-              const helpId = `${id}-help`;
-              const describedBy = [field.help_text ? helpId : null, errors[field.key] ? errorId : null]
-                .filter(Boolean)
-                .join(" ") || undefined;
-              const value = answers[field.key];
-
+            {fieldCells(section.fields, (field) => isVisible(field, answers)).map((cell) => {
+              const fieldProps = (field: ProductField) => ({
+                field,
+                value: answers[field.key],
+                error: errors[field.key],
+                disabled,
+                onChange: (value: string | string[]) => update(field.key, value),
+              });
+              if (cell.length === 1) {
+                const [field] = cell;
+                return (
+                  <ProductFieldInput
+                    key={field.key}
+                    {...fieldProps(field)}
+                    // content-start: a taller neighbour (a message, a wrapped label)
+                    // must not spread this label and input apart.
+                    className={
+                      isFullRowField(field)
+                        ? "grid content-start gap-1.5 sm:col-span-2 xl:col-span-3"
+                        : "grid content-start gap-1.5"
+                    }
+                  />
+                );
+              }
+              // Two fields set side by side (years and months of work
+              // experience) share one row at every width. A subgrid lines up
+              // their labels, inputs and messages even when a label wraps.
               return (
                 <div
-                  key={field.key}
-                  className={field.input_type === "textarea" || field.input_type === "multi_select" ? "grid gap-1.5 sm:col-span-2 xl:col-span-3" : "grid gap-1.5"}
+                  key={cell.map((field) => field.key).join("+")}
+                  className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:col-span-2"
+                  data-field-row=""
                 >
-                  <Label id={`${id}-label`} htmlFor={field.input_type === "multi_select" ? undefined : id}>
-                    {field.label}
-                    {field.required ? (
-                      <>
-                        <span aria-hidden="true"> *</span>
-                        <span className="sr-only"> (required)</span>
-                      </>
-                    ) : null}
-                  </Label>
-
-                  {field.input_type === "textarea" ? (
-                    <Textarea
-                      id={id}
-                      value={typeof value === "string" ? value : ""}
-                      disabled={disabled}
-                      required={field.required}
-                      maxLength={2000}
-                      aria-invalid={Boolean(errors[field.key])}
-                      aria-describedby={describedBy}
-                      placeholder={field.placeholder ?? undefined}
-                      onChange={(event) => update(field.key, event.target.value)}
+                  {cell.map((field) => (
+                    <ProductFieldInput
+                      key={field.key}
+                      {...fieldProps(field)}
+                      paired
+                      className="row-span-3 grid min-w-0 grid-rows-subgrid"
                     />
-                  ) : field.input_type === "select" ? (
-                    <Select
-                      value={typeof value === "string" ? value : ""}
-                      disabled={disabled}
-                      onValueChange={(selected) => update(field.key, selected)}
-                    >
-                      <SelectTrigger
-                        id={id}
-                        aria-required={field.required}
-                        aria-invalid={Boolean(errors[field.key])}
-                        aria-describedby={describedBy}
-                      >
-                        <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(field.options ?? []).map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : field.input_type === "multi_select" ? (
-                    <div
-                      className="grid gap-2 rounded-lg border border-border p-3"
-                      role="group"
-                      aria-labelledby={`${id}-label`}
-                      aria-describedby={describedBy}
-                      data-invalid={Boolean(errors[field.key]) || undefined}
-                    >
-                      {(field.options ?? []).map((option) => {
-                        const selected = Array.isArray(value) ? value : [];
-                        const checked = selected.includes(option.value);
-                        return (
-                          <div key={option.value} className="flex items-center gap-2">
-                            <Checkbox
-                              aria-required={field.required}
-                              aria-invalid={Boolean(errors[field.key])}
-                              id={`${id}-${option.value}`}
-                              checked={checked}
-                              disabled={disabled}
-                              onCheckedChange={(nextChecked) =>
-                                update(
-                                  field.key,
-                                  nextChecked === true
-                                    ? [...selected, option.value]
-                                    : selected.filter((item) => item !== option.value),
-                                )
-                              }
-                            />
-                            <Label htmlFor={`${id}-${option.value}`} className="font-normal">
-                              {option.label}
-                            </Label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : field.input_type === "phone" ? (
-                    <MobileInput
-                      id={id}
-                      value={typeof value === "string" ? value : ""}
-                      disabled={disabled}
-                      required={field.required}
-                      aria-invalid={Boolean(errors[field.key])}
-                      aria-describedby={describedBy}
-                      placeholder={field.placeholder ?? undefined}
-                      onChange={(event) => update(field.key, event.target.value)}
-                    />
-                  ) : (
-                    <Input
-                      id={id}
-                      type={field.input_type === "date" ? "date" : "text"}
-                      inputMode={
-                        field.input_type === "currency"
-                          ? "decimal"
-                          : field.input_type === "integer" || field.input_type === "pincode"
-                            ? "numeric"
-                            : undefined
-                      }
-                      value={typeof value === "string" ? value : ""}
-                      disabled={disabled}
-                      required={field.required}
-                      maxLength={field.input_type === "pincode" ? 6 : 200}
-                      aria-invalid={Boolean(errors[field.key])}
-                      aria-describedby={describedBy}
-                      placeholder={field.placeholder ?? undefined}
-                      onChange={(event) => update(field.key, event.target.value)}
-                    />
-                  )}
-
-                  {field.help_text ? (
-                    <p id={helpId} className="text-xs text-text-secondary">{field.help_text}</p>
-                  ) : null}
-                  {errors[field.key] ? (
-                    <p id={errorId} role="alert" className="text-sm text-destructive">
-                      {errors[field.key]}
-                    </p>
-                  ) : null}
+                  ))}
                 </div>
               );
             })}
@@ -332,4 +247,192 @@ export function FinancialProductFormFields({
       ))}
     </div>
   );
+}
+
+function ProductFieldInput({
+  field,
+  value,
+  error,
+  disabled,
+  onChange,
+  className,
+  paired = false,
+}: {
+  field: ProductField;
+  value: string | string[] | undefined;
+  error: string | undefined;
+  disabled: boolean;
+  onChange: (value: string | string[]) => void;
+  className: string;
+  /** In a side-by-side row: label, input and messages are the three rows. */
+  paired?: boolean;
+}) {
+  const id = `product-field-${field.key}`;
+  const errorId = `${id}-error`;
+  const helpId = `${id}-help`;
+  const describedBy = [field.help_text ? helpId : null, error ? errorId : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
+  const messages = (
+    <>
+      {field.help_text ? (
+        <p id={helpId} className="text-xs text-text-secondary">{field.help_text}</p>
+      ) : null}
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+
+  return (
+    <div className={className}>
+      <Label
+        id={`${id}-label`}
+        htmlFor={field.input_type === "multi_select" ? undefined : id}
+        // Beside another field the label often wraps: it flows as text (the
+        // required mark follows the last word) and sits just above its input.
+        className={paired ? "block self-end leading-snug" : undefined}
+      >
+        {field.label}
+        {field.required ? (
+          <>
+            <span aria-hidden="true"> *</span>
+            <span className="sr-only"> (required)</span>
+          </>
+        ) : null}
+      </Label>
+
+      {field.input_type === "textarea" ? (
+        <Textarea
+          id={id}
+          value={typeof value === "string" ? value : ""}
+          disabled={disabled}
+          required={field.required}
+          maxLength={2000}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
+          placeholder={field.placeholder ?? undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : field.input_type === "select" ? (
+        <Select
+          value={typeof value === "string" ? value : ""}
+          disabled={disabled}
+          onValueChange={(selected) => onChange(selected)}
+        >
+          <SelectTrigger
+            id={id}
+            aria-required={field.required}
+            aria-invalid={Boolean(error)}
+            aria-describedby={describedBy}
+          >
+            <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
+          </SelectTrigger>
+          <SelectContent>
+            {(field.options ?? []).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : field.input_type === "multi_select" ? (
+        <div
+          className="grid gap-2 rounded-lg border border-border p-3"
+          role="group"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy}
+          data-invalid={Boolean(error) || undefined}
+        >
+          {(field.options ?? []).map((option) => {
+            const selected = Array.isArray(value) ? value : [];
+            const checked = selected.includes(option.value);
+            return (
+              <div key={option.value} className="flex items-center gap-2">
+                <Checkbox
+                  aria-required={field.required}
+                  aria-invalid={Boolean(error)}
+                  id={`${id}-${option.value}`}
+                  checked={checked}
+                  disabled={disabled}
+                  onCheckedChange={(nextChecked) =>
+                    onChange(
+                      nextChecked === true
+                        ? [...selected, option.value]
+                        : selected.filter((item) => item !== option.value),
+                    )
+                  }
+                />
+                <Label htmlFor={`${id}-${option.value}`} className="font-normal">
+                  {option.label}
+                </Label>
+              </div>
+            );
+          })}
+        </div>
+      ) : field.input_type === "phone" ? (
+        <MobileInput
+          id={id}
+          value={typeof value === "string" ? value : ""}
+          disabled={disabled}
+          required={field.required}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
+          placeholder={field.placeholder ?? undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <Input
+          id={id}
+          type={field.input_type === "date" ? "date" : "text"}
+          inputMode={
+            field.input_type === "currency"
+              ? "decimal"
+              : field.input_type === "integer" || field.input_type === "pincode"
+                ? "numeric"
+                : undefined
+          }
+          value={typeof value === "string" ? value : ""}
+          disabled={disabled}
+          required={field.required}
+          maxLength={field.input_type === "pincode" ? 6 : 200}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
+          placeholder={field.placeholder ?? undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+
+      {paired ? (
+        <div className="grid content-start gap-1.5">{messages}</div>
+      ) : (
+        messages
+      )}
+    </div>
+  );
+}
+
+/** Keys of the fields the form shows for these answers. */
+export function visibleFieldKeys(product: FinancialProduct, answers: ProductAnswers): Set<string> {
+  return new Set(
+    product.form_schema.sections.flatMap((section) =>
+      section.fields.filter((field) => isVisible(field, answers)).map((field) => field.key),
+    ),
+  );
+}
+
+/** Move focus to the first field, in form order, that has an error. */
+export function focusFirstInvalidField(product: FinancialProduct, errors: ProductAnswerErrors) {
+  const first = product.form_schema.sections
+    .flatMap((section) => section.fields)
+    .find((field) => errors[field.key]);
+  if (!first) return;
+  const id = `product-field-${first.key}`;
+  // A multiple-choice field has no single input: focus its first option.
+  const target =
+    document.getElementById(id) ??
+    document.querySelector<HTMLElement>(`button[id^="${id}-"], input[id^="${id}-"]`);
+  target?.focus();
 }

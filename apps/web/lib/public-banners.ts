@@ -6,9 +6,8 @@
 
 import type { components } from "@contracts/generated/schema";
 
-import { isAllowedAssetUrl } from "@/lib/allowed-asset-url";
 import { serverFetchJson } from "@/lib/api/server";
-import { resolveBannerCta } from "@/lib/banner-cta";
+import { mapPublicBanner } from "@/lib/map-public-banner";
 import type { HeroBanner } from "@/lib/banners";
 import { PUBLIC_BANNERS_TAG } from "@/lib/public-banners-cache";
 
@@ -28,40 +27,7 @@ type Schemas = components["schemas"];
 // it's re-checked here rather than trusted blindly.
 export { isAllowedAssetUrl } from "@/lib/allowed-asset-url";
 
-export function mapPublicBanner(raw: Schemas["PublicBannerRead"]): HeroBanner {
-  // Re-checked like image_url: an id that is not exactly 11 safe characters is
-  // dropped, both as the embed and as the default CTA destination.
-  const youtubeId =
-    raw.youtube_video_id && /^[A-Za-z0-9_-]{11}$/.test(raw.youtube_video_id)
-      ? raw.youtube_video_id
-      : undefined;
-  return {
-    id: raw.id,
-    title: raw.title,
-    subtitle: raw.subtitle ?? undefined,
-    // The component's cream-placeholder branch handles undefined -- kept
-    // for a banner with no image, or one whose image_url somehow isn't on
-    // an allowed host (shouldn't happen post write-validator; see the guard
-    // above and services/storage.py::public_asset_url).
-    image: raw.image_url && isAllowedAssetUrl(raw.image_url) ? raw.image_url : undefined,
-    reraVerified: raw.rera_verified || undefined,
-    youtubeId,
-    // A video URL off the asset allowlist is dropped.
-    videoUrl: raw.video_url && isAllowedAssetUrl(raw.video_url) ? raw.video_url : undefined,
-    // deep_link is CMS copy that becomes an href. lib/banner-cta.ts accepts a
-    // same-origin path (next/link) or a strict https link (new-tab anchor)
-    // and drops anything else -- protocol-relative, backslash, http:,
-    // javascript: or credential-bearing -- rather than trusting it. With no
-    // destination, an attached YouTube video becomes the destination. Without
-    // a button the title/subtitle still render.
-    cta: resolveBannerCta({
-      deepLink: raw.deep_link,
-      ctaLabel: raw.cta_label,
-      youtubeVideoId: youtubeId,
-    }) ?? undefined,
-  };
-}
-
+export { mapPublicBanner } from "@/lib/map-public-banner";
 // Never throws, never rejects, same contract as getPublicListings(): the
 // homepage must keep rendering when the fetch fails or the table is simply
 // empty. The hero caller (app/(public)/page.tsx) falls back to
@@ -81,10 +47,8 @@ export async function getHeroBanners(
 ): Promise<HeroBanner[]> {
   const res = await serverFetchJson<Schemas["PublicBannerListResponse"]>(
     `/api/v1/public/banners?placement=${encodeURIComponent(placement)}`,
-    // Tagged so an Admin approval or removal clears it at once (see
-    // app/actions/revalidate-public-banners.ts); 60 s remains the fallback
-    // for scheduler-driven changes.
-    { revalidate: 60, tags: [PUBLIC_BANNERS_TAG] },
+    // Fetch current publication state on every server render.
+    { revalidate: 0, tags: [PUBLIC_BANNERS_TAG] },
   );
   if (!res.ok) return [];
   return res.data.banners.map(mapPublicBanner);

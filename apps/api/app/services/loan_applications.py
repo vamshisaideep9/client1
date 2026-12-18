@@ -11,8 +11,11 @@ on_hold/rejected reachable as a side-branch from any non-terminal status and
 on_hold resumable to any _ORDER status or rejected. Admin obeys the exact
 same machine as Telecaller in this slice (platform override means "acts on
 any application", not "may skip the rules") — moving a terminal application
-backward would collide with the one-active-application-per-client partial
-unique index (2b3c4d5e6f7a), so that's deferred rather than solved here.
+backward would collide with the one-active-application-per-loan-type partial
+unique index (f227a2b3c4db), so that's deferred rather than solved here. That
+index treats DISBURSED as finished, so the one remaining way back into the
+active set (disbursed -> on hold) is refused with ActiveApplicationOfSameType
+when the Client already has a newer active application of the same type.
 """
 
 from __future__ import annotations
@@ -21,17 +24,22 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.audit_log import AuditAction
+from app.models.lead import Lead
 from app.models.loan import Bank, LoanApplication, LoanStatus
 from app.models.notification import NotificationType
 from app.models.profile import ClientProfile
 from app.schemas.loans import LoanApplicationProgressUpdate
 from app.services import referrals
 from app.services.audit_log import record as record_audit
+from app.services.financial_products import is_active_per_type_violation
 from app.services.loan_config import is_bank_available
+from app.services.loan_information import apply_details
+from app.services.notification_links import loan_application_href
 from app.services.notifications import emit_notification
 
 _ORDER = [
@@ -91,6 +99,12 @@ class TerminalApplication(Exception):
 
 class InvalidStatusTransition(Exception):
     """Raised on a backward move or any move out of a terminal status."""
+
+
+class ActiveApplicationOfSameType(Exception):
+    """Raised when a disbursed application would become active again (on hold)
+    while the Client already has another active application of its loan type,
+    which the per-loan-type partial unique index (f227a2b3c4db) forbids."""
 
 
 class StatusReasonRequired(Exception):
@@ -160,13 +174,33 @@ async def apply_progress_update(
     actor_uuid: UUID,
     actor_role: str,
 ) -> LoanApplication:
-    # Race guard: lock the row before evaluating/mutating (assign_lead_to_telecaller
-    # in services/leads.py is the precedent). `application` was fetched without a
-    # lock by the caller's role-scoped accessor; db.get() on the same identity
-    # returns the same mapped object, now row-locked.
-    locked = await db.get(LoanApplication, application.id, with_for_update=True)
-    assert locked is not None  # the caller's own accessor just loaded this row
+    # Serialize assignment, intake and closure. Recheck scope after waiting and
+    # replace any stale attributes loaded by the route before the lock.
+    lead = await db.scalar(
+        select(Lead)
+        .where(Lead.id == application.lead_uuid)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    locked = await db.scalar(
+        select(LoanApplication)
+        .where(LoanApplication.id == application.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+        .options(
+            selectinload(LoanApplication.details),
+            selectinload(LoanApplication.bank),
+            selectinload(LoanApplication.loan_type),
+            selectinload(LoanApplication.client_profile),
+        )
+    )
+    if locked is None or lead is None:
+        raise InvalidStatusTransition
     application = locked
+    if actor_role == "telecaller":
+        from app.services.lead_lifecycle import require_open
+
+        require_open(lead)
 
     if application.status in TERMINAL_STATUSES:
         raise TerminalApplication
@@ -192,8 +226,6 @@ async def apply_progress_update(
         application.status_reason = payload.status_reason
         if payload.status in TERMINAL_STATUSES:
             application.closed_at = datetime.now(UTC)
-        if payload.status == LoanStatus.DISBURSED and application.disbursed_at is None:
-            application.disbursed_at = datetime.now(UTC)
         _stamp_stages(application)
         status_changed = True
     elif payload.status_reason is not None:
@@ -256,12 +288,29 @@ async def apply_progress_update(
         if application.amount_sanctioned is None or not has_bank:
             raise SanctionTermsRequired
 
+    sections = await apply_details(db, application, lead, current_status, payload, actor_role)
+    if (
+        status_changed
+        and application.status == LoanStatus.DISBURSED
+        and application.disbursed_at is None
+    ):
+        application.disbursed_at = datetime.now(UTC)
     # Relationship assignment (bank) synchronizes its foreign key on flush;
     # compare after that synchronization so a bank-only command cannot evade audit.
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        # A disbursed loan no longer counts as active, so putting it on hold
+        # can collide with a newer active application of the same loan type.
+        # Nothing has been committed yet; any other integrity error propagates.
+        await db.rollback()
+        if not is_active_per_type_violation(exc):
+            raise
+        raise ActiveApplicationOfSameType from exc
     changed_fields = sorted(
         field for field in tracked_fields if getattr(application, field) != previous_values[field]
     )
+    changed_fields.extend(sections)
     if changed_fields:
         await record_audit(
             db,
@@ -311,13 +360,11 @@ async def apply_progress_update(
                 notification_type=NotificationType.LOAN_STATUS_UPDATED,
                 title="Loan application update",
                 body=f"Your loan application is now {label}.",
-                href=f"/dashboard/loans/{application.id}",
+                href=loan_application_href(application.id),
             )
-            # Referral conversion trigger (docs/specs/referral-program.md):
-            # disbursed is the terminal-success event for loans. Best-effort —
-            # record_conversion never raises, so a referral bug can never
-            # fail a disbursal.
-            if application.status == LoanStatus.DISBURSED:
+            # The confirmed closure is the first payable event for new
+            # disbursements. Historical referrals were already considered.
+            if application.status == LoanStatus.CLOSED and "final_loan_amount" in sections:
                 await referrals.record_conversion(
                     referred_auth_user_uuid=client_auth_user_uuid,
                     business_line="loans",
@@ -329,7 +376,9 @@ async def apply_progress_update(
 
 
 async def list_applications_for_admin(
-    db: AsyncSession, status_filter: str | None = None
+    db: AsyncSession,
+    status_filter: str | None = None,
+    application_number: int | None = None,
 ) -> list[LoanApplication]:
     stmt = (
         select(LoanApplication)
@@ -337,11 +386,14 @@ async def list_applications_for_admin(
             joinedload(LoanApplication.loan_type),
             joinedload(LoanApplication.bank),
             joinedload(LoanApplication.client_profile),
+            selectinload(LoanApplication.details),
         )
         .order_by(LoanApplication.opened_at.desc())
     )
     if status_filter is not None:
         stmt = stmt.where(LoanApplication.status == LoanStatus(status_filter))
+    if application_number is not None:
+        stmt = stmt.where(LoanApplication.application_number == application_number)
     result = await db.scalars(stmt)
     return list(result.unique().all())
 
@@ -355,6 +407,7 @@ async def get_application_for_admin(
             joinedload(LoanApplication.loan_type),
             joinedload(LoanApplication.bank),
             joinedload(LoanApplication.client_profile),
+            selectinload(LoanApplication.details),
         )
         .where(LoanApplication.id == application_id)
     )

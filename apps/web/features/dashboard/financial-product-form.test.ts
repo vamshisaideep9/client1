@@ -23,6 +23,7 @@ const product: FinancialProduct = {
             label: "Income Source",
             input_type: "select",
             required: true,
+            beside_previous: false,
             options: [
               { value: "salaried", label: "Salaried" },
               { value: "self_employed", label: "Self-employed" },
@@ -33,6 +34,7 @@ const product: FinancialProduct = {
             label: "Employer Name",
             input_type: "text",
             required: true,
+            beside_previous: false,
             condition: { field_key: "income_source", equals: "salaried" },
           },
           {
@@ -40,12 +42,14 @@ const product: FinancialProduct = {
             label: "Current PIN Code",
             input_type: "pincode",
             required: true,
+            beside_previous: false,
           },
           {
             key: "requested_amount",
             label: "Requested Loan Amount",
             input_type: "currency",
             required: true,
+            beside_previous: false,
           },
         ],
       },
@@ -66,6 +70,7 @@ const productWithPhone: FinancialProduct = {
             label: "Contact Number",
             input_type: "phone",
             required: true,
+            beside_previous: false,
           },
         ],
       },
@@ -128,14 +133,15 @@ describe("validateProductAnswers", () => {
           key: "bounded",
           title: "Bounded",
           fields: [
-            { key: "short_text", label: "Short Text", input_type: "text", required: true },
-            { key: "count", label: "Count", input_type: "integer", required: true },
-            { key: "amount", label: "Amount", input_type: "currency", required: true },
+            { key: "short_text", label: "Short Text", input_type: "text", required: true, beside_previous: false },
+            { key: "count", label: "Count", input_type: "integer", required: true, beside_previous: false },
+            { key: "amount", label: "Amount", input_type: "currency", required: true, beside_previous: false },
             {
               key: "choice",
               label: "Choice",
               input_type: "select",
               required: true,
+              beside_previous: false,
               options: [{ value: "allowed", label: "Allowed" }],
             },
             {
@@ -143,6 +149,7 @@ describe("validateProductAnswers", () => {
               label: "Choices",
               input_type: "multi_select",
               required: true,
+              beside_previous: false,
               options: [{ value: "allowed", label: "Allowed" }],
             },
           ],
@@ -173,9 +180,9 @@ describe("validateProductAnswers", () => {
           key: "dates",
           title: "Dates",
           fields: [
-            { key: "applicant_date_of_birth", label: "Date of Birth", input_type: "date", required: true },
-            { key: "departure_date", label: "Departure Date", input_type: "date", required: true },
-            { key: "return_date", label: "Return Date", input_type: "date", required: true },
+            { key: "applicant_date_of_birth", label: "Date of Birth", input_type: "date", required: true, beside_previous: false },
+            { key: "departure_date", label: "Departure Date", input_type: "date", required: true, beside_previous: false },
+            { key: "return_date", label: "Return Date", input_type: "date", required: true, beside_previous: false },
           ],
         }],
       },
@@ -191,5 +198,48 @@ describe("validateProductAnswers", () => {
       "Date of Birth must correspond to an age between 18 and 100.",
     );
     expect(errors.return_date).toBe("Return Date must be on or after Departure Date.");
+  });
+
+  it("checks months of work experience against 0 to 11 and lets the date of birth be left out", () => {
+    const experienceProduct: FinancialProduct = {
+      ...product,
+      form_schema: {
+        sections: [{
+          key: "employment",
+          title: "Employment",
+          fields: [
+            { key: "date_of_birth", label: "Date of Birth", input_type: "date", required: false, beside_previous: false },
+            { key: "work_experience_years", label: "Total Work Experience (Years)", input_type: "integer", required: true, beside_previous: false },
+            {
+              key: "work_experience_months",
+              label: "Total Work Experience (Months)",
+              input_type: "integer",
+              required: true,
+              min_value: 0,
+              max_value: 11,
+              beside_previous: true,
+            },
+          ],
+        }],
+      },
+    };
+    const today = new Date("2026-12-16T12:00:00Z");
+
+    expect(validateProductAnswers(experienceProduct, { work_experience_years: "5", work_experience_months: "0" }, today)).toEqual({});
+    expect(validateProductAnswers(experienceProduct, { work_experience_years: "5", work_experience_months: "11" }, today)).toEqual({});
+    expect(validateProductAnswers(experienceProduct, { work_experience_years: "5", work_experience_months: "12" }, today)).toEqual({
+      work_experience_months: "Total Work Experience (Months) must be between 0 and 11.",
+    });
+    expect(validateProductAnswers(experienceProduct, { work_experience_years: "5" }, today)).toEqual({
+      work_experience_months: "Total Work Experience (Months) is required.",
+    });
+    // An optional date of birth is still checked when it is given.
+    expect(
+      validateProductAnswers(experienceProduct, {
+        date_of_birth: "2015-01-01",
+        work_experience_years: "5",
+        work_experience_months: "3",
+      }, today).date_of_birth,
+    ).toBe("Date of Birth must correspond to an age between 18 and 100.");
   });
 });

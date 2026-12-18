@@ -3,6 +3,7 @@
 // (IST entry date, commission amount, case-insensitive search that never
 // matches a client name the Admin has hidden).
 import { matchesLeadRef } from "@/lib/lead-ref";
+import { matchesRecordRef, parseRecordRef } from "@/lib/record-ref";
 import type { AgentEarnings, AgentEarningsRow } from "@/lib/agent-api";
 import { formatPeriodLabel } from "@/lib/analytics-range";
 import { toIsoDateIST } from "@/lib/reports";
@@ -147,9 +148,20 @@ export function matchesEarningsFilters(
     const texts = [row.client_name, row.product_label, row.bank_name, row.property_title];
     const textHit = texts.some((text) => (text ?? "").toLocaleLowerCase().includes(needle));
     const idHit = [row.id, row.lead_uuid].some((id) => (id ?? "").startsWith(needle));
-    if (!textHit && !idHit && !matchesLeadRef(filters.search, row.lead_ref)) return false;
+    if (
+      !textHit &&
+      !idHit &&
+      !matchesLeadRef(filters.search, row.lead_ref) &&
+      !matchesPrefixedRecordRef(filters.search, row.record_ref)
+    )
+      return false;
   }
   return true;
+}
+
+/** A prefixed LN-/RE- search; a bare number stays the lead reference, as on the API. */
+function matchesPrefixedRecordRef(search: string, recordRef: string | null | undefined): boolean {
+  return Boolean(parseRecordRef(search)?.prefix) && matchesRecordRef(search, recordRef);
 }
 
 export function filterEarningsRows(

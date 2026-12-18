@@ -7,6 +7,7 @@ import { PropertyDetailView } from "@/components/property-detail-view";
 import { ShareActions } from "@/components/share-actions";
 import type { SimilarPropertyCardData } from "@/components/similar-properties-panel";
 import { Button } from "@/components/ui/button";
+import { WebsiteMediaSlot } from "@/components/live-website-media";
 import { WebsiteFaq } from "@/components/website-content";
 import { contactHref } from "@/lib/leads";
 import { getPublicListings, getPublicProperty } from "@/lib/public-properties";
@@ -152,6 +153,7 @@ export default async function PublicPropertyPage({ params }: PageProps) {
           </>
         }
       />
+      {propertyType && <WebsiteMediaSlot documentKey={`property-type/${propertyType}`} />}
       <WebsiteFaq items={itemContent?.content.faq ?? typeContent?.content.faq}
         defaults={defaultFaq} heading="Questions about this property" />
     </>

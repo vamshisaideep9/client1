@@ -16,6 +16,9 @@ export type FeeOutcome = Schemas["FeeOutcome"];
 
 export type LoanApplication = {
   id: string;
+  /** The application's own reference, e.g. `LN-00000123` (API-formatted). */
+  applicationRef: string;
+  loanTypeId: string;
   loanTypeLabel: string;
   status: LoanStatus;
   statusReason: string | null;
@@ -29,11 +32,15 @@ export type LoanApplication = {
   formVersion: number | null;
   formSchema: Schemas["ProductFormDefinition"] | null;
   formAnswers: Record<string, string | string[]> | null;
+  /** Round 6 S10b: the derived progress of the Client's own lead (label value only). */
+  leadProgress: Schemas["LoanApplicationRead"]["lead_progress"];
 };
 
 function mapApplication(raw: Schemas["LoanApplicationRead"]): LoanApplication {
   return {
     id: raw.id,
+    applicationRef: raw.application_ref,
+    loanTypeId: raw.loan_type.id,
     loanTypeLabel: raw.loan_type.label,
     status: raw.status,
     statusReason: raw.status_reason,
@@ -47,6 +54,7 @@ function mapApplication(raw: Schemas["LoanApplicationRead"]): LoanApplication {
     formVersion: raw.form_version,
     formSchema: raw.form_schema_snapshot,
     formAnswers: raw.form_answers,
+    leadProgress: raw.lead_progress ?? null,
   };
 }
 

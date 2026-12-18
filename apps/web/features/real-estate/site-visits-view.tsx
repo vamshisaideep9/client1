@@ -65,7 +65,7 @@ function formatDateTime(iso: string): string {
 // property card. Backed by the real site-visits API (RLS-scoped to the
 // logged-in client); a visit can be cancelled from here until it's done.
 export function SiteVisitsView() {
-  const { siteVisits: visits, setSiteVisits: setVisits, status, error, errorStatus, retry } =
+  const { siteVisits: visits, status, error, errorStatus, retry } =
     useSiteVisits();
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
 
@@ -75,7 +75,7 @@ export function SiteVisitsView() {
     const res = await cancelSiteVisit(id);
     setCancellingId(null);
     if (res.ok) {
-      setVisits((prev) => prev.map((v) => (v.id === id ? res.data : v)));
+      await retry();
       toast.success("Site visit cancelled.");
     } else {
       toast.error(res.error || "Couldn't cancel this visit. Please try again.");

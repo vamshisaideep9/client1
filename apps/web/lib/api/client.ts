@@ -10,6 +10,7 @@
 // provider registers, so this module never imports React.
 
 import { resolveClientApiBaseUrl } from "@/lib/api/base-url";
+import { notifyWorkspaceWrite } from "@/lib/workspace-updates";
 
 const BASE_URL = resolveClientApiBaseUrl(
   process.env.NEXT_PUBLIC_API_BASE_URL,
@@ -166,6 +167,7 @@ export async function apiRequest<TResponse = undefined>(
     try {
       return await fetch(`${BASE_URL}${path}`, {
         method,
+        cache: token && method === "GET" ? "no-store" : undefined,
         headers,
         credentials: "include",
         body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
@@ -210,6 +212,7 @@ export async function apiRequest<TResponse = undefined>(
       ...(issues.length > 0 ? { issues } : {}),
     };
   }
+  if (method !== "GET") notifyWorkspaceWrite(path);
   return { ok: true, status: res.status, data: payload as TResponse };
 }
 

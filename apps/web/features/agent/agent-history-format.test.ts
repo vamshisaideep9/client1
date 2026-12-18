@@ -6,6 +6,7 @@ import {
   formatDealAmount,
   formatWhen,
   hiddenFieldsNote,
+  historyDisbursements,
   historyRequests,
   timelineLabel,
 } from "./agent-history-format";
@@ -67,10 +68,40 @@ describe("historyRequests", () => {
       "loan_application:app-1",
     ]);
     expect(items[2].detail).toBe(
-      `HDFC Bank · Sanctioned ₹25,00,000 · Disbursed ${formatWhen("2026-09-20T00:00:00Z")}`,
+      `HDFC Bank · Requested ₹30,00,000 · Sanctioned ₹25,00,000 · Disbursed ${formatWhen("2026-09-20T00:00:00Z")}`,
     );
     expect(items[0].detail).toBe("Apartments");
     expect(items[1].detail).toBe(`Visit ${formatWhen("2026-10-02T06:30:00Z")} · Morning`);
+  });
+});
+
+describe("a closed loan's final amount", () => {
+  const loan = history.applications[0];
+  const closed = { ...loan, status: "closed", closed_at: "2026-10-01T00:00:00Z" };
+  const only = (application: AgentLeadHistory["applications"][number]) =>
+    historyRequests({ ...history, applications: [application], deals: [], site_visits: [] })[0];
+
+  it("keeps the requested and sanctioned amounts next to it (2026-12-18)", () => {
+    const item = only({ ...closed, final_loan_amount: "2400000.50" });
+    expect(item.finalAmount).toBe("₹24,00,000.50");
+    expect(item.finalPending).toBe(false);
+    expect(item.detail).toBe(
+      `HDFC Bank · Requested ₹30,00,000 · Sanctioned ₹25,00,000 · Disbursed ${formatWhen(loan.disbursed_at)} · Closed ${formatWhen(closed.closed_at)}`,
+    );
+  });
+
+  it("is awaiting confirmation while the API says so, and never alongside a final amount", () => {
+    expect(only({ ...loan, final_amount_pending: true }).finalPending).toBe(true);
+    expect(only({ ...loan, final_amount_pending: false }).finalPending).toBe(false);
+    // Hidden by the Admin's amount rule: the API sends null.
+    expect(only({ ...loan, final_amount_pending: null }).finalPending).toBe(false);
+    expect(only({ ...closed, final_loan_amount: "2400000.50", final_amount_pending: true }).finalPending).toBe(false);
+  });
+
+  it("is absent when closed without one, and never read before closure", () => {
+    expect(only({ ...closed, final_loan_amount: null }).finalAmount).toBeNull();
+    expect(only(closed).finalAmount).toBeNull();
+    expect(only({ ...loan, final_loan_amount: "2400000.00" }).finalAmount).toBeNull();
   });
 });
 
@@ -113,5 +144,89 @@ describe("formatting", () => {
     expect(hiddenFieldsNote(["call_notes", "staff_names", "deal_amount"])).toBe(
       "Your Admin hides call notes, telecaller names and loan and deal amounts.",
     );
+  });
+});
+
+describe("disbursed loans (2026-12-18)", () => {
+  const base = history.applications[0];
+  const disbursed = {
+    ...base,
+    disbursements: [
+      {
+        product: "Home Loan",
+        bank: "Canara Bank",
+        disbursed_on: "2026-09-20",
+        kind: "bt_fresh" as const,
+        bt_amount: "1200000.00",
+        direct_amount: "300000.50",
+        bt_cheque: "deposited" as const,
+        direct_cheque: "returned" as const,
+      },
+      {
+        product: "Top-up Loan",
+        bank: null,
+        disbursed_on: "2026-09-21",
+        kind: "fresh" as const,
+        bt_amount: "0.00",
+        direct_amount: "250000.00",
+        bt_cheque: null,
+        direct_cheque: null,
+      },
+      {
+        product: "Plot Loan",
+        bank: "SBI",
+        disbursed_on: null,
+        kind: "bt" as const,
+        bt_amount: "500000.00",
+        direct_amount: "0.00",
+        bt_cheque: "deposited" as const,
+        direct_cheque: null,
+      },
+    ],
+  };
+
+  it("names the type, bank, date, each part's amount and its cheque", () => {
+    const [both, fresh, transfer] = historyDisbursements(disbursed);
+    expect(both).toEqual({
+      key: "app-1:0",
+      title: "Home Loan · Canara Bank",
+      detail: `Balance transfer and fresh funds · Disbursed ${formatWhen("2026-09-20T06:30:00Z")}`,
+      parts: [
+        { label: "Balance transfer", amount: "₹12,00,000", cheque: "Cheque deposited", returned: false },
+        { label: "Direct", amount: "₹3,00,000.50", cheque: "Cheque returned", returned: true },
+      ],
+    });
+    // A new loan has only a direct part; a balance transfer only its transfer part.
+    expect(fresh.title).toBe("Top-up Loan");
+    expect(fresh.detail).toBe(`New loan · Disbursed ${formatWhen("2026-09-21T06:30:00Z")}`);
+    expect(fresh.parts).toEqual([
+      { label: "Direct", amount: "₹2,50,000", cheque: "Cheque status not recorded", returned: false },
+    ]);
+    expect(transfer.detail).toBe("Balance transfer");
+    expect(transfer.parts.map((part) => part.label)).toEqual(["Balance transfer"]);
+  });
+
+  it("keeps the cheques but no amounts when the Admin hides amounts", () => {
+    const hidden = {
+      ...disbursed,
+      disbursements: disbursed.disbursements.map((row) => ({ ...row, bt_amount: null, direct_amount: null })),
+    };
+    const [both] = historyDisbursements(hidden);
+    expect(both.parts).toEqual([
+      { label: "Balance transfer", amount: null, cheque: "Cheque deposited", returned: false },
+      { label: "Direct", amount: null, cheque: "Cheque returned", returned: true },
+    ]);
+  });
+
+  it("rides on the loan application only, and is empty without records", () => {
+    const items = historyRequests({ ...history, applications: [disbursed] });
+    const loanItem = items.find((item) => item.kind === "loan_application");
+    expect(loanItem?.disbursements).toHaveLength(3);
+    for (const item of items.filter((entry) => entry.kind !== "loan_application")) {
+      expect(item.disbursements).toEqual([]);
+      expect(item.finalPending).toBe(false);
+    }
+    expect(historyDisbursements(base)).toEqual([]);
+    expect(historyDisbursements({ ...base, disbursements: [] })).toEqual([]);
   });
 });

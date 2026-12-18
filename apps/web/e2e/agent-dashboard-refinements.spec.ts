@@ -91,10 +91,19 @@ test("expired lead shows the policy and can be resubmitted", async ({ page, base
 test("agent saves payout details and sees only masked values", async ({ page, baseURL }, testInfo) => {
   await asAgent(page, baseURL);
   let saved: Record<string, unknown> | null = null;
+  let attempts = 0;
   await page.route("**/api/v1/agent/payout-details", async (route) => {
     const method = route.request().method();
     if (method === "PUT") {
       saved = route.request().postDataJSON() as Record<string, unknown>;
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill({
+          status: 422,
+          json: { detail: [{ loc: ["body", "upi_id"], msg: "Use the UPI ID of your own account.", type: "value_error" }] },
+        });
+        return;
+      }
       await route.fulfill({
         json: { saved: true, upi_hint: "***@okhdfc", bank_hint: null, updated_at: "2026-11-14T00:00:00Z", available: true },
       });
@@ -112,9 +121,17 @@ test("agent saves payout details and sees only masked values", async ({ page, ba
   await expect(card.getByText("Enter a UPI ID like name@bank.")).toBeVisible();
   expect(saved).toBeNull();
 
-  await card.getByLabel("UPI ID").fill("9876543210@okhdfc");
+  const upi = card.getByLabel("UPI ID");
+  await upi.fill("9876543210@okhdfc");
   await card.getByRole("button", { name: "Save payout details" }).click();
   await expect.poll(() => saved).toEqual({ upi_id: "9876543210@okhdfc" });
+  // The API's refusal sits under the input, which keeps its value and focus.
+  await expect(card.getByText("Use the UPI ID of your own account.")).toBeVisible();
+  await expect(upi).toHaveAttribute("aria-invalid", "true");
+  await expect(upi).toBeFocused();
+  await expect(upi).toHaveValue("9876543210@okhdfc");
+  await card.getByRole("button", { name: "Save payout details" }).click();
+  await expect.poll(() => attempts).toBe(2);
   await expect(card.getByText("***@okhdfc")).toBeVisible();
   await expect(card.getByText("9876543210@okhdfc")).toHaveCount(0);
 

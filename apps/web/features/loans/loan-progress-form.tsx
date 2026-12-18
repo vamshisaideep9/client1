@@ -10,6 +10,23 @@ import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { loanFieldIssue } from "./loan-field";
+import { DisbursementFields, freshDisbursement } from "./disbursement-fields";
+import {
+  disbursedTotal,
+  hasReturn,
+  loanIssues,
+  type Details,
+  type Update,
+} from "./loan-information";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
@@ -50,6 +67,9 @@ export type LoanStatusValue =
   | "on_hold";
 
 export type LoanProgressApplication = {
+  details?: Details | null;
+  product?: string;
+  bankName?: string | null;
   id: string;
   loan_type_id: string;
   status: LoanStatusValue;
@@ -62,15 +82,7 @@ export type LoanProgressApplication = {
   closed_at: string | null;
 };
 
-export type LoanProgressUpdatePayload = {
-  status?: LoanStatusValue;
-  status_reason?: string | null;
-  amount_sanctioned?: string | null;
-  bank_id?: string | null;
-  interest_rate?: string | null;
-  processing_fee?: string | null;
-  fee_outcome?: "waived" | "cashback" | "none" | null;
-};
+export type LoanProgressUpdatePayload = Update;
 
 const ORDER = [
   "new",
@@ -103,7 +115,12 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const TERMINAL = new Set(["closed", "rejected"]);
-const SANCTION_TERMS_STATUSES = new Set<string>(["sanctioned", "agreement_collected", "agreement_submitted_to_bank", "disbursed"]);
+const SANCTION_TERMS_STATUSES = new Set<string>([
+  "sanctioned",
+  "agreement_collected",
+  "agreement_submitted_to_bank",
+  "disbursed",
+]);
 const SUBMITTED_INDEX = ORDER.indexOf("submitted_to_bank");
 const SANCTIONED_INDEX = ORDER.indexOf("sanctioned");
 
@@ -131,6 +148,10 @@ export function LoanProgressForm({
     payload: LoanProgressUpdatePayload,
   ) => Promise<ApiResponse<unknown>>;
 }) {
+  const saved = application.details?.disbursements;
+  const blank = freshDisbursement(application.product ?? "", application.bankName ?? "");
+  const [rows, setRows] = React.useState(() => saved ?? [blank]);
+  const [issues, setIssues] = React.useState<Record<string, string>>({});
   const [banks, setBanks] = React.useState<Pick<Bank, "id" | "name">[]>([]);
   const [status, setStatus] = React.useState<LoanStatusValue | "">("");
   const [reason, setReason] = React.useState("");
@@ -181,7 +202,19 @@ export function LoanProgressForm({
   // Approval onwards needs the approved amount and bank (mirrors the API).
   const requiresSanctionTerms = SANCTION_TERMS_STATUSES.has(status);
 
-  async function onSubmit(e: React.FormEvent) {
+  const pending = application.details?.pending_confirmation;
+  const closing = Boolean(pending && status === "closed");
+  const showDisbursements = Boolean((status === "disbursed" && !pending) || (saved && pending));
+  function showIssues(errors: Record<string, string>) {
+    setIssues(errors);
+    requestAnimationFrame(() => {
+      if (formRef.current) focusFirstInvalidField(formRef.current);
+    });
+  }
+
+  const [review, setReview] = React.useState<Update | null>(null);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const nextTermErrors = termsEnabled
       ? validateLoanProgressTerms({
@@ -217,13 +250,54 @@ export function LoanProgressForm({
       if (interestRate.trim()) payload.interest_rate = interestRate.trim();
       if (processingFee.trim()) payload.processing_fee = processingFee.trim();
     }
-    if (feeOutcomeEnabled && feeOutcome) payload.fee_outcome = feeOutcome as "waived" | "cashback" | "none";
+    if (feeOutcomeEnabled && feeOutcome)
+      payload.fee_outcome = feeOutcome as "waived" | "cashback" | "none";
 
+    if (showDisbursements) {
+      const invalid: Record<string, string> = {};
+      for (const el of e.currentTarget.elements) {
+        if (
+          (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) &&
+          el.name.startsWith("disbursements.") &&
+          !el.disabled
+        ) {
+          const message = loanFieldIssue(el);
+          if (message) invalid[el.name] = message;
+        }
+      }
+      if (Object.keys(invalid).length) return showIssues(invalid);
+      if (!saved || JSON.stringify(rows) !== JSON.stringify(saved)) payload.disbursements = rows;
+    }
+    if (closing) {
+      if (!saved)
+        return showIssues({
+          final_loan_amount: "The disbursement terms are restricted. Ask an Admin to confirm them.",
+        });
+      if (hasReturn(rows))
+        return showIssues({
+          final_loan_amount: "Record each deposited replacement before closing.",
+        });
+      if (!new FormData(e.currentTarget).has("confirmAmount"))
+        return showIssues({
+          final_loan_amount: "Confirm the final loan amount to close this application.",
+        });
+      payload.final_loan_amount = disbursedTotal(rows);
+    }
+    setIssues({});
     if (Object.keys(payload).length === 0) {
       toast.error("Change something before saving.");
       return;
     }
 
+    if (!saved && payload.disbursements) {
+      setReview(payload);
+      return;
+    }
+    await submitUpdate(payload);
+  }
+
+  async function submitUpdate(payload: Update) {
+    setReview(null);
     setSaving(true);
     const res = await onUpdate(application.id, payload);
     setSaving(false);
@@ -235,6 +309,7 @@ export function LoanProgressForm({
     } else {
       const serverErrors = apiIssuesToFieldErrors(res.issues, {
         amount_sanctioned: "amountSanctioned",
+        bank_id: "bankId",
         interest_rate: "interestRate",
         processing_fee: "processingFee",
       });
@@ -244,7 +319,17 @@ export function LoanProgressForm({
           if (formRef.current) focusFirstInvalidField(formRef.current);
         });
       }
-      toast.error("Couldn't update", { description: (res as { error?: string }).error });
+      const located = loanIssues(res.issues);
+      if (located.status_reason && requiresReason) setReasonError(located.status_reason);
+      const unhandled = Object.keys(located).find(
+        (key) =>
+          !/^(information|disbursements|final_loan_amount|amount_sanctioned|bank_id|interest_rate|processing_fee)(\.|$)/.test(
+            key,
+          ) && !(key === "status_reason" && requiresReason),
+      );
+      if (unhandled || !res.issues?.length)
+        located.general = unhandled ? located[unhandled] : res.error;
+      showIssues(located);
     }
   }
 
@@ -292,7 +377,10 @@ export function LoanProgressForm({
               rows={1}
               maxLength={1000}
               value={reason}
-              onChange={(e) => { setReason(e.target.value); setReasonError(undefined); }}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setReasonError(undefined);
+              }}
               placeholder="Why is this on hold or rejected?"
               aria-invalid={Boolean(reasonError)}
               aria-required="true"
@@ -360,7 +448,9 @@ export function LoanProgressForm({
                   termErrors.bankId ? `loan-progress-bank-${application.id}-error` : undefined
                 }
               >
-                <SelectValue placeholder={banks.length ? "Choose a bank" : "No banks configured yet"} />
+                <SelectValue
+                  placeholder={banks.length ? "Choose a bank" : "No banks configured yet"}
+                />
               </SelectTrigger>
               <SelectContent>
                 {banks.map((b) => (
@@ -391,9 +481,7 @@ export function LoanProgressForm({
               placeholder="8.5"
               aria-invalid={Boolean(termErrors.interestRate)}
               aria-describedby={
-                termErrors.interestRate
-                  ? `loan-progress-rate-${application.id}-error`
-                  : undefined
+                termErrors.interestRate ? `loan-progress-rate-${application.id}-error` : undefined
               }
             />
             <FieldError id={`loan-progress-rate-${application.id}-error`}>
@@ -417,9 +505,7 @@ export function LoanProgressForm({
               placeholder="5000"
               aria-invalid={Boolean(termErrors.processingFee)}
               aria-describedby={
-                termErrors.processingFee
-                  ? `loan-progress-fee-${application.id}-error`
-                  : undefined
+                termErrors.processingFee ? `loan-progress-fee-${application.id}-error` : undefined
               }
             />
             <FieldError id={`loan-progress-fee-${application.id}-error`}>
@@ -448,6 +534,78 @@ export function LoanProgressForm({
         </div>
       ) : null}
 
+      {showDisbursements && (
+        <DisbursementFields
+          rows={rows}
+          saved={saved}
+          onChange={setRows}
+          errors={issues}
+          blank={{ ...blank, bank: banks.find((b) => b.id === bankId)?.name ?? blank.bank }}
+          closing={closing}
+        />
+      )}
+      {["information", "disbursements", "final_loan_amount", "general"].map((name) =>
+        issues[name] ? (
+          <p
+            key={name}
+            role="alert"
+            tabIndex={-1}
+            aria-invalid="true"
+            className="text-sm text-destructive"
+          >
+            {issues[name]}
+          </p>
+        ) : null,
+      )}
+      <Dialog
+        open={!!review}
+        onOpenChange={(open) => {
+          if (!open) setReview(null);
+        }}
+      >
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review disbursements</DialogTitle>
+            <DialogDescription>
+              After saving, you can only record replacements for returned cheques.
+            </DialogDescription>
+          </DialogHeader>
+          {review?.disbursements?.map((item, i) => (
+            <div className="space-y-1 break-words border-b border-border pb-2 text-sm" key={i}>
+              <p className="font-semibold">
+                {item.product} · {item.bank}
+              </p>
+              <p>
+                {item.disbursed_on} · {item.rate}% · {item.tenure_months} months
+              </p>
+              {item.bt_cheque && (
+                <p>
+                  Balance transfer ₹{item.bt_amount} · {item.bt_cheque}
+                </p>
+              )}
+              {item.direct_cheque && (
+                <p>
+                  Direct ₹{item.direct_amount} · {item.direct_cheque}
+                </p>
+              )}
+            </div>
+          ))}
+          <p className="font-semibold">Total ₹{disbursedTotal(rows)}</p>
+          <DialogFooter>
+            <Button variant="outline" type="button" onClick={() => setReview(null)}>
+              Back to editing
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (review) void submitUpdate(review);
+              }}
+            >
+              Save disbursements
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Button type="submit" size="sm" disabled={saving}>
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         Save changes

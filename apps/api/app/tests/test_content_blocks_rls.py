@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import full_registration
 
 
@@ -105,6 +106,7 @@ async def _select_as(
     role: str = "client",
     business_line: str = "",
     platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list[dict]:
     engine = _engine()
     try:
@@ -112,6 +114,8 @@ async def _select_as(
             await _set_context(
                 conn, auth_user_uuid or str(uuid.uuid4()), role, business_line, platform_scope
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM content_blocks"))
             keys = list(result.keys())
             rows = [dict(zip(keys, row, strict=True)) for row in result.fetchall()]
@@ -150,7 +154,7 @@ async def test_admin_sees_it(client: AsyncClient) -> None:
     uid = await _auth_user_uuid(mobile)
     block_id = await _seed_block(uid)
 
-    rows = await _select_as(role="admin", platform_scope="true")
+    rows = await _select_as(role="admin", platform_scope="true", as_main_admin=True)
     assert uuid.UUID(block_id) in [r["id"] for r in rows]
 
 
@@ -252,6 +256,7 @@ async def test_insert_allowed_for_platform_admin(client: AsyncClient) -> None:
     try:
         async with engine.begin() as conn:
             await _set_context(conn, uid, "admin", "both", "true")
+            uid = await bind_main_admin_identity(conn)
             result = await conn.execute(
                 text(
                     "INSERT INTO content_blocks "

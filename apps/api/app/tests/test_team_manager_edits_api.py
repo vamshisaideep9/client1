@@ -81,10 +81,17 @@ async def test_manager_sets_open_team_lead_status_only(client: AsyncClient) -> N
     assert await _lead_status(lead_id) == "converted"
     assert await audit_actions(lead_id) == ["team_lead_status_updated"]
 
+    # Round 5 (item 11): a converted lead can still be closed, and closed is final.
     again = await client.patch(
         f"{base}/{lead_id}", headers=_headers(token), json={"status": "closed"}
     )
-    assert again.status_code == 409  # no longer open
+    assert again.status_code == 200, again.text
+    assert await _lead_status(lead_id) == "closed"
+    reopen = await client.patch(
+        f"{base}/{lead_id}", headers=_headers(token), json={"status": "working"}
+    )
+    assert reopen.status_code == 409
+    assert reopen.json()["detail"] == "This lead is closed. It can't be changed or reopened."
     assert (
         await client.patch(f"{base}/{closed}", headers=_headers(token), json={"status": "working"})
     ).status_code == 409

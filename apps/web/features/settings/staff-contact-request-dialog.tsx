@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,14 +19,16 @@ import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  contactFormErrors,
   newValueError,
   requestStaffContactChange,
   resendStaffContactChange,
   verifyStaffContactChange,
   type ContactChallenge,
   type ContactField,
+  type ContactFormErrors,
 } from "@/lib/contact-change";
-import { requiredTextError } from "@/lib/form-validation";
+import { focusFirstInvalidField, requiredTextError } from "@/lib/form-validation";
 import { toE164 } from "@/lib/phone";
 
 const OTP_HINT_ALLOWED = process.env.NEXT_PUBLIC_ENV !== "production";
@@ -53,8 +56,9 @@ export function StaffContactRequestDialog({
   const [field, setField] = React.useState<ContactField>(initialField);
   const [value, setValue] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [errors, setErrors] = React.useState<{ value?: string; password?: string }>({});
+  const [errors, setErrors] = React.useState<ContactFormErrors>({});
   const [busy, setBusy] = React.useState(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
   const [challenge, setChallenge] = React.useState<ContactChallenge | null>(null);
 
   React.useEffect(() => {
@@ -66,6 +70,15 @@ export function StaffContactRequestDialog({
     setChallenge(null);
   }, [open, initialField]);
 
+  // Render the messages first, then move to the first input that has one.
+  function showErrors(next: ContactFormErrors) {
+    flushSync(() => {
+      setErrors(next);
+      setBusy(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -74,15 +87,18 @@ export function StaffContactRequestDialog({
       value: newValueError(field, raw) ?? undefined,
       password: requiredTextError(password, "Current password", 128),
     };
-    setErrors(next);
-    if (next.value || next.password) return;
-    setBusy(true);
-    const res = await requestStaffContactChange(field, raw, password);
-    setBusy(false);
-    if (!res.ok) {
-      setErrors(/password/i.test(res.error) ? { password: res.error } : { value: res.error });
+    if (next.value || next.password) {
+      showErrors(next);
       return;
     }
+    setErrors({});
+    setBusy(true);
+    const res = await requestStaffContactChange(field, raw, password);
+    if (!res.ok) {
+      showErrors(contactFormErrors(res, ["value", "password"]));
+      return;
+    }
+    setBusy(false);
     setPassword("");
     setChallenge(res.data);
     devHint(res.data);
@@ -123,7 +139,7 @@ export function StaffContactRequestDialog({
             }}
           />
         ) : (
-          <form onSubmit={submit} noValidate className="space-y-4">
+          <form ref={formRef} onSubmit={submit} noValidate className="space-y-4">
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-text-primary">What do you want to change?</legend>
               <div className="flex flex-wrap gap-2" role="radiogroup">
@@ -191,6 +207,7 @@ export function StaffContactRequestDialog({
                 {errors.password}
               </FieldError>
             </div>
+            <FieldError id="staff-contact-form-error">{errors.form}</FieldError>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
                 Cancel

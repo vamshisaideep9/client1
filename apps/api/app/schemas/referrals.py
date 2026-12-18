@@ -16,14 +16,19 @@ never from the request body.
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, model_validator
 
+from app.core.lead_reference import LeadRef
+from app.core.record_reference import ApplicationRef
 from app.models.payout import PayoutDestination
 from app.schemas.eligibility import EligibilityReasonLiteral, RowEligibilityLiteral
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.payments import PayoutDestinationInput, validate_destination
+from app.schemas.telecaller import LoanStatusLiteral
 
 
 class ReferralStats(BaseModel):
@@ -50,6 +55,8 @@ class ReferralConvertedItem(BaseModel):
     Deliberately limited to catalogue facts: the property listing's public
     title/location/type, or the loan product label. Never a deal value, loan
     amount, quoted price, status note, or anything about the referred person.
+    The one amount a referrer may see, the confirmed final amount of a closed
+    loan, is on ``ReferralLoanRead`` in the single-referral detail only.
     ``property_id`` is set only while the listing is still published, so the
     web app can link to the public page without exposing withdrawn listings.
     """
@@ -82,6 +89,61 @@ class ReferralRead(BaseModel):
 
 class ReferralListResponse(BaseModel):
     referrals: list[ReferralRead]
+
+
+class ReferralLeadRead(BaseModel):
+    """The referred lead as its referrer sees it: reference, department,
+    product and the derived progress label. Never the call outcome behind the
+    label, who works the lead, its requirement or any contact detail."""
+
+    lead_ref: LeadRef
+    business_line: Literal["loans", "real_estate"]
+    # The shown loan's product, or the lead's own while it has no application.
+    product_label: str | None
+    lead_progress: LeadProgressLiteral
+
+
+class ReferralLoanRead(BaseModel):
+    """The one loan application attributed to the referral: its status with the
+    dates it reached each recorded stage and, once closed, the final amount.
+
+    Client decision (round 6): a referrer sees statuses, the product and the
+    final amount only. Never add the requested or sanctioned amount, rate, fee,
+    bank, disbursements, cheques, status reason, form answers or intake here.
+    """
+
+    application_ref: ApplicationRef
+    product_label: str
+    status: LoanStatusLiteral
+    applied_at: datetime
+    submitted_at: datetime | None
+    approved_at: datetime | None
+    disbursed_at: datetime | None
+    # When the loan was closed, or rejected when ``status`` is rejected.
+    closed_at: datetime | None
+    # Rupees. Null until the loan is Closed with a confirmed final amount
+    # (services/loan_information.py); no other amount stands in for it.
+    final_loan_amount: Decimal | None
+
+
+# ``available``: ``lead`` is set. ``not_registered``: no account yet.
+# ``unavailable``: nothing can be attributed to the referral, or it may no
+# longer be shown (voided referral, deleted account); the reason is not given.
+ReferralLeadStateLiteral = Literal["available", "not_registered", "unavailable"]
+
+
+class ReferralDetailRead(ReferralRead):
+    """One of the caller's own referrals with the referred lead and loan."""
+
+    # Display name only. The mobile stays masked (``referred_mobile_masked``).
+    referred_name: str | None
+    lead_state: ReferralLeadStateLiteral
+    lead: ReferralLeadRead | None
+    # Null when the lead has no application, or when more than one could be
+    # the one this referral converts on.
+    loan: ReferralLoanRead | None
+    # When the bonus was settled, from the caller's own ledger row.
+    bonus_paid_at: datetime | None
 
 
 # ---------------------------------------------------------------------------
