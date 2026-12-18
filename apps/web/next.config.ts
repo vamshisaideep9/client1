@@ -25,8 +25,28 @@ if (process.env.NEXT_PUBLIC_ASSET_HOST) {
   });
 }
 
+// ExcelJS only ever runs in the browser here: spreadsheet exports and the
+// Agent lead-sheet import load it from click and file handlers. The client
+// build already takes its browser bundle (package.json "browser"), but the
+// server compile of those client components took the Node entry, which pulls
+// in archiver, fs helpers and unzipper. unzipper >=0.12 (pinned to 0.12.5 for
+// GHSA-2756-j7rr-9464) has an S3 helper that requires the uninstalled
+// @aws-sdk/client-s3, which fails that compile. Resolve the package to the same
+// browser bundle everywhere. Vitest and Playwright use Node's resolution and
+// are unaffected.
+const EXCELJS_BROWSER_BUNDLE = "exceljs/dist/exceljs.min.js";
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  turbopack: {
+    resolveAlias: { exceljs: EXCELJS_BROWSER_BUNDLE },
+  },
+  webpack(config) {
+    // `exceljs$` matches the bare specifier only, so the bundle path itself
+    // still resolves normally.
+    config.resolve.alias = { ...config.resolve.alias, exceljs$: EXCELJS_BROWSER_BUNDLE };
+    return config;
+  },
   // Emit .next/standalone (server.js + only the node_modules the server needs)
   // so the prod image ships that instead of the full dev+prod dependency tree.
   // Dev and `next start` behavior are unchanged.
