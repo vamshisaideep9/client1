@@ -9,6 +9,18 @@ export type Update = Schema["LoanApplicationProgressUpdate"];
 
 export const rupees = (amount: number) => (amount / 100).toFixed(2);
 
+/** S11 disbursement types, as Telecallers enter them and Agents read them. */
+export const DISBURSEMENT_KIND_LABEL: Record<Disbursement["kind"], string> = {
+  fresh: "New loan",
+  bt: "Balance transfer",
+  bt_fresh: "Balance transfer and fresh funds",
+};
+
+export const CHEQUE_STATUS_LABEL: Record<NonNullable<Disbursement["bt_cheque"]>, string> = {
+  deposited: "Deposited",
+  returned: "Returned",
+};
+
 function paise(value: string | number | undefined) {
   const text = String(value ?? "");
   if (!/^\d{1,12}(?:\.\d{0,2})?$/.test(text)) return 0;

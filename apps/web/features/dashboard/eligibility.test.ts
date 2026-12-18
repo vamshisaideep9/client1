@@ -39,6 +39,7 @@ function lead(overrides: Partial<AgentLead> = {}): AgentLead {
     eligibility_reason_label: null,
     facets: { loans: [], deals: [] },
     lead_progress: "open",
+    needs_review: false,
     ...overrides,
   };
 }

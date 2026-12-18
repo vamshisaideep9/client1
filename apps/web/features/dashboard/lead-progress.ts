@@ -59,7 +59,7 @@ export const NEEDS_REVIEW_LABEL = "Needs review";
 export const NEEDS_REVIEW_HINT =
   "A negative call was logged after disbursal, loan closure or lead conversion.";
 
-/** The filter's "needs review" choice (Team Manager and Admin lists only). */
+/** The filter's "needs review" choice (Team Manager, Admin and Agent lists; not Telecallers). */
 export const NEEDS_REVIEW_FILTER = "needs_review";
 export type LeadProgressFilter = "all" | LeadProgress | typeof NEEDS_REVIEW_FILTER;
 
@@ -78,7 +78,7 @@ export function leadProgressTone(value: string | null | undefined): StatusTone {
   return isLeadProgress(value) ? LEAD_PROGRESS_TONE[value] : "neutral";
 }
 
-/** Filter choices; `withNeedsReview` adds the review flag for managers and Admins. */
+/** Filter choices; `withNeedsReview` adds the review flag for managers, Admins and Agents. */
 export function leadProgressFilterOptions(withNeedsReview: boolean): { value: string; label: string }[] {
   const options = LEAD_PROGRESS_VALUES.map((value) => ({ value, label: LEAD_PROGRESS_LABEL[value] }));
   return withNeedsReview ? [...options, { value: NEEDS_REVIEW_FILTER, label: NEEDS_REVIEW_LABEL }] : options;
