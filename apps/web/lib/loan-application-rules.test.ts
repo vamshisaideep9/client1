@@ -30,6 +30,7 @@ function application(id: string, loanTypeId: string, status: LoanStatus, openedO
     formVersion: null,
     formSchema: null,
     formAnswers: null,
+    leadProgress: null,
   };
 }
 

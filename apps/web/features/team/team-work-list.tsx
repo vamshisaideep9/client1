@@ -32,6 +32,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DASHBOARD_ICONS } from "@/features/dashboard/dashboard-icons";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { FilterSelect } from "@/features/dashboard/filter-select";
+import { leadProgressFilterOptions } from "@/features/dashboard/lead-progress";
+import { LeadProgressBadge, NeedsReviewMarker } from "@/features/dashboard/lead-progress-badge";
 import { sortLeadsByDefaultOrder } from "@/features/dashboard/list-order";
 import { ListEmptyState, ListLoadingState } from "@/features/dashboard/list-states";
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
@@ -132,6 +135,8 @@ const OPEN_TASK = new Set(["assigned", "in_progress", "blocked"]);
 type Kind = "leads" | "tasks";
 type WorkData = Pick<TeamWork, "kind" | "leads" | "tasks">;
 const NOT_LOADED = { ok: false as const, error: "", status: 0 };
+// Round 6 S10b: progress labels plus the managers' "Needs review" choice.
+const PROGRESS_FILTER_OPTIONS = leadProgressFilterOptions(true);
 /** `linked`: opened from a notification link (`?lead=` / `?task=`), not a row. */
 type Target = { kind: Kind; id: string; label: string; holder: string | undefined; linked?: boolean };
 type EditCurrent = { status: string; due_at?: string | null; lifecycle?: TeamLeadRow["lifecycle"] };
@@ -559,6 +564,12 @@ function DetailDialog({
         <DialogHeader>
           <DialogTitle>{target?.label}</DialogTitle>
           {lead ? <LeadRefBadge value={lead.lead.lead_ref} /> : null}
+          {lead ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <LeadProgressBadge value={lead.lead.lead_progress} />
+              <NeedsReviewMarker show={lead.lead.needs_review} />
+            </div>
+          ) : null}
           <DialogDescription>
             {lead
               ? `${lead.lead.mobile} · ${STATUS_LABEL[lead.lead.status] ?? lead.lead.status} · with ${personName(lead.assigned_to)}`
@@ -662,6 +673,8 @@ function LeadRows({
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-text-primary">{name}</span>
                 <StatusPill status={lead.status} label={STATUS_LABEL[lead.status] ?? lead.status} />
+                <LeadProgressBadge value={lead.lead_progress} />
+                <NeedsReviewMarker show={lead.needs_review} />
                 {overdue ? <Badge variant="outline" className="border-warning text-warning">Follow-up overdue</Badge> : null}
               </p>
               <p className="mt-0.5 text-sm text-text-secondary">
@@ -860,7 +873,17 @@ function TeamWorkFilterBar({
                 onChange={(assignees) => onChange({ assignees })}
               />
             ) : null}
-            {kind === "leads" ? <LeadHistoryFilterFields filters={filters} onChange={onChange} /> : null}
+            {kind === "leads" ? (
+              <>
+                <FilterSelect
+                  label="Progress"
+                  value={filters.progress}
+                  options={PROGRESS_FILTER_OPTIONS}
+                  onValueChange={(value) => onChange({ progress: value })}
+                />
+                <LeadHistoryFilterFields filters={filters} onChange={onChange} />
+              </>
+            ) : null}
           </>
         }
         more={[

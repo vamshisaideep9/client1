@@ -5,6 +5,7 @@
 // lead-history filters (Resubmitted, Expired, Reassigned), several team members
 // and the lead's Officer, and keeps every filter in the URL.
 
+import { LEAD_PROGRESS_FILTER_VALUES, matchesLeadProgress } from "@/features/dashboard/lead-progress";
 import { LEAD_HISTORY_URL_SCHEMA, LEAD_SIGNAL_URL_SCHEMA } from "@/features/dashboard/lead-list-url";
 import {
   choiceCodec,
@@ -38,6 +39,8 @@ export type TeamWorkFilters = LeadSignalFilters &
   officerCodes: string[];
   /** Lead or task status, or "all". */
   status: string;
+  /** Round 6 S10b (leads): a derived progress value, "needs_review" or "all". */
+  progress: string;
   /** Task type, or "all" (Employee teams). */
   taskType: string;
   /** Client name or mobile. */
@@ -52,6 +55,7 @@ export const DEFAULT_TEAM_WORK_FILTERS: TeamWorkFilters = {
   assignees: [],
   officerCodes: [],
   status: "all",
+  progress: "all",
   taskType: "all",
   search: "",
   overdueOnly: false,
@@ -67,6 +71,7 @@ export function teamWorkFiltersActive(filters: TeamWorkFilters): boolean {
     filters.assignees.length > 0 ||
     filters.officerCodes.length > 0 ||
     filters.status !== "all" ||
+    filters.progress !== "all" ||
     filters.taskType !== "all" ||
     filters.search.trim() !== "" ||
     filters.overdueOnly
@@ -122,6 +127,7 @@ export const TEAM_WORK_URL_SCHEMA: UrlSchema<TeamWorkUrlState> = {
   assignees: { key: "member", codec: listCodec(UUID_PATTERN) },
   officerCodes: { key: "officer", codec: staffCodeListCodec },
   status: { key: "status", codec: { parse: (raw) => (STATUS_VALUE.test(raw) ? raw : undefined), serialize: (v) => v } },
+  progress: { key: "progress", codec: choiceCodec<string>(LEAD_PROGRESS_FILTER_VALUES) },
   taskType: { key: "type", codec: choiceCodec<string>(["all", "document_collection", "property_visit", "background_check"]) },
   search: { key: "q", codec: textCodec(100) },
   overdueOnly: { key: "overdue", codec: flagCodec() },
@@ -146,6 +152,7 @@ export function filterTeamLeads(
     (row) =>
       matchesAssignee(row, filters.assignees) &&
       (filters.status === "all" || row.status === filters.status) &&
+      matchesLeadProgress(row, filters.progress) &&
       matchesLeadHistory(
         { resubmitCount: row.resubmit_count, expiredAt: row.agent_expired_at, reassignCount: row.reassign_count },
         filters,

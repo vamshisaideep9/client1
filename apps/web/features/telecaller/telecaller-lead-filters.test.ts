@@ -5,6 +5,7 @@ import type { TelecallerLead } from "@/lib/telecaller-api";
 import {
   DEFAULT_TELECALLER_LEAD_FILTERS,
   DEFAULT_TELECALLER_LEAD_SORT,
+  TELECALLER_LEAD_URL_SCHEMA,
   filterTelecallerLeads,
   isFollowUpDue,
   sortTelecallerLeads,
@@ -27,6 +28,7 @@ function lead(overrides: Partial<TelecallerLead>): TelecallerLead {
     resubmit_count: 0,
     last_resubmitted_at: null,
     reassign_count: 0,
+    lead_progress: "open",
     ...overrides,
   };
 }
@@ -179,5 +181,26 @@ describe("sortTelecallerLeads", () => {
       "working",
       "new",
     ]);
+  });
+});
+
+describe("telecaller progress filter (round 6 S10b)", () => {
+  it("ignores a manager-only review filter in a shared URL", () => {
+    expect(TELECALLER_LEAD_URL_SCHEMA.progress.codec.parse("needs_review")).toBeUndefined();
+    expect(TELECALLER_LEAD_URL_SCHEMA.progress.codec.parse("under_process")).toBe("under_process");
+  });
+
+  it("narrows to one derived progress value", () => {
+    const leads = [
+      lead({ id: "1", lead_progress: "open" }),
+      lead({ id: "2", lead_progress: "under_process" }),
+      lead({ id: "3", lead_progress: "not_converted" }),
+    ];
+    const ids = (progress: string) =>
+      filterTelecallerLeads(leads, { ...DEFAULT_TELECALLER_LEAD_FILTERS, progress }).map((row) => row.id);
+    expect(ids("all")).toEqual(["1", "2", "3"]);
+    expect(ids("under_process")).toEqual(["2"]);
+    expect(ids("not_converted")).toEqual(["3"]);
+    expect(telecallerLeadFiltersActive({ ...DEFAULT_TELECALLER_LEAD_FILTERS, progress: "open" })).toBe(true);
   });
 });

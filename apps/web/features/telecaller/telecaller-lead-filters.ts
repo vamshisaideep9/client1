@@ -8,6 +8,7 @@ import {
   sortUrlSchema,
   type UrlSort,
 } from "@/features/dashboard/lead-list-url";
+import { LEAD_PROGRESS_VALUES, matchesLeadProgress } from "@/features/dashboard/lead-progress";
 import { compareLeadsByDefaultOrder, leadStatusRank } from "@/features/dashboard/list-order";
 import {
   choiceCodec,
@@ -40,6 +41,8 @@ export type TelecallerLeadFilters = LeadSignalFilters &
   LeadHistoryFilters & {
     search: string;
     status: string; // "all" | TelecallerLead["status"]
+    /** Round 6 S10b: "all" or a derived progress value (`?progress=under_process`). */
+    progress: string;
     followUpFrom: string; // "YYYY-MM-DD"
     followUpTo: string; // "YYYY-MM-DD"
     /** "Follow-ups due": open leads whose next follow-up is now or overdue (`?followUp=due`). */
@@ -53,6 +56,7 @@ export const DEFAULT_TELECALLER_LEAD_FILTERS: TelecallerLeadFilters = {
   ...DEFAULT_LEAD_HISTORY_FILTERS,
   search: "",
   status: "all",
+  progress: "all",
   followUpFrom: "",
   followUpTo: "",
   followUpDue: false,
@@ -76,6 +80,7 @@ export function telecallerLeadFiltersActive(filters: TelecallerLeadFilters): boo
   return (
     filters.search !== "" ||
     filters.status !== "all" ||
+    filters.progress !== "all" ||
     filters.followUpFrom !== "" ||
     filters.followUpTo !== "" ||
     filters.followUpDue ||
@@ -111,6 +116,7 @@ export function filterTelecallerLeads(
   const query = filters.search.trim().toLocaleLowerCase();
   return leads.filter((lead) => {
     if (filters.status !== "all" && lead.status !== filters.status) return false;
+    if (!matchesLeadProgress(lead, filters.progress)) return false;
     if (
       !matchesLeadHistory(
         { resubmitCount: lead.resubmit_count, expiredAt: lead.agent_expired_at, reassignCount: lead.reassign_count },
@@ -167,6 +173,7 @@ export const TELECALLER_LEAD_URL_SCHEMA: UrlSchema<TelecallerLeadUrlState> = {
   officerCodes: { key: "officer", codec: staffCodeListCodec },
   search: { key: "q", codec: textCodec(100) },
   status: { key: "status", codec: choiceCodec<string>(["all", ...TELECALLER_LEAD_STATUSES]) },
+  progress: { key: "progress", codec: choiceCodec<string>(["all", ...LEAD_PROGRESS_VALUES]) },
   followUpFrom: { key: "from", codec: dateCodec },
   followUpTo: { key: "to", codec: dateCodec },
   followUpDue: { key: "followUp", codec: flagCodec(FOLLOW_UP_DUE_PARAM) },

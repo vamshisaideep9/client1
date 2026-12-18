@@ -241,6 +241,20 @@
             ],
             "title": "Last Resubmitted At"
           },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
+          },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
             "examples": [
@@ -264,6 +278,11 @@
               }
             ],
             "title": "Name"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
           },
           "officer": {
             "anyOf": [
@@ -342,7 +361,8 @@
           "assigned_telecaller_name",
           "assigned_telecaller_staff_code",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "lead_progress"
         ],
         "title": "AdminAssignedLeadRead",
         "type": "object"
@@ -1229,6 +1249,20 @@
             ],
             "title": "Last Resubmitted At"
           },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
+          },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
             "examples": [
@@ -1252,6 +1286,11 @@
               }
             ],
             "title": "Name"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
           },
           "officer": {
             "anyOf": [
@@ -1312,7 +1351,8 @@
           "mobile",
           "business_line",
           "origin",
-          "created_at"
+          "created_at",
+          "lead_progress"
         ],
         "title": "AdminLeadRead",
         "type": "object"
@@ -6318,6 +6358,20 @@
             ],
             "title": "Last Resubmitted At"
           },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
+          },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
             "examples": [
@@ -6436,7 +6490,8 @@
           "expired_at",
           "created_at",
           "updated_at",
-          "eligibility"
+          "eligibility",
+          "lead_progress"
         ],
         "title": "AgentLeadRead",
         "type": "object"
@@ -11835,7 +11890,9 @@
           "switched_off",
           "wrong_number",
           "callback_requested",
-          "not_interested"
+          "not_interested",
+          "not_connected",
+          "number_not_exist"
         ],
         "title": "CallDisposition",
         "type": "string"
@@ -17638,7 +17695,9 @@
                   "switched_off",
                   "wrong_number",
                   "callback_requested",
-                  "not_interested"
+                  "not_interested",
+                  "not_connected",
+                  "number_not_exist"
                 ],
                 "type": "string"
               },
@@ -19928,7 +19987,9 @@
               "switched_off",
               "wrong_number",
               "callback_requested",
-              "not_interested"
+              "not_interested",
+              "not_connected",
+              "number_not_exist"
             ],
             "title": "Disposition",
             "type": "string"
@@ -20005,7 +20066,9 @@
               "switched_off",
               "wrong_number",
               "callback_requested",
-              "not_interested"
+              "not_interested",
+              "not_connected",
+              "number_not_exist"
             ],
             "title": "Disposition",
             "type": "string"
@@ -21083,6 +21146,27 @@
               }
             ],
             "title": "Interest Rate"
+          },
+          "lead_progress": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "assigned",
+                  "reassigned",
+                  "resubmitted",
+                  "open",
+                  "under_process",
+                  "converted",
+                  "not_converted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Progress"
           },
           "loan_type": {
             "$ref": "#/components/schemas/LoanTypeSummary"
@@ -38764,7 +38848,9 @@
               "switched_off",
               "wrong_number",
               "callback_requested",
-              "not_interested"
+              "not_interested",
+              "not_connected",
+              "number_not_exist"
             ],
             "title": "Disposition",
             "type": "string"
@@ -38998,6 +39084,20 @@
             ],
             "title": "Last Resubmitted At"
           },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
+          },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
             "examples": [
@@ -39031,6 +39131,11 @@
               }
             ],
             "title": "Name"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
           },
           "officer": {
             "anyOf": [
@@ -39105,7 +39210,8 @@
           "created_at",
           "updated_at",
           "requests",
-          "last_call"
+          "last_call",
+          "lead_progress"
         ],
         "title": "TeamLeadRow",
         "type": "object"
@@ -39126,7 +39232,9 @@
                   "switched_off",
                   "wrong_number",
                   "callback_requested",
-                  "not_interested"
+                  "not_interested",
+                  "not_connected",
+                  "number_not_exist"
                 ],
                 "type": "string"
               },
@@ -40429,7 +40537,9 @@
                   "switched_off",
                   "wrong_number",
                   "callback_requested",
-                  "not_interested"
+                  "not_interested",
+                  "not_connected",
+                  "number_not_exist"
                 ],
                 "type": "string"
               },
@@ -40488,6 +40598,20 @@
                 "type": "null"
               }
             ]
+          },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
           },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
@@ -40706,6 +40830,7 @@
           "status",
           "created_at",
           "updated_at",
+          "lead_progress",
           "activities"
         ],
         "title": "TelecallerLeadDetailRead",
@@ -40756,7 +40881,9 @@
                   "switched_off",
                   "wrong_number",
                   "callback_requested",
-                  "not_interested"
+                  "not_interested",
+                  "not_connected",
+                  "number_not_exist"
                 ],
                 "type": "string"
               },
@@ -40815,6 +40942,20 @@
                 "type": "null"
               }
             ]
+          },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
           },
           "lead_ref": {
             "description": "Read-only, human-readable lead reference.",
@@ -40974,7 +41115,8 @@
           "business_line",
           "status",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "lead_progress"
         ],
         "title": "TelecallerLeadRead",
         "type": "object"
@@ -48495,7 +48637,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -48868,7 +49012,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -49239,7 +49385,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -49764,7 +49912,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -50238,7 +50388,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -50710,7 +50862,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -51104,7 +51258,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -51447,7 +51603,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -51788,7 +51946,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -65997,7 +66157,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -66545,7 +66707,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },
@@ -67333,7 +67497,9 @@
                       "switched_off",
                       "wrong_number",
                       "callback_requested",
-                      "not_interested"
+                      "not_interested",
+                      "not_connected",
+                      "number_not_exist"
                     ],
                     "type": "string"
                   },

@@ -1,10 +1,11 @@
 // The Admin "Lead assignments" list as kept in the URL (client feedback round
-// 4): search, status, department and created dates filter the loaded page in
-// the browser, while Resubmitted, Expired, Reassigned, product, Telecaller
+// 4): search, status, progress (round 6 S10b), department and created dates
+// filter the loaded page in the browser, while Resubmitted, Expired, Reassigned, product, Telecaller
 // and Officer go to the API, which pages the list (limit/offset), so they
 // must narrow before the page is cut. Pure, for unit tests.
 
 import type { FilterBarValue } from "@/features/dashboard/filter-bar";
+import { LEAD_PROGRESS_FILTER_VALUES } from "@/features/dashboard/lead-progress";
 import {
   LEAD_HISTORY_URL_SCHEMA,
   LEAD_PEOPLE_URL_SCHEMA,
@@ -38,6 +39,8 @@ export type AssignedLeadsUrlState = FilterBarValue &
   UrlSort<AssignedLeadSortKey> & {
     /** Financial products (loan type ids); any of these. */
     productIds: string[];
+    /** Derived progress, "needs_review" or "all"; narrows the loaded page. */
+    progress: string;
     page: number;
   };
 
@@ -51,6 +54,7 @@ export const DEFAULT_ASSIGNED_LEADS_URL_STATE: AssignedLeadsUrlState = {
   ...DEFAULT_LEAD_HISTORY_FILTERS,
   ...DEFAULT_LEAD_PEOPLE_FILTERS,
   productIds: [],
+  progress: "all",
   sortKey: "default",
   sortDir: "asc",
   page: 0,
@@ -67,6 +71,7 @@ export const ASSIGNED_LEADS_URL_SCHEMA: UrlSchema<AssignedLeadsUrlState> = {
   ...LEAD_HISTORY_URL_SCHEMA,
   ...LEAD_PEOPLE_URL_SCHEMA,
   productIds: { key: "product", codec: uuidListCodec },
+  progress: { key: "progress", codec: choiceCodec<string>(LEAD_PROGRESS_FILTER_VALUES) },
   ...sortUrlSchema(ASSIGNED_LEAD_SORT_KEYS),
   page: { key: "page", codec: pageCodec },
 };

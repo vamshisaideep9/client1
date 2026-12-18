@@ -8237,6 +8237,11 @@ export interface components {
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
+            /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
              * @example LD-00000123
@@ -8246,6 +8251,11 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            /**
+             * Needs Review
+             * @default false
+             */
+            needs_review: boolean;
             officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
@@ -8648,6 +8658,11 @@ export interface components {
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
+            /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
              * @example LD-00000123
@@ -8657,6 +8672,11 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            /**
+             * Needs Review
+             * @default false
+             */
+            needs_review: boolean;
             officer?: components["schemas"]["LeadOfficerRead"] | null;
             /**
              * Origin
@@ -10340,6 +10360,11 @@ export interface components {
             last_reassigned_at?: string | null;
             /** Last Resubmitted At */
             last_resubmitted_at: string | null;
+            /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
             /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
@@ -12181,7 +12206,7 @@ export interface components {
          * CallDisposition
          * @enum {string}
          */
-        CallDisposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+        CallDisposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist";
         /** CampaignMediaCreate */
         CampaignMediaCreate: {
             /** Alt Text */
@@ -14314,7 +14339,7 @@ export interface components {
             lead_contact_mode: "allow" | "deny" | "share_link";
             lead_facets?: components["schemas"]["LeadFacets"];
             /** Lead Last Disposition */
-            lead_last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
+            lead_last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist") | null;
             /** Lead Last Interest Level */
             lead_last_interest_level?: ("hot" | "warm" | "cold") | null;
             /** Lead Loan Statuses */
@@ -15131,7 +15156,7 @@ export interface components {
              * Disposition
              * @enum {string}
              */
-            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist";
             /** Follow Up At */
             follow_up_at?: string | null;
             /** Interest Level */
@@ -15151,7 +15176,7 @@ export interface components {
              * Disposition
              * @enum {string}
              */
-            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist";
             /** Follow Up At */
             follow_up_at: string | null;
             /**
@@ -15526,6 +15551,8 @@ export interface components {
             id: string;
             /** Interest Rate */
             interest_rate: string | null;
+            /** Lead Progress */
+            lead_progress?: ("new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted") | null;
             loan_type: components["schemas"]["LoanTypeSummary"];
             /**
              * Opened At
@@ -21666,7 +21693,7 @@ export interface components {
              * Disposition
              * @enum {string}
              */
-            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested";
+            disposition: "connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist";
             /** Follow Up At */
             follow_up_at: string | null;
             /**
@@ -21743,6 +21770,11 @@ export interface components {
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
+            /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
              * @example LD-00000123
@@ -21753,6 +21785,11 @@ export interface components {
             mobile: string;
             /** Name */
             name: string | null;
+            /**
+             * Needs Review
+             * @default false
+             */
+            needs_review: boolean;
             officer?: components["schemas"]["LeadOfficerRead"] | null;
             /** Product Id */
             product_id?: string | null;
@@ -21786,7 +21823,7 @@ export interface components {
         TeamLeadSignals: {
             facets?: components["schemas"]["LeadFacets"];
             /** Last Disposition */
-            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
+            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
             /** Loan Statuses */
@@ -22258,7 +22295,7 @@ export interface components {
              */
             id: string;
             /** Last Disposition */
-            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
+            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
             /** Last Reassigned At */
@@ -22266,6 +22303,11 @@ export interface components {
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
+            /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
             /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
@@ -22364,7 +22406,7 @@ export interface components {
              */
             id: string;
             /** Last Disposition */
-            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested") | null;
+            last_disposition?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist") | null;
             /** Last Interest Level */
             last_interest_level?: ("hot" | "warm" | "cold") | null;
             /** Last Reassigned At */
@@ -22372,6 +22414,11 @@ export interface components {
             /** Last Resubmitted At */
             last_resubmitted_at?: string | null;
             latest_request?: components["schemas"]["LeadRequestSummary"] | null;
+            /**
+             * Lead Progress
+             * @enum {string}
+             */
+            lead_progress: "new" | "assigned" | "reassigned" | "resubmitted" | "open" | "under_process" | "converted" | "not_converted";
             /**
              * Lead Ref
              * @description Read-only, human-readable lead reference.
@@ -25859,7 +25906,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -25909,7 +25956,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -25959,7 +26006,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26023,7 +26070,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26083,7 +26130,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26143,7 +26190,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26196,7 +26243,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26245,7 +26292,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -26294,7 +26341,7 @@ export interface operations {
                 /** @description Lead referral sources (repeatable). */
                 lead_source?: ("direct" | "agent" | "client")[] | null;
                 /** @description Latest call outcomes (repeatable). */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Latest call interest levels (repeatable). */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Rupees: requested loan amount or quoted property price, at least. */
@@ -34457,7 +34504,7 @@ export interface operations {
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
                 /** @description Telecaller teams: call outcomes. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Telecaller teams: interest levels. */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Telecaller teams: leads with a loan application in these statuses. */
@@ -34558,7 +34605,7 @@ export interface operations {
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
                 /** @description Telecaller teams: call outcomes. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Telecaller teams: interest levels. */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Telecaller teams: leads with a loan application in these statuses. */
@@ -34797,7 +34844,7 @@ export interface operations {
                 /** @description Last IST day of the period, inclusive. */
                 date_to?: string | null;
                 /** @description Telecaller: calls with any of these outcomes. */
-                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested")[] | null;
+                call_status?: ("connected" | "no_answer" | "busy" | "switched_off" | "wrong_number" | "callback_requested" | "not_interested" | "not_connected" | "number_not_exist")[] | null;
                 /** @description Telecaller: calls with any of these interest levels. */
                 interest?: ("hot" | "warm" | "cold")[] | null;
                 /** @description Telecaller, Employee, Agent (loans line): leads with a loan application in any of these statuses. */

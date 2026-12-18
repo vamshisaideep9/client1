@@ -130,8 +130,9 @@ async function openLead(page: Page, baseURL: string, width = 1440, leadId = LEAD
 const RULES_LEAD = "60000000-0000-4000-8000-000000000021";
 const RULES_APP = "61000000-0000-4000-8000-000000000021";
 const CLOSED_TEXT = "This lead is closed. It can't be changed or reopened.";
+// Round 6 S10b: a negative latest call refuses only Convert.
 const NOT_INTERESTED =
-  "The last call was Not interested — keep following up; this lead can't be closed or converted.";
+  "The last decisive call was Not interested. Before converting, log a connected call or a callback request.";
 const OPEN_WORK = "LN-00000012 is still in progress. Finish or close it first.";
 
 type Lifecycle = {
@@ -167,6 +168,7 @@ function rulesLead(status: string, lifecycle: Lifecycle, lastDisposition = "conn
     property_deals: [],
     tasks: [],
     lifecycle,
+    lead_progress: "under_process",
   };
 }
 
@@ -212,36 +214,39 @@ test("a closed lead is read-only for its telecaller", async ({ page, baseURL }, 
   expect(writes).toEqual([]);
 });
 
-test("a Not interested lead keeps Close and Convert disabled with the reason", async ({ page, baseURL }, testInfo) => {
-  const writes = await mockRulesLead(
-    page,
-    rulesLead(
-      "working",
-      {
-        read_only: false,
-        status_choices: [
-          { status: "converted", allowed: false, reason: NOT_INTERESTED },
-          { status: "closed", allowed: false, reason: NOT_INTERESTED },
-        ],
-      },
-      "not_interested",
-    ),
+test("a Not interested lead keeps Convert disabled with the reason and can be closed", async ({ page, baseURL }, testInfo) => {
+  const lead = rulesLead(
+    "working",
+    {
+      read_only: false,
+      status_choices: [
+        { status: "converted", allowed: false, reason: NOT_INTERESTED },
+        { status: "closed", allowed: true, reason: null },
+      ],
+    },
+    "not_interested",
   );
+  const writes = await mockRulesLead(page, lead, { status: 200, json: { ...lead, status: "closed" } });
   await openLead(page, baseURL!, 1440, RULES_LEAD);
 
+  // The derived progress sits beside the workflow status (round 6 S10b).
+  await expect(page.getByTestId("lead-progress")).toHaveText("Under Process");
   const group = page.getByRole("group", { name: "Change lead status" });
   await expect(group.getByRole("button", { name: "Working" })).toHaveAttribute("aria-pressed", "true");
-  for (const name of ["Converted", "Closed"]) {
-    const button = group.getByRole("button", { name });
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAccessibleDescription(NOT_INTERESTED);
-  }
+  const convert = group.getByRole("button", { name: "Converted" });
+  await expect(convert).toBeDisabled();
+  await expect(convert).toHaveAccessibleDescription(NOT_INTERESTED);
   await expect(page.getByTestId("lead-status-reason")).toHaveText(NOT_INTERESTED);
-  await group.getByRole("button", { name: "Closed" }).click({ force: true });
   // Calls can still be logged for follow-up.
   await expect(page.getByRole("button", { name: "Log call" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("not-interested-lead-1440.png") });
   expect(writes).toEqual([]);
+
+  // Closing as not converted is allowed now.
+  const close = group.getByRole("button", { name: "Closed" });
+  await expect(close).toBeEnabled();
+  await close.click();
+  await expect.poll(() => writes.map((write) => write.body)).toEqual([{ status: "closed" }]);
 });
 
 test("a converted lead offers only Close and shows why closing was refused", async ({ page, baseURL }) => {

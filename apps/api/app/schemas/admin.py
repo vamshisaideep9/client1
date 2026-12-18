@@ -22,6 +22,7 @@ from app.core.record_reference import ApplicationRef, DealRef
 from app.schemas.client_relationships import ClientRelationshipManagerName
 from app.schemas.field_work import TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
     GrantList,
@@ -244,6 +245,12 @@ class AdminLeadRead(BaseModel):
     reassign_count: int = 0
     last_reassigned_at: datetime | None = None
     officer: LeadOfficerRead | None = None
+    # Round 6 S10b: the progress people see, derived from the lead's loan
+    # applications, latest decisive call and hand-overs (services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
+    # A negative call after the loan was disbursed or closed (or the lead
+    # converted): the progress stays and the lead needs a look.
+    needs_review: bool = False
 
 
 class AdminAssignedLeadRead(BaseModel):
@@ -272,6 +279,9 @@ class AdminAssignedLeadRead(BaseModel):
     reassign_count: int = 0
     last_reassigned_at: datetime | None = None
     officer: LeadOfficerRead | None = None
+    # Round 6 S10b (see AdminLeadRead).
+    lead_progress: LeadProgressLiteral
+    needs_review: bool = False
 
 
 # ---------------------------------------------------------------------------

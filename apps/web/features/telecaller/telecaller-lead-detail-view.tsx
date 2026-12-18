@@ -1,6 +1,7 @@
 "use client";
 
 import { LeadRefBadge } from "@/features/dashboard/lead-ref";
+import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
 import { ChatInquiries } from "@/features/dashboard/chat-inquiries";
 
 import * as React from "react";
@@ -359,16 +360,19 @@ export function TelecallerLeadDetailView({ leadId }: { leadId: string }) {
                   ) : null}
                 </div>
               </div>
-              <span
-                className={cn(
-                  "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                  lead.status === "converted"
-                    ? "bg-success/10 text-success"
-                    : "bg-muted text-text-secondary",
-                )}
-              >
-                {STATUS_LABEL[lead.status] ?? lead.status}
-              </span>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                    lead.status === "converted"
+                      ? "bg-success/10 text-success"
+                      : "bg-muted text-text-secondary",
+                  )}
+                >
+                  {STATUS_LABEL[lead.status] ?? lead.status}
+                </span>
+                <LeadProgressBadge value={lead.lead_progress} />
+              </div>
             </div>
             {controls.options.length > 0 ? (
               <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Change lead status">

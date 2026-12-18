@@ -32,6 +32,8 @@ export type LoanApplication = {
   formVersion: number | null;
   formSchema: Schemas["ProductFormDefinition"] | null;
   formAnswers: Record<string, string | string[]> | null;
+  /** Round 6 S10b: the derived progress of the Client's own lead (label value only). */
+  leadProgress: Schemas["LoanApplicationRead"]["lead_progress"];
 };
 
 function mapApplication(raw: Schemas["LoanApplicationRead"]): LoanApplication {
@@ -52,6 +54,7 @@ function mapApplication(raw: Schemas["LoanApplicationRead"]): LoanApplication {
     formVersion: raw.form_version,
     formSchema: raw.form_schema_snapshot,
     formAnswers: raw.form_answers,
+    leadProgress: raw.lead_progress ?? null,
   };
 }
 

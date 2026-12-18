@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
+from app.schemas.lead_progress import LeadProgressLiteral
 from app.schemas.staff_analytics import AnalyticsKpi, StaffAnalyticsResponse
 from app.schemas.telecaller import (
     STAFF_NOTE_MAX_CHARS,
@@ -206,6 +207,12 @@ class TeamLeadRow(BaseModel):
     # Round 5 (items 11, 12): which status changes the lifecycle rules allow
     # now; a closed lead is read-only.
     lifecycle: LeadLifecycleRead | None = None
+    # Round 6 S10b: the progress people see, derived from the lead's loan
+    # applications, latest decisive call and hand-overs (services/lead_progress.py).
+    lead_progress: LeadProgressLiteral
+    # A negative call after the loan was disbursed or closed (or the lead
+    # converted): the progress stays, and the manager should look at it.
+    needs_review: bool = False
 
 
 class TeamTaskRow(BaseModel):

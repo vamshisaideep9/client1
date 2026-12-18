@@ -428,10 +428,11 @@ test("a notification link opens a team lead's details on the Work tab", async ({
   await expect(page).not.toHaveURL(/[?&]lead=/);
 });
 
-// Round 5 (items 11, 12): a closed team lead is read-only, and a lead whose
-// latest call was Not interested can't be converted or closed.
+// Round 5 (items 11, 12): a closed team lead is read-only. Round 6 S10b: a
+// lead whose latest call was Not interested can't be converted but can be
+// closed as not converted.
 const NOT_INTERESTED =
-  "The last call was Not interested — keep following up; this lead can't be closed or converted.";
+  "The last decisive call was Not interested. Before converting, log a connected call or a callback request.";
 const CLOSED_LEAD = "40000000-0000-4000-8000-000000000011";
 const COLD_LEAD = "40000000-0000-4000-8000-000000000012";
 const CLOSED_ROW = {
@@ -446,12 +447,14 @@ const COLD_ROW = {
     read_only: false,
     status_choices: [
       { status: "converted", allowed: false, reason: NOT_INTERESTED },
-      { status: "closed", allowed: false, reason: NOT_INTERESTED },
+      { status: "closed", allowed: true, reason: null },
     ],
   },
+  lead_progress: "not_converted",
+  needs_review: false,
 };
 
-test("closed team leads are read-only and Not interested leads can't be closed", async ({ page, baseURL }, testInfo) => {
+test("closed team leads are read-only and Not interested leads can't be converted", async ({ page, baseURL }, testInfo) => {
   const calls = await mockManager(page, [team]);
   await page.route(`**/api/v1/manager/teams/${TEAM_ID}/work**`, (route) =>
     route.fulfill({ json: { team_id: TEAM_ID, kind: "leads", leads: [CLOSED_ROW, COLD_ROW], tasks: [] } }),
@@ -480,7 +483,11 @@ test("closed team leads are read-only and Not interested leads can't be closed",
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
 
-  // Not interested: Converted and Closed are offered but disabled, with the reason.
+  // Not interested: the row reads Not Converted; Converted is offered but
+  // disabled with the reason, and Closed stays available.
+  await expect(list.getByRole("listitem").filter({ hasText: "Sunil Das" }).getByTestId("lead-progress")).toHaveText(
+    "Not Converted",
+  );
   await page.getByRole("button", { name: "Edit Sunil Das" }).click();
   const edit = page.getByRole("dialog", { name: "Change lead status" });
   await expect(edit.getByText(NOT_INTERESTED)).toBeVisible();
@@ -488,7 +495,7 @@ test("closed team leads are read-only and Not interested leads can't be closed",
   await expect(select).toHaveAccessibleDescription(NOT_INTERESTED);
   await select.click();
   await expect(page.getByRole("option", { name: "Converted" })).toBeDisabled();
-  await expect(page.getByRole("option", { name: "Closed" })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Closed" })).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("team-not-interested-1440.png") });
   await page.keyboard.press("Escape");
   await edit.getByRole("button", { name: "Save" }).click();

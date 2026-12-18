@@ -27,6 +27,24 @@ class CallDisposition(enum.StrEnum):
     WRONG_NUMBER = "wrong_number"
     CALLBACK_REQUESTED = "callback_requested"
     NOT_INTERESTED = "not_interested"
+    # Round 6 S10b (migration f240a2b3c4e8).
+    NOT_CONNECTED = "not_connected"
+    NUMBER_NOT_EXIST = "number_not_exist"
+
+
+# What a call outcome says about the lead (round 6 S10b; services/lead_progress.py
+# and services/lead_lifecycle.py). Positive and negative outcomes are decisive.
+# The rest record an attempt that did not reach the person, so they never
+# change a lead's derived progress or what its lifecycle allows.
+POSITIVE_CALLS = frozenset({CallDisposition.CONNECTED, CallDisposition.CALLBACK_REQUESTED})
+NEGATIVE_CALLS = frozenset(
+    {
+        CallDisposition.NOT_INTERESTED,
+        CallDisposition.WRONG_NUMBER,
+        CallDisposition.NUMBER_NOT_EXIST,
+    }
+)
+DECISIVE_CALLS = POSITIVE_CALLS | NEGATIVE_CALLS
 
 
 class InterestLevel(enum.StrEnum):

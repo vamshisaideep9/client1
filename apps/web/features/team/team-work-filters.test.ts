@@ -34,6 +34,8 @@ function lead(overrides: Partial<TeamLeadRow>): TeamLeadRow {
     hidden_fields: [],
     resubmit_count: 0,
     reassign_count: 0,
+    lead_progress: "open",
+    needs_review: false,
     ...overrides,
   };
 }
@@ -182,5 +184,32 @@ describe("team work product filter", () => {
       },
     });
     expect(filterTeamLeads([applied], { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeIds: [HOME] }, NOW)).toHaveLength(1);
+  });
+});
+
+describe("team work progress filter (round 6 S10b)", () => {
+  const rows = [
+    lead({ id: "a", lead_progress: "open" }),
+    lead({ id: "b", lead_progress: "under_process", needs_review: true }),
+    lead({ id: "c", lead_progress: "not_converted" }),
+  ];
+
+  it("narrows to one progress value or to leads that need review", () => {
+    const ids = (progress: string) =>
+      filterTeamLeads(rows, { ...DEFAULT_TEAM_WORK_FILTERS, progress }, NOW).map((row) => row.id);
+    expect(ids("all")).toEqual(["a", "b", "c"]);
+    expect(ids("not_converted")).toEqual(["c"]);
+    expect(ids("needs_review")).toEqual(["b"]);
+    expect(teamWorkFiltersActive({ ...DEFAULT_TEAM_WORK_FILTERS, progress: "open" })).toBe(true);
+  });
+
+  it("keeps the progress filter in the URL and drops an unknown value", () => {
+    const view = { ...DEFAULT_TEAM_WORK_URL_STATE, progress: "needs_review" };
+    const query = filtersToQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, view);
+    expect(query.progress).toBe("needs_review");
+    expect(filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, query)).toEqual(view);
+    expect(
+      filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, { progress: "closed" }).progress,
+    ).toBe("all");
   });
 });

@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardBackLink, DashboardPage, DashboardHeader, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
 import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import { formatMobile } from "@/lib/phone";
@@ -139,14 +140,17 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
         title={lead.name ?? "Unnamed lead"}
         description={formatMobile(lead.mobile)}
         action={
-          <span
-            className={cn(
-              "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
-              lead.status === "converted" ? "bg-success/10 text-success" : "bg-muted text-text-secondary",
-            )}
-          >
-            {STATUS_LABEL[lead.status] ?? lead.status}
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                lead.status === "converted" ? "bg-success/10 text-success" : "bg-muted text-text-secondary",
+              )}
+            >
+              {STATUS_LABEL[lead.status] ?? lead.status}
+            </span>
+            <LeadProgressBadge value={lead.lead_progress} hint={false} />
+          </div>
         }
       >
         <p className="text-sm text-text-secondary">

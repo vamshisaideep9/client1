@@ -146,6 +146,8 @@ _CallStatus = Literal[
     "wrong_number",
     "callback_requested",
     "not_interested",
+    "not_connected",
+    "number_not_exist",
 ]
 _LoanStatus = Literal[
     "new",
@@ -180,7 +182,7 @@ def _http(exc: Exception) -> HTTPException:
     if isinstance(exc, UnsupportedAnalyticsFilter):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
     if isinstance(exc, LeadLifecycleError):
-        # Round 5 (items 11, 12): closed lead, Not interested call, open work.
+        # Round 5 (items 11, 12), round 6 S10b: closed lead, negative call, open work.
         return HTTPException(status.HTTP_409_CONFLICT, exc.message)
     code, detail = _ERRORS[type(exc)]
     return HTTPException(status_code=code, detail=detail)

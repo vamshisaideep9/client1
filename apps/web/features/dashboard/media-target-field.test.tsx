@@ -25,6 +25,7 @@ function application(id: string, label: string, ref: string, status: LoanApplica
     formVersion: null,
     formSchema: null,
     formAnswers: null,
+    leadProgress: null,
   };
 }
 
