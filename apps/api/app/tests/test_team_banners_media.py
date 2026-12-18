@@ -151,10 +151,12 @@ async def test_image_confirm_and_banner_media_ownership(client, stub_storage):
         API, json={**body, "image_media_id": read["id"]}, headers=world["main"].headers
     )
     assert foreign.status_code == 422
+    assert [issue["loc"] for issue in foreign.json()["detail"]] == [["body", "image_media_id"]]
     as_video = await client.post(
         API, json={**body, "video_media_id": read["id"]}, headers=world["tm_b"].headers
     )
     assert as_video.status_code == 422
+    assert [issue["loc"] for issue in as_video.json()["detail"]] == [["body", "video_media_id"]]
     pending = await _upload(client, world["tm_b"])
     unchecked = await client.post(
         API, json={**body, "image_media_id": pending["media_id"]}, headers=world["tm_b"].headers

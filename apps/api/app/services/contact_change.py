@@ -76,6 +76,7 @@ from app.schemas.contact_change import (
     ContactChangeRead,
     ContactHistoryEntry,
 )
+from app.schemas.field_issues import FieldIssue, field_issues_error
 from app.services.admin_notify import notify_admins
 from app.services.audit_log import record as record_audit
 from app.services.contact_identity import (
@@ -664,7 +665,8 @@ def http_error(exc: ContactChangeError) -> HTTPException:
     if isinstance(exc, ValueUnavailable):
         return HTTPException(status.HTTP_409_CONFLICT, exc.detail)
     if isinstance(exc, InvalidValue):
-        return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.detail)
+        # Only the format of what was typed; who uses a value is never located.
+        return field_issues_error([FieldIssue(("value",), exc.detail)])
     if isinstance(exc, MakerCheckerViolation):
         return HTTPException(
             status.HTTP_409_CONFLICT,

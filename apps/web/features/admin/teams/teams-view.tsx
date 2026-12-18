@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Archive, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { toast } from "sonner";
@@ -50,6 +51,7 @@ import {
   type TeamMemberRole,
   type TeamPerson,
 } from "@/lib/staff-teams-api";
+import { fieldErrorProps, focusFirstInvalidField, placeApiErrors, type FieldErrors } from "@/lib/form-validation";
 import { departmentLabel, openWorkCount, openWorkSentence, productLabel } from "@/lib/team-labels";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +88,11 @@ function PersonPlacement({ person, className }: { person: TeamPerson; className?
 
 type FormMode = { kind: "create" } | { kind: "edit"; team: StaffTeam };
 
+type TeamField = "name" | "line" | "role" | "manager";
+const TEAM_FIELDS: Record<string, TeamField> = { name: "name", manager_staff_profile_uuid: "manager" };
+// A team's department and members can be chosen only when it is created.
+const NEW_TEAM_FIELDS: Record<string, TeamField> = { ...TEAM_FIELDS, business_line: "line", member_role: "role" };
+
 function TeamFormDialog({
   mode,
   onClose,
@@ -101,12 +108,16 @@ function TeamFormDialog({
   const [role, setRole] = React.useState<TeamMemberRole>("telecaller");
   const [manager, setManager] = React.useState<string | undefined>();
   const [managers, setManagers] = React.useState<TeamPerson[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<FieldErrors<TeamField>>({});
+  // What has no field of its own: the picker, a connection, an archived team.
+  const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
 
   React.useEffect(() => {
     if (!mode) return;
-    setError(null);
+    setErrors({});
+    setError("");
     setName(editing?.name ?? "");
     setLine(editing?.business_line ?? "loans");
     setRole(editing?.member_role ?? "telecaller");
@@ -129,12 +140,34 @@ function TeamFormDialog({
     };
   }, [mode, line, role, editing]);
 
+  const clear = (...fields: TeamField[]) =>
+    setErrors((current) => ({ ...current, ...Object.fromEntries(fields.map((field) => [field, undefined])) }));
+
+  // Render the messages first, then move to the first input that has one.
+  function showErrors(next: FieldErrors<TeamField>, message: string) {
+    flushSync(() => {
+      setErrors(next);
+      setError(message);
+      setSaving(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return setError("Give the team a name.");
-    if (!manager) return setError("Choose the Sub Admin who manages this team.");
+    if (!name.trim() || !manager) {
+      showErrors(
+        {
+          ...(name.trim() ? {} : { name: "Give the team a name." }),
+          ...(manager ? {} : { manager: "Choose the Sub Admin who manages this team." }),
+        },
+        error,
+      );
+      return;
+    }
     setSaving(true);
-    setError(null);
+    setErrors({});
+    setError("");
     const res = editing
       ? await updateTeam(editing.id, {
           name: name.trim(),
@@ -147,8 +180,12 @@ function TeamFormDialog({
           member_role: role,
           manager_staff_profile_uuid: manager,
         });
+    if (!res.ok) {
+      const { fieldErrors, formError } = placeApiErrors(res, editing ? TEAM_FIELDS : NEW_TEAM_FIELDS);
+      showErrors(fieldErrors, formError);
+      return;
+    }
     setSaving(false);
-    if (!res.ok) return setError(res.error);
     toast.success(editing ? "Team updated" : "Team created");
     onSaved(res.data);
   }
@@ -156,7 +193,7 @@ function TeamFormDialog({
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent preventOutsideClose className="max-w-lg">
-        <form onSubmit={submit} noValidate>
+        <form ref={formRef} onSubmit={submit} noValidate>
           <DialogHeader>
             <DialogTitle>{editing ? "Edit team" : "New team"}</DialogTitle>
             <DialogDescription>
@@ -173,9 +210,14 @@ function TeamFormDialog({
                 id="team-name"
                 value={name}
                 maxLength={80}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  clear("name");
+                }}
                 autoComplete="off"
+                {...fieldErrorProps("team-name-error", errors.name)}
               />
+              <FieldError id="team-name-error">{errors.name}</FieldError>
             </div>
             {editing ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -186,9 +228,10 @@ function TeamFormDialog({
                     onValueChange={(value) => {
                       setLine(value as TeamLine);
                       setManager(undefined);
+                      clear("line", "manager");
                     }}
                   >
-                    <SelectTrigger id="team-line">
+                    <SelectTrigger id="team-line" {...fieldErrorProps("team-line-error", errors.line)}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -199,6 +242,7 @@ function TeamFormDialog({
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError id="team-line-error">{errors.line}</FieldError>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="team-role">Members</Label>
@@ -207,9 +251,10 @@ function TeamFormDialog({
                     onValueChange={(value) => {
                       setRole(value as TeamMemberRole);
                       setManager(undefined);
+                      clear("role", "manager");
                     }}
                   >
-                    <SelectTrigger id="team-role">
+                    <SelectTrigger id="team-role" {...fieldErrorProps("team-role-error", errors.role)}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -220,13 +265,21 @@ function TeamFormDialog({
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError id="team-role-error">{errors.role}</FieldError>
                 </div>
               </div>
             )}
             <div className="space-y-1.5">
               <Label htmlFor="team-manager">Manager (Sub Admin)</Label>
-              <Select value={manager} onValueChange={setManager} disabled={managers === null}>
-                <SelectTrigger id="team-manager">
+              <Select
+                value={manager}
+                onValueChange={(value) => {
+                  setManager(value);
+                  clear("manager");
+                }}
+                disabled={managers === null}
+              >
+                <SelectTrigger id="team-manager" {...fieldErrorProps("team-manager-error", errors.manager)}>
                   <SelectValue
                     placeholder={managers === null ? "Loading Sub Admins…" : "Choose a Sub Admin"}
                   />
@@ -244,6 +297,7 @@ function TeamFormDialog({
                   Every active Sub Admin already manages a {TEAM_LINE_LABEL[line]} team.
                 </p>
               ) : null}
+              <FieldError id="team-manager-error">{errors.manager}</FieldError>
             </div>
             {error ? (
               <p role="alert" className="text-sm text-error">
@@ -277,9 +331,9 @@ function AddMemberDialog({
 }) {
   const [people, setPeople] = React.useState<TeamPerson[] | null>(null);
   const [chosen, setChosen] = React.useState<string | undefined>();
-  // The picker failing to load is about the dialog; a refused add is about the
-  // chosen person, so it shows under the field.
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  // The picker failing to load, a connection or an archived team is about the
+  // dialog; a refused person shows under the field.
+  const [dialogError, setDialogError] = React.useState("");
   const [memberError, setMemberError] = React.useState<string | undefined>();
   const [saving, setSaving] = React.useState(false);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -289,12 +343,12 @@ function AddMemberDialog({
     let active = true;
     setPeople(null);
     setChosen(undefined);
-    setLoadError(null);
+    setDialogError("");
     setMemberError(undefined);
     void getTeamEligible(team.business_line, team.member_role).then((res) => {
       if (!active) return;
       setPeople(res.ok ? res.data.members : []);
-      if (!res.ok) setLoadError(res.error);
+      if (!res.ok) setDialogError(res.error);
     });
     return () => {
       active = false;
@@ -309,11 +363,15 @@ function AddMemberDialog({
       return;
     }
     setSaving(true);
+    setMemberError(undefined);
+    setDialogError("");
     const res = await addTeamMember(team.id, chosen);
     setSaving(false);
     if (!res.ok) {
-      setMemberError(res.error);
-      triggerRef.current?.focus();
+      const { fieldErrors, formError } = placeApiErrors(res, { staff_profile_uuid: "member" });
+      setMemberError(fieldErrors.member);
+      setDialogError(formError);
+      if (fieldErrors.member) triggerRef.current?.focus();
       return;
     }
     toast.success("Member added");
@@ -377,9 +435,9 @@ function AddMemberDialog({
               </p>
             ) : null}
             <FieldError id="team-member-error">{memberError}</FieldError>
-            {loadError ? (
+            {dialogError ? (
               <p role="alert" className="text-sm text-error">
-                {loadError}
+                {dialogError}
               </p>
             ) : null}
           </div>

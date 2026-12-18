@@ -149,15 +149,19 @@ describe("staff advance request form", () => {
     });
     expect(requestErrors({ amount: "250", months: "2", reason: "Fees" }, 2_500_000)).toEqual({});
     expect(
-      serverErrors(
-        [
+      serverErrors({
+        error: "You can ask for at most one month's pay.",
+        issues: [
           { field: "amount_paise", message: "You can ask for at most one month's pay." },
           { field: "other", message: "Something else." },
+          { field: "extra", message: "And another." },
         ],
-        "Fallback",
-      ),
-    ).toEqual({ amount: "You can ask for at most one month's pay.", form: "Something else." });
-    expect(serverErrors(undefined, "Already waiting.")).toEqual({ form: "Already waiting." });
+      }),
+    ).toEqual({
+      amount: "You can ask for at most one month's pay.",
+      form: "Something else. And another.",
+    });
+    expect(serverErrors({ error: "Already waiting." })).toEqual({ form: "Already waiting." });
 
     const html = renderToStaticMarkup(
       <AdvanceRequestForm

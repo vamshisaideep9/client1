@@ -7,9 +7,11 @@ import {
   draftUpdatePayload,
   emptyDraft,
   firstErrorField,
+  showsField,
   teamBannerServerErrors,
   teamBannerStatus,
   validateDraft,
+  type DraftField,
   type TeamBannerDraft,
 } from "@/lib/team-banners";
 import type { TeamBanner, TeamBannerKindOption } from "@/lib/team-banners-api";
@@ -230,35 +232,38 @@ describe("draftUpdatePayload", () => {
 });
 
 describe("teamBannerServerErrors", () => {
-  it("puts located 422 issues under their inputs", () => {
-    expect(
-      teamBannerServerErrors(
-        [
-          { field: "cta_path", message: "Use a page path in this app, such as /dashboard/leads." },
-          { field: "team_ids.0", message: "Input should be a valid UUID" },
-          { field: "unknown", message: "Something else." },
-        ],
-        "Use a page path in this app, such as /dashboard/leads.",
-      ),
-    ).toEqual({
-      cta_path: "Use a page path in this app, such as /dashboard/leads.",
+  const path = "Use a page path in this app, such as /dashboard/leads.";
+  const issues = [
+    { field: "cta_path", message: path },
+    { field: "team_ids.0", message: "Input should be a valid UUID" },
+    { field: "video_media_id", message: "Choose a video you uploaded and that passed checks." },
+    { field: "unknown", message: "Something else." },
+    { field: "expected_version", message: "Input should be a valid integer" },
+  ];
+
+  it("puts located 422 issues under their inputs and keeps every other one", () => {
+    expect(teamBannerServerErrors({ error: path, issues }, () => true)).toEqual({
+      cta_path: path,
       teams: "Input should be a valid UUID",
-      form: "Something else.",
+      media: "Choose a video you uploaded and that passed checks.",
+      form: "Something else. Input should be a valid integer",
     });
   });
 
-  it("maps the service's own rule messages to their fields", () => {
-    expect(teamBannerServerErrors(undefined, "Choose teams you manage in this department.")).toEqual({
-      teams: "Choose teams you manage in this department.",
-    });
-    expect(teamBannerServerErrors(undefined, "The end must be in the future.")).toEqual({
-      ends_at: "The end must be in the future.",
-    });
-    expect(teamBannerServerErrors(undefined, "Add exactly one image, MP4 video or YouTube link.")).toEqual({
-      media: "Add exactly one image, MP4 video or YouTube link.",
-    });
-    expect(teamBannerServerErrors([], "Your role cannot create team banners.")).toEqual({
-      form: "Your role cannot create team banners.",
+  it("keeps an issue for a hidden control in the form message", () => {
+    const shown = (option: TeamBannerKindOption | undefined, choosesKind = false) => (field: DraftField) =>
+      showsField(field, option, { choosesKind });
+    const teams = { error: "Choose teams you manage in this department.", issues: [{ field: "team_ids", message: "Choose teams you manage in this department." }] };
+    expect(teamBannerServerErrors(teams, shown(OPTIONS.team_manager))).toEqual({ teams: teams.error });
+    expect(teamBannerServerErrors(teams, shown(OPTIONS.relationship_manager))).toEqual({ form: teams.error });
+    const kind = { error: "Choose one.", issues: [{ field: "as_kind", message: "Choose one." }] };
+    expect(teamBannerServerErrors(kind, shown(OPTIONS.team_manager, true))).toEqual({ kind: "Choose one." });
+    expect(teamBannerServerErrors(kind, shown(OPTIONS.team_manager))).toEqual({ form: "Choose one." });
+  });
+
+  it("keeps a refusal without a field, such as a lost assignment, as the form message", () => {
+    expect(teamBannerServerErrors({ error: "You do not hold that assignment." }, () => true)).toEqual({
+      form: "You do not hold that assignment.",
     });
   });
 });

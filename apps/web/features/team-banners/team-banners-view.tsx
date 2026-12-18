@@ -191,7 +191,8 @@ export function TeamBannersView() {
             </p>
           ) : (
             <TeamBannerForm
-              idPrefix="new-team-banner"
+              // Not the panel's id: its heading already uses "new-team-banner-title".
+              idPrefix="team-banner-form"
               kinds={kinds}
               onSaved={(saved) => {
                 setFeedback(

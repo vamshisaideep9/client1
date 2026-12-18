@@ -1,4 +1,5 @@
 import type { AttendanceAdjustment, AttendanceDay, AttendanceLeaveType, AttendanceMine } from "@/lib/attendance-api";
+import type { FieldErrors } from "@/lib/form-validation";
 import { leaveLabel } from "./attendance-display";
 
 /**
@@ -136,6 +137,46 @@ export function holidayWorkDateProblem({ date, calendar, day, employmentStart, e
   if (calendar === "working") return "This is a working day. Choose a holiday or weekly off.";
   if (day?.adjustments?.includes("holiday_work")) return "Work on this day is already approved.";
   return null;
+}
+
+/** The dialog's inputs that can hold an error, in the order they appear. */
+export type RequestField = "leave_type" | "start" | "end" | "session" | "day" | "end_day" | "reason";
+
+export type RequestInputs = Record<Exclude<RequestField, "leave_type" | "session">, string> & { halfDay: boolean };
+
+export const MAX_LEAVE_DAYS = 31;
+
+/** Field errors before sending; the API re-checks every rule. */
+export function requestFieldErrors(kind: RequestKind, inputs: RequestInputs, today: string): FieldErrors<RequestField> {
+  const errors: FieldErrors<RequestField> = {};
+  const { start, end, day } = inputs;
+  if (kind === "leave") {
+    if (!start) errors.start = "Choose the first day of leave.";
+    else if (start < today) errors.start = "Choose today or a later date.";
+    if (!end) errors.end = "Choose the last day of leave.";
+    else if (start && end < start) errors.end = "The last day cannot be before the first day.";
+    else if (start && end > addDays(start, MAX_LEAVE_DAYS - 1)) errors.end = `Request up to ${MAX_LEAVE_DAYS} days at a time.`;
+    else if (start && inputs.halfDay && end !== start) errors.session = "Half-day leave must be within one day.";
+  } else if (!day) {
+    errors.day = "Choose the work date.";
+  } else if (day > today && kind !== "on_duty" && kind !== "holiday_work") {
+    errors.day = "Choose today or an earlier date.";
+  } else if (kind === "comp_off" && inputs.end_day
+    && (inputs.end_day <= day || inputs.end_day > addDays(day, COMP_OFF_WINDOW_DAYS))) {
+    errors.end_day = `Choose a day off within ${COMP_OFF_WINDOW_DAYS} days after the holiday worked.`;
+  }
+  if (inputs.reason.trim().length < 3) errors.reason = "Enter a reason of at least three characters.";
+  return errors;
+}
+
+/** Where each request field the API can refuse is shown for this kind of request. */
+export function requestServerFields(kind: RequestKind): Record<string, RequestField> {
+  if (kind === "leave") {
+    return {
+      leave_type: "leave_type", start_day: "start", end_day: "end", half_day: "session", leave_session: "session", reason: "reason",
+    };
+  }
+  return { day: "day", reason: "reason", ...(kind === "comp_off" ? { end_day: "end_day" } : {}) };
 }
 
 export type LeaveOption = Pick<AttendanceLeaveType, "leave_type" | "label" | "paid">;

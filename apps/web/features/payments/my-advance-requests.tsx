@@ -1,13 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ContextHelp } from "@/components/ui/context-help";
+import { FieldError, RequiredIndicator } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { apiRequest, type ApiValidationIssue } from "@/lib/api/client";
+import { fieldErrorProps, focusFirstInvalidField, placeApiErrors } from "@/lib/form-validation";
 import { formatPaise } from "@/lib/format";
 import { rupeesToPaise } from "@/lib/payroll";
 import { ADVANCE_MONTH_CHOICES, advancePreview, monthText } from "./advance-request-math";
@@ -52,41 +55,12 @@ export function requestErrors(values: RequestValues, limitPaise: number): Reques
 }
 
 /** Each 422 issue under its input; anything else is a form message. */
-export function serverErrors(issues: ApiValidationIssue[] | undefined, fallback: string) {
-  const errors: RequestErrors = {};
-  for (const issue of issues ?? []) {
-    const field = SERVER_FIELDS[issue.field];
-    if (field) errors[field] ??= issue.message;
-    else errors.form ??= issue.message;
-  }
-  if (!Object.keys(errors).length) errors.form = fallback;
-  return errors;
-}
-
-/** The error under an input, announced when it appears. */
-function ErrorText({ id, children }: { id: string; children: string | undefined }) {
-  if (!children) return null;
-  return (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
-  );
-}
-
-/** Marks a required input for sighted and screen-reader users. */
-function Required() {
-  return (
-    <>
-      <span aria-hidden="true"> *</span>
-      <span className="sr-only"> (required)</span>
-    </>
-  );
-}
-
-function invalid(error: string | undefined, id: string) {
-  return error
-    ? { "aria-invalid": true as const, "aria-describedby": id }
-    : { "aria-invalid": undefined, "aria-describedby": undefined };
+export function serverErrors(response: {
+  error: string;
+  issues?: ApiValidationIssue[];
+}): RequestErrors {
+  const { fieldErrors, formError } = placeApiErrors(response, SERVER_FIELDS);
+  return formError ? { ...fieldErrors, form: formError } : fieldErrors;
 }
 
 /** The request form; disabled with the reason when the person cannot ask now. */
@@ -131,7 +105,7 @@ export function AdvanceRequestForm({
         <div className="grid gap-1">
           <label htmlFor="advance-amount" className="text-sm font-medium">
             Amount (₹)
-            <Required />
+            <RequiredIndicator />
           </label>
           <Input
             id="advance-amount"
@@ -141,21 +115,21 @@ export function AdvanceRequestForm({
             step=".01"
             value={values.amount}
             onChange={(e) => onChange("amount", e.target.value)}
-            {...invalid(errors.amount, "advance-amount-error")}
+            {...fieldErrorProps("advance-amount-error", errors.amount)}
           />
-          <ErrorText id="advance-amount-error">{errors.amount}</ErrorText>
+          <FieldError id="advance-amount-error">{errors.amount}</FieldError>
         </div>
         <div className="grid gap-1">
           <label htmlFor="advance-months" className="text-sm font-medium">
             Pay back over
-            <Required />
+            <RequiredIndicator />
           </label>
           <select
             id="advance-months"
             className={selectClass}
             value={values.months}
             onChange={(e) => onChange("months", e.target.value)}
-            {...invalid(errors.months, "advance-months-error")}
+            {...fieldErrorProps("advance-months-error", errors.months)}
           >
             <option value="">Choose months</option>
             {ADVANCE_MONTH_CHOICES.map((n) => (
@@ -164,12 +138,12 @@ export function AdvanceRequestForm({
               </option>
             ))}
           </select>
-          <ErrorText id="advance-months-error">{errors.months}</ErrorText>
+          <FieldError id="advance-months-error">{errors.months}</FieldError>
         </div>
         <div className="grid gap-1 sm:col-span-2">
           <label htmlFor="advance-reason" className="text-sm font-medium">
             Reason
-            <Required />
+            <RequiredIndicator />
           </label>
           <Textarea
             id="advance-reason"
@@ -177,9 +151,9 @@ export function AdvanceRequestForm({
             rows={2}
             value={values.reason}
             onChange={(e) => onChange("reason", e.target.value)}
-            {...invalid(errors.reason, "advance-reason-error")}
+            {...fieldErrorProps("advance-reason-error", errors.reason)}
           />
-          <ErrorText id="advance-reason-error">{errors.reason}</ErrorText>
+          <FieldError id="advance-reason-error">{errors.reason}</FieldError>
         </div>
       </fieldset>
       <p aria-live="polite" className="text-sm font-medium">
@@ -276,10 +250,22 @@ export function MyAdvanceRequests() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!eligibility?.eligible) return;
+    const form = event.currentTarget;
+    // Show the messages and enable the inputs, then move to the first one.
+    const show = (next: RequestErrors) => {
+      flushSync(() => {
+        setErrors(next);
+        setBusy(false);
+      });
+      focusFirstInvalidField(form);
+    };
     const found = requestErrors(values, eligibility.limit_paise);
-    setErrors(found);
     setFeedback("");
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      show(found);
+      return;
+    }
+    setErrors({});
     setBusy(true);
     const result = await apiRequest<AdvanceRequest>(BASE, {
       method: "POST",
@@ -289,11 +275,11 @@ export function MyAdvanceRequests() {
         reason: values.reason.trim(),
       } satisfies FinanceSchema["AdvanceRequestInput"],
     });
-    setBusy(false);
     if (!result.ok) {
-      setErrors(serverErrors(result.issues, result.error));
+      show(serverErrors(result));
       return;
     }
+    setBusy(false);
     setValues(EMPTY);
     setFeedback("Request sent. Your Account Manager will approve or reject it.");
     reload();

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { AttendanceDay, AttendanceMine } from "@/lib/attendance-api";
+import { placeApiErrors } from "@/lib/form-validation";
 import {
   REQUEST_KIND_LABELS, addDays, balanceText, dayCalendar, holidayWorkDateProblem, leaveGroups, missedPunchFits, policyWeekday,
-  requestKindsForDay, requestKindsForEntry, type DayCalendar, type DayRequestContext, type HolidayWorkDateContext,
+  requestFieldErrors, requestKindsForDay, requestKindsForEntry, requestServerFields,
+  type DayCalendar, type DayRequestContext, type HolidayWorkDateContext, type RequestInputs,
 } from "./attendance-requests";
 
 const TODAY = "2026-11-21";
@@ -18,6 +20,53 @@ function day(extra: Partial<AttendanceDay>): AttendanceDay {
     worked_minutes: 0, late: false, leave_units: 0, early_exit: false, ...extra,
   };
 }
+
+describe("request field errors", () => {
+  const inputs: RequestInputs = { start: TODAY, end: TODAY, day: TODAY, end_day: "", reason: "Family event", halfDay: false };
+
+  it("reports a leave problem at the date, session or reason it is about", () => {
+    expect(requestFieldErrors("leave", inputs, TODAY)).toEqual({});
+    expect(requestFieldErrors("leave", { ...inputs, start: "", end: "", reason: " a " }, TODAY)).toEqual({
+      start: "Choose the first day of leave.",
+      end: "Choose the last day of leave.",
+      reason: "Enter a reason of at least three characters.",
+    });
+    expect(requestFieldErrors("leave", { ...inputs, start: "2026-11-20" }, TODAY)).toEqual({ start: "Choose today or a later date." });
+    expect(requestFieldErrors("leave", { ...inputs, start: "2026-11-23", end: "2026-11-22" }, TODAY))
+      .toEqual({ end: "The last day cannot be before the first day." });
+    // 31 days is the API's limit; the 32nd is refused.
+    expect(requestFieldErrors("leave", { ...inputs, end: "2026-12-21" }, TODAY)).toEqual({});
+    expect(requestFieldErrors("leave", { ...inputs, end: "2026-12-22" }, TODAY)).toEqual({ end: "Request up to 31 days at a time." });
+    expect(requestFieldErrors("leave", { ...inputs, end: "2026-11-22", halfDay: true }, TODAY))
+      .toEqual({ session: "Half-day leave must be within one day." });
+  });
+
+  it("reports a correction problem at the work date, and only plans duty and holiday work ahead", () => {
+    expect(requestFieldErrors("late_waiver", { ...inputs, day: "" }, TODAY)).toEqual({ day: "Choose the work date." });
+    const ahead = { ...inputs, day: "2026-11-22" };
+    expect(requestFieldErrors("late_waiver", ahead, TODAY)).toEqual({ day: "Choose today or an earlier date." });
+    expect(requestFieldErrors("on_duty", ahead, TODAY)).toEqual({});
+    expect(requestFieldErrors("holiday_work", ahead, TODAY)).toEqual({});
+  });
+
+  it("reports a comp-off problem at the day off", () => {
+    const compOff = { ...inputs, day: "2026-11-15" };
+    expect(requestFieldErrors("comp_off", { ...compOff, end_day: "2026-11-20" }, TODAY)).toEqual({});
+    for (const end_day of ["2026-11-15", "2027-06-01"]) {
+      expect(Object.keys(requestFieldErrors("comp_off", { ...compOff, end_day }, TODAY))).toEqual(["end_day"]);
+    }
+  });
+
+  it("places an API refusal only at the inputs this kind of request shows", () => {
+    const refused = (field: string) => ({ error: "Refused.", issues: [{ field, message: "Refused." }] });
+    expect(placeApiErrors(refused("leave_session"), requestServerFields("leave")).fieldErrors).toEqual({ session: "Refused." });
+    expect(placeApiErrors(refused("end_day"), requestServerFields("leave")).fieldErrors).toEqual({ end: "Refused." });
+    expect(placeApiErrors(refused("end_day"), requestServerFields("comp_off")).fieldErrors).toEqual({ end_day: "Refused." });
+    for (const [kind, field] of [["late_waiver", "end_day"], ["comp_off", "kind"]] as const) {
+      expect(placeApiErrors(refused(field), requestServerFields(kind))).toEqual({ fieldErrors: {}, formError: "Refused." });
+    }
+  });
+});
 
 describe("requests offered for a calendar day", () => {
   it("offers comp-off only for a day the API lists as eligible", () => {

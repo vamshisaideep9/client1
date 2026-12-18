@@ -215,7 +215,7 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
     if (path.endsWith("/regularizations")) {
       const body = route.request().postDataJSON();
       regularizations.push(body);
-      if (regularizations.length === 1) return route.fulfill({ status: 422, json: { detail: "Choose a scheduled working day for the comp-off." } });
+      if (regularizations.length === 1) return route.fulfill({ status: 422, json: { detail: [{ loc: ["body", "end_day"], msg: "Choose a scheduled working day for the comp-off.", type: "value_error" }] } });
       return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: body.day, end_day: body.end_day } });
     }
     if (path.endsWith("/leave")) {
@@ -245,8 +245,11 @@ test("a calendar day opens the requests that fit it, with comp-off only after ap
   await dayOff.fill("2026-11-22");
   await compOff.getByLabel("Reason").fill("Worked the Sunday launch");
   await compOff.getByRole("button", { name: "Submit request" }).click();
-  await expect(compOff.getByRole("alert")).toHaveText("This request could not be sent: Choose a scheduled working day for the comp-off.");
+  // The refusal is about the day off, so it shows under that date until it changes.
+  await expect(compOff.locator("#comp-off-end-error")).toHaveText("Choose a scheduled working day for the comp-off.");
+  await expect(dayOff).toBeFocused();
   await dayOff.fill("2026-11-23");
+  await expect(compOff.getByRole("alert")).toHaveCount(0);
   await compOff.getByRole("button", { name: "Submit request" }).click();
   await expect(compOff).toBeHidden();
   expect(regularizations.at(-1)).toEqual({ day: "2026-11-15", adjustment_type: "comp_off", reason: "Worked the Sunday launch", end_day: "2026-11-23" });
@@ -354,7 +357,7 @@ test("the Work on holiday button requests work on a holiday or weekly off ahead"
     if (url.pathname.endsWith("/regularizations")) {
       const body = route.request().postDataJSON();
       sent.push(body);
-      if (body.day === "2026-12-27") return route.fulfill({ status: 422, json: { detail: "Work on holiday can be requested ahead only for a holiday or weekly off." } });
+      if (body.day === "2026-12-27") return route.fulfill({ status: 422, json: { detail: [{ loc: ["body", "day"], msg: "Work on holiday can be requested ahead only for a holiday or weekly off.", type: "value_error" }] } });
       return route.fulfill({ status: 201, json: { id: STAFF, status: "pending", start_day: body.day, end_day: body.day } });
     }
     const month = url.searchParams.get("month");

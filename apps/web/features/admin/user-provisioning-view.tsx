@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@contracts/generated/schema";
 import { ACCESS_LINES, ASSIGNMENTS, type SubAdminGrant } from "@/lib/sub-admin-access";
@@ -51,10 +52,11 @@ import {
   type StaffCreateResponse,
 } from "@/lib/admin-api";
 import {
-  apiIssuesToFieldErrors,
   emailError,
   focusFirstInvalidField,
+  placeApiErrors,
   requiredTextError,
+  type FieldErrors,
 } from "@/lib/form-validation";
 import { MobileInput } from "@/components/auth/mobile-input";
 import { isValidMobile, toE164 } from "@/lib/phone";
@@ -94,6 +96,8 @@ const EMPTY_FORM = {
   loan_specialty_id: "",
 };
 
+type CreateField = keyof typeof EMPTY_FORM | "sub_admin_grants";
+
 export function UserProvisioningView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -107,7 +111,8 @@ export function UserProvisioningView() {
   const [pendingAdmins, setPendingAdmins] = React.useState<StaffAccessEntry[]>([]);
   const [editingAccess, setEditingAccess] = React.useState<StaffAccessEntry | null>(null);
   const [featureBusy, setFeatureBusy] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors<CreateField>>({});
+  const [formError, setFormError] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
   const [staffAccessOpen, setStaffAccessOpen] = React.useState(false);
   const [operationalOpen, setOperationalOpen] = React.useState(false);
@@ -115,6 +120,7 @@ export function UserProvisioningView() {
 
   const needsLine = form.role !== "admin" && form.role !== "sub_admin";
   const canSpecialize = specialtyAllowed(form.role, form.business_line);
+  const choosesGrants = form.role === "sub_admin" && Boolean(access);
   const [hierarchy, setHierarchy] = React.useState<Hierarchy | null>(null);
   const [hierarchyError, setHierarchyError] = React.useState("");
   const refreshHierarchy = React.useCallback(async () => {
@@ -166,17 +172,28 @@ export function UserProvisioningView() {
       if (!specialtyAllowed(next.role, next.business_line)) next.loan_specialty_id = "";
       return next;
     });
-    setFieldErrors((current) => {
-      if (!current[key]) return current;
-      const next = { ...current };
-      delete next[key];
-      return next;
+    clearErrors(key);
+  }
+
+  function clearErrors(...keys: CreateField[]) {
+    setFieldErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key as CreateField))),
+    );
+  }
+
+  // Render the messages and the enabled inputs, then move to the first one.
+  function showErrors(next: FieldErrors<CreateField>, message = "") {
+    flushSync(() => {
+      setFieldErrors(next);
+      setFormError(message);
+      setSubmitting(false);
     });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const next: Record<string, string> = {};
+    const next: FieldErrors<CreateField> = {};
     const firstNameError = requiredTextError(form.first_name, "First name", 100);
     const lastNameError = requiredTextError(form.last_name, "Last name", 100);
     const mobileError = !form.mobile.trim()
@@ -190,13 +207,12 @@ export function UserProvisioningView() {
     if (mobileError) next.mobile = mobileError;
     if (nextEmailError) next.email = nextEmailError;
     if (needsLine && !form.business_line) next.business_line = "Choose a department.";
-    setFieldErrors(next);
     if (Object.keys(next).length > 0) {
-      requestAnimationFrame(() => {
-        if (formRef.current) focusFirstInvalidField(formRef.current);
-      });
+      showErrors(next);
       return;
     }
+    setFieldErrors({});
+    setFormError("");
     setSubmitting(true);
     const res = await createStaff({
       first_name: form.first_name.trim(),
@@ -204,14 +220,14 @@ export function UserProvisioningView() {
       mobile: toE164(form.mobile),
       email: form.email.trim(),
       role: form.role,
-      sub_admin_grants: form.role === "sub_admin" && access ? subAdminGrants : undefined,
+      sub_admin_grants: choosesGrants ? subAdminGrants : undefined,
       loan_specialty_id: canSpecialize ? form.loan_specialty_id || null : null,
       business_line: needsLine
         ? (form.business_line as "loans" | "real_estate" | "both")
         : null,
     });
-    setSubmitting(false);
     if (res.ok) {
+      setSubmitting(false);
       toast.success("Account created");
       setResult(res.data);
       setForm(EMPTY_FORM);
@@ -219,16 +235,18 @@ export function UserProvisioningView() {
       void refreshAccess();
       void refreshHierarchy();
     } else {
-      const serverErrors = apiIssuesToFieldErrors(res.issues, {
+      // Only the inputs on screen: a refusal about a hidden one is said for the form.
+      const placed = placeApiErrors<CreateField>(res, {
         first_name: "first_name",
         last_name: "last_name",
         mobile: "mobile",
         email: "email",
         role: "role",
-        business_line: "business_line",
+        ...(needsLine ? { business_line: "business_line" } : {}),
+        ...(canSpecialize ? { loan_specialty_id: "loan_specialty_id" } : {}),
+        ...(choosesGrants ? { sub_admin_grants: "sub_admin_grants" } : {}),
       });
-      if (Object.keys(serverErrors).length > 0) setFieldErrors(serverErrors);
-      toast.error("Could not create account", { description: res.error });
+      showErrors(placed.fieldErrors, placed.formError);
     }
   }
 
@@ -291,6 +309,7 @@ export function UserProvisioningView() {
           if (!open) {
             setResult(null);
             setFieldErrors({});
+            setFormError("");
           }
         }}
       >
@@ -383,16 +402,18 @@ export function UserProvisioningView() {
                     <Select
                       name="role"
                       value={form.role}
-                      onValueChange={(value) =>
+                      onValueChange={(value) => {
                         setForm((prev) => ({
                           ...prev,
                           role: value as StaffRole,
                           business_line: "",
                           loan_specialty_id: "",
-                        }))
-                      }
+                        }));
+                        // The fields below depend on the role.
+                        clearErrors("role", "business_line", "loan_specialty_id", "sub_admin_grants");
+                      }}
                     >
-                      <SelectTrigger id="role">
+                      <SelectTrigger id="role" aria-invalid={Boolean(fieldErrors.role)} aria-describedby={fieldErrors.role ? "role-error" : undefined}>
                         <SelectValue placeholder="Choose a role" />
                       </SelectTrigger>
                       <SelectContent>
@@ -409,6 +430,7 @@ export function UserProvisioningView() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FieldError id="role-error" className="mt-1">{fieldErrors.role}</FieldError>
                   </div>
 
                   {needsLine ? (
@@ -444,10 +466,15 @@ export function UserProvisioningView() {
                   )}
                 </div>
 
-                {canSpecialize && <ProductSpecialtySelect id="create-product-specialty" value={form.loan_specialty_id} onChange={(value) => setField("loan_specialty_id", value)} disabled={submitting} />}
+                {canSpecialize && <ProductSpecialtySelect id="create-product-specialty" value={form.loan_specialty_id} onChange={(value) => setField("loan_specialty_id", value)} disabled={submitting} fieldError={fieldErrors.loan_specialty_id} />}
 
-                {form.role === "sub_admin" && access ? (
-                  <SubAdminGrantEditor grants={subAdminGrants} onChange={setSubAdminGrants} disabled={submitting} />
+                {choosesGrants ? (
+                  <SubAdminGrantEditor
+                    grants={subAdminGrants}
+                    onChange={(next) => { setSubAdminGrants(next); clearErrors("sub_admin_grants"); }}
+                    disabled={submitting}
+                    error={fieldErrors.sub_admin_grants}
+                  />
                 ) : null}
 
                 <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-text-secondary">
@@ -455,6 +482,7 @@ export function UserProvisioningView() {
                   a temporary password is shown only as a fallback for a new identity.
                 </div>
 
+                {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
                 <Button type="submit" disabled={submitting}>
                   {submitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -926,7 +954,9 @@ function SubAdminAccessDialog({ entry, onClose, onSaved }: {
   const [grants, setGrants] = React.useState<SubAdminGrant[]>(entry.sub_admin_access?.grants ?? []);
   const [busy, setBusy] = React.useState(false);
   const [deactivating, setDeactivating] = React.useState(false);
+  const [grantsError, setGrantsError] = React.useState<string | undefined>();
   const [error, setError] = React.useState("");
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const [history, setHistory] = React.useState<components["schemas"]["SubAdminAccessHistory"][] | null>(null);
   const [historyError, setHistoryError] = React.useState("");
   const teams = entry.live_teams ?? [];
@@ -943,21 +973,31 @@ function SubAdminAccessDialog({ entry, onClose, onSaved }: {
 
   async function save(status: "active" | "inactive") {
     setBusy(true);
+    setGrantsError(undefined);
     setError("");
     const result = await setSubAdminAccess(entry.staff_profile_uuid, {
       status, grants: status === "active" ? grants : [],
       expected_version: entry.sub_admin_access?.version ?? 0,
     });
-    setBusy(false);
     if (result.ok) {
+      setBusy(false);
       toast.success(status === "inactive" ? "Sub Admin deactivated" : "Dashboard access saved");
       onSaved(result.data);
-    } else setError(result.error);
+      return;
+    }
+    // Deactivating sends no grants, so nothing it fails on is about them.
+    const { fieldErrors, formError } = placeApiErrors<"grants">(result, status === "active" ? { grants: "grants" } : {});
+    flushSync(() => {
+      setGrantsError(fieldErrors.grants);
+      setError(formError);
+      setBusy(false);
+    });
+    if (contentRef.current) focusFirstInvalidField(contentRef.current);
   }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent ref={contentRef} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{entry.first_name} {entry.last_name}</DialogTitle>
           <DialogDescription>{entry.staff_code} · {accessLabel(entry)}</DialogDescription>
@@ -970,7 +1010,12 @@ function SubAdminAccessDialog({ entry, onClose, onSaved }: {
             <p className="mt-1 text-xs text-text-secondary">Reassign these teams before deactivating the account.</p>
           </div>
         ) : null}
-        <SubAdminGrantEditor grants={grants} onChange={setGrants} disabled={busy || deactivating} />
+        <SubAdminGrantEditor
+          grants={grants}
+          onChange={(next) => { setGrants(next); setGrantsError(undefined); }}
+          disabled={busy || deactivating}
+          error={grantsError}
+        />
         <details className="rounded-lg border border-border p-3 text-sm">
           <summary className="cursor-pointer font-medium">Access history</summary>
           {historyError ? <p className="mt-2 text-destructive">{historyError}</p> : history === null ? <p className="mt-2">Loading history…</p> : history.length ? (

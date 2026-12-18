@@ -78,6 +78,16 @@ async def test_own_profile_lifecycle_and_isolation(client):
         "mobile": "+919000000000",
         "nominee": NOMINEE,
     }
+    future = {**body, "marriage_date": "2100-01-01", "nominee": None}
+    refused = await client.put(PATH, headers=auth, json=future)
+    assert refused.status_code == 422, refused.text
+    assert [issue["loc"] for issue in refused.json()["detail"]] == [["body", "marriage_date"]]
+    unborn = {**body, "nominee": {**NOMINEE, "date_of_birth": "2100-01-01"}}
+    refused = await client.put(PATH, headers=auth, json=unborn)
+    assert refused.status_code == 422, refused.text
+    assert [issue["loc"] for issue in refused.json()["detail"]] == [
+        ["body", "nominee", "date_of_birth"]
+    ]
     res = await client.put(PATH, headers=auth, json=body)
     assert res.status_code == 200, res.text
     saved = res.json()["personal"]

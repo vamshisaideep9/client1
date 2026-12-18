@@ -51,6 +51,7 @@ DAY = timedelta(days=1)
 
 class AttendanceError(Exception):
     status = 409
+    field: str | None = None
 
 
 class AttendanceForbidden(AttendanceError):
@@ -62,7 +63,14 @@ class AttendanceNotFound(AttendanceError):
 
 
 class AttendanceInvalid(AttendanceError):
+    """A refused value. ``field`` is the request field it was sent in, when the
+    rule belongs to one; the router then answers with a located 422."""
+
     status = 422
+
+    def __init__(self, message: str, *, field: str | None = None) -> None:
+        super().__init__(message)
+        self.field = field
 
 
 def utc_now() -> datetime:
@@ -658,12 +666,21 @@ async def stop_recurring_holiday(actor: CurrentUser, holiday_id: UUID) -> None:
 
 
 def require_employment_days(
-    employment: AttendanceEmployment | None, start: date, end: date
+    employment: AttendanceEmployment | None,
+    start: date,
+    end: date,
+    *,
+    fields: tuple[str, str] | None = None,
 ) -> None:
-    if employment and (
-        start < employment.start_day or (employment.end_day and end > employment.end_day)
-    ):
-        raise AttendanceInvalid("Choose dates within your recorded employment period.")
+    """``fields`` names the request fields the two dates came from, if any."""
+    if employment is None:
+        return
+    before = start < employment.start_day
+    if before or (employment.end_day and end > employment.end_day):
+        raise AttendanceInvalid(
+            "Choose dates within your recorded employment period.",
+            field=fields[0 if before else 1] if fields else None,
+        )
 
 
 def late_check_in(row: AttendanceDay, policy: AttendancePolicy) -> bool:

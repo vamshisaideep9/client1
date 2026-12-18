@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -19,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   cancelContactChange,
+  contactFormErrors,
   newValueError,
   resendContactChange,
   selfServiceStep,
@@ -29,8 +31,9 @@ import {
   type ActiveContactChange,
   type ContactChallenge,
   type ContactField,
+  type ContactFormErrors,
 } from "@/lib/contact-change";
-import { requiredTextError } from "@/lib/form-validation";
+import { fieldErrorProps, focusFirstInvalidField, requiredTextError } from "@/lib/form-validation";
 import { toE164 } from "@/lib/phone";
 
 const OTP_HINT_ALLOWED = process.env.NEXT_PUBLIC_ENV !== "production";
@@ -66,8 +69,18 @@ export function ContactChangeDialog({
   const [destination, setDestination] = React.useState<string | null>(null);
   const [password, setPassword] = React.useState("");
   const [value, setValue] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<ContactFormErrors>({});
   const [busy, setBusy] = React.useState(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  // Render the message first, then move to the input it belongs to.
+  function showErrors(next: ContactFormErrors) {
+    flushSync(() => {
+      setErrors(next);
+      setBusy(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
 
   React.useEffect(() => {
     if (!open) return;
@@ -83,7 +96,7 @@ export function ContactChangeDialog({
     }
     setPassword("");
     setValue("");
-    setError(null);
+    setErrors({});
   }, [open, resume, field]);
 
   async function close() {
@@ -97,16 +110,17 @@ export function ContactChangeDialog({
     if (busy) return;
     const invalid = requiredTextError(password, "Current password", 128);
     if (invalid) {
-      setError(invalid);
+      showErrors({ password: invalid });
       return;
     }
+    setErrors({});
     setBusy(true);
     const res = await startContactChange(field, password);
-    setBusy(false);
     if (!res.ok) {
-      setError(res.error);
+      showErrors(contactFormErrors(res, ["password"]));
       return;
     }
+    setBusy(false);
     setPassword("");
     setChangeId(res.data.changeId);
     setDestination(res.data.destinationHint);
@@ -120,16 +134,17 @@ export function ContactChangeDialog({
     const raw = field === "mobile" ? toE164(value) : value.trim().toLowerCase();
     const invalid = newValueError(field, raw);
     if (invalid) {
-      setError(invalid);
+      showErrors({ value: invalid });
       return;
     }
+    setErrors({});
     setBusy(true);
     const res = await submitNewValue(changeId, raw);
-    setBusy(false);
     if (!res.ok) {
-      setError(res.error);
+      showErrors(contactFormErrors(res, ["value"]));
       return;
     }
+    setBusy(false);
     setDestination(res.data.destinationHint);
     setStep("new-code");
     devHint(res.data);
@@ -161,7 +176,7 @@ export function ContactChangeDialog({
         </DialogHeader>
 
         {step === "password" ? (
-          <form onSubmit={submitPassword} noValidate className="space-y-4">
+          <form ref={formRef} onSubmit={submitPassword} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="contact-change-password">
                 Current password
@@ -173,17 +188,17 @@ export function ContactChangeDialog({
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
-                  setError(null);
+                  setErrors({});
                 }}
                 maxLength={128}
                 autoComplete="current-password"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? "contact-change-error" : undefined}
+                {...fieldErrorProps("contact-change-error", errors.password)}
               />
               <FieldError id="contact-change-error" className="text-xs">
-                {error ?? undefined}
+                {errors.password}
               </FieldError>
             </div>
+            <FieldError id="contact-change-form-error">{errors.form}</FieldError>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => void close()} disabled={busy}>
                 Cancel
@@ -202,7 +217,7 @@ export function ContactChangeDialog({
             onSubmit={async (otp) => {
               const res = await verifyCurrentValue(changeId, otp);
               if (res.ok) {
-                setError(null);
+                setErrors({});
                 setStep("new-value");
               }
               return res;
@@ -216,7 +231,7 @@ export function ContactChangeDialog({
         ) : null}
 
         {step === "new-value" ? (
-          <form onSubmit={submitValue} noValidate className="space-y-4">
+          <form ref={formRef} onSubmit={submitValue} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="contact-change-value">
                 {field === "mobile" ? "New mobile number" : "New email"}
@@ -229,18 +244,18 @@ export function ContactChangeDialog({
                 value={value}
                 onChange={(event) => {
                   setValue(event.target.value);
-                  setError(null);
+                  setErrors({});
                 }}
                 maxLength={field === "mobile" ? 16 : 254}
                 autoComplete={field === "mobile" ? "tel-national" : "email"}
                 placeholder={field === "mobile" ? "98765 43210" : "you@example.com"}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? "contact-change-value-error" : undefined}
+                {...fieldErrorProps("contact-change-value-error", errors.value)}
               />
               <FieldError id="contact-change-value-error" className="text-xs">
-                {error ?? undefined}
+                {errors.value}
               </FieldError>
             </div>
+            <FieldError id="contact-change-form-error">{errors.form}</FieldError>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => void close()} disabled={busy}>
                 Cancel
@@ -279,7 +294,7 @@ export function ContactChangeDialog({
               className="text-sm font-medium text-brand-link underline-offset-4 hover:underline"
               onClick={() => {
                 setValue("");
-                setError(null);
+                setErrors({});
                 setStep("new-value");
               }}
             >

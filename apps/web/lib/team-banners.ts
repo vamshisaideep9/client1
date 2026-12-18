@@ -1,5 +1,6 @@
 import type { ApiValidationIssue } from "@/lib/api/client";
 import { youtubeIdFromLink } from "@/lib/banner-cta";
+import { placeApiErrors } from "@/lib/form-validation";
 import { instantFromIST, timeInputIST } from "@/lib/media-time";
 import { isSafeLocalHref } from "@/lib/safe-local-href";
 import type {
@@ -335,9 +336,8 @@ export function draftUpdatePayload(
   };
 }
 
-// 422 issues located at a request field go under that input. The service's
-// own rule messages arrive as a plain detail string, so the known ones are
-// matched by their text; anything else stays a form-level message.
+// 422 issues located at a request field go under that input; anything else
+// stays a form-level message.
 const SERVER_FIELDS: Record<string, DraftField> = {
   as_kind: "kind",
   business_line: "line",
@@ -354,39 +354,29 @@ const SERVER_FIELDS: Record<string, DraftField> = {
   ends_at: "ends_at",
 };
 
-const MESSAGE_FIELDS: readonly [RegExp, DraftField][] = [
-  [/^Choose whether this banner is from you/, "kind"],
-  [/^You do not hold that assignment/, "kind"],
-  [/^Choose the department this banner is for/, "line"],
-  [/^You do not hold this assignment in that department/, "line"],
-  [/^Choose teams you manage in this department/, "teams"],
-  [/^Choose each team once/, "teams"],
-  [/^Choose each role once/, "roles"],
-  [/^Add exactly one image, MP4 video or YouTube link/, "media"],
-  [/^Choose an? (image|video) you uploaded/, "media"],
-  [/^A button needs both a page path and a label/, "cta_label"],
-  [/^The end must be/, "ends_at"],
-  [/^A banner can run for at most/, "ends_at"],
-  [/^Choose when the banner starts and ends/, "starts_at"],
-  [/^Enter a title/, "title"],
-];
+/** Whether the form shows the input for a field: audience controls depend on the kind. */
+export function showsField(
+  field: DraftField,
+  option: TeamBannerKindOption | undefined,
+  { choosesKind }: { choosesKind: boolean },
+): boolean {
+  if (field === "kind") return choosesKind;
+  if (field === "line") return Boolean(option);
+  if (field === "roles") return option?.kind === "main_admin" && option.audience_roles.length > 0;
+  if (field === "teams") return option?.kind === "team_manager";
+  return true;
+}
 
+/** Place a failed save: each issue under its input when `shown`, the rest in `form`. */
 export function teamBannerServerErrors(
-  issues: readonly ApiValidationIssue[] | undefined,
-  message: string,
+  response: { error: string; issues?: readonly ApiValidationIssue[] },
+  shown: (field: DraftField) => boolean,
 ): DraftErrors {
-  const errors: DraftErrors = {};
-  for (const issue of issues ?? []) {
-    const field = SERVER_FIELDS[issue.field.split(".")[0] ?? ""];
-    if (field) errors[field] ??= issue.message;
-    else errors.form ??= issue.message;
-  }
-  if (!issues?.length) {
-    const field = MESSAGE_FIELDS.find(([pattern]) => pattern.test(message))?.[1];
-    if (field) errors[field] = message;
-    else errors.form = message;
-  }
-  return errors;
+  const { fieldErrors, formError } = placeApiErrors(
+    response,
+    Object.fromEntries(Object.entries(SERVER_FIELDS).filter(([, field]) => shown(field))),
+  );
+  return formError ? { ...fieldErrors, form: formError } : fieldErrors;
 }
 
 /** The first field with an error, in the form's visual order. */

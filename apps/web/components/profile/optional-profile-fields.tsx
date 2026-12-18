@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { PincodeField } from "@/components/profile/pincode-field";
 import type { Gender, IncomePeriod, IncomeSource } from "@/lib/auth";
+import { fieldErrorProps } from "@/lib/form-validation";
 import { isValidPincode, type PincodePlace } from "@/lib/pincodes";
 
 const NOT_SUPPLIED = "not_supplied";
@@ -78,7 +79,7 @@ export function OptionalProfileFields({
           }}
           disabled={disabled}
         >
-          <SelectTrigger id={`${idPrefix}-gender`} className="w-full">
+          <SelectTrigger id={`${idPrefix}-gender`} className="w-full" {...fieldErrorProps(`${idPrefix}-gender-error`, errors.gender)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -90,6 +91,7 @@ export function OptionalProfileFields({
             <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
           </SelectContent>
         </Select>
+        <FieldError id={`${idPrefix}-gender-error`}>{errors.gender}</FieldError>
       </div>
 
       {value.gender === "self_described" ? (
@@ -125,7 +127,7 @@ export function OptionalProfileFields({
           }}
           disabled={disabled}
         >
-          <SelectTrigger id={`${idPrefix}-income-source`} className="w-full">
+          <SelectTrigger id={`${idPrefix}-income-source`} className="w-full" {...fieldErrorProps(`${idPrefix}-income-source-error`, errors.incomeSource)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -134,6 +136,7 @@ export function OptionalProfileFields({
             <SelectItem value="business_income">Business income</SelectItem>
           </SelectContent>
         </Select>
+        <FieldError id={`${idPrefix}-income-source-error`}>{errors.incomeSource}</FieldError>
       </div>
 
       <div className="space-y-2">

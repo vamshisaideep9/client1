@@ -278,6 +278,11 @@ async def test_admin_specialty_create_edit_clear_and_denials(client: AsyncClient
         assert changed.status_code == 200, changed.text
         assert changed.headers["cache-control"] == "private, no-store"
         assert changed.json()[0]["loan_specialty_id"] == value
+    unknown = await client.patch(
+        path, headers=_headers(token), json={"loan_specialty_id": str(uuid4())}
+    )
+    assert unknown.status_code == 422, unknown.text
+    assert [issue["loc"] for issue in unknown.json()["detail"]] == [["body", "loan_specialty_id"]]
     directory = await client.get(
         "/api/v1/admin/users", headers=_headers(token), params={"search": res.json()["mobile"]}
     )
@@ -320,6 +325,11 @@ async def test_specialty_validation_rejects_invalid_targets(
         },
     )
     assert res.status_code == 422, res.text
+    if invalid == "non_staff":
+        # Not a staff role at all, so the role is what has to change.
+        assert [issue["loc"] for issue in res.json()["detail"]] == [["body", "role"]]
+    else:
+        assert [issue["loc"] for issue in res.json()["detail"]] == [["body", "loan_specialty_id"]]
 
 
 @pytest.mark.asyncio

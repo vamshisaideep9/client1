@@ -38,6 +38,21 @@ const UPI_PATTERN =/^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
 const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const ACCOUNT_PATTERN = /^\d{6,18}$/;
 
+/** One payment detail's own check; the API's rules and wording. */
+export function upiIdError(value: string): string | undefined {
+  return UPI_PATTERN.test(value.trim()) ? undefined : "Enter a UPI ID like name@bank.";
+}
+
+export function accountNumberError(value: string): string | undefined {
+  return ACCOUNT_PATTERN.test(value.trim()) ? undefined : "Enter a 6 to 18 digit account number.";
+}
+
+export function ifscError(value: string): string | undefined {
+  return IFSC_PATTERN.test(value.trim().toUpperCase())
+    ? undefined
+    : "Enter an 11-character IFSC, like HDFC0001234.";
+}
+
 function hasBankInput(draft: PayoutDetailsDraft): boolean {
   return [draft.accountHolderName, draft.accountNumber, draft.ifsc, draft.bankName].some(
     (value) => value.trim() !== "",
@@ -55,19 +70,16 @@ export function validatePayoutDetailsDraft(
     errors.form = "Enter a UPI ID or bank account details.";
     return errors;
   }
-  if (upi && !UPI_PATTERN.test(upi)) {
-    errors.upiId = "Enter a UPI ID like name@bank.";
-  }
+  const upiId = upi ? upiIdError(upi) : undefined;
+  if (upiId) errors.upiId = upiId;
   if (bank) {
     if (!draft.accountHolderName.trim()) {
       errors.accountHolderName = "Enter the account holder's name.";
     }
-    if (!ACCOUNT_PATTERN.test(draft.accountNumber.trim())) {
-      errors.accountNumber = "Enter a 6 to 18 digit account number.";
-    }
-    if (!IFSC_PATTERN.test(draft.ifsc.trim().toUpperCase())) {
-      errors.ifsc = "Enter an 11-character IFSC, like HDFC0001234.";
-    }
+    const accountNumber = accountNumberError(draft.accountNumber);
+    if (accountNumber) errors.accountNumber = accountNumber;
+    const ifsc = ifscError(draft.ifsc);
+    if (ifsc) errors.ifsc = ifsc;
   }
   return errors;
 }

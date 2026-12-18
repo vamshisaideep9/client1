@@ -117,6 +117,13 @@ test("a Team Manager sends a banner for approval", async ({ page, baseURL }) => 
     if (path.endsWith("/feed")) return route.fulfill({ json: { items: [], media_expires_in: 300 } });
     if (path === "/api/v1/team-banners" && method === "POST") {
       created.push(route.request().postDataJSON());
+      if (created.length === 1) {
+        return route.fulfill({ status: 422, json: { detail: [
+          { loc: ["body", "ends_at"], msg: "A banner can run for up to 90 days.", type: "value_error" },
+          // This form shows one kind, so a refused kind has no input to sit under.
+          { loc: ["body", "as_kind"], msg: "You do not hold that assignment.", type: "value_error" },
+        ] } });
+      }
       mine.push(pending);
       return route.fulfill({ status: 201, json: pending });
     }
@@ -152,8 +159,21 @@ test("a Team Manager sends a banner for approval", async ({ page, baseURL }) => 
   await expect(form.getByText("Sent to your supervising Admin or the Main Admin for approval.")).toBeVisible();
   await form.getByRole("button", { name: "Send for approval" }).click();
 
+  // A refused end date shows under it and takes focus; what was typed stays.
+  const ends = form.getByLabel(/^Ends/);
+  await expect(form.getByRole("alert").filter({ hasText: "A banner can run for up to 90 days." })).toBeVisible();
+  await expect(form.getByRole("alert").filter({ hasText: "You do not hold that assignment." })).toBeVisible();
+  await expect(ends).toHaveAttribute("aria-invalid", "true");
+  await expect(ends).toBeFocused();
+  await expect(form.getByLabel(/^Title/)).toHaveValue(pending.title);
+  await ends.fill("2030-01-08T18:30");
+  await expect(form.getByText("A banner can run for up to 90 days.")).toHaveCount(0);
+  await ends.fill("2030-01-08T18:00");
+  await form.getByRole("button", { name: "Send for approval" }).click();
+
   await expect(page.getByRole("status").filter({ hasText: "was sent for approval" })).toBeVisible();
-  expect(created).toEqual([{
+  expect(created).toHaveLength(2);
+  expect(created.slice(1)).toEqual([{
     as_kind: "team_manager",
     business_line: "loans",
     audience_roles: null,

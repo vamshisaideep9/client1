@@ -16,6 +16,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.schemas.field_issues import FieldIssue, located_errors
+
 AttendanceStatus = Literal[
     "checked_in",
     "present",
@@ -284,11 +286,17 @@ class AttendanceLeaveInput(AttendanceInput):
     @model_validator(mode="after")
     def valid_period(self):
         if not 0 <= (self.end_day - self.start_day).days <= 30:
-            raise ValueError("Choose a leave period of one to 31 days.")
+            raise located_errors(
+                [FieldIssue(("end_day",), "Choose a leave period of one to 31 days.")]
+            )
         if self.half_day and self.end_day != self.start_day:
-            raise ValueError("Half-day leave must be within one day.")
+            raise located_errors(
+                [FieldIssue(("half_day",), "Half-day leave must be within one day.")]
+            )
         if self.leave_session and not self.half_day:
-            raise ValueError("Choose a session only for half-day leave.")
+            raise located_errors(
+                [FieldIssue(("leave_session",), "Choose a session only for half-day leave.")]
+            )
         return self
 
 
@@ -305,9 +313,17 @@ class AttendanceAdjustmentInput(AttendanceInput):
         if self.end_day is None:
             return self
         if self.adjustment_type != "comp_off":
-            raise ValueError("Choose a comp-off date only for a comp-off request.")
+            raise located_errors(
+                [FieldIssue(("end_day",), "Choose a comp-off date only for a comp-off request.")]
+            )
         if not 0 < (self.end_day - self.day).days <= 30:
-            raise ValueError("Choose a comp-off date within 30 days after the day worked.")
+            raise located_errors(
+                [
+                    FieldIssue(
+                        ("end_day",), "Choose a comp-off date within 30 days after the day worked."
+                    )
+                ]
+            )
         return self
 
 

@@ -30,8 +30,8 @@ import {
   getLoanTypes,
   type FinancialProduct,
 } from "@/lib/loans";
-import type { ApiValidationIssue } from "@/lib/api/client";
-import { productAnswerServerErrors } from "@/lib/financial-product-answers";
+import type { ApiResponse } from "@/lib/api/client";
+import { answerErrorsAfterEdit, productAnswerServerErrors } from "@/lib/financial-product-answers";
 import { findInProgressApplicationOfType } from "@/lib/loan-application-rules";
 import { formatLastUpdated } from "@/lib/format";
 
@@ -61,6 +61,9 @@ function ApplyPageContent() {
   const [providerOfferId, setProviderOfferId] = React.useState<string | undefined>();
   const [answers, setAnswers] = React.useState<ProductAnswers>({});
   const [answerErrors, setAnswerErrors] = React.useState<ProductAnswerErrors>({});
+  // What failed without a field of its own: a connection, a server fault, or
+  // an issue about an answer the form does not show.
+  const [formError, setFormError] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [submittedEnquiry, setSubmittedEnquiry] = React.useState<{ label: string; ref: string | null } | null>(
     null,
@@ -136,25 +139,29 @@ function ApplyPageContent() {
     router.push(category ? `/dashboard/explore/${category.slug}` : "/dashboard/explore");
   }
 
-  // A 422 puts each message under its input (round 5 field-error pattern);
-  // only a message no shown field owns is left to the toast.
-  function placeServerErrors(product: FinancialProduct, issues: ApiValidationIssue[] | undefined): boolean {
-    const { fieldErrors, unmapped } = productAnswerServerErrors(issues, visibleFieldKeys(product, answers));
-    if (Object.keys(fieldErrors).length === 0) return false;
+  // Each located message goes under its input; the rest stay above the submit
+  // button. A conflict can replace the form with the in-progress notice, so it
+  // is a toast.
+  function showFailure(product: FinancialProduct, failure: Extract<ApiResponse<never>, { ok: false }>) {
+    if (failure.status === 409) {
+      toast.error(failure.error);
+      retry();
+      return;
+    }
+    const placed = productAnswerServerErrors(failure, visibleFieldKeys(product, answers));
     focusErrorsPending.current = true;
-    setAnswerErrors(fieldErrors);
-    toast.error(unmapped[0] ?? "Check the highlighted fields before submitting.");
-    return true;
+    setAnswerErrors(placed.fieldErrors as ProductAnswerErrors);
+    setFormError(placed.formError);
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!selectedProduct || !me || submitting) return;
     const errors = validateProductAnswers(selectedProduct, answers);
-    if (Object.keys(errors).length > 0) focusErrorsPending.current = true;
     setAnswerErrors(errors);
+    setFormError("");
     if (Object.keys(errors).length > 0) {
-      toast.error("Check the highlighted fields before submitting.");
+      focusErrorsPending.current = true;
       return;
     }
     if (blockingApplication) {
@@ -172,9 +179,7 @@ function ApplyPageContent() {
       });
       setSubmitting(false);
       if (!result.ok) {
-        if (result.status === 409) retry();
-        if (result.status === 422 && placeServerErrors(selectedProduct, result.issues)) return;
-        toast.error(result.error || "Couldn't submit your enquiry. Please try again.");
+        showFailure(selectedProduct, result);
         return;
       }
       setSubmittedEnquiry({ label: selectedProduct.label, ref: result.data.enquiry_ref ?? null });
@@ -193,14 +198,10 @@ function ApplyPageContent() {
     });
     if (!result.ok) {
       setSubmitting(false);
-      if (result.status === 409) {
-        // A same-product application may have started elsewhere: reread it so
-        // the in-progress notice replaces the form.
-        retry();
-        void applications.retry();
-      }
-      if (result.status === 422 && placeServerErrors(selectedProduct, result.issues)) return;
-      toast.error(result.error || "Couldn't submit your application. Please try again.");
+      // A same-product application may have started elsewhere: reread it so
+      // the in-progress notice replaces the form.
+      if (result.status === 409) void applications.retry();
+      showFailure(selectedProduct, result);
       return;
     }
 
@@ -315,15 +316,23 @@ function ApplyPageContent() {
                 onAnswersChange={(nextAnswers) => {
                   setAnswers(nextAnswers);
                   setAnswerErrors((currentErrors) =>
-                    Object.keys(currentErrors).length === 0
-                      ? currentErrors
-                      : validateProductAnswers(selectedProduct, nextAnswers),
+                    answerErrorsAfterEdit(
+                      currentErrors,
+                      answers,
+                      nextAnswers,
+                      visibleFieldKeys(selectedProduct, nextAnswers),
+                    ),
                   );
                 }}
                 disabled={submitting}
               />
 
               <div className="grid gap-2">
+                {formError ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {formError}
+                  </p>
+                ) : null}
                 <Button type="submit" disabled={submitting} className="h-12 bg-brand-cta text-base text-white hover:bg-brand-cta-hover focus-visible:ring-ring">
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {submitting

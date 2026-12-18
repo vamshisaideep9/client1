@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from app.core.navigation import is_safe_internal_path
 from app.core.youtube import extract_youtube_id
+from app.schemas.field_issues import FieldIssue, located_errors
 
 CreatorKind = Literal["main_admin", "admin", "team_manager", "relationship_manager"]
 SubAdminKind = Literal["team_manager", "relationship_manager"]
@@ -40,6 +41,17 @@ def _blank_to_none(value: str | None) -> str | None:
 def _youtube_id(value: str | None) -> str | None:
     value = _blank_to_none(value)
     return None if value is None else extract_youtube_id(value)
+
+
+MEDIA_MESSAGE = "Add exactly one image, MP4 video or YouTube link."
+BUTTON_MESSAGE = "A button needs both a page path and a label."
+
+
+def missing_button_field(cta_path: str | None, cta_label: str | None) -> str | None:
+    """The half of the button still to fill in, if only one half was given."""
+    if (cta_path is None) == (cta_label is None):
+        return None
+    return "cta_path" if cta_path is None else "cta_label"
 
 
 def _unique(values: list | None, message: str) -> list | None:
@@ -118,10 +130,13 @@ class TeamBannerCreate(_BannerFields):
     @model_validator(mode="after")
     def _shape(self) -> Self:
         sources = (self.image_media_id, self.video_media_id, self.youtube_url)
+        issues = []
         if sum(value is not None for value in sources) != 1:
-            raise ValueError("Add exactly one image, MP4 video or YouTube link.")
-        if (self.cta_path is None) != (self.cta_label is None):
-            raise ValueError("A button needs both a page path and a label.")
+            issues.append(FieldIssue(("image_media_id",), MEDIA_MESSAGE))
+        if missing := missing_button_field(self.cta_path, self.cta_label):
+            issues.append(FieldIssue((missing,), BUTTON_MESSAGE))
+        if issues:
+            raise located_errors(issues)
         return self
 
 
@@ -150,15 +165,17 @@ class TeamBannerUpdate(_BannerFields):
     @model_validator(mode="after")
     def _shape(self) -> Self:
         if "title" in self.model_fields_set and self.title is None:
-            raise ValueError("Enter a title.")
+            raise located_errors([FieldIssue(("title",), "Enter a title.")])
         for name in ("starts_at", "ends_at"):
             if name in self.model_fields_set and getattr(self, name) is None:
-                raise ValueError("Choose when the banner starts and ends.")
+                raise located_errors(
+                    [FieldIssue((name,), "Choose when the banner starts and ends.")]
+                )
         media = {"image_media_id", "video_media_id", "youtube_url"} & self.model_fields_set
         if media:
             sources = (self.image_media_id, self.video_media_id, self.youtube_url)
             if sum(value is not None for value in sources) != 1:
-                raise ValueError("Add exactly one image, MP4 video or YouTube link.")
+                raise located_errors([FieldIssue(("image_media_id",), MEDIA_MESSAGE)])
         return self
 
 

@@ -26,6 +26,7 @@ import {
   firstErrorField,
   isSubAdminKind,
   optionFor,
+  showsField,
   teamBannerServerErrors,
   validateDraft,
   type DraftErrors,
@@ -118,6 +119,7 @@ export function TeamBannerForm({
   const [formKey, setFormKey] = React.useState(0);
 
   const option = optionFor(kinds, draft.kind);
+  const choosesKind = !banner && kinds.length > 1;
   const id = (name: string) => `${idPrefix}-${name}`;
 
   // Focus the first invalid field once its error has rendered.
@@ -165,7 +167,7 @@ export function TeamBannerForm({
         onConflict?.(result.error);
         return;
       }
-      const mapped = teamBannerServerErrors(result.issues, result.error);
+      const mapped = teamBannerServerErrors(result, (field) => showsField(field, option, { choosesKind }));
       setErrors(mapped);
       setFocusField(firstErrorField(mapped));
       return;
@@ -196,7 +198,7 @@ export function TeamBannerForm({
 
   return (
     <form key={formKey} noValidate onSubmit={(event) => void submit(event)} className="grid gap-5" aria-label={banner ? "Edit team banner" : "New team banner"}>
-      {!banner && kinds.length > 1 ? (
+      {choosesKind ? (
         <fieldset id={id("kind")} tabIndex={-1} className={cn(GROUP_CLASS, "focus:outline-none")} aria-describedby={errors.kind ? id("kind-error") : undefined}>
           <legend className={LEGEND_CLASS}>
             Send this banner as
@@ -206,6 +208,7 @@ export function TeamBannerForm({
             value={draft.kind}
             onValueChange={(value) => chooseKind(value as CreatorKind)}
             aria-label="Send this banner as"
+            {...invalid(errors.kind, id("kind-error"))}
             className="flex flex-wrap gap-2"
           >
             {kinds.map((kindOption) => (
@@ -261,6 +264,7 @@ export function TeamBannerForm({
                   <Label key={role} className="flex min-h-9 cursor-pointer items-center gap-2 font-normal">
                     <Checkbox
                       checked={draft.roles.includes(role)}
+                      aria-invalid={errors.roles ? true : undefined}
                       onCheckedChange={(checked) => update("roles", toggle(draft.roles, role, checked === true), "roles")}
                     />
                     {AUDIENCE_ROLE_LABEL[role]}
@@ -287,6 +291,7 @@ export function TeamBannerForm({
                     <Label key={team.id} className="flex min-h-9 cursor-pointer items-center gap-2 font-normal [overflow-wrap:anywhere]">
                       <Checkbox
                         checked={draft.teamIds.includes(team.id)}
+                        aria-invalid={errors.teams ? true : undefined}
                         onCheckedChange={(checked) => update("teamIds", toggle(draft.teamIds, team.id, checked === true), "teams")}
                       />
                       {team.name}

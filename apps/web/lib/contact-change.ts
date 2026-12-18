@@ -6,6 +6,7 @@ import type { components } from "@contracts/generated/schema";
 
 import { apiRequest, type ApiResponse } from "@/lib/api/client";
 import type { AuthResult } from "@/lib/auth";
+import { placeApiErrors } from "@/lib/form-validation";
 
 type Schemas = components["schemas"];
 
@@ -246,6 +247,36 @@ export function selfServiceStep(
   if (status === "awaiting_new_value") return "new-value";
   if (status === "awaiting_new_otp") return "new-code";
   return "done";
+}
+
+export type ContactFormErrors = { value?: string; password?: string; form?: string };
+
+// The API never ties these refusals to a field, so its answer alone does not
+// say which part was refused. The person at this form typed the value and
+// reads the message, so it belongs under that input.
+const VALUE_REFUSED = /^(That is already your|This number|This email)/;
+
+/**
+ * Where a failed contact step is shown: a wrong password under the password, a
+ * refused new value under that value, and everything else (a connection, a rate
+ * limit, an expired or unfinished change) as the form's message.
+ */
+export function contactFormErrors(
+  failure: Extract<AuthResult<never>, { ok: false }>,
+  shown: readonly ("value" | "password")[],
+): ContactFormErrors {
+  const shows = (field: "value" | "password") => shown.includes(field);
+  if (failure.status === 403 && shows("password") && /password/i.test(failure.error)) {
+    return { password: failure.error };
+  }
+  if (failure.status === 409 && shows("value") && VALUE_REFUSED.test(failure.error)) {
+    return { value: failure.error };
+  }
+  const { fieldErrors, formError } = placeApiErrors<"value" | "password">(failure, {
+    ...(shows("value") ? { value: "value", email: "value" } : {}),
+    ...(shows("password") ? { current_password: "password" } : {}),
+  });
+  return formError ? { ...fieldErrors, form: formError } : fieldErrors;
 }
 
 const E164 = /^\+[1-9]\d{6,14}$/;

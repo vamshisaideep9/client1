@@ -66,7 +66,9 @@ from app.models.profile import (
 from app.models.staff_team import StaffTeam
 from app.models.team_banner import TeamBanner, TeamBannerMedia
 from app.models.user import User, UserStatus
+from app.schemas.field_issues import FieldIssue, field_issues_error
 from app.schemas.team_banners import (
+    BUTTON_MESSAGE,
     IMAGE_MAX_BYTES,
     MAX_WINDOW_DAYS,
     VIDEO_MAX_BYTES,
@@ -85,6 +87,7 @@ from app.schemas.team_banners import (
     TeamBannerUploadRequest,
     TeamBannerUploadResponse,
     TeamBannerVersion,
+    missing_button_field,
 )
 from app.services import media_processing, storage
 from app.services.audit_log import record
@@ -190,21 +193,26 @@ async def _sub_admin(
     return staff, {kind: frozenset(lines) for kind, lines in kinds.items()}
 
 
+def _refused(field: str, message: str) -> HTTPException:
+    """A 422 at the request field the rule is about."""
+    return field_issues_error([FieldIssue((field,), message)])
+
+
 async def creator_for(db, actor: CurrentUser, as_kind: str | None = None) -> Creator:
     """The kind of banner the caller may create now (never client-supplied,
     except that a Sub Admin holding both grants picks one they hold)."""
     admin = await _admin(db, actor)
     if admin is not None:
         if as_kind is not None:
-            raise HTTPException(422, "Only a Sub Admin chooses which assignment a banner is from.")
+            raise _refused("as_kind", "Only a Sub Admin chooses which assignment a banner is from.")
         kind, staff = admin
         return Creator(kind, staff.id, actor.id, None)
     staff, kinds = await _sub_admin(db, actor)
     if staff is not None and kinds:
         if as_kind is None:
             if len(kinds) > 1:
-                raise HTTPException(
-                    422,
+                raise _refused(
+                    "as_kind",
                     "Choose whether this banner is from you as Team Manager or as "
                     "Relationship Manager.",
                 )
@@ -272,14 +280,14 @@ async def _validate(
 ) -> None:
     if creator.kind in SUB_ADMIN_KINDS:
         if line is None:
-            raise HTTPException(422, "Choose the department this banner is for.")
+            raise _refused("business_line", "Choose the department this banner is for.")
         if line not in (creator.lines or ()):
             raise HTTPException(403, "You do not hold this assignment in that department.")
     if audience_roles is not None and creator.kind != "main_admin":
-        raise HTTPException(422, "Only the Main Admin chooses roles for a banner.")
+        raise _refused("audience_roles", "Only the Main Admin chooses roles for a banner.")
     if team_ids is not None:
         if creator.kind != "team_manager":
-            raise HTTPException(422, "Only a Team Manager chooses teams for a banner.")
+            raise _refused("team_ids", "Only a Team Manager chooses teams for a banner.")
         found = await db.scalar(
             select(func.count())
             .select_from(StaffTeam)
@@ -291,13 +299,13 @@ async def _validate(
             )
         )
         if found != len(team_ids):
-            raise HTTPException(422, "Choose teams you manage in this department.")
+            raise _refused("team_ids", "Choose teams you manage in this department.")
     if ends_at <= starts_at:
-        raise HTTPException(422, "The end must be after the start.")
+        raise _refused("ends_at", "The end must be after the start.")
     if ends_at - starts_at > timedelta(days=MAX_WINDOW_DAYS):
-        raise HTTPException(422, f"A banner can run for at most {MAX_WINDOW_DAYS} days.")
+        raise _refused("ends_at", f"A banner can run for at most {MAX_WINDOW_DAYS} days.")
     if ends_at <= now:
-        raise HTTPException(422, "The end must be in the future.")
+        raise _refused("ends_at", "The end must be in the future.")
     for media_id, kind in ((image_media_id, "image"), (video_media_id, "video")):
         if media_id is None:
             continue
@@ -310,8 +318,8 @@ async def _validate(
             or media.kind != kind
         ):
             article = "an" if kind == "image" else "a"
-            raise HTTPException(
-                422, f"Choose {article} {kind} you uploaded and that passed checks."
+            raise _refused(
+                f"{kind}_media_id", f"Choose {article} {kind} you uploaded and that passed checks."
             )
 
 
@@ -583,8 +591,8 @@ async def update(db, actor: CurrentUser, banner_id: UUID, data: TeamBannerUpdate
             "video_media_id": data.video_media_id,
             "youtube_video_id": data.youtube_video_id,
         }
-    if (values["cta_path"] is None) != (values["cta_label"] is None):
-        raise HTTPException(422, "A button needs both a page path and a label.")
+    if missing := missing_button_field(values["cta_path"], values["cta_label"]):
+        raise _refused(missing, BUTTON_MESSAGE)
     await _validate(
         db,
         creator,

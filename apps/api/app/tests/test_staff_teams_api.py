@@ -105,6 +105,13 @@ async def audit_actions(entity_uuid: uuid.UUID) -> list[str]:
         return [str(getattr(action, "value", action)) for action in rows]
 
 
+def _refused_at(response, loc: list[str], words: str) -> None:
+    """A refused person is a located 422: the form shows it under that choice."""
+    assert response.status_code == 422, response.text
+    (issue,) = response.json()["detail"]
+    assert issue["loc"] == loc and words in issue["msg"], response.text
+
+
 async def _create(
     client: AsyncClient,
     token: str,
@@ -216,13 +223,13 @@ async def test_one_live_team_per_manager_line_and_role(client: AsyncClient) -> N
     assert str(manager) in await available_managers("employee")
     assert (await _create(client, main_token, manager, member_role="employee")).status_code == 201
     duplicate = await _create(client, main_token, manager, member_role="employee")
-    assert duplicate.status_code == 409
+    _refused_at(duplicate, ["body", "manager_staff_profile_uuid"], "already manages a team")
     assert str(manager) not in await available_managers("employee")
     other_line = await _create(client, main_token, manager, business_line="real_estate")
     assert other_line.status_code == 201
 
     not_a_sub_admin = await _create(client, main_token, (await seed_line_staff("telecaller"))[1])
-    assert not_a_sub_admin.status_code == 422
+    _refused_at(not_a_sub_admin, ["body", "manager_staff_profile_uuid"], "active Sub Admin")
 
 
 @pytest.mark.asyncio
@@ -236,28 +243,29 @@ async def test_member_rules_role_line_status_and_one_team_per_line(client: Async
         await _create(client, main_token, manager_one, business_line="real_estate")
     ).json()["id"]
 
-    async def add(team_id: str, member: uuid.UUID) -> int:
-        res = await client.post(
+    async def add(team_id: str, member: uuid.UUID):
+        return await client.post(
             f"/api/v1/admin/teams/{team_id}/members/{member}", headers=_headers(main_token)
         )
-        return res.status_code
 
-    assert await add(loans_team, (await seed_line_staff("employee"))[1]) == 422
-    assert await add(loans_team, (await seed_line_staff("telecaller", "real_estate"))[1]) == 422
+    who = ["path", "staff_profile_uuid"]
+    _, officer = await seed_line_staff("employee")
+    _, other_line = await seed_line_staff("telecaller", "real_estate")
     _, suspended = await seed_line_staff("telecaller", status="suspended")
-    assert await add(loans_team, suspended) == 422
+    for person in (officer, other_line, suspended):
+        _refused_at(await add(loans_team, person), who, "Choose an active staff member")
 
     _, dual = await seed_line_staff("telecaller", "both")
-    assert await add(loans_team, dual) == 200
-    assert await add(estate_team, dual) == 200
-    assert await add(second_loans_team, dual) == 409
+    assert (await add(loans_team, dual)).status_code == 200
+    assert (await add(estate_team, dual)).status_code == 200
+    _refused_at(await add(second_loans_team, dual), who, "already in a team")
 
     removed = await client.delete(
         f"/api/v1/admin/teams/{loans_team}/members/{dual}", headers=_headers(main_token)
     )
     assert removed.status_code == 200
     assert removed.json()["members"] == []
-    assert await add(second_loans_team, dual) == 200
+    assert (await add(second_loans_team, dual)).status_code == 200
     missing = await client.delete(
         f"/api/v1/admin/teams/{loans_team}/members/{dual}", headers=_headers(main_token)
     )
@@ -295,7 +303,8 @@ async def test_rename_change_manager_and_archive(client: AsyncClient) -> None:
     blocked = await client.patch(
         f"/api/v1/admin/teams/{team_id}", headers=_headers(main_token), json={"name": "Renamed"}
     )
-    assert blocked.status_code == 422
+    # The rename form shows the manager field, so the refusal lands there.
+    _refused_at(blocked, ["body", "manager_staff_profile_uuid"], "active Sub Admin")
     async with session_mod.AsyncSessionLocal() as db:
         (await db.get(StaffProfile, successor)).status = ProfileStatus.ACTIVE
         await db.commit()

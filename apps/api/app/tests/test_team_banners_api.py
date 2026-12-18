@@ -257,6 +257,12 @@ async def create(client, person: Person, title: str, expected=201, **extra) -> d
     return response.json()
 
 
+def refused_fields(body: dict) -> list[str]:
+    """The body fields a 422 names, so the form can show each message there."""
+    assert all(issue["loc"][0] == "body" for issue in body["detail"])
+    return [".".join(str(part) for part in issue["loc"][1:]) for issue in body["detail"]]
+
+
 async def feed_titles(client, person: Person) -> set[str]:
     response = await client.get(f"{API}/feed", headers=person.headers)
     assert response.status_code == 200, response.text
@@ -348,6 +354,7 @@ async def test_creator_audience_matrix(client):
         API, json=banner_body("Ambiguous", business_line="loans"), headers=world["tm_a"].headers
     )
     assert both.status_code == 422
+    assert refused_fields(both.json()) == ["as_kind"]
     team = await create(
         client, world["tm_a"], "Team A", as_kind="team_manager", business_line="loans"
     )
@@ -401,7 +408,8 @@ async def test_who_may_create_and_line_rules(client):
         options = await client.get(f"{API}/options", headers=world[name].headers)
         assert options.status_code == 200 and options.json()["kinds"] == []
     # Team Manager and RM banners need a department they hold the grant on.
-    await create(client, world["tm_b"], "No line", expected=422)
+    no_line = await create(client, world["tm_b"], "No line", expected=422)
+    assert refused_fields(no_line) == ["business_line"]
     await create(client, world["tm_b"], "Wrong line", expected=403, business_line="real_estate")
     await create(
         client,
@@ -412,8 +420,9 @@ async def test_who_may_create_and_line_rules(client):
         business_line="real_estate",
     )
     # Audience fields belong to one kind each.
-    await create(client, world["admin_a"], "Roles", expected=422, audience_roles=["agent"])
-    await create(
+    roles = await create(client, world["admin_a"], "Roles", expected=422, audience_roles=["agent"])
+    assert refused_fields(roles) == ["audience_roles"]
+    other_team = await create(
         client,
         world["tm_b"],
         "Other team",
@@ -421,7 +430,7 @@ async def test_who_may_create_and_line_rules(client):
         business_line="loans",
         team_ids=[str(world.teams["t1"].id)],
     )
-    await create(
+    rm_teams = await create(
         client,
         world["rm_c"],
         "RM teams",
@@ -429,12 +438,24 @@ async def test_who_may_create_and_line_rules(client):
         business_line="real_estate",
         team_ids=[str(world.teams["t1"].id)],
     )
-    await create(client, world["main"], "Admin chooses kind", expected=422, as_kind="team_manager")
+    assert refused_fields(other_team) == refused_fields(rm_teams) == ["team_ids"]
+    chosen = await create(
+        client, world["main"], "Admin chooses kind", expected=422, as_kind="team_manager"
+    )
+    assert refused_fields(chosen) == ["as_kind"]
+    # A button missing one half points at that half.
+    for half, missing in (
+        ({"cta_path": "/dashboard/leads", "cta_label": None}, "cta_label"),
+        ({"cta_path": None, "cta_label": "Open leads"}, "cta_path"),
+    ):
+        button = await create(client, world["main"], "Half a button", expected=422, **half)
+        assert refused_fields(button) == [missing]
     # Windows: end after start, in the future, at most 366 days.
     past = {"starts_at": "2020-01-01T00:00:00Z", "ends_at": "2020-01-02T00:00:00Z"}
-    await create(client, world["main"], "Past", expected=422, **past)
+    ended = await create(client, world["main"], "Past", expected=422, **past)
     long = window(length=timedelta(days=400))
-    await create(client, world["main"], "Long", expected=422, **long)
+    too_long = await create(client, world["main"], "Long", expected=422, **long)
+    assert refused_fields(ended) == refused_fields(too_long) == ["ends_at"]
 
     response = await client.get(f"{API}/options", headers=world["tm_a"].headers)
     assert response.headers["cache-control"] == "private, no-store"

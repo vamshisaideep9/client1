@@ -1,4 +1,5 @@
 import type { ApiValidationIssue } from "@/lib/api/client";
+import { placeApiErrors, type FieldErrors } from "@/lib/form-validation";
 import type { FormFieldDefinition } from "@/lib/loan-config-api";
 
 type LayoutField = Pick<FormFieldDefinition, "input_type"> & {
@@ -63,23 +64,36 @@ export function isOutsideRange(field: BoundedField, value: number): boolean {
 }
 
 /**
- * Place a 422's located issues (`answers.<field key>`) under their inputs.
- * Issues for a field the form does not show, or for the whole answer set,
- * come back as `unmapped` for a toast.
+ * Place a failed submit: issues at `answers.<field key>` under their inputs.
+ * Issues for a field the form does not show, or for the whole answer set, and
+ * failures without a field stay in the form message.
  */
 export function productAnswerServerErrors(
-  issues: readonly ApiValidationIssue[] | undefined,
+  response: { error: string; issues?: readonly ApiValidationIssue[] },
   shownKeys: ReadonlySet<string>,
-): { fieldErrors: Record<string, string>; unmapped: string[] } {
-  const fieldErrors: Record<string, string> = {};
-  const unmapped: string[] = [];
-  for (const issue of issues ?? []) {
-    const match = /^answers\.([a-z][a-z0-9_]*)$/.exec(issue.field);
-    if (match && shownKeys.has(match[1])) {
-      fieldErrors[match[1]] ??= issue.message;
-    } else if (!unmapped.includes(issue.message)) {
-      unmapped.push(issue.message);
-    }
-  }
-  return { fieldErrors, unmapped };
+): { fieldErrors: FieldErrors; formError: string } {
+  return placeApiErrors(
+    response,
+    Object.fromEntries([...shownKeys].map((key) => [`answers.${key}`, key])),
+  );
+}
+
+/**
+ * The messages that still stand after an edit: the edited field loses its
+ * own, a field the edit hid loses its, and the others are kept, because a
+ * message from the API cannot be worked out again in the browser.
+ */
+export function answerErrorsAfterEdit(
+  errors: Readonly<Record<string, string>>,
+  before: Readonly<Record<string, string | string[]>>,
+  after: Readonly<Record<string, string | string[]>>,
+  shownKeys: ReadonlySet<string>,
+): Record<string, string> {
+  const edited = (key: string) =>
+    before[key] !== after[key] ||
+    // The return date is checked against the departure date.
+    (key === "return_date" && before.departure_date !== after.departure_date);
+  return Object.fromEntries(
+    Object.entries(errors).filter(([key]) => shownKeys.has(key) && !edited(key)),
+  );
 }
