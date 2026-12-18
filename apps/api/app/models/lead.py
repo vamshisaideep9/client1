@@ -228,5 +228,5 @@ class Lead(Base):
 
     @property
     def lead_ref(self) -> str:
-        """``LD-00000123``: for authenticated staff and Agent responses only."""
+        """``LD-00000123``: for staff, Agents and the referring Client only."""
         return format_lead_ref(self.lead_number)

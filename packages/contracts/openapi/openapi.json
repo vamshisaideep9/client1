@@ -5045,6 +5045,18 @@
             ],
             "title": "Disbursed At"
           },
+          "final_loan_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Loan Amount"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -31245,7 +31257,7 @@
         "type": "object"
       },
       "ReferralConvertedItem": {
-        "description": "What a referral converted on, for the referrer's own activity detail.\n\nDeliberately limited to catalogue facts: the property listing's public\ntitle/location/type, or the loan product label. Never a deal value, loan\namount, quoted price, status note, or anything about the referred person.\n``property_id`` is set only while the listing is still published, so the\nweb app can link to the public page without exposing withdrawn listings.",
+        "description": "What a referral converted on, for the referrer's own activity detail.\n\nDeliberately limited to catalogue facts: the property listing's public\ntitle/location/type, or the loan product label. Never a deal value, loan\namount, quoted price, status note, or anything about the referred person.\nThe one amount a referrer may see, the confirmed final amount of a closed\nloan, is on ``ReferralLoanRead`` in the single-referral detail only.\n``property_id`` is set only while the listing is still published, so the\nweb app can link to the public page without exposing withdrawn listings.",
         "properties": {
           "kind": {
             "enum": [
@@ -31301,6 +31313,242 @@
         "title": "ReferralConvertedItem",
         "type": "object"
       },
+      "ReferralDetailRead": {
+        "description": "One of the caller's own referrals with the referred lead and loan.",
+        "properties": {
+          "bonus_amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bonus Amount Paise"
+          },
+          "bonus_paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bonus Paid At"
+          },
+          "business_line": {
+            "anyOf": [
+              {
+                "enum": [
+                  "loans",
+                  "real_estate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Line"
+          },
+          "conversion_status": {
+            "title": "Conversion Status",
+            "type": "string"
+          },
+          "converted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Converted At"
+          },
+          "converted_item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralConvertedItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "eligibility": {
+            "enum": [
+              "eligible",
+              "not_eligible"
+            ],
+            "title": "Eligibility",
+            "type": "string"
+          },
+          "eligibility_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "already_linked",
+                  "own_lead_window_ended",
+                  "already_referred",
+                  "self_referral",
+                  "attribution_expired",
+                  "referrer_not_client",
+                  "below_min_conversion",
+                  "cap_reached",
+                  "voided"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligibility Reason"
+          },
+          "eligibility_reason_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligibility Reason Label"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralLeadRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lead_state": {
+            "enum": [
+              "available",
+              "not_registered",
+              "unavailable"
+            ],
+            "title": "Lead State",
+            "type": "string"
+          },
+          "loan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralLoanRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referred_mobile_masked": {
+            "title": "Referred Mobile Masked",
+            "type": "string"
+          },
+          "referred_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referred Name"
+          }
+        },
+        "required": [
+          "id",
+          "referred_mobile_masked",
+          "business_line",
+          "conversion_status",
+          "bonus_amount_paise",
+          "converted_at",
+          "created_at",
+          "eligibility",
+          "referred_name",
+          "lead_state",
+          "lead",
+          "loan",
+          "bonus_paid_at"
+        ],
+        "title": "ReferralDetailRead",
+        "type": "object"
+      },
+      "ReferralLeadRead": {
+        "description": "The referred lead as its referrer sees it: reference, department,\nproduct and the derived progress label. Never the call outcome behind the\nlabel, who works the lead, its requirement or any contact detail.",
+        "properties": {
+          "business_line": {
+            "enum": [
+              "loans",
+              "real_estate"
+            ],
+            "title": "Business Line",
+            "type": "string"
+          },
+          "lead_progress": {
+            "enum": [
+              "new",
+              "assigned",
+              "reassigned",
+              "resubmitted",
+              "open",
+              "under_process",
+              "converted",
+              "not_converted"
+            ],
+            "title": "Lead Progress",
+            "type": "string"
+          },
+          "lead_ref": {
+            "description": "Read-only, human-readable lead reference.",
+            "examples": [
+              "LD-00000123"
+            ],
+            "pattern": "^LD-\\d{8,}$",
+            "title": "Lead Ref",
+            "type": "string"
+          },
+          "product_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Label"
+          }
+        },
+        "required": [
+          "lead_ref",
+          "business_line",
+          "product_label",
+          "lead_progress"
+        ],
+        "title": "ReferralLeadRead",
+        "type": "object"
+      },
       "ReferralListResponse": {
         "properties": {
           "referrals": {
@@ -31315,6 +31563,121 @@
           "referrals"
         ],
         "title": "ReferralListResponse",
+        "type": "object"
+      },
+      "ReferralLoanRead": {
+        "description": "The one loan application attributed to the referral: its status with the\ndates it reached each recorded stage and, once closed, the final amount.\n\nClient decision (round 6): a referrer sees statuses, the product and the\nfinal amount only. Never add the requested or sanctioned amount, rate, fee,\nbank, disbursements, cheques, status reason, form answers or intake here.",
+        "properties": {
+          "application_ref": {
+            "description": "Read-only, human-readable loan application reference.",
+            "examples": [
+              "LN-00000123"
+            ],
+            "pattern": "^LN-\\d{8,}$",
+            "title": "Application Ref",
+            "type": "string"
+          },
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "disbursed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disbursed At"
+          },
+          "final_loan_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Loan Amount"
+          },
+          "product_label": {
+            "title": "Product Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "assigned",
+              "contacted",
+              "docs_collected",
+              "submitted_to_bank",
+              "under_review",
+              "sanctioned",
+              "agreement_collected",
+              "agreement_submitted_to_bank",
+              "disbursed",
+              "closed",
+              "rejected",
+              "on_hold"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          }
+        },
+        "required": [
+          "application_ref",
+          "product_label",
+          "status",
+          "applied_at",
+          "submitted_at",
+          "approved_at",
+          "disbursed_at",
+          "closed_at",
+          "final_loan_amount"
+        ],
+        "title": "ReferralLoanRead",
         "type": "object"
       },
       "ReferralPayoutActivityListResponse": {
@@ -74026,6 +74389,55 @@
           }
         ],
         "summary": "Get My Referral",
+        "tags": [
+          "referrals"
+        ]
+      }
+    },
+    "/api/v1/referrals/{referral_id}": {
+      "get": {
+        "description": "One of the caller's own referrals: the referred lead, its loan status and\nthe bonus. The final loan amount is set only once the loan is closed.",
+        "operationId": "get_referral_api_v1_referrals__referral_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referral_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Referral Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Referral",
         "tags": [
           "referrals"
         ]

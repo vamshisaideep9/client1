@@ -86,6 +86,12 @@ export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
                   {request.detail ? (
                     <p className="text-xs break-words text-text-secondary">{request.detail}</p>
                   ) : null}
+                  {request.finalAmount ? (
+                    <p className="mt-1 text-text-secondary">
+                      Final loan amount{" "}
+                      <span className="font-semibold tabular-nums text-text-primary">{request.finalAmount}</span>
+                    </p>
+                  ) : null}
                 </div>
                 <StatusBadge>{humanizeStatus(request.status)}</StatusBadge>
               </li>

@@ -8,6 +8,7 @@ import {
   formatPaise,
   formatPaiseCompact,
   formatPercent,
+  formatRupeesExact,
 } from "@/lib/format";
 
 describe("formatLastUpdated()", () => {
@@ -28,6 +29,18 @@ describe("formatCompactINR()", () => {
     expect(formatCompactINR(1_234_567)).toBe("₹12.35 L");
     expect(formatCompactINR(12_500_000)).toBe("₹1.25 Cr");
     expect(formatCompactINR(50_000)).toBe("₹50,000");
+  });
+});
+
+describe("formatRupeesExact()", () => {
+  it("keeps the paise of a decimal rupee string and nothing else", () => {
+    expect(formatRupeesExact("480000.00")).toBe("₹4,80,000");
+    expect(formatRupeesExact("480000.50")).toBe("₹4,80,000.50");
+    expect(formatRupeesExact("999999999999.99")).toBe("₹9,99,99,99,99,999.99");
+  });
+
+  it("returns null instead of a figure it does not have", () => {
+    for (const value of [null, undefined, "", " ", "n/a"]) expect(formatRupeesExact(value)).toBeNull();
   });
 });
 

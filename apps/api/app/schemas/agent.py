@@ -429,6 +429,9 @@ class AgentHistoryApplication(BaseModel):
     status: str
     amount_requested: Decimal | None
     amount_sanctioned: Decimal | None
+    # Round 6 S13: the amount confirmed when the loan was closed. Null until
+    # then, and when the Admin hides deal amounts from Agents.
+    final_loan_amount: Decimal | None = None
     opened_at: datetime
     closed_at: datetime | None
     disbursed_at: datetime | None

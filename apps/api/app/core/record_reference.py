@@ -17,7 +17,8 @@ search only, and are formatted here and nowhere else.
 
 Unlike the lead reference, these are shown to the client who owns the record
 as well as to staff and Agents who can already read it: the client asked for
-an application number on their own loans, deals and enquiries.
+an application number on their own loans, deals and enquiries. A referring
+Client also sees the one loan application attributed to their referral.
 """
 
 from __future__ import annotations
