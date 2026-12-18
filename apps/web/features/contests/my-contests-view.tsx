@@ -38,6 +38,7 @@ import { formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { ContestRulesPanel } from "./contest-rules-panel";
+import { FundingBadge } from "./funding-badge";
 
 const GROUPS: { key: string; title: string; statuses: MyContestSummary["status"][] }[] = [
   { key: "live", title: "Live now", statuses: ["live"] },
@@ -124,6 +125,7 @@ function ContestCard({ contest }: { contest: MyContestSummary }) {
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-text-primary group-hover:text-brand-link">{contest.title}</span>
           <StatusBadge tone={STATUS_TONE[contest.status]}>{STATUS_LABEL[contest.status]}</StatusBadge>
+          <FundingBadge contest={contest} />
         </span>
         <span className="block text-sm text-text-secondary">
           {formatContestDates(contest.starts_on, contest.ends_on, contest.start_time, contest.end_time)} · {prizeText(contest)}

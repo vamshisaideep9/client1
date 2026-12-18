@@ -208,6 +208,17 @@ class Lead(Base):
     last_resubmitted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Round 4: how often the lead moved to a Telecaller after a hand-over (an
+    # Admin release-and-reassign, a resubmitted lead returning to its last
+    # Telecaller, a Team Manager moving it to a teammate) and when it last did.
+    # Written in the same transaction as the move and its audit row; migration
+    # b3d5f7a9c1e4 backfilled both from the audit log.
+    reassign_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    last_reassigned_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=datetime.utcnow
     )
@@ -217,5 +228,5 @@ class Lead(Base):
 
     @property
     def lead_ref(self) -> str:
-        """``LD-00000123``: for authenticated staff and Agent responses only."""
+        """``LD-00000123``: for staff, Agents and the referring Client only."""
         return format_lead_ref(self.lead_number)

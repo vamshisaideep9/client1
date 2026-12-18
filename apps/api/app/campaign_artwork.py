@@ -145,12 +145,14 @@ if set(BANNER_USAGE_TYPES_BY_PLACEMENT) != set(BannerPlacement):  # pragma: no c
 
 OFFER_USAGE_TYPES: set[str] = {DASHBOARD_OFFER, CAMPAIGN}
 
-# Placements that may show a video (public campaigns only).
+# Placements that may show a video: every public campaign surface and, since
+# round 5 (item 3), the signed-in Client/Agent dashboard banner.
 VIDEO_PLACEMENTS: set[BannerPlacement] = {
     BannerPlacement.HOMEPAGE,
     BannerPlacement.HOMEPAGE_AD,
     BannerPlacement.FINANCIAL_SERVICES,
     BannerPlacement.PROPERTIES,
+    BannerPlacement.DASHBOARD,
 }
 
 

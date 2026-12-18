@@ -137,9 +137,9 @@ class Banner(Base):
         ForeignKey("campaign_media_assets.id", ondelete="RESTRICT"),
         nullable=True,
     )
-    # Optional public-campaign video: a YouTube id (never a URL) or a Media
-    # Library `banner_video` MP4. At most one; never on the dashboard placement
-    # (ck_banners_single_video_source / ck_banners_video_public_only).
+    # Optional campaign video (public placements and, since f233a2b3c4e1, the
+    # signed-in dashboard): a YouTube id (never a URL) or a Media Library
+    # `banner_video` MP4. At most one (ck_banners_single_video_source).
     youtube_video_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_media_asset_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

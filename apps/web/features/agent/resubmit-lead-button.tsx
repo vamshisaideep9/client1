@@ -41,7 +41,12 @@ export function ResubmitLeadButton({
     const res = await onResubmit();
     setPending(false);
     if (res.ok) {
-      toast.success("Lead resubmitted", { description: "Your 30-day window has restarted." });
+      const assignee = res.data.telecaller;
+      toast.success("Lead resubmitted", {
+        description: assignee
+          ? `Your 30-day window has restarted. Assigned to ${assignee.name || assignee.staff_code}.`
+          : "Your 30-day window has restarted. Awaiting telecaller assignment.",
+      });
       onDone?.(res.data);
     } else {
       toast.error("Couldn't resubmit this lead", { description: res.error });

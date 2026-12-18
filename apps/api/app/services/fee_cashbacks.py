@@ -29,6 +29,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.session as db_session
 from app.core.lead_reference import format_optional_lead_ref
+from app.core.record_reference import (
+    LOAN_APPLICATION_REF_PREFIX,
+    format_application_ref,
+    format_optional_record_ref,
+)
 from app.models.fee_cashback import FeeCashback, FeeCashbackStatus
 from app.models.lead import Lead
 from app.models.loan import FeeOutcome, LoanApplication
@@ -94,6 +99,7 @@ async def list_eligible_applications(
             LoanApplication.processing_fee,
             LoanApplication.disbursed_at.label("eligible_since"),
             Lead.lead_number,
+            LoanApplication.application_number,
         )
         .join(ClientProfile, ClientProfile.id == LoanApplication.client_profile_uuid)
         .join(User, User.id == ClientProfile.auth_user_uuid)
@@ -123,6 +129,7 @@ async def list_eligible_applications(
         EligibleFeeApplication(
             loan_application_uuid=r.loan_application_uuid,
             lead_ref=format_optional_lead_ref(r.lead_number),
+            application_ref=format_application_ref(r.application_number),
             business_line=r.business_line,
             client_profile_uuid=r.client_profile_uuid,
             client_name=r.client_name,
@@ -245,12 +252,16 @@ async def cancel_fee_cashback(
 
 
 def _row_to_read(
-    cashback: FeeCashback, client_name: str | None, lead_number: int | None = None
+    cashback: FeeCashback,
+    client_name: str | None,
+    lead_number: int | None = None,
+    application_number: int | None = None,
 ) -> FeeCashbackRead:
     return FeeCashbackRead(
         id=cashback.id,
         loan_application_uuid=cashback.loan_application_uuid,
         lead_ref=format_optional_lead_ref(lead_number),
+        application_ref=format_optional_record_ref(LOAN_APPLICATION_REF_PREFIX, application_number),
         client_profile_uuid=cashback.client_profile_uuid,
         client_name=client_name,
         business_line=cashback.business_line,
@@ -285,7 +296,12 @@ async def list_for_admin(
     total = await db.scalar(select(func.count()).select_from(FeeCashback).where(*filters)) or 0
 
     stmt = (
-        select(FeeCashback, _name_expr(User).label("client_name"), Lead.lead_number)
+        select(
+            FeeCashback,
+            _name_expr(User).label("client_name"),
+            Lead.lead_number,
+            LoanApplication.application_number,
+        )
         .join(ClientProfile, ClientProfile.id == FeeCashback.client_profile_uuid)
         .join(User, User.id == ClientProfile.auth_user_uuid)
         .outerjoin(LoanApplication, LoanApplication.id == FeeCashback.loan_application_uuid)
@@ -296,7 +312,9 @@ async def list_for_admin(
         .offset(offset)
     )
     rows = (await db.execute(stmt)).all()
-    return [_row_to_read(c, name, number) for c, name, number in rows], total
+    return [
+        _row_to_read(c, name, number, application) for c, name, number, application in rows
+    ], total
 
 
 async def get_for_admin(db: AsyncSession, cashback_id: uuid.UUID) -> FeeCashbackRead | None:
@@ -304,7 +322,12 @@ async def get_for_admin(db: AsyncSession, cashback_id: uuid.UUID) -> FeeCashback
     after create_fee_cashback so the response carries client_name without
     duplicating the join logic."""
     stmt = (
-        select(FeeCashback, _name_expr(User).label("client_name"), Lead.lead_number)
+        select(
+            FeeCashback,
+            _name_expr(User).label("client_name"),
+            Lead.lead_number,
+            LoanApplication.application_number,
+        )
         .join(ClientProfile, ClientProfile.id == FeeCashback.client_profile_uuid)
         .join(User, User.id == ClientProfile.auth_user_uuid)
         .outerjoin(LoanApplication, LoanApplication.id == FeeCashback.loan_application_uuid)
@@ -314,8 +337,8 @@ async def get_for_admin(db: AsyncSession, cashback_id: uuid.UUID) -> FeeCashback
     row = (await db.execute(stmt)).first()
     if row is None:
         return None
-    cashback, client_name, lead_number = row
-    return _row_to_read(cashback, client_name, lead_number)
+    cashback, client_name, lead_number, application_number = row
+    return _row_to_read(cashback, client_name, lead_number, application_number)
 
 
 # ---------------------------------------------------------------------------

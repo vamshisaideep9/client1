@@ -13,6 +13,12 @@ of eligible, not eligible and duplicate referrals, and the sign-ups with the
 caller's code that were not accepted. Both name the caller explicitly as well
 as relying on RLS.
 
+GET /{id} (round 6 S13) is one of the caller's own referrals with the referred
+lead, its loan status and, once the loan is closed, the confirmed final amount.
+Until then no amount of the referred person's loan is exposed, and the requested
+and sanctioned amounts never are. Anyone else's referral, a platform Admin's
+request included, reads as not found.
+
 GET /admin and POST /{id}/payout (PR 2) are Admin-only oversight + execution
 (FR-9.5 — Sub Admin manages bonus RULES only, never referral activity itself,
 so there is deliberately no sub_admin branch here, unlike payments.py's
@@ -30,7 +36,7 @@ import logging
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser, get_active_user, require_platform_admin
@@ -44,12 +50,14 @@ from app.schemas.referrals import (
     AdminReferralListResponse,
     AdminReferralRead,
     MyReferralResponse,
+    ReferralConvertedItem,
+    ReferralDetailRead,
     ReferralListResponse,
     ReferralPayoutRequest,
     ReferralPayoutResponse,
     ReferralRead,
 )
-from app.services import lead_intake_attempts, referrals
+from app.services import lead_intake_attempts, referral_details, referrals
 from app.services import payments as payments_service
 from app.services.eligibility import reason_label, referral_eligibility
 from app.services.payout_recipients import resolve_identities
@@ -72,6 +80,7 @@ _ERROR_STATUS = {
     payments_service.DuplicatePayout: status.HTTP_409_CONFLICT,
     payments_service.SelfPayoutForbidden: status.HTTP_403_FORBIDDEN,
     payments_service.GatewayError: status.HTTP_502_BAD_GATEWAY,
+    payments_service.PayoutGatewayNotConfigured: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }
 
 
@@ -88,6 +97,23 @@ async def get_my_referral(
     return await referrals.get_my_referral(db, current_user.id)
 
 
+def _to_read(row: Referral, item: ReferralConvertedItem | None) -> ReferralRead:
+    eligibility, reason = referral_eligibility(row.conversion_status, row.accrual_reason)
+    return ReferralRead(
+        id=row.id,
+        referred_mobile_masked=mask_mobile(row.referred_mobile),
+        business_line=row.business_line,
+        conversion_status=row.conversion_status.value,
+        bonus_amount_paise=row.bonus_amount_paise,
+        converted_at=row.converted_at,
+        created_at=row.created_at,
+        converted_item=item,
+        eligibility=eligibility,
+        eligibility_reason=reason,
+        eligibility_reason_label=reason_label(reason),
+    )
+
+
 @router.get("", response_model=ReferralListResponse)
 async def list_referrals(
     current_user: CurrentUser = Depends(get_active_user),
@@ -95,25 +121,7 @@ async def list_referrals(
 ) -> ReferralListResponse:
     rows = await referrals.list_referrals(db)
     items = await referrals.converted_items(rows)
-    out: list[ReferralRead] = []
-    for r in rows:
-        eligibility, reason = referral_eligibility(r.conversion_status, r.accrual_reason)
-        out.append(
-            ReferralRead(
-                id=r.id,
-                referred_mobile_masked=mask_mobile(r.referred_mobile),
-                business_line=r.business_line,
-                conversion_status=r.conversion_status.value,
-                bonus_amount_paise=r.bonus_amount_paise,
-                converted_at=r.converted_at,
-                created_at=r.created_at,
-                converted_item=items.get(r.id),
-                eligibility=eligibility,
-                eligibility_reason=reason,
-                eligibility_reason_label=reason_label(reason),
-            )
-        )
-    return ReferralListResponse(referrals=out)
+    return ReferralListResponse(referrals=[_to_read(r, items.get(r.id)) for r in rows])
 
 
 @router.get("/eligibility", response_model=EligibilitySummary)
@@ -201,6 +209,31 @@ async def list_referrals_admin(
             )
             for r in rows
         ]
+    )
+
+
+@router.get("/{referral_id}", response_model=ReferralDetailRead)
+async def get_referral(
+    referral_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(get_active_user),
+    db: AsyncSession = Depends(get_db),
+) -> ReferralDetailRead:
+    """One of the caller's own referrals: the referred lead, its loan status and
+    the bonus. The final loan amount is set only once the loan is closed."""
+    response.headers["Cache-Control"] = "private, no-store"
+    referral = await referral_details.get_own_referral(db, referral_id, current_user.id)
+    if referral is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Referral not found.")
+    items = await referrals.converted_items([referral])
+    referred = await referral_details.referred_lead(referral)
+    return ReferralDetailRead(
+        **_to_read(referral, items.get(referral.id)).model_dump(),
+        referred_name=referred.name,
+        lead_state=referred.state,
+        lead=referred.lead,
+        loan=referred.loan,
+        bonus_paid_at=await referral_details.bonus_paid_at(db, referral),
     )
 
 

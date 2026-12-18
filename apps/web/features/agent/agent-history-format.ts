@@ -1,6 +1,15 @@
 // Formatting and labels for the Agent's commission, transaction and lead
 // history views (CS-022). Pure and unit-tested.
+//
+// User decision of 2026-12-18: an Agent keeps seeing the requested and
+// sanctioned amounts, call outcomes and call notes of their own leads, and
+// also gets round 6: the final loan amount, each disbursed loan and whether
+// the final amount still awaits confirmation. The API applies the Admin's
+// Agent rules first (a hidden amount arrives as null); the loan intake,
+// documents and KYC never reach an Agent.
+import { CHEQUE_STATUS_LABEL, DISBURSEMENT_KIND_LABEL } from "@/features/loans/loan-information";
 import type { AgentLeadHistory } from "@/lib/agent-api";
+import { formatRupeesExact } from "@/lib/format";
 
 import { humanizeStatus } from "./agent-earnings-filters";
 
@@ -46,11 +55,79 @@ export const HISTORY_KIND_LABEL: Record<HistoryRequestKind, string> = {
   site_visit: "Site visit",
 };
 
+type HistoryApplication = AgentLeadHistory["applications"][number];
+type HistoryDisbursementRow = NonNullable<HistoryApplication["disbursements"]>[number];
+
+export type HistoryDisbursementPart = {
+  /** "Balance transfer" or "Direct". */
+  label: string;
+  /** "₹12,00,000", or null when the Admin hides amounts. */
+  amount: string | null;
+  /** "Cheque deposited", "Cheque returned" or "Cheque status not recorded". */
+  cheque: string;
+  returned: boolean;
+};
+
+export type HistoryDisbursement = {
+  key: string;
+  /** "Home Loan · Canara Bank" */
+  title: string;
+  /** "Balance transfer and fresh funds · Disbursed 20 Sept 2026" */
+  detail: string;
+  parts: HistoryDisbursementPart[];
+};
+
+function chequeText(status: HistoryDisbursementRow["bt_cheque"]): string {
+  return status ? `Cheque ${CHEQUE_STATUS_LABEL[status].toLowerCase()}` : "Cheque status not recorded";
+}
+
+/** Each disbursed loan of an application, in the order the Telecaller entered them. */
+export function historyDisbursements(application: HistoryApplication): HistoryDisbursement[] {
+  return (application.disbursements ?? []).map((row, index) => {
+    const parts: HistoryDisbursementPart[] = [];
+    if (row.kind !== "fresh") {
+      parts.push({
+        label: "Balance transfer",
+        amount: formatRupeesExact(row.bt_amount),
+        cheque: chequeText(row.bt_cheque),
+        returned: row.bt_cheque === "returned",
+      });
+    }
+    if (row.kind !== "bt") {
+      parts.push({
+        label: "Direct",
+        amount: formatRupeesExact(row.direct_amount),
+        cheque: chequeText(row.direct_cheque),
+        returned: row.direct_cheque === "returned",
+      });
+    }
+    return {
+      key: `${application.id}:${index}`,
+      title: [row.product, row.bank].filter(Boolean).join(" · ") || "Disbursed loan",
+      detail: [
+        DISBURSEMENT_KIND_LABEL[row.kind] ?? null,
+        row.disbursed_on ? `Disbursed ${formatWhen(`${row.disbursed_on}T06:30:00Z`)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      parts,
+    };
+  });
+}
+
 export type HistoryRequest = {
   key: string;
   kind: HistoryRequestKind;
   title: string;
   detail: string | null;
+  /** The amount confirmed when the loan closed; null for anything else (round 6 S13). */
+  finalAmount: string | null;
+  /** A disbursed loan whose final amount awaits confirmation (amounts visible only). */
+  finalPending: boolean;
+  /** Each disbursed loan; empty for anything but a loan application. */
+  disbursements: HistoryDisbursement[];
+  /** The record's own reference (`LN-`, `CC-`/`IN-`, `RE-`), when it has one. */
+  reference: string | null;
   status: string;
   at: string;
 };
@@ -58,30 +135,42 @@ export type HistoryRequest = {
 /** Every application, request, deal, enquiry and visit on the lead, newest first. */
 export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
   const items: HistoryRequest[] = [
-    ...history.applications.map((a) => ({
-      key: `loan_application:${a.id}`,
-      kind: "loan_application" as const,
-      title: a.product_label ?? "Loan",
-      detail:
-        [
-          a.bank_name,
-          a.amount_sanctioned
-            ? `Sanctioned ${formatDealAmount(a.amount_sanctioned)}`
-            : a.amount_requested
-              ? `Requested ${formatDealAmount(a.amount_requested)}`
-              : null,
-          a.disbursed_at ? `Disbursed ${formatWhen(a.disbursed_at)}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || null,
-      status: a.status,
-      at: a.opened_at,
-    })),
+    ...history.applications.map((a) => {
+      const finalAmount = a.status === "closed" ? formatRupeesExact(a.final_loan_amount) : null;
+      // The requested and sanctioned amounts stay next to the final amount.
+      const requested = a.amount_requested ? `Requested ${formatDealAmount(a.amount_requested)}` : null;
+      const sanctioned = a.amount_sanctioned ? `Sanctioned ${formatDealAmount(a.amount_sanctioned)}` : null;
+      return {
+        key: `loan_application:${a.id}`,
+        kind: "loan_application" as const,
+        title: a.product_label ?? "Loan",
+        detail:
+          [
+            a.bank_name,
+            requested,
+            sanctioned,
+            a.disbursed_at ? `Disbursed ${formatWhen(a.disbursed_at)}` : null,
+            a.status === "closed" && a.closed_at ? `Closed ${formatWhen(a.closed_at)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
+        finalAmount,
+        finalPending: !finalAmount && a.final_amount_pending === true,
+        disbursements: historyDisbursements(a),
+        reference: a.application_ref ?? null,
+        status: a.status,
+        at: a.opened_at,
+      };
+    }),
     ...history.service_enquiries.map((s) => ({
       key: `service_enquiry:${s.id}`,
       kind: "service_enquiry" as const,
       title: s.product_label ?? "Request",
       detail: s.product_category ? humanizeStatus(s.product_category) : null,
+      finalAmount: null,
+      finalPending: false,
+      disbursements: [],
+      reference: s.enquiry_ref ?? null,
       status: s.status,
       at: s.submitted_at,
     })),
@@ -97,6 +186,10 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
         ]
           .filter(Boolean)
           .join(" · ") || null,
+      finalAmount: null,
+      finalPending: false,
+      disbursements: [],
+      reference: d.deal_ref ?? null,
       status: d.status,
       at: d.opened_at,
     })),
@@ -105,6 +198,10 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "property_enquiry" as const,
       title: q.title,
       detail: [q.locality, q.city].filter(Boolean).join(", ") || null,
+      finalAmount: null,
+      finalPending: false,
+      disbursements: [],
+      reference: null,
       status: q.status,
       at: q.created_at,
     })),
@@ -113,6 +210,10 @@ export function historyRequests(history: AgentLeadHistory): HistoryRequest[] {
       kind: "site_visit" as const,
       title: v.title,
       detail: `Visit ${formatWhen(`${v.preferred_date}T06:30:00Z`)} · ${humanizeStatus(v.preferred_time_slot)}`,
+      finalAmount: null,
+      finalPending: false,
+      disbursements: [],
+      reference: null,
       status: v.status,
       at: v.created_at,
     })),

@@ -22,6 +22,7 @@ import {
 import { useFilteredPage } from "@/features/dashboard/use-filtered-page";
 import { isInDateRange } from "@/lib/date-range";
 import { matchesAnyLeadRef } from "@/lib/lead-ref";
+import { matchesAnyRecordRef } from "@/lib/record-ref";
 
 export type MoneyLedgerSection<Row> = {
   title: string;
@@ -32,6 +33,8 @@ export type MoneyLedgerSection<Row> = {
   searchText: (row: Row) => string;
   /** Lead references on the row; the search also matches them exactly. */
   leadRefs?: (row: Row) => readonly (string | null | undefined)[];
+  /** Loan (LN-) and deal (RE-) references on the row, matched exactly too. */
+  recordRefs?: (row: Row) => readonly (string | null | undefined)[];
   status?: (row: Row) => string;
   line?: (row: Row) => string | null | undefined;
   date?: (row: Row) => string | null | undefined;
@@ -74,7 +77,8 @@ function MoneyLedgerTable<Row>({
         if (
           filters.search &&
           !matchesSearch(section.searchText(row), filters.search) &&
-          !matchesAnyLeadRef(filters.search, section.leadRefs?.(row))
+          !matchesAnyLeadRef(filters.search, section.leadRefs?.(row)) &&
+          !matchesAnyRecordRef(filters.search, section.recordRefs?.(row))
         )
           return false;
         if (filters.status !== "all" && section.status?.(row) !== filters.status) return false;

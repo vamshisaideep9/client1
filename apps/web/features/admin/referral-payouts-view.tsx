@@ -17,7 +17,7 @@ import { useReferralPayouts } from "./use-referral-payouts";
 const LINE_LABEL: Record<string, string> = {
   loans: "Loans",
   real_estate: "Real Estate",
-  both: "Both lines",
+  both: "Both departments",
 };
 const STATUS_OPTIONS = [
   { value: "accrued", label: "Awaiting payout" },
@@ -34,7 +34,7 @@ const STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
   void: { label: "Not eligible", tone: "danger" },
 };
 const ACCRUAL_REASON_LABEL: Record<string, string> = {
-  no_active_config: "No active bonus rule for this line",
+  no_active_config: "No active bonus rule for this department",
   below_min_conversion: "Below the rule's minimum conversion count",
   cap_reached: "Referrer's payout cap already reached",
   referrer_not_client: "Referrer is no longer a client",
@@ -65,7 +65,7 @@ export function ReferralPayoutsView() {
       },
       {
         key: "line",
-        header: "Line",
+        header: "Department",
         render: (referral) =>
           referral.business_line
             ? (LINE_LABEL[referral.business_line] ?? referral.business_line)

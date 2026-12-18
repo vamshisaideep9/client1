@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,15 +35,18 @@ import {
 import {
   cancelContest,
   deleteContest,
+  getAuthoringOptions,
   isContestId,
   listContests,
   submitContest,
   withdrawContest,
   type Contest,
+  type ContestAuthoringOptions,
 } from "@/lib/contests-api";
 
 import { ContestFormDialog } from "./contest-form-dialog";
 import { ContestRulesPanel } from "./contest-rules-panel";
+import { FundingBadge } from "./funding-badge";
 
 const STATUS_OPTIONS = (Object.keys(STATUS_LABEL) as Contest["status"][]).map((value) => ({
   value,
@@ -86,6 +89,9 @@ export function SubAdminContestsView() {
     return isContestId(linked) ? linked : null;
   });
   const [cancelling, setCancelling] = React.useState<Contest | null>(null);
+  // Round 6: company and/or self-funded authoring, decided by the API.
+  const [authoring, setAuthoring] = React.useState<ContestAuthoringOptions | null>(null);
+  const [authoringError, setAuthoringError] = React.useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
   const load = React.useCallback(async () => {
@@ -98,9 +104,23 @@ export function SubAdminContestsView() {
     }
   }, []);
 
+  const loadAuthoring = React.useCallback(async () => {
+    setAuthoringError(null);
+    const response = await getAuthoringOptions();
+    if (response.ok) setAuthoring(response.data);
+    else setAuthoringError(response.error);
+  }, []);
+
   React.useEffect(() => {
     void load();
-  }, [load]);
+    void loadAuthoring();
+  }, [load, loadAuthoring]);
+
+  // If the options cannot be read, the form falls back to company funding and
+  // the API still decides; a retry is offered above the list.
+  const canAuthor =
+    authoringError !== null || (authoring !== null && (authoring.company_funding || authoring.self_funding));
+  const scopedTeamManager = authoring !== null && !authoring.company_funding;
 
   const visible = React.useMemo(() => filterContests(rows ?? [], filters), [rows, filters]);
   const open = rows?.find((row) => row.id === openId) ?? null;
@@ -129,10 +149,13 @@ export function SubAdminContestsView() {
       key: "title",
       header: "Contest",
       render: (row) => (
-        <DataTablePrimaryCell
-          title={row.title}
-          subtitle={`${audienceText(row)} · ${LINE_LABEL[row.business_line]}`}
-        />
+        <div className="space-y-1">
+          <DataTablePrimaryCell
+            title={row.title}
+            subtitle={`${audienceText(row)} · ${LINE_LABEL[row.business_line]}`}
+          />
+          <FundingBadge contest={row} />
+        </div>
       ),
     },
     {
@@ -157,19 +180,37 @@ export function SubAdminContestsView() {
     <DashboardPage>
       <DashboardHeader
         title="Contests"
-        description="Create incentive contests for Agents, Telecallers, Officers or teams. A platform Admin approves each one before it goes live."
+        description={
+          scopedTeamManager
+            ? "Run self-funded contests for your own teams, with prizes you give yourself such as a team lunch. A platform Admin approves each one before it goes live."
+            : "Create incentive contests for Agents, Telecallers, Officers or teams. A platform Admin approves each one before it goes live."
+        }
         actions={
           <Button
+            disabled={!canAuthor}
+            title={authoring !== null && !canAuthor ? "You have no team to run a contest for." : undefined}
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            {authoring === null && !authoringError ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Plus className="h-4 w-4" aria-hidden />
+            )}
             New contest
           </Button>
         }
       />
+      {authoringError ? (
+        <p role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-text-primary">
+          Could not check which contests you can create: {authoringError}
+          <Button size="sm" variant="outline" onClick={() => void loadAuthoring()}>
+            Try again
+          </Button>
+        </p>
+      ) : null}
       <FilterBar
         value={filters}
         onChange={setFilters}
@@ -181,7 +222,14 @@ export function SubAdminContestsView() {
         kindLabel="Audience"
         showDates={false}
       />
-      <DashboardPanel title="All contests" description="Every Sub Admin sees every contest; only the creator can change one.">
+      <DashboardPanel
+        title={scopedTeamManager ? "Your contests" : "All contests"}
+        description={
+          scopedTeamManager
+            ? "Contests you created for your teams."
+            : "Every Sub Admin sees every company contest, and self-funded contests for teams they run; only the creator can change one."
+        }
+      >
         {error ? (
           <FetchError status={error.status} message={error.message} onRetry={() => void load()} />
         ) : rows === null ? (
@@ -216,6 +264,7 @@ export function SubAdminContestsView() {
                 <DialogDescription>
                   {open.is_mine ? "You created this contest." : `Created by ${open.created_by_name ?? "another Sub Admin"}.`}
                 </DialogDescription>
+                <FundingBadge contest={open} />
               </DialogHeader>
               {open.status === "rejected" && open.review_note ? (
                 <p role="status" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-text-primary">
@@ -300,6 +349,7 @@ export function SubAdminContestsView() {
       <ContestFormDialog
         open={formOpen}
         contest={editing}
+        authoring={authoring}
         onOpenChange={setFormOpen}
         onSaved={(contest) => {
           replace(contest);

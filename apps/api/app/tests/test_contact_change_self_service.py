@@ -387,6 +387,11 @@ async def test_new_value_must_differ_and_be_free(client: AsyncClient) -> None:
         client, token, "new-value", {"change_id": body["change_id"], "value": "12345"}
     )
     assert bad.status_code == 422
+    # Only the format is tied to the field. A value in use stays a plain
+    # conflict, which names no field and no account.
+    assert [issue["loc"] for issue in bad.json()["detail"]] == [["body", "value"]]
+    assert "12345" not in bad.text
+    assert isinstance(same.json()["detail"], str) and isinstance(taken.json()["detail"], str)
 
 
 async def test_email_taken_by_a_verified_account_is_refused_after_the_code(

@@ -9,6 +9,12 @@ overrides:
   # ExcelJS uses only uuid.v4; 11.1.1 retains its CJS interface and fixes
   # GHSA-w5hq-g745-h8pq. Patch legacy brace-expansion in its archive tools.
   'exceljs>uuid': '11.1.1'
+  # unzipper <=0.12.4 allows Zip Slip into sibling directories in Extract
+  # (GHSA-2756-j7rr-9464). ExcelJS 4.4.0 is the latest release and still asks
+  # for ^0.10.11. It only calls unzipper.Parse in its streaming reader, which
+  # this app does not use (it loads and writes buffers through JSZip and the
+  # browser build has no unzipper). 0.12.5 keeps Parse and fixes the check.
+  'exceljs>unzipper': '0.12.5'
   'brace-expansion@^1.1.7': '1.1.21'
   'brace-expansion@^2.0.1': '2.1.7'
   'brace-expansion@^5.0.0': '5.0.12'

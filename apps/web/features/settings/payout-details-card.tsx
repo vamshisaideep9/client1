@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Landmark, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,7 +23,7 @@ import {
   validatePayoutDetailsDraft,
   type PayoutDetailsDraft,
 } from "@/lib/agent-payout-details";
-import { apiIssuesToFieldErrors, focusFirstInvalidField } from "@/lib/form-validation";
+import { focusFirstInvalidField, placeApiErrors } from "@/lib/form-validation";
 
 import { CancelledChequeRow } from "./cancelled-cheque-row";
 
@@ -68,13 +69,13 @@ export function PayoutDetailsCard() {
     });
   }
 
+  // Render the messages and the enabled inputs, then move to the first one.
   function showErrors(next: Errors) {
-    setErrors(next);
-    if (Object.keys(next).length > 0) {
-      requestAnimationFrame(() => {
-        if (formRef.current) focusFirstInvalidField(formRef.current);
-      });
-    }
+    flushSync(() => {
+      setErrors(next);
+      setSaving(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -84,23 +85,22 @@ export function PayoutDetailsCard() {
     if (Object.keys(next).length > 0) return;
     setSaving(true);
     const res = await saveAgentPayoutDetails(buildPayoutDetailsPayload(draft));
-    setSaving(false);
     if (res.ok) {
+      setSaving(false);
       setDetails(res.data);
       setDraft(EMPTY_PAYOUT_DETAILS_DRAFT);
       setEditing(false);
       toast.success("Payout details saved");
       return;
     }
-    const serverErrors = apiIssuesToFieldErrors(res.issues, {
+    const { fieldErrors, formError } = placeApiErrors(res, {
       upi_id: "upiId",
       "bank.account_holder_name": "accountHolderName",
       "bank.account_number": "accountNumber",
       "bank.ifsc": "ifsc",
       "bank.bank_name": "bankName",
     });
-    if (Object.keys(serverErrors).length > 0) showErrors(serverErrors as Errors);
-    toast.error("Couldn't save your payout details", { description: res.error });
+    showErrors(formError ? { ...fieldErrors, form: formError } : fieldErrors);
   }
 
   async function remove(which: "upi" | "bank") {
@@ -136,10 +136,10 @@ export function PayoutDetailsCard() {
   return (
     <section className="rounded-xl border border-border bg-card p-6" aria-labelledby="payout-details-title">
       <h2 id="payout-details-title" className="text-base font-semibold text-text-primary">
-        Payout details
+        Commission payout details
       </h2>
       <p className="mt-1 text-sm text-text-secondary">
-        Where your commissions are paid. Add a UPI ID, a bank account, or both. Saved details are
+        Details an Admin can use for an individual commission payout. Add a UPI ID, a bank account, or both. Saved details are
         encrypted and shown only partly here.
       </p>
 
@@ -283,7 +283,10 @@ export function PayoutDetailsCard() {
                       onChange={(e) => update("bankName", e.target.value)}
                       autoComplete="off"
                       maxLength={100}
+                      aria-invalid={Boolean(errors.bankName)}
+                      aria-describedby={errors.bankName ? "payout-bank-name-error" : undefined}
                     />
+                    <FieldError id="payout-bank-name-error">{errors.bankName}</FieldError>
                   </div>
                 </div>
               </fieldset>
