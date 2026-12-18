@@ -94,6 +94,11 @@ export function useMediaExpiry(ends: (string | null | undefined)[]) {
 
 export async function fetchPublicMedia<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(base + path, { cache: "no-store", credentials: "omit", signal });
-  if (!response.ok) throw new Error("Media unavailable");
+  if (!response.ok) {
+    // Release the error body. Left unread, the request never finishes: it
+    // holds a connection open and the page never reaches network idle.
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error("Media unavailable");
+  }
   return response.json() as Promise<T>;
 }
