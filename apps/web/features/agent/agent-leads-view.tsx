@@ -21,7 +21,8 @@ import {
 import { EMPTY_FILTERS, FilterBar } from "@/features/dashboard/filter-bar";
 import { compactChips, optionsFromLabels, textFilterChip, selectFilterChip } from "@/features/dashboard/filter-options";
 import { FilterSelect } from "@/features/dashboard/filter-select";
-import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
+import { leadProgressFilterOptions } from "@/features/dashboard/lead-progress";
+import { LeadProgressBadge, NeedsReviewMarker } from "@/features/dashboard/lead-progress-badge";
 import { staffOptions } from "@/features/dashboard/lead-list-url";
 import { ListEmptyState } from "@/features/dashboard/list-states";
 import { ListPagination, clampPaginationPage, paginateItems } from "@/features/dashboard/list-pagination";
@@ -76,6 +77,8 @@ const STATUS_STYLE: Record<string, string> = {
 
 const STATUS_OPTIONS = optionsFromLabels(AGENT_LEAD_STATUS_LABEL);
 const NOUN = { one: "lead", many: "leads" };
+// Round 6 progress with "Needs review" (user decision of 2026-12-18).
+const PROGRESS_OPTIONS = leadProgressFilterOptions(true);
 
 // The agent's introduced-lead list. Row click opens the lead detail page,
 // where the requirement can still be edited until a telecaller picks it up.
@@ -109,11 +112,14 @@ export function AgentLeadsView() {
   const patch = (next: Partial<AgentLeadFilters>) => updateView(next);
   const peopleActive = (filters.telecallerCodes.length > 0 ? 1 : 0) + (filters.officerCodes.length > 0 ? 1 : 0);
   const moreActive = leadSignalActiveCount(filters, scope) + peopleActive
-    + Number(filters.eligibility !== "all") + Number(filters.resubmission !== "all") + Number(filters.reassigned !== "all");
+    + Number(filters.eligibility !== "all") + Number(filters.progress !== "all")
+    + Number(filters.resubmission !== "all") + Number(filters.reassigned !== "all");
   const more = [
     {
       title: "Lead history",
       content: <>
+        <FilterSelect label="Progress" value={filters.progress} options={PROGRESS_OPTIONS}
+          onValueChange={(progress) => patch({ progress })} />
         <FilterSelect label="Eligibility" value={filters.eligibility} options={ROW_ELIGIBILITY_OPTIONS}
           onValueChange={(eligibility) => patch({ eligibility })} />
         <LeadHistoryFilterFields filters={filters} onChange={patch} only={["resubmission", "reassigned"]} />
@@ -133,6 +139,7 @@ export function AgentLeadsView() {
     selectFilterChip("expired", "Expiry", filters.expired, EXPIRED_OPTIONS, () => patch({ expired: "all" })),
     selectFilterChip("resubmission", "Resubmission", filters.resubmission, RESUBMISSION_OPTIONS, () => patch({ resubmission: "all" })),
     selectFilterChip("reassigned", "Reassignment", filters.reassigned, REASSIGNED_OPTIONS, () => patch({ reassigned: "all" })),
+    selectFilterChip("progress", "Progress", filters.progress, PROGRESS_OPTIONS, () => patch({ progress: "all" })),
     selectFilterChip("eligibility", "Eligibility", filters.eligibility, ROW_ELIGIBILITY_OPTIONS, () =>
       patch({ eligibility: "all" }),
     ),
@@ -206,10 +213,10 @@ export function AgentLeadsView() {
                 showLine={false}
                 showDates={false}
                 extra={<LeadHistoryFilterFields filters={filters} onChange={patch} only={["expired"]} />}
-                hasExternalFilters={filters.eligibility !== "all" || leadHistoryFiltersActive(filters)}
+                hasExternalFilters={filters.eligibility !== "all" || filters.progress !== "all" || leadHistoryFiltersActive(filters)}
                 more={more}
                 moreActiveCount={moreActive}
-                onClearMore={() => patch({ ...clearedLeadSignalFilters(filters), ...DEFAULT_LEAD_PEOPLE_FILTERS, eligibility: "all", resubmission: "all", reassigned: "all" })}
+                onClearMore={() => patch({ ...clearedLeadSignalFilters(filters), ...DEFAULT_LEAD_PEOPLE_FILTERS, eligibility: "all", progress: "all", resubmission: "all", reassigned: "all" })}
                 chips={chips}
                 onClear={() => patch(DEFAULT_AGENT_LEAD_FILTERS)}
               />
@@ -273,8 +280,9 @@ export function AgentLeadsView() {
                                   >
                                     {AGENT_LEAD_STATUS_LABEL[lead.status] ?? lead.status}
                                   </span>
-                                  {/* Round 6 S10b: the derived progress label only. */}
+                                  {/* Round 6 S10b progress, and its review flag since 2026-12-18. */}
                                   <LeadProgressBadge value={lead.lead_progress} hint={false} />
+                                  <NeedsReviewMarker show={lead.needs_review} />
                                 </div>
                               </td>
                               <td className="px-5 py-4">

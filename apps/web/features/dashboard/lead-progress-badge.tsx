@@ -36,7 +36,7 @@ export function LeadProgressBadge({
   );
 }
 
-/** Team Manager and Admin only: a negative call after disbursal or closure. */
+/** A negative call after disbursal, closure or conversion: Team Managers, Admins and the introducing Agent. */
 export function NeedsReviewMarker({ show, className }: { show: boolean | null | undefined; className?: string }) {
   if (!show) return null;
   return (

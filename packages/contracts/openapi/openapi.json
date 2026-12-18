@@ -5045,6 +5045,24 @@
             ],
             "title": "Disbursed At"
           },
+          "disbursements": {
+            "items": {
+              "$ref": "#/components/schemas/AgentHistoryDisbursement"
+            },
+            "title": "Disbursements",
+            "type": "array"
+          },
+          "final_amount_pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Amount Pending"
+          },
           "final_loan_amount": {
             "anyOf": [
               {
@@ -5271,6 +5289,113 @@
           "closed_at"
         ],
         "title": "AgentHistoryDeal",
+        "type": "object"
+      },
+      "AgentHistoryDisbursement": {
+        "description": "One disbursed loan from the S11 records (migration ``f242a2b3c4ea``).\n\nThe interest rate and tenure are left out. The amounts follow the Admin's\ndeal amount rule and are null when it hides them; the bank, date, type\nand cheque statuses are not amounts and always show.",
+        "properties": {
+          "bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          },
+          "bt_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bt Amount"
+          },
+          "bt_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bt Cheque"
+          },
+          "direct_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Amount"
+          },
+          "direct_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Cheque"
+          },
+          "disbursed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disbursed On"
+          },
+          "kind": {
+            "enum": [
+              "bt",
+              "bt_fresh",
+              "fresh"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AgentHistoryDisbursement",
         "type": "object"
       },
       "AgentHistoryEnquiry": {
@@ -6417,6 +6542,11 @@
               }
             ],
             "title": "Name"
+          },
+          "needs_review": {
+            "default": false,
+            "title": "Needs Review",
+            "type": "boolean"
           },
           "officer": {
             "anyOf": [

@@ -51,7 +51,6 @@ from app.schemas.commissions import (
     DealType,
 )
 from app.schemas.eligibility import EligibilitySummary, IntakeAttemptListResponse
-from app.schemas.lead_progress import LeadProgressLiteral
 from app.services import agent_dashboard, agent_lead_bulk, lead_intake_attempts
 from app.services import agent_payout_cheque as payout_cheque
 from app.services import agent_payout_details as payout_details
@@ -76,7 +75,7 @@ from app.services.audit_log import record as record_audit
 from app.services.eligibility import agent_lead_eligibility, reason_label
 from app.services.field_visibility import effective_modes, project_values
 from app.services.lead_details import visible_requirement
-from app.services.lead_progress import progress_for
+from app.services.lead_progress import LeadProgressResult, progress_for
 from app.services.lead_signals import EMPTY_SIGNALS, LeadSignals, facets, lead_signals
 from app.services.leads import is_agent_lead_resubmittable
 
@@ -98,7 +97,7 @@ def _to_agent_lead_read(
     signals: LeadSignals | None = None,
     *,
     agent_profile_uuid: UUID,
-    progress: LeadProgressLiteral,
+    progress: LeadProgressResult,
     assignment: agent_dashboard.LeadAssignment = agent_dashboard.EMPTY_ASSIGNMENT,
 ) -> AgentLeadRead:
     within_window = lead.expires_at is None or lead.expires_at > datetime.now(UTC)
@@ -112,8 +111,12 @@ def _to_agent_lead_read(
         product_label=assignment.product_label,
         telecaller=assignment.telecaller,
         officer=assignment.officer,
-        # Round 6 S10b: the derived label only, for the Agent's own lead.
-        lead_progress=progress,
+        # Round 6 S10b: the derived label, for the Agent's own lead. Since the
+        # user decision of 2026-12-18 also its review flag (a negative call
+        # after disbursal, closure or conversion): the Agent already sees the
+        # call outcomes in the lead history.
+        lead_progress=progress.progress,
+        needs_review=progress.needs_review,
         id=lead.id,
         lead_ref=lead.lead_ref,
         mobile=lead.mobile,
@@ -154,14 +157,14 @@ async def _agent_lead_read(
     agent_profile_uuid: UUID,
 ) -> AgentLeadRead:
     """One lead with who works it (confined ``agent_lead_assignees`` read)
-    and its derived progress label."""
+    and its derived progress."""
     assignments = await agent_dashboard.lead_assignments(db, [lead.id])
     progress = await progress_for([lead])
     return _to_agent_lead_read(
         lead,
         modes,
         agent_profile_uuid=agent_profile_uuid,
-        progress=progress[lead.id].progress,
+        progress=progress[lead.id],
         assignment=assignments.get(lead.id, agent_dashboard.EMPTY_ASSIGNMENT),
     )
 
@@ -344,7 +347,7 @@ async def list_leads(
     signals = await lead_signals(db, leads)
     # Who works each lead, through the confined Agent reader (one query).
     assignments = await agent_dashboard.lead_assignments(db, [lead.id for lead in leads])
-    # Derived progress labels (owner-session facts, label only).
+    # Derived progress labels and review flags (owner-session facts).
     progress = await progress_for(leads)
     return [
         _to_agent_lead_read(
@@ -352,7 +355,7 @@ async def list_leads(
             modes,
             signals.get(lead.id, EMPTY_SIGNALS),
             agent_profile_uuid=agent_profile_uuid,
-            progress=progress[lead.id].progress,
+            progress=progress[lead.id],
             assignment=assignments.get(lead.id, agent_dashboard.EMPTY_ASSIGNMENT),
         )
         for lead in leads

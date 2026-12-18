@@ -9,6 +9,15 @@ caller. This module runs on the request session and applies the filters and the
 Admin's Agent field rules. Its one owner-session read is the confirmed final
 amount of closed loans that ``agent_lead_history`` already returned to this
 Agent (``loan_information.confirmed_final_amounts``, round 6 S13).
+
+User decision of 2026-12-18: an Agent keeps seeing the requested and sanctioned
+amounts, call outcomes and call notes of their own leads, and also gets round
+6's additions. The lead history carries each loan's disbursement records (type,
+bank, date, balance-transfer and direct amounts, cheque statuses) and whether
+its final amount still awaits confirmation (migration ``f242a2b3c4ea``). Each
+new item follows the closest existing Admin rule: amounts and the pending flag
+follow the deal amount rule, and nothing new is a note or a staff name. The
+S11 intake, documents and KYC never reach an Agent.
 """
 
 from __future__ import annotations
@@ -22,6 +31,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from pydantic import ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +52,7 @@ from app.schemas.agent import (
     AgentHistoryApplication,
     AgentHistoryCall,
     AgentHistoryDeal,
+    AgentHistoryDisbursement,
     AgentHistoryEnquiry,
     AgentHistoryEvent,
     AgentHistoryServiceEnquiry,
@@ -496,6 +507,28 @@ def _section(raw: Mapping[str, Any], key: str) -> Sequence[Mapping[str, Any]]:
     return value if isinstance(value, list) else []
 
 
+def _disbursements(
+    application: Mapping[str, Any], amount_visible: bool
+) -> list[AgentHistoryDisbursement]:
+    """The projected S11 disbursement records of one application.
+
+    The records were validated when the Telecaller saved them. An entry that
+    no longer parses is left out rather than failing the whole history.
+    """
+    rows = []
+    for item in _section(application, "disbursements"):
+        if not isinstance(item, Mapping):
+            continue
+        try:
+            row = AgentHistoryDisbursement.model_validate(item)
+        except ValidationError:
+            continue
+        if not amount_visible:
+            row = row.model_copy(update={"bt_amount": None, "direct_amount": None})
+        rows.append(row)
+    return rows
+
+
 async def lead_history(
     db: AsyncSession,
     lead: Lead,
@@ -534,6 +567,10 @@ async def lead_history(
             amount_requested=amount(a.get("amount_requested")),
             amount_sanctioned=amount(a.get("amount_sanctioned")),
             final_loan_amount=final_amounts.get(UUID(a["id"])),
+            final_amount_pending=(
+                a.get("final_amount_pending") is True if amount_visible else None
+            ),
+            disbursements=_disbursements(a, amount_visible),
             opened_at=a["opened_at"],
             closed_at=a.get("closed_at"),
             disbursed_at=a.get("disbursed_at"),

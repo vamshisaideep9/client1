@@ -19,7 +19,38 @@ import {
   hiddenFieldsNote,
   historyRequests,
   timelineLabel,
+  type HistoryDisbursement,
 } from "./agent-history-format";
+
+/** Each disbursed loan of one application: type, bank, date, amounts and cheques. */
+function DisbursementList({ title, items }: { title: string; items: HistoryDisbursement[] }) {
+  return (
+    <div className="mt-2 border-t border-border pt-2">
+      <p className="text-xs font-medium text-text-primary">Disbursements</p>
+      <ul className="mt-1 space-y-2" aria-label={`Disbursements for ${title}`}>
+        {items.map((item) => (
+          <li key={item.key} className="text-xs text-text-secondary">
+            <p className="font-medium break-words text-text-primary">{item.title}</p>
+            {item.detail ? <p className="break-words">{item.detail}</p> : null}
+            {item.parts.map((part) => (
+              <p key={part.label} className="break-words">
+                {part.label}
+                {part.amount ? (
+                  <>
+                    {" "}
+                    <span className="font-medium tabular-nums text-text-primary">{part.amount}</span>
+                  </>
+                ) : null}
+                {" · "}
+                <span className={part.returned ? "font-medium text-destructive" : undefined}>{part.cheque}</span>
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * Everything that happened to a lead the Agent introduced (CS-022): what the
@@ -91,6 +122,14 @@ export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
                       Final loan amount{" "}
                       <span className="font-semibold tabular-nums text-text-primary">{request.finalAmount}</span>
                     </p>
+                  ) : null}
+                  {request.finalPending ? (
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Final loan amount awaiting confirmation
+                    </p>
+                  ) : null}
+                  {request.disbursements.length > 0 ? (
+                    <DisbursementList title={request.title} items={request.disbursements} />
                   ) : null}
                 </div>
                 <StatusBadge>{humanizeStatus(request.status)}</StatusBadge>

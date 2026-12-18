@@ -29,7 +29,8 @@ decisive call.
 
 A negative call on a lead whose governing application is disbursed or closed
 (or, without an application, a converted lead) leaves the progress alone and
-sets ``needs_review`` for the Team Manager and Admin instead.
+sets ``needs_review`` instead, for the Team Manager, the Admin and the
+introducing Agent.
 
 Without a loan application the lead's own status is used: converted ->
 ``converted``; closed -> ``not_converted``; new or released -> ``new``, or
@@ -44,8 +45,9 @@ The facts are read on the owner session, like ``lead_lifecycle.lead_facts``:
 the rule is about every call on the lead, while a Telecaller's own session
 sees only the calls they logged and Agents and Clients see none. Callers pass
 only leads they have already authorized for the requester. Nothing but the
-derived label and flag leaves this module; Agents and Clients get the label
-only.
+derived label and flag leaves this module. Clients get the label only. Since
+the user decision of 2026-12-18 the introducing Agent also gets the flag: the
+Agent already sees the lead's call outcomes in its history.
 """
 
 from __future__ import annotations

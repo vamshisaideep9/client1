@@ -433,39 +433,62 @@ async def test_admin_assignment_list_shows_progress_and_needs_review(
 
 
 @pytest.mark.asyncio
-async def test_agent_sees_the_label_of_own_leads_only(client: AsyncClient) -> None:
+async def test_agent_sees_progress_and_review_flag_of_own_leads_only(
+    client: AsyncClient,
+) -> None:
+    """User decision of 2026-12-18: the introducing Agent also gets the review
+    flag. The call outcomes behind it stay in the lead history."""
     import app.db.session as session_mod
     from app.models.lead import LeadOrigin
 
     agent_auth, agent_profile = await _seed_agent("loans")
     _, staff_uuid = await _seed_telecaller("loans")
-    lead_id = await _seed_assigned_lead("loans", staff_uuid, status="working")
-    async with session_mod.AsyncSessionLocal() as db:
-        lead = await db.get(Lead, uuid.UUID(lead_id))
-        lead.origin = LeadOrigin.AGENT
-        lead.origin_agent_profile_uuid = uuid.UUID(agent_profile)
-        lead.expires_at = datetime.now(UTC) + timedelta(days=30)
-        await db.commit()
-    await _call(lead_id, staff_uuid, "not_interested", minutes_ago=1)
+
+    async def agent_lead() -> str:
+        lead_id = await _seed_assigned_lead("loans", staff_uuid, status="working")
+        async with session_mod.AsyncSessionLocal() as db:
+            lead = await db.get(Lead, uuid.UUID(lead_id))
+            lead.origin = LeadOrigin.AGENT
+            lead.origin_agent_profile_uuid = uuid.UUID(agent_profile)
+            lead.expires_at = datetime.now(UTC) + timedelta(days=30)
+            await db.commit()
+        return lead_id
+
+    lost = await agent_lead()
+    await _call(lost, staff_uuid, "not_interested", minutes_ago=1)
+    # A negative call after the loan closed: still converted, flagged for review.
+    reviewed = await agent_lead()
+    application_id = await _seed_loan_application(reviewed)
+    await _set_application_status(application_id, "closed")
+    await _call(reviewed, staff_uuid, "number_not_exist", minutes_ago=-1)
     headers = {"Authorization": f"Bearer {_agent_token(agent_auth, agent_profile)}"}
 
-    listed = (await client.get("/api/v1/agent/leads", headers=headers)).json()
-    [row] = [row for row in listed if row["id"] == lead_id]
-    assert row["lead_progress"] == "not_converted"
-    # The label only: no review flag and no call outcome on the list.
-    for hidden in ("needs_review", "last_disposition", "last_interest_level", "activities"):
-        assert hidden not in row
-    single = (await client.get(f"/api/v1/agent/leads/{lead_id}", headers=headers)).json()
-    assert single["lead_progress"] == "not_converted"
-    assert "needs_review" not in single
+    listed = {
+        row["id"]: row for row in (await client.get("/api/v1/agent/leads", headers=headers)).json()
+    }
+    assert (listed[lost]["lead_progress"], listed[lost]["needs_review"]) == (
+        "not_converted",
+        False,
+    )
+    assert (listed[reviewed]["lead_progress"], listed[reviewed]["needs_review"]) == (
+        "converted",
+        True,
+    )
+    # No call outcome on the list itself.
+    for hidden in ("last_disposition", "last_interest_level", "activities"):
+        assert hidden not in listed[reviewed]
+    single = (await client.get(f"/api/v1/agent/leads/{reviewed}", headers=headers)).json()
+    assert (single["lead_progress"], single["needs_review"]) == ("converted", True)
 
-    # Another Agent never reaches the lead, label or not.
+    # Another Agent never reaches the leads, label, flag or not.
     other_auth, other_profile = await _seed_agent("loans")
     other = {"Authorization": f"Bearer {_agent_token(other_auth, other_profile)}"}
-    assert (await client.get(f"/api/v1/agent/leads/{lead_id}", headers=other)).status_code == 404
-    assert lead_id not in {
+    for lead_id in (lost, reviewed):
+        url = f"/api/v1/agent/leads/{lead_id}"
+        assert (await client.get(url, headers=other)).status_code == 404
+    assert {lost, reviewed}.isdisjoint(
         row["id"] for row in (await client.get("/api/v1/agent/leads", headers=other)).json()
-    }
+    )
 
 
 @pytest.mark.asyncio

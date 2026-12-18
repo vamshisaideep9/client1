@@ -1,7 +1,13 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { LoanField } from "./loan-field";
-import { disbursedTotal, hasReturn, type Disbursement } from "./loan-information";
+import {
+  CHEQUE_STATUS_LABEL,
+  DISBURSEMENT_KIND_LABEL,
+  disbursedTotal,
+  hasReturn,
+  type Disbursement,
+} from "./loan-information";
 
 export function freshDisbursement(product: string, bank: string): Disbursement {
   return {
@@ -17,12 +23,8 @@ export function freshDisbursement(product: string, bank: string): Disbursement {
   };
 }
 
-const types = {
-  fresh: "New loan",
-  bt: "Balance transfer",
-  bt_fresh: "Balance transfer and fresh funds",
-};
-const cheque = { deposited: "Deposited", returned: "Returned" };
+const types = DISBURSEMENT_KIND_LABEL;
+const cheque = CHEQUE_STATUS_LABEL;
 
 export function DisbursementFields({
   rows,

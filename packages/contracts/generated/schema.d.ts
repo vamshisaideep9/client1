@@ -9964,6 +9964,10 @@ export interface components {
             closed_at: string | null;
             /** Disbursed At */
             disbursed_at: string | null;
+            /** Disbursements */
+            disbursements?: components["schemas"]["AgentHistoryDisbursement"][];
+            /** Final Amount Pending */
+            final_amount_pending?: boolean | null;
             /** Final Loan Amount */
             final_loan_amount?: string | null;
             /**
@@ -10028,6 +10032,35 @@ export interface components {
             property_title: string | null;
             /** Status */
             status: string;
+        };
+        /**
+         * AgentHistoryDisbursement
+         * @description One disbursed loan from the S11 records (migration ``f242a2b3c4ea``).
+         *
+         *     The interest rate and tenure are left out. The amounts follow the Admin's
+         *     deal amount rule and are null when it hides them; the bank, date, type
+         *     and cheque statuses are not amounts and always show.
+         */
+        AgentHistoryDisbursement: {
+            /** Bank */
+            bank?: string | null;
+            /** Bt Amount */
+            bt_amount?: string | null;
+            /** Bt Cheque */
+            bt_cheque?: ("deposited" | "returned") | null;
+            /** Direct Amount */
+            direct_amount?: string | null;
+            /** Direct Cheque */
+            direct_cheque?: ("deposited" | "returned") | null;
+            /** Disbursed On */
+            disbursed_on?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bt" | "bt_fresh" | "fresh";
+            /** Product */
+            product?: string | null;
         };
         /** AgentHistoryEnquiry */
         AgentHistoryEnquiry: {
@@ -10399,6 +10432,11 @@ export interface components {
             mobile: string;
             /** Name */
             name?: string | null;
+            /**
+             * Needs Review
+             * @default false
+             */
+            needs_review: boolean;
             officer?: components["schemas"]["AgentLeadStaff"] | null;
             /** Product Label */
             product_label?: string | null;

@@ -407,9 +407,12 @@ class AgentLeadRead(BaseModel):
     product_label: str | None = None
     telecaller: AgentLeadStaff | None = None
     officer: AgentLeadStaff | None = None
-    # Round 6 S10b: the lead's derived progress label only (never the call
-    # outcome or anything else behind it; services/lead_progress.py).
+    # Round 6 S10b: the lead's derived progress label (services/lead_progress.py).
     lead_progress: LeadProgressLiteral
+    # User decision of 2026-12-18: a negative call after disbursal, loan
+    # closure or conversion. The Agent already sees the call outcomes in the
+    # lead history, so the flag shows nothing new.
+    needs_review: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -418,7 +421,30 @@ class AgentLeadRead(BaseModel):
 # reasons, rates, fees, form answers, contact details and messages are never
 # part of it. Notes, amounts and staff names follow the Admin's Agent field
 # rules: a hidden value is null and its key is listed in ``hidden_fields``.
+# User decision of 2026-12-18: Agents keep the requested and sanctioned
+# amounts, call outcomes and call notes, and also get round 6's final loan
+# amount, disbursement records and pending flag. They never get the S11 loan
+# intake (income, employment, credit history, running loans, the applicant's
+# personal details), documents or KYC.
 # ---------------------------------------------------------------------------
+
+
+class AgentHistoryDisbursement(BaseModel):
+    """One disbursed loan from the S11 records (migration ``f242a2b3c4ea``).
+
+    The interest rate and tenure are left out. The amounts follow the Admin's
+    deal amount rule and are null when it hides them; the bank, date, type
+    and cheque statuses are not amounts and always show.
+    """
+
+    product: str | None = None
+    bank: str | None = None
+    disbursed_on: date | None = None
+    kind: Literal["bt", "bt_fresh", "fresh"]
+    bt_amount: Decimal | None = None
+    direct_amount: Decimal | None = None
+    bt_cheque: Literal["deposited", "returned"] | None = None
+    direct_cheque: Literal["deposited", "returned"] | None = None
 
 
 class AgentHistoryApplication(BaseModel):
@@ -432,6 +458,12 @@ class AgentHistoryApplication(BaseModel):
     # Round 6 S13: the amount confirmed when the loan was closed. Null until
     # then, and when the Admin hides deal amounts from Agents.
     final_loan_amount: Decimal | None = None
+    # User decision of 2026-12-18: the Agent also sees each disbursed loan and
+    # whether the final amount still awaits confirmation. The flag follows
+    # the deal amount rule like the final amount it describes, so it is null
+    # when amounts are hidden. Never the S11 intake, documents or KYC.
+    final_amount_pending: bool | None = None
+    disbursements: list[AgentHistoryDisbursement] = Field(default_factory=list)
     opened_at: datetime
     closed_at: datetime | None
     disbursed_at: datetime | None

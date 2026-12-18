@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardBackLink, DashboardPage, DashboardHeader, DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
-import { LeadProgressBadge } from "@/features/dashboard/lead-progress-badge";
+import { LeadProgressBadge, NeedsReviewMarker } from "@/features/dashboard/lead-progress-badge";
 import { isNoLongerAssigned, NoLongerAssigned } from "@/features/dashboard/no-longer-assigned";
 import { useBackHref } from "@/features/dashboard/use-back-href";
 import { formatMobile } from "@/lib/phone";
@@ -150,6 +150,7 @@ export function AgentLeadDetailView({ leadId }: { leadId: string }) {
               {STATUS_LABEL[lead.status] ?? lead.status}
             </span>
             <LeadProgressBadge value={lead.lead_progress} hint={false} />
+            <NeedsReviewMarker show={lead.needs_review} />
           </div>
         }
       >

@@ -309,7 +309,9 @@ for (const width of [1440, 390]) {
       const items = page.getByRole("list", { name: "Applications and deals" }).getByRole("listitem");
       const closed = items.filter({ hasText: "LN-00000012" });
       await expect(closed).toContainText("Final loan amount ₹24,00,000.50");
-      await expect(closed).not.toContainText("Sanctioned");
+      // Since 2026-12-18 the requested and sanctioned amounts stay next to it.
+      await expect(closed).toContainText("Requested ₹30,00,000");
+      await expect(closed).toContainText("Sanctioned ₹25,00,000");
       await expect(closed).toContainText("Closed");
       const open = items.filter({ hasText: "LN-00000013" });
       await expect(open).toContainText("Disbursed");

@@ -1,13 +1,16 @@
 // Filters for the Agent's own Leads list (CS-024): search, status,
 // eligibility, and — from the Batch C facts on each row — product, bank and
 // loan status (loans line) or property category, type and deal status (real
-// estate line). Agents get no call outcomes, referral codes or transactions,
-// so those lead-signal filters never apply here. Round 4 adds Expired and
+// estate line). An Agent's list rows carry no call outcomes, referral codes or
+// transactions, so those lead-signal filters never apply here. Round 4 adds Expired and
 // Reassigned next to Resubmission, several products at once, the Telecaller
-// and Officer working the lead, and keeps it all in the URL. Pure, for unit
-// tests.
+// and Officer working the lead, and keeps it all in the URL. Since the user
+// decision of 2026-12-18 Agents also filter by round 6 lead progress,
+// including "Needs review" (a negative call after disbursal, closure or
+// conversion). Pure, for unit tests.
 
 import { matchesEligibility } from "@/features/dashboard/eligibility";
+import { LEAD_PROGRESS_FILTER_VALUES, matchesLeadProgress } from "@/features/dashboard/lead-progress";
 import {
   LEAD_HISTORY_URL_SCHEMA,
   LEAD_PEOPLE_URL_SCHEMA,
@@ -47,6 +50,8 @@ export type AgentLeadFilters = LeadSignalFilters &
     search: string;
     status: string;
     eligibility: string;
+    /** "all", a derived progress value or "needs_review" (`?progress=converted`). */
+    progress: string;
   };
 
 export const DEFAULT_AGENT_LEAD_FILTERS: AgentLeadFilters = {
@@ -56,6 +61,7 @@ export const DEFAULT_AGENT_LEAD_FILTERS: AgentLeadFilters = {
   search: "",
   status: "all",
   eligibility: "all",
+  progress: "all",
 };
 
 export const AGENT_LEAD_TABS = ["leads", "not-accepted"] as const;
@@ -73,6 +79,7 @@ export const AGENT_LEAD_URL_SCHEMA: UrlSchema<AgentLeadUrlState> = {
   search: { key: "q", codec: textCodec(100) },
   status: { key: "status", codec: choiceCodec<string>(["all", ...Object.keys(AGENT_LEAD_STATUS_LABEL)]) },
   eligibility: { key: "eligibility", codec: choiceCodec<string>(["all", "eligible", "not_eligible"]) },
+  progress: { key: "progress", codec: choiceCodec<string>(LEAD_PROGRESS_FILTER_VALUES) },
   tab: { key: "tab", codec: choiceCodec(AGENT_LEAD_TABS) },
   page: { key: "page", codec: pageCodec },
 };
@@ -105,6 +112,7 @@ export function filterAgentLeads<T extends AgentLead>(
     (lead) =>
       (filters.status === "all" || lead.status === filters.status) &&
       matchesEligibility(lead, filters.eligibility) &&
+      matchesLeadProgress(lead, filters.progress) &&
       matchesLeadHistory(
         { resubmitCount: lead.resubmit_count, expiredAt: lead.expired_at, reassignCount: lead.reassign_count },
         filters,
