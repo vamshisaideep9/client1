@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { isFullRowField } from "@/lib/financial-product-answers";
 import type {
   FormFieldDefinition,
   FormInputType,
@@ -44,6 +45,12 @@ function move<T>(items: T[], index: number, direction: -1 | 1): T[] {
 
 function nextKey(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}`;
+}
+
+/** A bound typed by the Admin: digits only, empty for none. */
+function parseBound(value: string): number | null {
+  const digits = value.replace(/\D/g, "").slice(0, 9);
+  return digits ? Number(digits) : null;
 }
 
 function optionLines(field: FormFieldDefinition): string {
@@ -111,6 +118,7 @@ export function FinancialProductFormBuilder({
               required: true,
               options: [],
               condition: null,
+              beside_previous: false,
             },
           ],
         },
@@ -130,6 +138,7 @@ export function FinancialProductFormBuilder({
           required: true,
           options: [],
           condition: null,
+          beside_previous: false,
         },
       ],
     });
@@ -300,6 +309,10 @@ export function FinancialProductFormBuilder({
                               inputType === "select" && field.condition?.field_key === field.key
                                 ? null
                                 : field.condition,
+                            // Bounds belong to whole numbers; long text and
+                            // multiple choice always take a full row.
+                            ...(inputType === "integer" ? {} : { min_value: null, max_value: null }),
+                            ...(isFullRowField({ input_type: inputType }) ? { beside_previous: false } : {}),
                           })
                         }
                       >
@@ -439,6 +452,61 @@ export function FinancialProductFormBuilder({
                             ))}
                           </SelectContent>
                         </Select>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <div className="flex items-center gap-2 pt-2">
+                        <Checkbox
+                          id={`field-beside-${sectionIndex}-${fieldIndex}`}
+                          checked={field.beside_previous === true}
+                          disabled={
+                            disabled ||
+                            (!field.beside_previous && (fieldIndex === 0 || isFullRowField(field)))
+                          }
+                          aria-invalid={Boolean(errors[`field.${sectionIndex}.${fieldIndex}.layout`])}
+                          aria-describedby={errors[`field.${sectionIndex}.${fieldIndex}.layout`] ? `field-beside-${sectionIndex}-${fieldIndex}-error` : undefined}
+                          onCheckedChange={(checked) =>
+                            updateField(sectionIndex, fieldIndex, { beside_previous: checked === true })
+                          }
+                        />
+                        <Label htmlFor={`field-beside-${sectionIndex}-${fieldIndex}`} className="font-normal">
+                          Show beside the previous field
+                        </Label>
+                      </div>
+                      <FieldError id={`field-beside-${sectionIndex}-${fieldIndex}-error`}>
+                        {errors[`field.${sectionIndex}.${fieldIndex}.layout`]}
+                      </FieldError>
+                    </div>
+                    {field.input_type === "integer" && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {(["min_value", "max_value"] as const).map((bound) => (
+                          <div key={bound} className="grid gap-1.5">
+                            <Label htmlFor={`field-${bound}-${sectionIndex}-${fieldIndex}`}>
+                              {bound === "min_value" ? "Minimum (optional)" : "Maximum (optional)"}
+                            </Label>
+                            <Input
+                              id={`field-${bound}-${sectionIndex}-${fieldIndex}`}
+                              inputMode="numeric"
+                              maxLength={9}
+                              value={field[bound] ?? ""}
+                              disabled={disabled}
+                              aria-invalid={Boolean(errors[`field.${sectionIndex}.${fieldIndex}.bounds`])}
+                              aria-describedby={errors[`field.${sectionIndex}.${fieldIndex}.bounds`] ? `field-bounds-${sectionIndex}-${fieldIndex}-error` : undefined}
+                              onChange={(event) =>
+                                updateField(sectionIndex, fieldIndex, { [bound]: parseBound(event.target.value) })
+                              }
+                            />
+                          </div>
+                        ))}
+                        <FieldError
+                          id={`field-bounds-${sectionIndex}-${fieldIndex}-error`}
+                          className="sm:col-span-2"
+                        >
+                          {errors[`field.${sectionIndex}.${fieldIndex}.bounds`]}
+                        </FieldError>
                       </div>
                     )}
                   </div>

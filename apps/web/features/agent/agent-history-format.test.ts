@@ -74,6 +74,27 @@ describe("historyRequests", () => {
   });
 });
 
+describe("a closed loan's final amount", () => {
+  const loan = history.applications[0];
+  const closed = { ...loan, status: "closed", closed_at: "2026-10-01T00:00:00Z" };
+  const only = (application: AgentLeadHistory["applications"][number]) =>
+    historyRequests({ ...history, applications: [application], deals: [], site_visits: [] })[0];
+
+  it("replaces the sanctioned amount once confirmed", () => {
+    const item = only({ ...closed, final_loan_amount: "2400000.50" });
+    expect(item.finalAmount).toBe("₹24,00,000.50");
+    expect(item.detail).toBe(
+      `HDFC Bank · Disbursed ${formatWhen(loan.disbursed_at)} · Closed ${formatWhen(closed.closed_at)}`,
+    );
+  });
+
+  it("is absent when closed without one, and never read before closure", () => {
+    expect(only({ ...closed, final_loan_amount: null }).finalAmount).toBeNull();
+    expect(only(closed).finalAmount).toBeNull();
+    expect(only({ ...loan, final_loan_amount: "2400000.00" }).finalAmount).toBeNull();
+  });
+});
+
 describe("timelineLabel", () => {
   const at = "2026-09-01T00:00:00Z";
   it("describes each event", () => {

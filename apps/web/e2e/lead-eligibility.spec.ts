@@ -124,7 +124,11 @@ test("agent leads show eligibility, filter by it and list numbers not accepted",
   await expect(leadRows(page).filter({ hasText: "Asha Verma" })).toContainText("Eligible");
   await page.screenshot({ path: testInfo.outputPath("agent-leads-eligibility.png"), fullPage: true });
 
-  await pick(page, page, "eligibility", "Not eligible");
+  // Eligibility sits in More filters under Lead history (since 207f44d7).
+  await page.getByRole("button", { name: "More filters" }).click();
+  await pick(page, page.getByRole("dialog", { name: "More filters" }), "eligibility", "Not eligible");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "More filters" })).toHaveCount(0);
   await expect(leadRows(page)).toHaveCount(1);
   await expect(leadRows(page).first()).toContainText("Bala Iyer");
   await page.getByRole("button", { name: "Remove filter Eligibility: Not eligible" }).click();
@@ -134,8 +138,13 @@ test("agent leads show eligibility, filter by it and list numbers not accepted",
   await page.getByRole("button", { name: "More filters" }).click();
   const dialog = page.getByRole("dialog", { name: "More filters" });
   await expect(dialog.getByRole("group", { name: "Product" })).toBeVisible();
-  await expect(dialog.getByRole("group", { name: "Lead" })).toHaveCount(0);
-  await pick(page, dialog, "product", "Home Loan");
+  // Exact: the Agent's "Lead history" group (eligibility, resubmission) stays.
+  await expect(dialog.getByRole("group", { name: "Lead", exact: true })).toHaveCount(0);
+  // Product is a multi-select (round 4): the first Escape closes its list,
+  // the second "More filters".
+  await dialog.getByRole("button", { name: "Filter by product" }).click();
+  await page.getByRole("checkbox", { name: "Home Loan", exact: true }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(leadRows(page)).toHaveCount(1);
   await expect(leadRows(page).first()).toContainText("Asha Verma");

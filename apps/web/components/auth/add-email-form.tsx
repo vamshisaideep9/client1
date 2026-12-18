@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,12 +13,14 @@ import { Label } from "@/components/ui/label";
 import { emailVerifyConfirm, emailVerifyInitiate, type AuthResult } from "@/lib/auth";
 import {
   addEmail,
+  contactFormErrors,
   newValueError,
   resendAddEmail,
   verifyAddEmail,
   type ContactChallenge,
+  type ContactFormErrors,
 } from "@/lib/contact-change";
-import { requiredTextError } from "@/lib/form-validation";
+import { focusFirstInvalidField, requiredTextError } from "@/lib/form-validation";
 
 const OTP_HINT_ALLOWED = process.env.NEXT_PUBLIC_ENV !== "production";
 
@@ -54,8 +57,18 @@ export function AddEmailForm({
   );
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = React.useState<ContactFormErrors>({});
   const [busy, setBusy] = React.useState(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  // Render the messages first, then move to the first input that has one.
+  function showErrors(next: ContactFormErrors) {
+    flushSync(() => {
+      setErrors(next);
+      setBusy(false);
+    });
+    if (formRef.current) focusFirstInvalidField(formRef.current);
+  }
 
   async function sendToOnFile() {
     if (busy) return;
@@ -75,19 +88,21 @@ export function AddEmailForm({
     if (busy) return;
     const value = email.trim().toLowerCase();
     const next = {
-      email: newValueError("email", value) ?? undefined,
+      value: newValueError("email", value) ?? undefined,
       password: requiredTextError(password, "Current password", 128),
     };
-    setErrors(next);
-    if (next.email || next.password) return;
-    setBusy(true);
-    const res = await addEmail(value, password);
-    setBusy(false);
-    if (!res.ok) {
-      if (/password/i.test(res.error)) setErrors({ password: res.error });
-      else setErrors({ email: res.error });
+    if (next.value || next.password) {
+      showErrors(next);
       return;
     }
+    setErrors({});
+    setBusy(true);
+    const res = await addEmail(value, password);
+    if (!res.ok) {
+      showErrors(contactFormErrors(res, ["value", "password"]));
+      return;
+    }
+    setBusy(false);
     setPassword("");
     devHint(res.data.otpHint);
     setMode({ kind: "add-code", challenge: res.data });
@@ -184,7 +199,7 @@ export function AddEmailForm({
   }
 
   return (
-    <form onSubmit={submitAdd} noValidate className="space-y-4">
+    <form ref={formRef} onSubmit={submitAdd} noValidate className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="add-email-address">
           Email
@@ -197,16 +212,16 @@ export function AddEmailForm({
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);
-            setErrors((current) => ({ ...current, email: undefined }));
+            setErrors((current) => ({ ...current, value: undefined }));
           }}
           maxLength={254}
           autoComplete="email"
           placeholder="you@example.com"
-          aria-invalid={Boolean(errors.email)}
-          aria-describedby={errors.email ? "add-email-address-error" : undefined}
+          aria-invalid={Boolean(errors.value)}
+          aria-describedby={errors.value ? "add-email-address-error" : undefined}
         />
         <FieldError id="add-email-address-error" className="text-xs">
-          {errors.email}
+          {errors.value}
         </FieldError>
       </div>
       <div className="space-y-1.5">
@@ -231,6 +246,7 @@ export function AddEmailForm({
           {errors.password}
         </FieldError>
       </div>
+      <FieldError id="add-email-form-error">{errors.form}</FieldError>
       <div className="flex flex-col gap-2 sm:flex-row-reverse">
         <Button type="submit" disabled={busy} className="sm:flex-1">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}

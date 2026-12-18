@@ -110,7 +110,7 @@ describe("Admin report detail filters", () => {
     const params = buildReportParams({
       dateFrom: "2026-11-01",
       dateTo: "2026-11-15",
-      detail: { amountMin: "1,00,000", amountMax: "5,00,000", propertySubtype: "villa" },
+      detail: { amountMin: "1,00,000", amountMax: "5,00,000", propertySubtype: ["villa"] },
     });
     expect(params.get("amount_min")).toBe("100000");
     expect(params.get("amount_max")).toBe("500000");
@@ -124,9 +124,14 @@ describe("Admin report detail filters", () => {
   });
 
   it("drops the other line's filters when the leads report switches line", () => {
-    const detail = { loanTypeId: "lt-1", bankId: "b-1", propertySubtype: "villa", leadSource: "agent" as const };
-    expect(detailForLine(detail, "real_estate")).toEqual({ propertySubtype: "villa", leadSource: "agent" });
-    expect(detailForLine(detail, "loans")).toEqual({ loanTypeId: "lt-1", bankId: "b-1", leadSource: "agent" });
+    const detail = {
+      loanTypeId: ["lt-1"],
+      bankId: ["b-1"],
+      propertySubtype: ["villa"],
+      leadSource: ["agent" as const],
+    };
+    expect(detailForLine(detail, "real_estate")).toEqual({ propertySubtype: ["villa"], leadSource: ["agent"] });
+    expect(detailForLine(detail, "loans")).toEqual({ loanTypeId: ["lt-1"], bankId: ["b-1"], leadSource: ["agent"] });
     expect(detailForLine(detail, undefined)).toEqual(detail);
   });
 });

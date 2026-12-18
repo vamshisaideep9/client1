@@ -121,7 +121,7 @@ function CommissionEntryForm({
           {deal?.commission_rate ? (
             <p className="rounded-xl bg-surface p-3 text-sm">
               Approved rate: {commissionRateLabel(deal.commission_rate)}.
-              {deal.suggestion_basis === "requested" ? " Based on the requested loan amount." : deal.suggestion_basis === "sanctioned" ? " Based on the sanctioned loan amount." : ""}
+              {deal.suggestion_basis === "final" ? " Based on the confirmed final loan amount." : deal.suggestion_basis === "requested" ? " Based on the requested loan amount." : deal.suggestion_basis === "sanctioned" ? " Based on the sanctioned loan amount." : ""}
               {" "}You can change the agreed amount.
             </p>
           ) : null}

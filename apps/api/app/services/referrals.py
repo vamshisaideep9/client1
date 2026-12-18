@@ -573,7 +573,9 @@ async def converted_items(rows: list[Referral]) -> dict[UUID, ReferralConvertedI
     application, so this narrow lookup uses the bypass session, constrained to
     exactly the ``converted_ref_uuid`` values on those rows, and projects only
     catalogue facts: the listing's title/location/type, or the loan product
-    label. No amount, price, status note or person data is read or returned.
+    label. No amount, price, status note or person data is read or returned
+    here; the lead, loan status and confirmed final amount of one referral
+    come from services/referral_details.py.
     """
     deal_refs = {
         r.converted_ref_uuid: r.id

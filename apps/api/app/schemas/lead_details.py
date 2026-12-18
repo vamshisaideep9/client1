@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.lead_reference import LeadRef
 from app.schemas.chat_inquiries import ChatInquiryRead
+from app.schemas.field_issues import FieldIssue, located_errors
 from app.schemas.telecaller import LeadRequestSummary
 
 LeadDetailOwner = Literal[
@@ -26,7 +27,9 @@ class LeadDetailsPatch(BaseModel):
         if not ({"name", "notes", "email"} & self.model_fields_set):
             raise ValueError("Provide at least one of name or notes.")
         if "name" in self.model_fields_set and self.name is not None and not self.name.strip():
-            raise ValueError("name cannot be blank; use null to clear it.")
+            raise located_errors(
+                [FieldIssue(("name",), "name cannot be blank; use null to clear it.")]
+            )
         return self
 
 

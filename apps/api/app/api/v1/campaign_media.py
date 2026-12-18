@@ -166,5 +166,5 @@ async def remove_media(
     except CampaignMediaInUse as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This artwork is still used by a banner, offer, or governed template.",
+            detail="This media is still used by a campaign, template or published website.",
         ) from exc

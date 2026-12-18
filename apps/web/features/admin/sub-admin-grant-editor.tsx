@@ -3,7 +3,9 @@
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
+import { fieldErrorProps } from "@/lib/form-validation";
 import { ACCESS_LINES, ACTION_LABELS, ASSIGNMENTS, listSelectedRelationshipAgents, searchRelationshipAgents, type AccessLine, type Assignment, type RelationshipAgent, type SubAdminGrant } from "@/lib/sub-admin-access";
 
 const assignments = Object.keys(ASSIGNMENTS) as Assignment[];
@@ -111,9 +113,12 @@ function AssignedAgentList({ ids, known, label, onRemove }: {
   );
 }
 
-export function SubAdminGrantEditor({ grants, onChange, disabled }: {
+export function SubAdminGrantEditor({ grants, onChange, disabled, error }: {
   grants: SubAdminGrant[]; onChange: (grants: SubAdminGrant[]) => void; disabled?: boolean;
+  /** Why the API refused these grants, shown under them. */
+  error?: string;
 }) {
+  const errorId = React.useId();
   function save(assignment: Assignment, line: AccessLine, grant?: SubAdminGrant) {
     const remaining = grants.filter((item) => item.assignment !== assignment || item.business_line !== line);
     onChange(grant ? [...remaining, grant] : remaining);
@@ -131,7 +136,7 @@ export function SubAdminGrantEditor({ grants, onChange, disabled }: {
               return (
                 <div key={line}>
                   <label className="flex min-h-9 items-center gap-2 text-sm">
-                    <input type="checkbox" checked={Boolean(grant)}
+                    <input type="checkbox" checked={Boolean(grant)} {...fieldErrorProps(errorId, error)}
                       onChange={(event) => save(assignment, line, event.target.checked ? { assignment, business_line: line, actions: ["view", ...ASSIGNMENTS[assignment].actions] } : undefined)} />
                     {ACCESS_LINES[line]}
                   </label>
@@ -150,6 +155,7 @@ export function SubAdminGrantEditor({ grants, onChange, disabled }: {
           </fieldset>
         ))}
       </div>
+      <FieldError id={errorId}>{error}</FieldError>
       <div aria-live="polite" className="rounded-lg bg-muted/50 p-3 text-sm">
         <p className="font-medium">Dashboard preview</p>
         {grants.length ? (

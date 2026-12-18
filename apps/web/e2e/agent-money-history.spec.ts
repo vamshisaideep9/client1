@@ -145,7 +145,15 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("2 of 2 commissions", { exact: false })).toBeVisible();
     await expect(page.getByText("Paid · Oct 2026")).toBeVisible();
 
+    const logo = page.locator("[data-sidebar-brand] img").first();
+    if (width === 1440) {
+      const lightSource = await logo.getAttribute("src");
+      await page.evaluate(() => document.documentElement.classList.add("dark"));
+      await expect(logo).toHaveCSS("filter", "none");
+      await expect(logo).toHaveAttribute("src", lightSource!);
+    }
     await page.getByLabel("Search commissions").fill("vikram");
+    await expect(page).toHaveURL(/q=vikram/);
     await expect(page.getByText("1 of 2 commissions", { exact: false })).toBeVisible();
     await expect(page.getByText("Asha Rao")).toHaveCount(0);
     await page.getByLabel("Search commissions").fill("ld-43");

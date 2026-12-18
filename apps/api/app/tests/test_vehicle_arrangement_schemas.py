@@ -84,6 +84,22 @@ def test_state_machine_requires_details_then_employee() -> None:
         _apply_transition(arrangement, VehicleArrangementStatus.ASSIGNED)
 
 
+@pytest.mark.parametrize(
+    "field", ["vehicle_make_model", "vehicle_registration", "driver_name", "driver_mobile"]
+)
+def test_blank_transport_field_prevents_arrangement(field: str) -> None:
+    pickup = VehicleArrangement(
+        status=VehicleArrangementStatus.REQUESTED,
+        vehicle_make_model="Test sedan",
+        vehicle_registration="TEST01",
+        driver_name="Test driver",
+        driver_mobile="+919876543210",
+    )
+    setattr(pickup, field, " \t")
+    with pytest.raises(ArrangementDetailsRequired):
+        _apply_transition(pickup, VehicleArrangementStatus.ARRANGED)
+
+
 def test_state_machine_rejects_skipping_arranged() -> None:
     arrangement = VehicleArrangement(
         business_line="real_estate",

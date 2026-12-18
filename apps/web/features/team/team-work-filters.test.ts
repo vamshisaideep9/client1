@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamLeadRow, TeamTaskRow } from "@/lib/staff-teams-api";
 
+import { filtersFromQuery, filtersToQuery } from "@/features/dashboard/url-filters";
+
 import {
   DEFAULT_TEAM_WORK_FILTERS,
+  DEFAULT_TEAM_WORK_URL_STATE,
+  TEAM_WORK_URL_SCHEMA,
   filterTeamLeads,
   filterTeamTasks,
   teamWorkFiltersActive,
@@ -28,6 +32,10 @@ function lead(overrides: Partial<TeamLeadRow>): TeamLeadRow {
     assigned_to: { staff_profile_uuid: ASHA, first_name: "Asha", last_name: "Rao" },
     signals: { loan_statuses: [], last_disposition: null, last_interest_level: null, referrer: null },
     hidden_fields: [],
+    resubmit_count: 0,
+    reassign_count: 0,
+    lead_progress: "open",
+    needs_review: false,
     ...overrides,
   };
 }
@@ -75,7 +83,7 @@ describe("team work filters", () => {
     const rows = [hot, bala, notCalled];
     const base = DEFAULT_TEAM_WORK_FILTERS;
 
-    expect(filterTeamLeads(rows, { ...base, assignee: BALA }, NOW)).toEqual([bala]);
+    expect(filterTeamLeads(rows, { ...base, assignees: [BALA] }, NOW)).toEqual([bala]);
     expect(filterTeamLeads(rows, { ...base, search: "priya" }, NOW)).toEqual([hot]);
     expect(filterTeamLeads(rows, { ...base, search: "11122" }, NOW)).toEqual([hot]);
     expect(filterTeamLeads(rows, { ...base, loanStatus: "under_review" }, NOW)).toEqual([hot]);
@@ -83,6 +91,38 @@ describe("team work filters", () => {
     expect(filterTeamLeads(rows, { ...base, source: "agent", referredBy: "ag-10" }, NOW)).toEqual([hot]);
     expect(filterTeamLeads(rows, { ...base, callStatus: "not_called" }, NOW)).toEqual([bala, notCalled]);
     expect(filterTeamLeads(rows, { ...base, status: "closed" }, NOW)).toEqual([]);
+  });
+
+  it("filters several members, lead history and the lead's Officer (round 4)", () => {
+    const moved = lead({
+      name: "Moved Lead",
+      resubmit_count: 1,
+      reassign_count: 2,
+      agent_expired_at: "2026-11-01T00:00:00Z",
+      officer: { name: "Olga Field", staff_code: "EM-LN7K9OLGA" },
+    });
+    const bala = lead({ assigned_to: { staff_profile_uuid: BALA, first_name: "Bala", last_name: "Rao" } });
+    const plain = lead({ name: "Plain Lead" });
+    const rows = [moved, bala, plain];
+    const base = DEFAULT_TEAM_WORK_FILTERS;
+    expect(filterTeamLeads(rows, { ...base, assignees: [ASHA, BALA] }, NOW)).toEqual(rows);
+    expect(filterTeamLeads(rows, { ...base, reassigned: "yes" }, NOW)).toEqual([moved]);
+    expect(filterTeamLeads(rows, { ...base, reassigned: "no" }, NOW)).toEqual([bala, plain]);
+    expect(filterTeamLeads(rows, { ...base, expired: "yes" }, NOW)).toEqual([moved]);
+    expect(filterTeamLeads(rows, { ...base, resubmission: "no" }, NOW)).toEqual([bala, plain]);
+    expect(filterTeamLeads(rows, { ...base, officerCodes: ["EM-LN7K9OLGA"] }, NOW)).toEqual([moved]);
+    expect(teamWorkFiltersActive({ ...base, officerCodes: ["EM-LN7K9OLGA"] })).toBe(true);
+    expect(teamWorkFiltersActive({ ...base, expired: "no" })).toBe(true);
+  });
+
+  it("keeps Open / All and the filters in the URL", () => {
+    const view = { ...DEFAULT_TEAM_WORK_URL_STATE, scope: "all" as const, assignees: [BALA], reassigned: "yes" as const };
+    const query = filtersToQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, view);
+    expect(query).toMatchObject({ work: "all", member: BALA, reassigned: "yes", q: null });
+    expect(filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, query)).toEqual(view);
+    expect(
+      filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, { work: "closed", member: "asha", status: "DROP TABLE" }),
+    ).toEqual(DEFAULT_TEAM_WORK_URL_STATE);
   });
 
   it("finds a lead by its exact reference", () => {
@@ -130,8 +170,8 @@ describe("team work product filter", () => {
       lead({}),
     ];
     const tasks = [task({ product_id: HOME, product_label: "Home Loan" }), task({})];
-    const byProduct = { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeId: HOME };
-    expect(filterTeamLeads(leads, { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeId: CARD }, NOW).map((row) => row.product_label)).toEqual(["Platinum Card"]);
+    const byProduct = { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeIds: [HOME] };
+    expect(filterTeamLeads(leads, { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeIds: [CARD] }, NOW).map((row) => row.product_label)).toEqual(["Platinum Card"]);
     expect(filterTeamTasks(tasks, byProduct, NOW)).toHaveLength(1);
     expect(teamWorkFiltersActive(byProduct)).toBe(true);
   });
@@ -143,6 +183,33 @@ describe("team work product filter", () => {
         facets: { loans: [{ loan_type_id: HOME, loan_type_label: "Home Loan", status: "new" }], deals: [] },
       },
     });
-    expect(filterTeamLeads([applied], { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeId: HOME }, NOW)).toHaveLength(1);
+    expect(filterTeamLeads([applied], { ...DEFAULT_TEAM_WORK_FILTERS, loanTypeIds: [HOME] }, NOW)).toHaveLength(1);
+  });
+});
+
+describe("team work progress filter (round 6 S10b)", () => {
+  const rows = [
+    lead({ id: "a", lead_progress: "open" }),
+    lead({ id: "b", lead_progress: "under_process", needs_review: true }),
+    lead({ id: "c", lead_progress: "not_converted" }),
+  ];
+
+  it("narrows to one progress value or to leads that need review", () => {
+    const ids = (progress: string) =>
+      filterTeamLeads(rows, { ...DEFAULT_TEAM_WORK_FILTERS, progress }, NOW).map((row) => row.id);
+    expect(ids("all")).toEqual(["a", "b", "c"]);
+    expect(ids("not_converted")).toEqual(["c"]);
+    expect(ids("needs_review")).toEqual(["b"]);
+    expect(teamWorkFiltersActive({ ...DEFAULT_TEAM_WORK_FILTERS, progress: "open" })).toBe(true);
+  });
+
+  it("keeps the progress filter in the URL and drops an unknown value", () => {
+    const view = { ...DEFAULT_TEAM_WORK_URL_STATE, progress: "needs_review" };
+    const query = filtersToQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, view);
+    expect(query.progress).toBe("needs_review");
+    expect(filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, query)).toEqual(view);
+    expect(
+      filtersFromQuery(TEAM_WORK_URL_SCHEMA, DEFAULT_TEAM_WORK_URL_STATE, { progress: "closed" }).progress,
+    ).toBe("all");
   });
 });

@@ -220,6 +220,46 @@ export function apiIssuesToFieldErrors<Field extends string>(
 }
 
 /**
+ * Places a failed response in a form: each allowlisted issue under its own
+ * input, and everything else in one form message, so nothing the API said is
+ * lost. `fields` lists only the inputs on screen; a location below a listed
+ * one (`grants.0.actions`) belongs to it. A response without located issues
+ * (network, 403, 409, 5xx) is a form message.
+ */
+export function placeApiErrors<Field extends string>(
+  response: { error: string; issues?: readonly ApiValidationIssue[] },
+  fields: Readonly<Record<string, Field>>,
+): { fieldErrors: FieldErrors<Field>; formError: string } {
+  const placed = new Map<Field, Set<string>>();
+  const rest = new Set<string>();
+  for (const issue of response.issues ?? []) {
+    const field = fieldAt(issue.field, fields);
+    if (!field) rest.add(issue.message);
+    else placed.set(field, (placed.get(field) ?? new Set()).add(issue.message));
+  }
+  // The response's own message repeats its first issue, unless that one had no
+  // location to place it by.
+  const known = (response.issues ?? []).some((issue) => issue.message === response.error);
+  const messages = known ? [...rest] : [response.error, ...rest];
+  const fieldErrors: FieldErrors<Field> = {};
+  for (const [field, texts] of placed) fieldErrors[field] = [...texts].join(" ");
+  return { fieldErrors, formError: messages.join(" ") };
+}
+
+/** The listed field an issue location is at or below. */
+function fieldAt<Field extends string>(
+  location: string,
+  fields: Readonly<Record<string, Field>>,
+): Field | undefined {
+  const segments = location.split(".");
+  for (let end = segments.length; end > 0; end -= 1) {
+    const path = segments.slice(0, end).join(".");
+    if (Object.hasOwn(fields, path)) return fields[path];
+  }
+  return undefined;
+}
+
+/**
  * Shared HTTPS check for author-supplied URLs. Lifted out of the Sub Admin
  * offer form so the listing-link field does not fork a second copy.
  */

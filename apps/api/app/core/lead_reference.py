@@ -5,10 +5,11 @@ default on every insert path and is immutable afterwards. The UUID stays the
 primary key and every foreign-key target; the reference is for display and
 search only.
 
-The reference is formatted here and nowhere else. It is shown only on
-authenticated staff and Agent surfaces, for leads the caller can already read.
-Public and client-facing responses never carry it, because sequential numbers
-reveal lead volume.
+The reference is formatted here and nowhere else. It is shown on authenticated
+staff and Agent surfaces, for leads the caller can already read, and to a
+referring Client on the detail of their own referral (client decision, round 6
+S13; ``services/referral_details.py``). Public and other client-facing responses
+never carry it, because sequential numbers reveal lead volume.
 """
 
 from __future__ import annotations

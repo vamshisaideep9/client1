@@ -7,8 +7,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.core.security import create_access_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -21,8 +20,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(await db.scalar(select(User.id).where(User.mobile == mobile)))
 
 
-def _admin_token(user_id: str) -> str:
-    return create_access_token(
+async def _admin_token(user_id: str) -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": "admin", "business_line": "", "platform_scope": "true"}
     )
 
@@ -70,7 +69,7 @@ async def test_admin_assigned_view_exposes_relationship_read_only(client: AsyncC
     _, mobile = await full_registration(client)
     user_id = await _auth_user_uuid(mobile)
     lead_id, telecaller_id = await _seed_assignment()
-    headers = {"Authorization": f"Bearer {_admin_token(user_id)}"}
+    headers = {"Authorization": f"Bearer {await _admin_token(user_id)}"}
 
     response = await client.get("/api/v1/admin/leads/assigned", headers=headers)
     assert response.status_code == 200, response.text
