@@ -1455,6 +1455,16 @@
             "title": "Customer Code",
             "type": "string"
           },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanDetailsRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fee_outcome": {
             "anyOf": [
               {
@@ -16245,6 +16255,90 @@
         "title": "CoveredCommission",
         "type": "object"
       },
+      "CreditCard-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "emi": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Emi"
+          },
+          "kind": {
+            "const": "cc",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outstanding": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Outstanding"
+          }
+        },
+        "required": [
+          "kind",
+          "bank",
+          "outstanding",
+          "emi"
+        ],
+        "title": "CreditCard",
+        "type": "object"
+      },
+      "CreditCard-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "emi": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Emi",
+            "type": "string"
+          },
+          "kind": {
+            "const": "cc",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outstanding": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Outstanding",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "bank",
+          "outstanding",
+          "emi"
+        ],
+        "title": "CreditCard",
+        "type": "object"
+      },
       "DealPropertySummary": {
         "properties": {
           "id": {
@@ -16838,6 +16932,219 @@
         "title": "DesignationInput",
         "type": "object"
       },
+      "Disbursement-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "bt_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Bt Amount"
+          },
+          "bt_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bt Cheque"
+          },
+          "direct_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Direct Amount"
+          },
+          "direct_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Cheque"
+          },
+          "disbursed_on": {
+            "format": "date",
+            "title": "Disbursed On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bt",
+              "bt_fresh",
+              "fresh"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "product": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Product",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,7}0*$)\\d{0,3}\\.\\d{0,3}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          },
+          "tenure_months": {
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Tenure Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product",
+          "bank",
+          "disbursed_on",
+          "rate",
+          "tenure_months",
+          "kind",
+          "bt_amount",
+          "direct_amount"
+        ],
+        "title": "Disbursement",
+        "type": "object"
+      },
+      "Disbursement-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "bt_amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Bt Amount",
+            "type": "string"
+          },
+          "bt_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bt Cheque"
+          },
+          "direct_amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Direct Amount",
+            "type": "string"
+          },
+          "direct_cheque": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposited",
+                  "returned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Cheque"
+          },
+          "disbursed_on": {
+            "format": "date",
+            "title": "Disbursed On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bt",
+              "bt_fresh",
+              "fresh"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "product": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Product",
+            "type": "string"
+          },
+          "rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,7}0*$)\\d{0,3}\\.\\d{0,3}0*$)",
+            "title": "Rate",
+            "type": "string"
+          },
+          "tenure_months": {
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Tenure Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product",
+          "bank",
+          "disbursed_on",
+          "rate",
+          "tenure_months",
+          "kind",
+          "bt_amount",
+          "direct_amount"
+        ],
+        "title": "Disbursement",
+        "type": "object"
+      },
       "DocumentSubjectListResponse": {
         "properties": {
           "subjects": {
@@ -17267,6 +17574,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "final",
                   "sanctioned",
                   "requested",
                   "fixed"
@@ -20959,10 +21267,52 @@
             ],
             "title": "Bank Id"
           },
+          "disbursements": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Disbursement-Input"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disbursements"
+          },
           "fee_outcome": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FeeOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_loan_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Loan Amount"
+          },
+          "information": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanInformation-Input"
               },
               {
                 "type": "null"
@@ -21337,6 +21687,88 @@
         "title": "LoanCriteria",
         "type": "object"
       },
+      "LoanDetailsRead": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "disbursements": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Disbursement-Output"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disbursements"
+          },
+          "final_loan_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Loan Amount"
+          },
+          "information": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanInformation-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthly_emi_total": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Emi Total"
+          },
+          "outstanding_total": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outstanding Total"
+          },
+          "pending_confirmation": {
+            "default": false,
+            "title": "Pending Confirmation",
+            "type": "boolean"
+          }
+        },
+        "title": "LoanDetailsRead",
+        "type": "object"
+      },
       "LoanDocumentCreate": {
         "properties": {
           "content_type": {
@@ -21594,6 +22026,230 @@
           "duration_seconds"
         ],
         "title": "LoanDocumentRead",
+        "type": "object"
+      },
+      "LoanInformation-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "amount_requested": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount Requested"
+          },
+          "debts": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bl": "#/components/schemas/RunningLoan-Input",
+                  "cc": "#/components/schemas/CreditCard-Input",
+                  "el": "#/components/schemas/RunningLoan-Input",
+                  "hl": "#/components/schemas/RunningLoan-Input",
+                  "lap": "#/components/schemas/RunningLoan-Input",
+                  "other": "#/components/schemas/RunningLoan-Input",
+                  "pl": "#/components/schemas/RunningLoan-Input",
+                  "vehicle": "#/components/schemas/RunningLoan-Input"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CreditCard-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/RunningLoan-Input"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "title": "Debts",
+            "type": "array"
+          },
+          "dob": {
+            "format": "date",
+            "title": "Dob",
+            "type": "string"
+          },
+          "employment": {
+            "discriminator": {
+              "mapping": {
+                "salaried": "#/components/schemas/Salaried-Input",
+                "self_employed": "#/components/schemas/SelfEmployed-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Salaried-Input"
+              },
+              {
+                "$ref": "#/components/schemas/SelfEmployed-Input"
+              }
+            ],
+            "title": "Employment"
+          },
+          "gender": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Gender",
+            "type": "string"
+          },
+          "marital_status": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Marital Status",
+            "type": "string"
+          },
+          "no_running_loans": {
+            "title": "No Running Loans",
+            "type": "boolean"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "qualification": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Qualification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gender",
+          "marital_status",
+          "qualification",
+          "address",
+          "dob",
+          "pin",
+          "employment",
+          "no_running_loans",
+          "debts",
+          "amount_requested"
+        ],
+        "title": "LoanInformation",
+        "type": "object"
+      },
+      "LoanInformation-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "amount_requested": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Amount Requested",
+            "type": "string"
+          },
+          "debts": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bl": "#/components/schemas/RunningLoan-Output",
+                  "cc": "#/components/schemas/CreditCard-Output",
+                  "el": "#/components/schemas/RunningLoan-Output",
+                  "hl": "#/components/schemas/RunningLoan-Output",
+                  "lap": "#/components/schemas/RunningLoan-Output",
+                  "other": "#/components/schemas/RunningLoan-Output",
+                  "pl": "#/components/schemas/RunningLoan-Output",
+                  "vehicle": "#/components/schemas/RunningLoan-Output"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CreditCard-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/RunningLoan-Output"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "title": "Debts",
+            "type": "array"
+          },
+          "dob": {
+            "format": "date",
+            "title": "Dob",
+            "type": "string"
+          },
+          "employment": {
+            "discriminator": {
+              "mapping": {
+                "salaried": "#/components/schemas/Salaried-Output",
+                "self_employed": "#/components/schemas/SelfEmployed-Output"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Salaried-Output"
+              },
+              {
+                "$ref": "#/components/schemas/SelfEmployed-Output"
+              }
+            ],
+            "title": "Employment"
+          },
+          "gender": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Gender",
+            "type": "string"
+          },
+          "marital_status": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Marital Status",
+            "type": "string"
+          },
+          "no_running_loans": {
+            "title": "No Running Loans",
+            "type": "boolean"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "qualification": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Qualification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gender",
+          "marital_status",
+          "qualification",
+          "address",
+          "dob",
+          "pin",
+          "employment",
+          "no_running_loans",
+          "debts",
+          "amount_requested"
+        ],
+        "title": "LoanInformation",
         "type": "object"
       },
       "LoanOfficerContactRead": {
@@ -32343,6 +32999,339 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "RunningLoan-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "disbursed_on": {
+            "format": "date",
+            "title": "Disbursed On",
+            "type": "string"
+          },
+          "emi": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Emi"
+          },
+          "emis_paid": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Emis Paid",
+            "type": "integer"
+          },
+          "emis_remaining": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Emis Remaining",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pl",
+              "bl",
+              "hl",
+              "lap",
+              "el",
+              "vehicle",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outstanding": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Outstanding"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,7}0*$)\\d{0,3}\\.\\d{0,3}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          },
+          "tenure_months": {
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Tenure Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "bank",
+          "disbursed_on",
+          "amount",
+          "tenure_months",
+          "rate",
+          "emis_paid",
+          "emis_remaining",
+          "emi",
+          "outstanding"
+        ],
+        "title": "RunningLoan",
+        "type": "object"
+      },
+      "RunningLoan-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bank": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bank",
+            "type": "string"
+          },
+          "disbursed_on": {
+            "format": "date",
+            "title": "Disbursed On",
+            "type": "string"
+          },
+          "emi": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Emi",
+            "type": "string"
+          },
+          "emis_paid": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Emis Paid",
+            "type": "integer"
+          },
+          "emis_remaining": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Emis Remaining",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pl",
+              "bl",
+              "hl",
+              "lap",
+              "el",
+              "vehicle",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outstanding": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Outstanding",
+            "type": "string"
+          },
+          "rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,7}0*$)\\d{0,3}\\.\\d{0,3}0*$)",
+            "title": "Rate",
+            "type": "string"
+          },
+          "tenure_months": {
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Tenure Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "bank",
+          "disbursed_on",
+          "amount",
+          "tenure_months",
+          "rate",
+          "emis_paid",
+          "emis_remaining",
+          "emi",
+          "outstanding"
+        ],
+        "title": "RunningLoan",
+        "type": "object"
+      },
+      "Salaried-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "employer": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Employer",
+            "type": "string"
+          },
+          "employer_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Employer Months",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "salaried",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "net_monthly_salary": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Net Monthly Salary"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "total_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Total Months",
+            "type": "integer"
+          },
+          "work_mode": {
+            "enum": [
+              "home",
+              "office",
+              "hybrid"
+            ],
+            "title": "Work Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "employer",
+          "total_months",
+          "employer_months",
+          "net_monthly_salary",
+          "location",
+          "pin",
+          "work_mode"
+        ],
+        "title": "Salaried",
+        "type": "object"
+      },
+      "Salaried-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "employer": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Employer",
+            "type": "string"
+          },
+          "employer_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Employer Months",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "salaried",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "net_monthly_salary": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Net Monthly Salary",
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "total_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Total Months",
+            "type": "integer"
+          },
+          "work_mode": {
+            "enum": [
+              "home",
+              "office",
+              "hybrid"
+            ],
+            "title": "Work Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "employer",
+          "total_months",
+          "employer_months",
+          "net_monthly_salary",
+          "location",
+          "pin",
+          "work_mode"
+        ],
+        "title": "Salaried",
+        "type": "object"
+      },
       "SalaryAdvanceCancel": {
         "additionalProperties": false,
         "properties": {
@@ -32871,6 +33860,218 @@
           "key"
         ],
         "title": "Selection",
+        "type": "object"
+      },
+      "SelfEmployed-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_turnover": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Annual Turnover"
+          },
+          "business_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Business Name",
+            "type": "string"
+          },
+          "firm_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Firm Months",
+            "type": "integer"
+          },
+          "gst_turnover": {
+            "items": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Gst Turnover",
+            "type": "array"
+          },
+          "itr_income": {
+            "items": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Itr Income",
+            "type": "array"
+          },
+          "kind": {
+            "const": "self_employed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "nature": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Nature",
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Profit"
+          },
+          "profit_period": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Profit Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "business_name",
+          "nature",
+          "firm_months",
+          "annual_turnover",
+          "profit",
+          "profit_period",
+          "location",
+          "pin",
+          "gst_turnover",
+          "itr_income"
+        ],
+        "title": "SelfEmployed",
+        "type": "object"
+      },
+      "SelfEmployed-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_turnover": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Annual Turnover",
+            "type": "string"
+          },
+          "business_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Business Name",
+            "type": "string"
+          },
+          "firm_months": {
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Firm Months",
+            "type": "integer"
+          },
+          "gst_turnover": {
+            "items": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Gst Turnover",
+            "type": "array"
+          },
+          "itr_income": {
+            "items": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Itr Income",
+            "type": "array"
+          },
+          "kind": {
+            "const": "self_employed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "nature": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Nature",
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[1-9][0-9]{5}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "profit": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Profit",
+            "type": "string"
+          },
+          "profit_period": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Profit Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "business_name",
+          "nature",
+          "firm_months",
+          "annual_turnover",
+          "profit",
+          "profit_period",
+          "location",
+          "pin",
+          "gst_turnover",
+          "itr_income"
+        ],
+        "title": "SelfEmployed",
         "type": "object"
       },
       "SetPasswordRequest": {
@@ -41213,6 +42414,16 @@
               }
             ],
             "title": "Closed At"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanDetailsRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fee_outcome": {
             "anyOf": [

@@ -22,6 +22,7 @@ from app.models.loan import LOAN_APPLICATION_ACTIVE_PER_TYPE_INDEX
 from app.services import financial_products
 from conftest import full_registration, loan_application_payload
 
+from .loan_information_support import DISBURSEMENT, with_information
 from .test_financial_service_catalogue import _answers
 from .test_loan_progress_api import _active_bank_id, _admin_token
 
@@ -157,10 +158,12 @@ async def test_same_type_allowed_after_the_first_is_disbursed(client: AsyncClien
     assert first.status_code == 201, first.text
     admin_headers = {"Authorization": f"Bearer {await _admin_token(client)}"}
 
+    await with_information(first.json()["id"])
     disbursed = await client.patch(
         f"/api/v1/admin/loan-applications/{first.json()['id']}",
         json={
             "status": "disbursed",
+            "disbursements": [DISBURSEMENT],
             "amount_sanctioned": "500000",
             "bank_id": await _active_bank_id(),
         },

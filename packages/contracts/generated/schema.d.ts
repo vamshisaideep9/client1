@@ -8728,6 +8728,7 @@ export interface components {
             closed_at: string | null;
             /** Customer Code */
             customer_code: string;
+            details?: components["schemas"]["LoanDetailsRead"] | null;
             /** Fee Outcome */
             fee_outcome: ("waived" | "cashback" | "none") | null;
             /** Form Answers */
@@ -13786,6 +13787,34 @@ export interface components {
             /** Record Ref */
             record_ref?: string | null;
         };
+        /** CreditCard */
+        "CreditCard-Input": {
+            /** Bank */
+            bank: string;
+            /** Emi */
+            emi: number | string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "cc";
+            /** Outstanding */
+            outstanding: number | string;
+        };
+        /** CreditCard */
+        "CreditCard-Output": {
+            /** Bank */
+            bank: string;
+            /** Emi */
+            emi: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "cc";
+            /** Outstanding */
+            outstanding: string;
+        };
         /** DealPropertySummary */
         DealPropertySummary: {
             /**
@@ -13992,6 +14021,64 @@ export interface components {
             /** Designation */
             designation?: string | null;
         };
+        /** Disbursement */
+        "Disbursement-Input": {
+            /** Bank */
+            bank: string;
+            /** Bt Amount */
+            bt_amount: number | string;
+            /** Bt Cheque */
+            bt_cheque?: ("deposited" | "returned") | null;
+            /** Direct Amount */
+            direct_amount: number | string;
+            /** Direct Cheque */
+            direct_cheque?: ("deposited" | "returned") | null;
+            /**
+             * Disbursed On
+             * Format: date
+             */
+            disbursed_on: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bt" | "bt_fresh" | "fresh";
+            /** Product */
+            product: string;
+            /** Rate */
+            rate: number | string;
+            /** Tenure Months */
+            tenure_months: number;
+        };
+        /** Disbursement */
+        "Disbursement-Output": {
+            /** Bank */
+            bank: string;
+            /** Bt Amount */
+            bt_amount: string;
+            /** Bt Cheque */
+            bt_cheque?: ("deposited" | "returned") | null;
+            /** Direct Amount */
+            direct_amount: string;
+            /** Direct Cheque */
+            direct_cheque?: ("deposited" | "returned") | null;
+            /**
+             * Disbursed On
+             * Format: date
+             */
+            disbursed_on: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bt" | "bt_fresh" | "fresh";
+            /** Product */
+            product: string;
+            /** Rate */
+            rate: string;
+            /** Tenure Months */
+            tenure_months: number;
+        };
         /** DocumentSubjectListResponse */
         DocumentSubjectListResponse: {
             /** Subjects */
@@ -14192,7 +14279,7 @@ export interface components {
             /** Suggested Amount Paise */
             suggested_amount_paise?: number | null;
             /** Suggestion Basis */
-            suggestion_basis?: ("sanctioned" | "requested" | "fixed") | null;
+            suggestion_basis?: ("final" | "sanctioned" | "requested" | "fixed") | null;
         };
         /**
          * EligibleDealCommissionRate
@@ -15513,7 +15600,12 @@ export interface components {
             amount_sanctioned?: number | string | null;
             /** Bank Id */
             bank_id?: string | null;
+            /** Disbursements */
+            disbursements?: components["schemas"]["Disbursement-Input"][] | null;
             fee_outcome?: components["schemas"]["FeeOutcome"] | null;
+            /** Final Loan Amount */
+            final_loan_amount?: number | string | null;
+            information?: components["schemas"]["LoanInformation-Input"] | null;
             /** Interest Rate */
             interest_rate?: number | string | null;
             /** Processing Fee */
@@ -15593,6 +15685,25 @@ export interface components {
             counted_stage: "submitted" | "sanctioned" | "disbursed";
             /** Loan Type Ids */
             loan_type_ids?: string[];
+        };
+        /** LoanDetailsRead */
+        LoanDetailsRead: {
+            /** Age */
+            age?: number | null;
+            /** Disbursements */
+            disbursements?: components["schemas"]["Disbursement-Output"][] | null;
+            /** Final Loan Amount */
+            final_loan_amount?: string | null;
+            information?: components["schemas"]["LoanInformation-Output"] | null;
+            /** Monthly Emi Total */
+            monthly_emi_total?: string | null;
+            /** Outstanding Total */
+            outstanding_total?: string | null;
+            /**
+             * Pending Confirmation
+             * @default false
+             */
+            pending_confirmation: boolean;
         };
         /** LoanDocumentCreate */
         LoanDocumentCreate: {
@@ -15685,6 +15796,58 @@ export interface components {
             uploaded_at: string;
             /** Verified */
             verified: boolean;
+        };
+        /** LoanInformation */
+        "LoanInformation-Input": {
+            /** Address */
+            address: string;
+            /** Amount Requested */
+            amount_requested: number | string;
+            /** Debts */
+            debts: (components["schemas"]["CreditCard-Input"] | components["schemas"]["RunningLoan-Input"])[];
+            /**
+             * Dob
+             * Format: date
+             */
+            dob: string;
+            /** Employment */
+            employment: components["schemas"]["Salaried-Input"] | components["schemas"]["SelfEmployed-Input"];
+            /** Gender */
+            gender: string;
+            /** Marital Status */
+            marital_status: string;
+            /** No Running Loans */
+            no_running_loans: boolean;
+            /** Pin */
+            pin: string;
+            /** Qualification */
+            qualification: string;
+        };
+        /** LoanInformation */
+        "LoanInformation-Output": {
+            /** Address */
+            address: string;
+            /** Amount Requested */
+            amount_requested: string;
+            /** Debts */
+            debts: (components["schemas"]["CreditCard-Output"] | components["schemas"]["RunningLoan-Output"])[];
+            /**
+             * Dob
+             * Format: date
+             */
+            dob: string;
+            /** Employment */
+            employment: components["schemas"]["Salaried-Output"] | components["schemas"]["SelfEmployed-Output"];
+            /** Gender */
+            gender: string;
+            /** Marital Status */
+            marital_status: string;
+            /** No Running Loans */
+            no_running_loans: boolean;
+            /** Pin */
+            pin: string;
+            /** Qualification */
+            qualification: string;
         };
         /**
          * LoanOfficerContactRead
@@ -19424,6 +19587,114 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** RunningLoan */
+        "RunningLoan-Input": {
+            /** Amount */
+            amount: number | string;
+            /** Bank */
+            bank: string;
+            /**
+             * Disbursed On
+             * Format: date
+             */
+            disbursed_on: string;
+            /** Emi */
+            emi: number | string;
+            /** Emis Paid */
+            emis_paid: number;
+            /** Emis Remaining */
+            emis_remaining: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bl" | "el" | "hl" | "lap" | "other" | "pl" | "vehicle";
+            /** Outstanding */
+            outstanding: number | string;
+            /** Rate */
+            rate: number | string;
+            /** Tenure Months */
+            tenure_months: number;
+        };
+        /** RunningLoan */
+        "RunningLoan-Output": {
+            /** Amount */
+            amount: string;
+            /** Bank */
+            bank: string;
+            /**
+             * Disbursed On
+             * Format: date
+             */
+            disbursed_on: string;
+            /** Emi */
+            emi: string;
+            /** Emis Paid */
+            emis_paid: number;
+            /** Emis Remaining */
+            emis_remaining: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bl" | "el" | "hl" | "lap" | "other" | "pl" | "vehicle";
+            /** Outstanding */
+            outstanding: string;
+            /** Rate */
+            rate: string;
+            /** Tenure Months */
+            tenure_months: number;
+        };
+        /** Salaried */
+        "Salaried-Input": {
+            /** Employer */
+            employer: string;
+            /** Employer Months */
+            employer_months: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "salaried";
+            /** Location */
+            location: string;
+            /** Net Monthly Salary */
+            net_monthly_salary: number | string;
+            /** Pin */
+            pin: string;
+            /** Total Months */
+            total_months: number;
+            /**
+             * Work Mode
+             * @enum {string}
+             */
+            work_mode: "home" | "office" | "hybrid";
+        };
+        /** Salaried */
+        "Salaried-Output": {
+            /** Employer */
+            employer: string;
+            /** Employer Months */
+            employer_months: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "salaried";
+            /** Location */
+            location: string;
+            /** Net Monthly Salary */
+            net_monthly_salary: string;
+            /** Pin */
+            pin: string;
+            /** Total Months */
+            total_months: number;
+            /**
+             * Work Mode
+             * @enum {string}
+             */
+            work_mode: "home" | "office" | "hybrid";
+        };
         /** SalaryAdvanceCancel */
         SalaryAdvanceCancel: {
             /** Note */
@@ -19662,6 +19933,62 @@ export interface components {
             reason: string;
             /** Tds Bps */
             tds_bps?: number | null;
+        };
+        /** SelfEmployed */
+        "SelfEmployed-Input": {
+            /** Annual Turnover */
+            annual_turnover: number | string;
+            /** Business Name */
+            business_name: string;
+            /** Firm Months */
+            firm_months: number;
+            /** Gst Turnover */
+            gst_turnover: (number | string)[];
+            /** Itr Income */
+            itr_income: (number | string)[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "self_employed";
+            /** Location */
+            location: string;
+            /** Nature */
+            nature: string;
+            /** Pin */
+            pin: string;
+            /** Profit */
+            profit: number | string;
+            /** Profit Period */
+            profit_period: string;
+        };
+        /** SelfEmployed */
+        "SelfEmployed-Output": {
+            /** Annual Turnover */
+            annual_turnover: string;
+            /** Business Name */
+            business_name: string;
+            /** Firm Months */
+            firm_months: number;
+            /** Gst Turnover */
+            gst_turnover: string[];
+            /** Itr Income */
+            itr_income: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "self_employed";
+            /** Location */
+            location: string;
+            /** Nature */
+            nature: string;
+            /** Pin */
+            pin: string;
+            /** Profit */
+            profit: string;
+            /** Profit Period */
+            profit_period: string;
         };
         /** SetPasswordRequest */
         SetPasswordRequest: {
@@ -22488,6 +22815,7 @@ export interface components {
             bank_name?: string | null;
             /** Closed At */
             closed_at?: string | null;
+            details?: components["schemas"]["LoanDetailsRead"] | null;
             /** Fee Outcome */
             fee_outcome?: ("waived" | "cashback" | "none") | null;
             /** Form Answers */

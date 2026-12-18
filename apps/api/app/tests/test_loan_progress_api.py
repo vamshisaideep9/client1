@@ -18,6 +18,7 @@ from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
 from conftest import full_registration, legacy_staff_token, loan_application_payload
 
+from .loan_information_support import DISBURSEMENT, with_information
 from .test_telecaller_api import (
     _auth_user_uuid,
     _seed_assigned_lead,
@@ -93,7 +94,7 @@ async def _active_bank_id() -> str:
 async def test_telecaller_advances_status_success(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -131,7 +132,7 @@ async def test_telecaller_advances_status_success(client: AsyncClient) -> None:
 async def test_terms_only_update_emits_no_notification(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     bank_id = await _active_bank_id()
 
     # Advance to submitted_to_bank first (terms gate).
@@ -177,7 +178,7 @@ async def test_terms_only_update_emits_no_notification(client: AsyncClient) -> N
 async def test_fee_outcome_allowed_at_sanctioned(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     for target in ("contacted", "docs_collected", "submitted_to_bank"):
@@ -211,7 +212,7 @@ async def test_fee_outcome_allowed_at_sanctioned(client: AsyncClient) -> None:
 async def test_terms_before_submitted_to_bank_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -225,7 +226,7 @@ async def test_terms_before_submitted_to_bank_rejected(client: AsyncClient) -> N
 async def test_fee_outcome_before_sanctioned_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     await client.patch(
@@ -245,7 +246,7 @@ async def test_fee_outcome_before_sanctioned_rejected(client: AsyncClient) -> No
 async def test_unknown_bank_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     await client.patch(
@@ -265,7 +266,7 @@ async def test_unknown_bank_rejected(client: AsyncClient) -> None:
 async def test_backward_move_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     await client.patch(
@@ -285,7 +286,7 @@ async def test_backward_move_rejected(client: AsyncClient) -> None:
 async def test_rejected_without_reason_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -299,7 +300,7 @@ async def test_rejected_without_reason_rejected(client: AsyncClient) -> None:
 async def test_on_hold_with_reason_then_resume(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     res = await client.patch(
@@ -323,7 +324,7 @@ async def test_on_hold_with_reason_then_resume(client: AsyncClient) -> None:
 async def test_empty_payload_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -364,7 +365,7 @@ async def test_sanction_or_disbursal_requires_amount_and_bank(
     referral eligibility. Nothing may change when the terms are incomplete."""
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
     import app.db.session as _session_mod
 
@@ -405,7 +406,7 @@ async def test_sanction_or_disbursal_requires_amount_and_bank(
 async def test_sanction_succeeds_with_terms_in_the_same_update(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     bank_id = await _active_bank_id()
 
     res = await client.patch(
@@ -422,7 +423,7 @@ async def test_sanction_succeeds_with_terms_in_the_same_update(client: AsyncClie
 async def test_disbursal_uses_terms_saved_at_sanction(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
     sanctioned = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -437,7 +438,7 @@ async def test_disbursal_uses_terms_saved_at_sanction(client: AsyncClient) -> No
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
-        json={"status": "disbursed"},
+        json={"status": "disbursed", "disbursements": [DISBURSEMENT]},
         headers=headers,
     )
     assert res.status_code == 200, res.text
@@ -448,11 +449,11 @@ async def test_disbursal_uses_terms_saved_at_sanction(client: AsyncClient) -> No
 async def test_admin_disbursal_without_terms_rejected(client: AsyncClient) -> None:
     _, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/admin/loan-applications/{application_id}",
-        json={"status": "disbursed"},
+        json={"status": "disbursed", "disbursements": [DISBURSEMENT]},
         headers={"Authorization": f"Bearer {await _admin_token(client)}"},
     )
     assert res.status_code == 422, res.text
@@ -470,7 +471,7 @@ async def test_disbursed_at_set_once_on_first_disbursed_transition_and_survives_
     eligibility depends on it staying set."""
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     assert await _disbursed_at(application_id) is None
@@ -479,6 +480,7 @@ async def test_disbursed_at_set_once_on_first_disbursed_transition_and_survives_
         f"/api/v1/telecaller/loan-applications/{application_id}",
         json={
             "status": "disbursed",
+            "disbursements": [DISBURSEMENT],
             "amount_sanctioned": "500000",
             "bank_id": await _active_bank_id(),
         },
@@ -490,7 +492,7 @@ async def test_disbursed_at_set_once_on_first_disbursed_transition_and_survives_
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
-        json={"status": "closed"},
+        json={"status": "closed", "final_loan_amount": "480000"},
         headers=headers,
     )
     assert res.status_code == 200, res.text
@@ -502,7 +504,7 @@ async def test_disbursed_at_set_once_on_first_disbursed_transition_and_survives_
 async def test_patch_on_terminal_application_rejected(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
 
     res = await client.patch(
@@ -558,7 +560,7 @@ async def test_terminal_status_frees_client_to_reapply(client: AsyncClient) -> N
 async def test_authz_client_forbidden(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     _, mobile = await full_registration(client)
     client_uuid = await _auth_user_uuid(mobile)
@@ -587,7 +589,7 @@ async def test_telecaller_not_assigned_is_404(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     _, other_staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", other_staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",
@@ -614,7 +616,7 @@ async def test_non_loans_application_is_rejected_by_database(client: AsyncClient
 async def test_admin_list_loans(client: AsyncClient) -> None:
     _, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.get(
         "/api/v1/admin/loans",
@@ -630,7 +632,7 @@ async def test_admin_list_loans(client: AsyncClient) -> None:
 async def test_admin_list_loans_status_filter(client: AsyncClient) -> None:
     _, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.get(
         "/api/v1/admin/loans?status_filter=new",
@@ -665,7 +667,7 @@ async def test_admin_can_override_application_assigned_to_other_telecaller(
     just ones on its own line/assignment — the point of the override."""
     _, other_staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", other_staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/admin/loan-applications/{application_id}",
@@ -681,7 +683,7 @@ async def test_admin_can_override_application_assigned_to_other_telecaller(
 async def test_admin_patch_same_rules_apply(client: AsyncClient) -> None:
     _, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/admin/loan-applications/{application_id}",
@@ -712,7 +714,7 @@ async def test_journey_runs_through_review_approval_and_agreement_stages(
 ) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
     url = f"/api/v1/telecaller/loan-applications/{application_id}"
     bank_id = await _active_bank_id()
@@ -723,7 +725,7 @@ async def test_journey_runs_through_review_approval_and_agreement_stages(
         {"status": "sanctioned", "amount_sanctioned": "750000", "bank_id": bank_id},
         {"status": "agreement_collected"},
         {"status": "agreement_submitted_to_bank"},
-        {"status": "disbursed"},
+        {"status": "disbursed", "disbursements": [DISBURSEMENT]},
     ]
     for step in steps:
         res = await client.patch(url, json=step, headers=headers)
@@ -736,7 +738,7 @@ async def test_journey_runs_through_review_approval_and_agreement_stages(
 async def test_agreement_stages_cannot_move_backwards(client: AsyncClient) -> None:
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
     headers = {"Authorization": f"Bearer {_telecaller_token(auth_uuid, staff_uuid)}"}
     url = f"/api/v1/telecaller/loan-applications/{application_id}"
 
@@ -761,7 +763,7 @@ async def test_client_notification_calls_sanctioned_approved(client: AsyncClient
 
     auth_uuid, staff_uuid = await _seed_telecaller("loans")
     lead_id = await _seed_assigned_lead("loans", staff_uuid)
-    application_id = await _seed_loan_application(lead_id, "loans")
+    application_id = await with_information(await _seed_loan_application(lead_id, "loans"))
 
     res = await client.patch(
         f"/api/v1/telecaller/loan-applications/{application_id}",

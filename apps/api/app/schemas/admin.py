@@ -23,6 +23,7 @@ from app.schemas.client_relationships import ClientRelationshipManagerName
 from app.schemas.field_work import TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.lead_progress import LeadProgressLiteral
+from app.schemas.loan_information import LoanDetailsRead
 from app.schemas.profile_metadata import RoleProfileRead
 from app.schemas.sub_admin_access import (
     GrantList,
@@ -340,6 +341,7 @@ LoanStatusLiteral = Literal[
 
 
 class AdminLoanApplicationRead(BaseModel):
+    details: LoanDetailsRead | None = None
     id: UUID
     application_ref: ApplicationRef
     lead_uuid: UUID

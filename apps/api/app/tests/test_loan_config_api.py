@@ -24,6 +24,7 @@ from app.core.security import create_access_token
 from app.scripts.seed_helpers import dev_indian_mobile
 from conftest import full_registration, legacy_staff_token
 
+from .loan_information_support import with_information
 from .test_telecaller_api import (
     _seed_assigned_lead,
     _seed_telecaller,
@@ -1016,7 +1017,7 @@ async def _seed_progressing_application(business_line: str = "loans") -> tuple[s
         application_id = str(application.id)
         loan_type_id = str(loan_type.id)
 
-    return auth_uuid, staff_uuid, application_id, loan_type_id
+    return auth_uuid, staff_uuid, await with_information(application_id), loan_type_id
 
 
 @pytest.mark.asyncio

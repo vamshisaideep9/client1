@@ -31,6 +31,7 @@ from app.schemas.telecaller import (
 )
 from app.services.field_visibility import project_values
 from app.services.field_work import timelines_for
+from app.services.loan_information import read_details
 from app.services.profile_metadata import task_staff_for_ids
 from app.services.telecaller import (
     list_financial_enquiries_for_lead,
@@ -81,6 +82,7 @@ def to_loan_application_read(
     application: Any, txns: list[LoanTxnRead], modes: FieldModes
 ) -> TelecallerLoanApplicationRead:
     return TelecallerLoanApplicationRead(
+        details=read_details(application, modes),
         id=application.id,
         application_ref=application.application_ref,
         loan_type_id=application.loan_type_id,

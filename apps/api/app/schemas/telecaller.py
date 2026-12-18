@@ -15,6 +15,7 @@ from app.schemas.chat_inquiries import ChatInquiryRead
 from app.schemas.field_work import FieldWorkTimelineRead, TaskStatusLiteral
 from app.schemas.financial_products import FormAnswers, ProductFormDefinition
 from app.schemas.lead_progress import LeadProgressLiteral
+from app.schemas.loan_information import LoanDetailsRead
 from app.schemas.product_dashboards import ProductLeadCount, ProductRef
 from app.schemas.profile_metadata import TaskStaffRead
 
@@ -333,6 +334,7 @@ class LoanTxnRead(BaseModel):
 
 
 class TelecallerLoanApplicationRead(BaseModel):
+    details: LoanDetailsRead | None = None
     id: UUID
     application_ref: ApplicationRef
     loan_type_id: UUID

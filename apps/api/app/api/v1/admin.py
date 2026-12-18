@@ -238,6 +238,7 @@ from app.services.loan_config import (
     update_bank,
     update_loan_type,
 )
+from app.services.loan_information import read_details
 from app.services.product_staffing import product_staffing
 from app.services.profile_metadata import role_profiles_for_users
 from app.services.property_deals import InvalidStatusTransition as InvalidDealStatusTransition
@@ -301,8 +302,11 @@ async def home(
     return await get_admin_home(db)
 
 
-def _to_admin_loan_application_read(application) -> AdminLoanApplicationRead:  # noqa: ANN001
+def _to_admin_loan_application_read(
+    application, *, include_intake: bool = False
+) -> AdminLoanApplicationRead:  # noqa: ANN001
     return AdminLoanApplicationRead(
+        details=read_details(application, include_intake=include_intake),
         id=application.id,
         application_ref=application.application_ref,
         lead_uuid=application.lead_uuid,
@@ -1464,7 +1468,10 @@ async def list_loan_applications(
     response.headers["Cache-Control"] = "private, no-store"
     applications = await list_applications_for_admin(db, status_filter, application_number)
     return AdminLoanApplicationListResponse(
-        applications=[_to_admin_loan_application_read(a) for a in applications]
+        applications=[
+            _to_admin_loan_application_read(a, include_intake=application_number is not None)
+            for a in applications
+        ]
     )
 
 

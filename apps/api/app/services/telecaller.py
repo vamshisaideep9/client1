@@ -398,7 +398,11 @@ async def list_loan_applications_for_lead(db: AsyncSession, lead_id: UUID) -> li
     stmt = (
         select(LoanApplication)
         .where(LoanApplication.lead_uuid == lead_id)
-        .options(selectinload(LoanApplication.loan_type), selectinload(LoanApplication.bank))
+        .options(
+            selectinload(LoanApplication.loan_type),
+            selectinload(LoanApplication.bank),
+            selectinload(LoanApplication.details),
+        )
         .order_by(LoanApplication.opened_at.desc())
     )
     return list((await db.scalars(stmt)).all())
@@ -433,7 +437,11 @@ async def get_application_for_telecaller(
     application = await db.scalar(
         select(LoanApplication)
         .join(Lead, Lead.id == LoanApplication.lead_uuid)
-        .options(selectinload(LoanApplication.loan_type), selectinload(LoanApplication.bank))
+        .options(
+            selectinload(LoanApplication.loan_type),
+            selectinload(LoanApplication.bank),
+            selectinload(LoanApplication.details),
+        )
         .where(
             LoanApplication.id == application_id,
             Lead.assigned_telecaller_profile_uuid == staff_profile_uuid,
