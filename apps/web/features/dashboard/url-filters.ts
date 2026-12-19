@@ -61,7 +61,12 @@ const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** A calendar day, "YYYY-MM-DD". */
 export const dateCodec: UrlCodec<string> = {
-  parse: (raw) => (ISO_DATE.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : undefined),
+  parse: (raw) => {
+    if (!ISO_DATE.test(raw) || raw.startsWith("0000-")) return undefined;
+    // JavaScript can roll an impossible day into the next month.
+    const day = new Date(raw);
+    return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === raw ? raw : undefined;
+  },
   serialize: (value) => value,
 };
 
