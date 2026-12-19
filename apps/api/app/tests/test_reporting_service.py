@@ -460,6 +460,23 @@ def _unique_day() -> date:
     return date(2100 + secrets.randbelow(800), 1 + secrets.randbelow(12), 1 + secrets.randbelow(28))
 
 
+# Categorical ReportFilters fields are tuples; these tests pass one value or a list.
+_SCALAR_FILTERS = frozenset({"property_city", "amount_min", "amount_max"})
+
+
+def _report_filters(**filters: object) -> reporting.ReportFilters:
+    return reporting.ReportFilters(
+        **{
+            key: value
+            if key in _SCALAR_FILTERS or isinstance(value, tuple)
+            else tuple(value)
+            if isinstance(value, list)
+            else (value,)
+            for key, value in filters.items()
+        }
+    )
+
+
 async def _count(kind: str, d: date, line: str, **filters: object) -> int:
     fn = {
         "leads": reporting.get_leads_report,
@@ -474,7 +491,7 @@ async def _count(kind: str, d: date, line: str, **filters: object) -> int:
             bucket="week",
             business_line=line,
             limit=500,
-            report_filters=reporting.ReportFilters(**filters),
+            report_filters=_report_filters(**filters),
         )
     return summary["total_count"]
 
@@ -563,6 +580,18 @@ async def test_lead_report_filters_by_telecaller_source_status_and_latest_call()
     assert await _count("leads", d, "loans", call_status="busy") == 1
     assert await _count("leads", d, "loans", call_status="connected") == 0
     assert await _count("leads", d, "loans", interest="hot") == 0
+    # Several values of one filter are alternatives (round 4 multi-select).
+    assert await _count("leads", d, "loans", lead_source=["agent", "client"]) == 2
+    assert await _count("leads", d, "loans", lead_source=["agent", "client", "direct"]) == 4
+    assert await _count("leads", d, "loans", lead_status=["working", "new"]) == 4
+    assert await _count("leads", d, "loans", lead_status=["working", "converted"]) == 1
+    assert await _count("leads", d, "loans", call_status=["connected", "busy"]) == 1
+    assert await _count("leads", d, "loans", interest=["hot", "warm"]) == 0
+    # ...and different filters must all match.
+    assert (
+        await _count("leads", d, "loans", lead_source=["agent", "client"], lead_status=["working"])
+        == 0
+    )
 
 
 @pytest.mark.asyncio
@@ -600,6 +629,55 @@ async def test_deal_report_filters_by_status_city_and_category() -> None:
     assert await _count("deals", d, "real_estate", property_category="villas") == 0
     assert await _count("deals", d, "real_estate", deal_status="new") == 1
     assert await _count("deals", d, "real_estate", deal_status="closed") == 0
+    assert await _count("deals", d, "real_estate", deal_status=["closed", "new"]) == 1
+    assert await _count("deals", d, "real_estate", property_category=["villas", "apartments"]) == 1
+    assert (
+        await _count(
+            "deals",
+            d,
+            "real_estate",
+            property_category=["villas", "apartments"],
+            deal_status="closed",
+        )
+        == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_loan_report_multi_value_filters_union_per_field_and_intersect_across() -> None:
+    """Personal loan + Disbursed style: several products AND several statuses."""
+    d = _unique_day()
+    ts = datetime(d.year, d.month, d.day, 6, 0, tzinfo=UTC)
+    statuses = [LoanStatus.SANCTIONED, LoanStatus.DISBURSED, LoanStatus.NEW, LoanStatus.DISBURSED]
+    types = []
+    for status in statuses:
+        lead = await _seed_lead(business_line="loans", created_at=ts)
+        app_id = await _seed_loan_application(lead_id=lead, opened_at=ts, status=status)
+        async with _session_mod.AsyncSessionLocal() as db:
+            application = await db.get(LoanApplication, uuid.UUID(app_id))
+            assert application is not None
+            types.append(application.loan_type_id)
+    a, b, c, other = types
+
+    assert await _count("loans", d, "loans") == 4
+    assert await _count("loans", d, "loans", loan_status=["sanctioned", "disbursed"]) == 3
+    assert await _count("loans", d, "loans", loan_type_id=[a, c]) == 2
+    # Union inside each field, intersection across fields: a (sanctioned) and
+    # b (disbursed) match; c is new and `other` is not a chosen product.
+    assert (
+        await _count(
+            "loans", d, "loans", loan_status=["sanctioned", "disbursed"], loan_type_id=[a, b, c]
+        )
+        == 2
+    )
+    # The leads report applies the same rule to one application per lead.
+    assert (
+        await _count(
+            "leads", d, "loans", loan_status=["sanctioned", "disbursed"], loan_type_id=[a, b, c]
+        )
+        == 2
+    )
+    assert await _count("loans", d, "loans", loan_type_id=[other], loan_status=["new"]) == 0
 
 
 # ---------------------------------------------------------------------------

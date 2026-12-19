@@ -30,9 +30,9 @@ from app.cache.redis_keys import (
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.models.lead import Lead
-from app.models.profile import AgentApplication
+from app.models.profile import AgentApplication, AgentProfile
 from app.services import media_processing, storage
-from conftest import full_registration, unique_email, unique_mobile
+from conftest import full_registration, legacy_staff_token, unique_email, unique_mobile
 
 # ASGITransport stamps every request with this client host.
 _TEST_IP = "127.0.0.1"
@@ -480,6 +480,70 @@ async def test_submit_links_applicant_for_registered_mobile(
     application = await _get_application(mobile, "loans")
     assert application is not None
     assert application.applicant_auth_user_uuid is not None
+
+
+async def test_dual_line_client_reapplies_with_separately_verified_mobile(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mock_uploads_ok(monkeypatch)
+    admin, _ = await full_registration(client)
+    reviewer = await legacy_staff_token(
+        {
+            "sub": decode_access_token(admin)["sub"],
+            "role": "admin",
+            "business_line": "",
+            "platform_scope": "true",
+        }
+    )
+    lines = ["loans", "real_estate"]
+    original, client_mobile = await full_registration(client, lines=lines)
+
+    async def client_journeys(token: str) -> list[dict]:
+        journeys = []
+        for line in lines:
+            res = await client.get(
+                f"/api/v1/client/lead-details/{line}", headers={"Authorization": f"Bearer {token}"}
+            )
+            assert res.status_code == 200
+            assert res.json()["business_line"] == line
+            journeys.append(res.json())
+        return journeys
+
+    before = await client_journeys(original)
+    agent_mobile = unique_mobile()
+    for mobile in (client_mobile, agent_mobile):
+        ticket, keys = await _get_ticket_and_keys(client, mobile)
+        submitted = await client.post(_APPLY_URL, json=_submit_payload(ticket, keys))
+        assert submitted.status_code == 202
+        application = await _get_application(mobile, "loans")
+        reviewed = await client.post(
+            f"/api/v1/admin/agents/{application.id}/approve",
+            headers={"Authorization": f"Bearer {reviewer}"},
+        )
+        if mobile == client_mobile:
+            assert reviewed.status_code == 409
+        else:
+            assert reviewed.status_code == 200
+            assert reviewed.json()["temp_password"]
+
+    first = await _get_application(client_mobile, "loans")
+    second = await _get_application(agent_mobile, "loans")
+    assert first.status == "pending" and second.status == "approved"
+    assert str(first.applicant_auth_user_uuid) == decode_access_token(original)["sub"]
+    assert second.applicant_auth_user_uuid != first.applicant_auth_user_uuid
+    async with db_session.AsyncSessionLocal() as db:
+        agent = await db.scalar(
+            select(AgentProfile).where(AgentProfile.application_uuid == second.id)
+        )
+        assert agent.auth_user_uuid == second.applicant_auth_user_uuid
+        assert agent.business_line == "loans"
+        assert not agent.converted_from_client
+    refreshed = await client.post("/api/v1/auth/refresh")
+    assert refreshed.status_code == 200
+    claims = decode_access_token(refreshed.json()["access_token"])
+    assert claims["sub"] == str(first.applicant_auth_user_uuid)
+    assert claims["role"] == "client" and claims["business_line"] == "both"
+    assert await client_journeys(refreshed.json()["access_token"]) == before
 
 
 async def test_submit_foreign_ticket_key_rejected(

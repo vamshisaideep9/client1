@@ -36,6 +36,15 @@ describe("AdStrip", () => {
     expect(markup).toContain('alt=""');
   });
 
+  it("shows a full-width sponsored video with a dismiss control and accessible campaign link", () => {
+    const markup = renderToStaticMarkup(<AdStrip banner={{ ...SPONSOR, videoUrl: "/campaign.mp4" }} />);
+    expect(markup).toContain('data-banner-video="upload"');
+    expect(markup).toContain('aria-label="Hide sponsored banner"');
+    expect(markup).toContain('href="/loans#home-loan"');
+    expect(markup).not.toContain("sm:grid-cols-");
+    expect(markup).not.toContain(SPONSOR.subtitle!);
+  });
+
   it("keeps sponsored copy out of the document outline", () => {
     // The strip sits above the hero, so a heading here would put an ad at the
     // top of the homepage's heading structure.

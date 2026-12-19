@@ -31,6 +31,21 @@ class TaskStatus(enum.StrEnum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
     BLOCKED = "blocked"
+    # Round 6 S8 field-work chain (migration f238a2b3c4e6): waiting for the
+    # Telecaller's Team Manager, waiting for the Officers' Team Manager to
+    # pick an officer, or refused by the Telecaller's Team Manager.
+    AWAITING_MANAGER_APPROVAL = "awaiting_manager_approval"
+    AWAITING_OFFICER_ASSIGNMENT = "awaiting_officer_assignment"
+    REJECTED = "rejected"
+
+
+class ManagerDecision(enum.StrEnum):
+    """The Telecaller's Team Manager's step (``tasks.manager_decision``)."""
+
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    # No Team Manager could approve, so the step was skipped.
+    SKIPPED = "skipped"
 
 
 class BgCheckOutcome(enum.StrEnum):
@@ -74,12 +89,41 @@ class Task(Base):
     # trigger trg_tasks_completed_at (a request session cannot backdate it;
     # it is kept once completed and cleared for any other status).
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Round 6 S8 field-work chain (migration f238a2b3c4e6). NULL on tasks
+    # raised before the chain. Managers write these only through the
+    # field_work_review / field_work_assign database functions; the scheduler
+    # writes a skipped decision and the automatic assignment.
+    manager_decision: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    manager_decided_by_staff_profile_uuid: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("staff_profiles.id"), nullable=True
+    )
+    manager_decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # When the Officers' Team Manager's 24 hours end; the scheduler then
+    # moves the task into the round-robin pool.
+    assignment_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # NULL with an assigned_at is the automatic (round-robin) assignment.
+    assigned_by_staff_profile_uuid: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("staff_profiles.id"), nullable=True
+    )
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=datetime.utcnow
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
     )
+
+    @property
+    def in_field_work_chain(self) -> bool:
+        """Raised through the round 6 approval chain (not an earlier task)."""
+        return (
+            self.status == TaskStatus.AWAITING_MANAGER_APPROVAL or self.manager_decision is not None
+        )
 
 
 class EmployeeAssignmentCursor(Base):

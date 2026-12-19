@@ -21,6 +21,8 @@ def load(filename):
 
 seed = load("f6a7b8c9d0e1_configurable_financial_product_forms.py")
 overdraft = load("e2a4c6f8b0d3_add_overdraft_product_form.py")
+# Round 6 S10 published a new version of every loan form.
+round6 = load("f239a2b3c4e7_round6_loan_form_fields.py")
 products = [
     {
         "name": product["name"],
@@ -38,6 +40,9 @@ products.append({
     "display_order": 17,
     "form_schema": overdraft.FORM,
 })
+for product in products:
+    if product["category"] == "loan":
+        product["form_schema"] = round6.upgrade_form(product["form_schema"]) or product["form_schema"]
 # Match the API's explicit optional defaults in the browser fixture.
 for product in products:
     for section in product["form_schema"]["sections"]:
@@ -45,7 +50,8 @@ for product in products:
         for field in section["fields"]:
             field.setdefault("required", True)
             field.setdefault("options", [])
-            for key in ("placeholder", "help_text", "condition"):
+            field.setdefault("beside_previous", False)
+            for key in ("placeholder", "help_text", "condition", "min_value", "max_value"):
                 field.setdefault(key, None)
 Path(__file__).with_name("financial-product-forms.json").write_text(
     json.dumps(products, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

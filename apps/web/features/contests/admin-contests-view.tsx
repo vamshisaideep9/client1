@@ -55,6 +55,7 @@ import { formatPaise } from "@/lib/format";
 
 import { ContestRulesPanel } from "./contest-rules-panel";
 import { ContestFormDialog } from "./contest-form-dialog";
+import { FundingBadge } from "./funding-badge";
 import { audienceText, filterContests, ReasonDialog } from "./sub-admin-contests-view";
 
 type Tab = "review" | "winners" | "running" | "done";
@@ -120,7 +121,10 @@ export function AdminContestsView() {
       key: "title",
       header: "Contest",
       render: (row) => (
-        <DataTablePrimaryCell title={row.title} subtitle={`${audienceText(row)} · ${LINE_LABEL[row.business_line]}`} />
+        <div className="space-y-1">
+          <DataTablePrimaryCell title={row.title} subtitle={`${audienceText(row)} · ${LINE_LABEL[row.business_line]}`} />
+          <FundingBadge contest={row} />
+        </div>
       ),
     },
     {
@@ -291,6 +295,7 @@ function ContestReviewDialog({
               Created by {contest.created_by_name ?? "a Sub Admin"}
               {contest.checker_name ? ` · approved by ${contest.checker_name}` : ""}
             </DialogDescription>
+            <FundingBadge contest={contest} />
           </DialogHeader>
           <ContestRulesPanel contest={contest} />
 

@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.field_work import FieldWorkTimelineRead
 from app.schemas.product_dashboards import ProductRef, ProductTaskCount
 from app.schemas.profile_metadata import TaskStaffRead
 from app.schemas.telecaller import (
@@ -71,6 +72,9 @@ class EmployeeTaskRead(TaskStaffRead):
     lead_referrer: LeadReferrerRead | None = None
     # Detail only: notes from the Employee's Sub Admin manager (CS-020).
     manager_notes: list[ManagerNoteRead] = Field(default_factory=list)
+    # Round 6 S8: the field-work chain timeline (who requested, approved and
+    # assigned the task, and when).
+    field_work: FieldWorkTimelineRead | None = None
 
 
 class EmployeeTaskUpdate(BaseModel):

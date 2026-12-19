@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.tests.contest_support import bind_main_admin_identity
 from conftest import unique_mobile
 
 
@@ -81,6 +82,7 @@ async def _select_as(
     role: str = "telecaller",
     staff_profile_uuid: str = "",
     platform_scope: str = "false",
+    as_main_admin: bool = False,
 ) -> list[dict]:
     raw_url = settings.DATABASE_URL.replace("pgbouncer:5432", "postgres:5432")
     engine = create_async_engine(
@@ -113,6 +115,8 @@ async def _select_as(
                     "ps": platform_scope,
                 },
             )
+            if as_main_admin:
+                await bind_main_admin_identity(conn)
             result = await conn.execute(text("SELECT id FROM lead_activities"))
             keys = list(result.keys())
             rows = [dict(zip(keys, row, strict=True)) for row in result.fetchall()]
@@ -145,7 +149,7 @@ async def test_admin_platform_scope_sees_all(client: AsyncClient) -> None:
     staff_uuid = await _seed_telecaller_staff_profile("loans")
     activity_id = await _seed_lead_activity("loans", staff_uuid)
 
-    rows = await _select_as(role="admin", platform_scope="true")
+    rows = await _select_as(role="admin", platform_scope="true", as_main_admin=True)
     assert str(activity_id) in [str(r["id"]) for r in rows]
 
 

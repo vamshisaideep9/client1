@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CONTACT_METHOD_LABEL,
   addEmail,
+  contactFormErrors,
   getActiveContactChange,
   newValueError,
   selfServiceStep,
@@ -65,6 +66,52 @@ describe("history labels", () => {
     expect(Object.keys(CONTACT_METHOD_LABEL).sort()).toEqual(
       ["admin_approved", "email_added", "lost_number_recovery", "self_service"].sort(),
     );
+  });
+});
+
+describe("contactFormErrors", () => {
+  const failure = (status: number, error: string, issues?: { field: string; message: string }[]) =>
+    ({ ok: false, status, error, issues }) as const;
+
+  it("shows a wrong password and a refused value under their own inputs", () => {
+    const password = failure(403, "Current password is incorrect.");
+    expect(contactFormErrors(password, ["value", "password"])).toEqual({
+      password: "Current password is incorrect.",
+    });
+    for (const message of [
+      "That is already your phone number.",
+      "This number is already registered to another account.",
+      "This email is already used by another account.",
+    ]) {
+      const refused = failure(409, message);
+      expect(contactFormErrors(refused, ["value", "password"])).toEqual({ value: message });
+      expect(contactFormErrors(refused, ["password"])).toEqual({ form: message });
+    }
+  });
+
+  it("shows a located format problem under the value", () => {
+    const message = "Enter a valid email address.";
+    for (const field of ["value", "email"]) {
+      const refused = failure(422, message, [{ field, message }]);
+      expect(contactFormErrors(refused, ["value"])).toEqual({ value: message });
+    }
+  });
+
+  it("keeps everything else as the form's message", () => {
+    for (const [status, message] of [
+      [0, "Network error."],
+      [403, "Only an Admin can do this."],
+      [409, "Another phone or email change is already in progress. Finish or cancel it first."],
+      [409, "This change expired. Start again."],
+      [429, "Too many attempts. Please try again later."],
+      [500, "Something went wrong."],
+    ] as const) {
+      expect(contactFormErrors(failure(status, message), ["value", "password"])).toEqual({
+        form: message,
+      });
+    }
+    const unknown = failure(422, "Unknown.", [{ field: "field", message: "Unknown." }]);
+    expect(contactFormErrors(unknown, ["value"])).toEqual({ form: "Unknown." });
   });
 });
 

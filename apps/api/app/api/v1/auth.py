@@ -57,7 +57,11 @@ from app.schemas.contact_change import (
     RegisterEmailVerifyRequest,
 )
 from app.services import auth_service, contact_change
-from app.services.account_deletion import AccountAlreadyDeleted, PrimaryAdminDeletionForbidden
+from app.services.account_deletion import (
+    AccountAlreadyDeleted,
+    AdminHasDirectReports,
+    PrimaryAdminDeletionForbidden,
+)
 
 router = APIRouter()
 
@@ -330,6 +334,10 @@ async def delete_me(
             status_code=status.HTTP_409_CONFLICT,
             detail="This account has already been deleted.",
         ) from exc
+    except AdminHasDirectReports as exc:
+        raise HTTPException(
+            409, "Transfer this Admin's Sub Admins before removing the account."
+        ) from exc
     except PrimaryAdminDeletionForbidden as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -439,7 +447,14 @@ async def me(
     current_user: CurrentUser = Depends(get_active_user_allow_email_pending),
 ) -> MeResponse:
     profile = await auth_service.get_me(db, current_user.id)
-    return profile.model_copy(update={"sub_admin_access": current_user.sub_admin_access})
+    return profile.model_copy(
+        update={
+            "sub_admin_access": current_user.sub_admin_access,
+            "admin_grants": sorted(current_user.admin_grants, key=lambda g: (g.action, g.scope))
+            if current_user.admin_grants is not None
+            else None,
+        }
+    )
 
 
 @router.patch("/me", response_model=MeResponse, status_code=status.HTTP_200_OK)
@@ -457,7 +472,14 @@ async def update_me(
         user_agent=request.headers.get("user-agent"),
         actor_role=current_user.role,
     )
-    return profile.model_copy(update={"sub_admin_access": current_user.sub_admin_access})
+    return profile.model_copy(
+        update={
+            "sub_admin_access": current_user.sub_admin_access,
+            "admin_grants": sorted(current_user.admin_grants, key=lambda g: (g.action, g.scope))
+            if current_user.admin_grants is not None
+            else None,
+        }
+    )
 
 
 @router.post(
@@ -590,4 +612,11 @@ async def email_add_verify(
     except contact_change.ContactChangeError as exc:
         raise contact_change.http_error(exc) from exc
     profile = await auth_service.get_me(db, current_user.id)
-    return profile.model_copy(update={"sub_admin_access": current_user.sub_admin_access})
+    return profile.model_copy(
+        update={
+            "sub_admin_access": current_user.sub_admin_access,
+            "admin_grants": sorted(current_user.admin_grants, key=lambda g: (g.action, g.scope))
+            if current_user.admin_grants is not None
+            else None,
+        }
+    )
