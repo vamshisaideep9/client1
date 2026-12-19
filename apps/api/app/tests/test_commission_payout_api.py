@@ -28,8 +28,8 @@ from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutTyp
 from app.models.profile import AgentProfile, ClientProfile, ProfileStatus
 from app.models.user import User
 from app.services import payments as payments_service
-from app.tests.test_admin_hierarchy_api import _primary_admin
-from conftest import full_registration, unique_mobile
+from app.tests.test_admin_hierarchy_api import _additional_admin, _grant_powers, _primary_admin
+from conftest import full_registration, legacy_staff_token, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -45,8 +45,8 @@ async def _auth_user_id(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
-    return create_access_token(
+async def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
+    return await legacy_staff_token(
         {"sub": user_id, "role": role, "business_line": "", "platform_scope": platform_scope}
     )
 
@@ -54,7 +54,7 @@ def _token(user_id: str, *, role: str, platform_scope: str = "true") -> str:
 async def _make_admin(client: AsyncClient) -> tuple[str, str]:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_id(mobile)
-    return _token(uid, role="admin"), uid
+    return await _token(uid, role="admin"), uid
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -342,7 +342,7 @@ async def test_pay_commission_unknown_commission_404s(client: AsyncClient) -> No
 
 async def test_pay_commission_non_admin_forbidden(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
-    sub_admin_token = _token(await _auth_user_id(mobile), role="sub_admin")
+    sub_admin_token = await _token(await _auth_user_id(mobile), role="sub_admin")
     admin_token, admin_uid = await _make_admin(client)
     agent_uid, agent_profile_uuid = await _seed_agent("loans")
     commission_id = await _seed_commission(
@@ -542,6 +542,23 @@ async def _post_batch(client, token, ids):
     )
 
 
+async def test_delegated_commission_payouts_use_the_granted_department(client):
+    main, maker, _ = await _primary_admin(client)
+    token, _, staff = await _additional_admin(client)
+    _, _, ids = await _seed_batch(maker, count=3)
+    actions = ("commissions.create_commission_payout", "commissions.create_bulk_commission_payout")
+    single_url = f"/api/v1/admin/commissions/{ids[0]}/payout"
+
+    for line, expected_status in (("real_estate", 404), ("loans", 201)):
+        await _grant_powers(
+            client, _headers(main), staff, [{"action": action, "scope": line} for action in actions]
+        )
+        single = await client.post(single_url, headers=_headers(token), json=_payout_body())
+        batch = await _post_batch(client, token, ids[1:])
+        assert single.status_code == expected_status, single.text
+        assert batch.status_code == expected_status, batch.text
+
+
 @pytest.mark.parametrize("single", [False, True])
 async def test_bulk_and_overlapping_claims_create_one_payout(client, single):
     token, maker = await _make_admin(client)
@@ -695,6 +712,41 @@ async def test_main_admin_initiates_after_commit_and_reversal_preserves_bulk_ite
     assert "9876543210" not in generic.text
 
 
+async def test_main_admin_commission_payout_is_refused_without_gateway_outside_development(
+    client, monkeypatch
+):
+    """The Main Admin's standalone commission payout is approved at creation, so
+    without keys outside development it is refused and the claim rolls back."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    token, maker, _ = await _primary_admin(client)
+    agent, _, ids = await _seed_batch(maker)
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    for response in (
+        await _post_batch(client, token, ids),
+        await client.post(
+            f"/api/v1/admin/commissions/{ids[0]}/payout",
+            headers=_headers(token),
+            json=_payout_body(),
+        ),
+    ):
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"] == payments_service.GATEWAY_UNCONFIGURED
+    for commission_id in ids:
+        row = await _get_commission_row(commission_id)
+        assert (row["status"], row["payout_uuid"]) == ("pending", None)
+
+    import app.db.session as session_mod
+
+    async with session_mod.AsyncSessionLocal() as db:
+        count = await db.scalar(
+            text("SELECT count(*) FROM payouts WHERE recipient_user_uuid = :agent"),
+            {"agent": agent},
+        )
+    assert count == 0
+
+
 async def test_concurrent_pay_commission_creates_no_orphan_payout(client: AsyncClient) -> None:
     """Two simultaneous 'Pay commission' calls for the SAME commission must
     never both succeed. The deterministic per-commission idempotency key
@@ -765,7 +817,7 @@ async def test_sub_admin_cannot_reject_commission_payout(client: AsyncClient) ->
     payout_id = create_res.json()["payout_id"]
 
     _, sub_admin_mobile = await full_registration(client, lines=["loans"])
-    sub_admin_token = _token(await _auth_user_id(sub_admin_mobile), role="sub_admin")
+    sub_admin_token = await _token(await _auth_user_id(sub_admin_mobile), role="sub_admin")
 
     reject_res = await client.post(
         f"/api/v1/payouts/{payout_id}/reject",

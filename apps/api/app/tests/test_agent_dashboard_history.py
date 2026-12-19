@@ -9,13 +9,14 @@ rules, and that the confined functions refuse every other request context.
 from __future__ import annotations
 
 import contextlib
+import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import delete, text
+from sqlalchemy import delete, text, update
 
 from app.core.security import create_access_token
 from app.models.audit_log import AuditAction, AuditLog
@@ -28,7 +29,13 @@ from app.models.field_visibility import (
 )
 from app.models.lead import Lead, LeadOrigin, LeadStatus
 from app.models.lead_activity import CallDisposition, InterestLevel, LeadActivity
-from app.models.loan import Bank, LoanApplication, LoanStatus, LoanType
+from app.models.loan import (
+    Bank,
+    LoanApplication,
+    LoanApplicationDetails,
+    LoanStatus,
+    LoanType,
+)
 from app.models.payout import Payout, PayoutDestination, PayoutStatus, PayoutType
 from app.models.profile import (
     AgentProfile,
@@ -811,6 +818,313 @@ async def test_lead_history_follows_agent_field_rules(client: AsyncClient) -> No
         assert body["applications"][0]["amount_sanctioned"] is None
         assert "Wants a quick sanction" not in res.text
         assert "Tara" not in res.text
+
+
+async def test_final_loan_amount_appears_once_closure_is_confirmed(client: AsyncClient) -> None:
+    """Round 6 S13: the confirmed closing amount, on the loan it belongs to."""
+    world = await _loans_history_world()
+    lead, loan, token = world["lead"], world["loan"], world["token"]
+    url = f"/api/v1/agent/leads/{lead.id}/history"
+
+    async def set_loan(loan_id: uuid.UUID, **values: object) -> None:
+        async with _session() as db:
+            await db.execute(
+                update(LoanApplication).where(LoanApplication.id == loan_id).values(**values)
+            )
+            await db.commit()
+
+    async def final_amounts() -> dict[str, str | None]:
+        res = await client.get(url, headers=_headers(token))
+        assert res.status_code == 200, res.text
+        return {a["id"]: a["final_loan_amount"] for a in res.json()["applications"]}
+
+    # A second loan on the lead, and the same client's loan on another lead.
+    async with _session() as db:
+        other_type = LoanType(name=f"cl_{uuid.uuid4().hex[:8]}", label="Car Loan")
+        db.add(other_type)
+        await db.flush()
+        profile = await db.get(ClientProfile, loan.client_profile_uuid)
+        second = await _loan(db, lead, profile, "loans", other_type, None)
+        other_agent = await _agent(db, "loans")
+        elsewhere = await _lead(db, other_agent, "loans", "Elsewhere")
+        hidden = await _loan(db, elsewhere, profile, "loans", other_type, None)
+        await db.commit()
+    await set_loan(
+        hidden.id,
+        status=LoanStatus.CLOSED,
+        disbursed_at=datetime(2026, 9, 20, tzinfo=UTC),
+        final_loan_amount=1_616_161,
+    )
+
+    both = {str(loan.id): None, str(second.id): None}
+    assert await final_amounts() == both
+    # Awaiting confirmation, or closed without one: nothing stands in for it.
+    await set_loan(loan.id, final_amount_pending=True)
+    assert await final_amounts() == both
+    await set_loan(loan.id, status=LoanStatus.CLOSED, final_amount_pending=False)
+    assert await final_amounts() == both
+    await set_loan(loan.id, final_loan_amount=2_345_678)
+    assert await final_amounts() == {**both, str(loan.id): "2345678.00"}
+
+    res = await client.get(url, headers=_headers(token))
+    assert str(hidden.id) not in res.text and "1616161" not in res.text
+    assert set(res.json()["applications"][0]) == {
+        "id",
+        "application_ref",
+        "product_label",
+        "bank_name",
+        "status",
+        "amount_requested",
+        "amount_sanctioned",
+        "final_loan_amount",
+        "final_amount_pending",
+        "disbursements",
+        "opened_at",
+        "closed_at",
+        "disbursed_at",
+    }
+    # The unrelated Agent, and the Admin's rule hiding amounts from Agents.
+    assert (await client.get(url, headers=_headers(world["other_token"]))).status_code == 404
+    async with _agent_rules(("deal", "amount")):
+        assert await final_amounts() == both
+
+
+async def test_confirmed_final_amounts_stay_on_the_authorized_lead() -> None:
+    from app.services.loan_information import confirmed_final_amounts
+
+    world, other = await _loans_history_world(), await _loans_history_world()
+    async with _session() as db:
+        await db.execute(
+            update(LoanApplication)
+            .where(LoanApplication.id.in_([world["loan"].id, other["loan"].id]))
+            .values(status=LoanStatus.CLOSED, final_loan_amount=100)
+        )
+        await db.commit()
+    ids = [world["loan"].id, other["loan"].id]
+    assert await confirmed_final_amounts(world["lead"].id, ids) == {world["loan"].id: 100}
+    assert await confirmed_final_amounts(world["lead"].id, []) == {}
+
+
+# ---------------------------------------------------------------------------
+# Round 6 for Agents (user decision of 2026-12-18): disbursement records, the
+# pending final amount and the new call outcomes. Never the S11 intake.
+# ---------------------------------------------------------------------------
+
+_INTAKE_SECRETS = ("Quietwater Systems", "ZXQPV4321K", "Flat 9, Secret Lane", "184000.00")
+_DISBURSEMENT_KEYS = {
+    "product",
+    "bank",
+    "disbursed_on",
+    "kind",
+    "bt_amount",
+    "direct_amount",
+    "bt_cheque",
+    "direct_cheque",
+}
+_DISBURSEMENTS = [
+    {
+        "product": "Home Loan",
+        "bank": "Canara Bank",
+        "disbursed_on": "2026-09-20",
+        "rate": "8.375",
+        "tenure_months": 240,
+        "kind": "bt_fresh",
+        "bt_amount": "1200000.00",
+        "direct_amount": "300000.00",
+        "bt_cheque": "deposited",
+        "direct_cheque": "returned",
+    },
+    {
+        "product": "Top-up Loan",
+        "bank": "Canara Bank",
+        "disbursed_on": "2026-09-21",
+        "rate": "9.125",
+        "tenure_months": 60,
+        "kind": "fresh",
+        "bt_amount": "0.00",
+        "direct_amount": "250000.00",
+        "bt_cheque": None,
+        "direct_cheque": "deposited",
+    },
+]
+
+
+async def _disbursed_with_intake(world: dict) -> None:
+    """S11 records on the world's disbursed loan: a private intake, two
+    disbursements awaiting confirmation, and the two round 6 call outcomes."""
+    async with _session() as db:
+        db.add(
+            LoanApplicationDetails(
+                application_id=world["loan"].id,
+                information={
+                    "employment": {"kind": "salaried", "employer": "Quietwater Systems"},
+                    "pan": "ZXQPV4321K",
+                    "address": "Flat 9, Secret Lane",
+                    "net_monthly_salary": "184000.00",
+                    "debts": [{"kind": "running_loan", "bank": "Hidden Bank"}],
+                },
+                disbursements=_DISBURSEMENTS,
+            )
+        )
+        await db.execute(
+            update(LoanApplication)
+            .where(LoanApplication.id == world["loan"].id)
+            .values(final_amount_pending=True)
+        )
+        telecaller = await _staff(db, StaffRole.TELECALLER, "Nia", "Dialer", "loans")
+        db.add_all(
+            [
+                LeadActivity(
+                    lead_uuid=world["lead"].id,
+                    telecaller_staff_profile_uuid=telecaller.id,
+                    business_line="loans",
+                    disposition=disposition,
+                    notes=f"Tried after disbursal ({disposition.value})",
+                    created_at=datetime(2026, 9, 22 + offset, tzinfo=UTC),
+                )
+                for offset, disposition in enumerate(
+                    (CallDisposition.NOT_CONNECTED, CallDisposition.NUMBER_NOT_EXIST)
+                )
+            ]
+        )
+        await db.commit()
+
+
+def _assert_no_intake(text: str) -> None:
+    for secret in (*_INTAKE_SECRETS, "Hidden Bank", "8.375", "9.125", "tenure_months"):
+        assert secret not in text, secret
+    for key in ("information", "employment", "net_monthly_salary", "debts", "pan", "rate"):
+        assert f'"{key}"' not in text, key
+
+
+async def test_lead_history_shows_disbursements_and_new_call_outcomes(
+    client: AsyncClient,
+) -> None:
+    world = await _loans_history_world()
+    await _disbursed_with_intake(world)
+    res = await client.get(
+        f"/api/v1/agent/leads/{world['lead'].id}/history", headers=_headers(world["token"])
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    (application,) = body["applications"]
+    assert application["amount_requested"] == "3000000.00"
+    assert application["amount_sanctioned"] == "2500000.00"
+    assert application["final_amount_pending"] is True
+    assert application["final_loan_amount"] is None
+    assert [set(item) for item in application["disbursements"]] == [_DISBURSEMENT_KEYS] * 2
+    assert application["disbursements"] == [
+        {
+            "product": "Home Loan",
+            "bank": "Canara Bank",
+            "disbursed_on": "2026-09-20",
+            "kind": "bt_fresh",
+            "bt_amount": "1200000.00",
+            "direct_amount": "300000.00",
+            "bt_cheque": "deposited",
+            "direct_cheque": "returned",
+        },
+        {
+            "product": "Top-up Loan",
+            "bank": "Canara Bank",
+            "disbursed_on": "2026-09-21",
+            "kind": "fresh",
+            "bt_amount": "0.00",
+            "direct_amount": "250000.00",
+            "bt_cheque": None,
+            "direct_cheque": "deposited",
+        },
+    ]
+    assert [call["disposition"] for call in body["calls"]][:2] == [
+        "number_not_exist",
+        "not_connected",
+    ]
+    assert body["calls"][0]["notes"] == "Tried after disbursal (number_not_exist)"
+    _assert_no_intake(res.text)
+
+
+async def test_round6_history_items_follow_agent_field_rules(client: AsyncClient) -> None:
+    world = await _loans_history_world()
+    await _disbursed_with_intake(world)
+    url = f"/api/v1/agent/leads/{world['lead'].id}/history"
+
+    # Amounts hidden: every amount and the pending flag go, the rest stays.
+    async with _agent_rules(("deal", "amount")):
+        res = await client.get(url, headers=_headers(world["token"]))
+        (application,) = res.json()["applications"]
+        assert res.json()["hidden_fields"] == ["deal_amount"]
+        assert application["amount_requested"] is None
+        assert application["amount_sanctioned"] is None
+        assert application["final_amount_pending"] is None
+        assert [
+            (d["kind"], d["bank"], d["disbursed_on"], d["bt_cheque"], d["direct_cheque"])
+            for d in application["disbursements"]
+        ] == [
+            ("bt_fresh", "Canara Bank", "2026-09-20", "deposited", "returned"),
+            ("fresh", "Canara Bank", "2026-09-21", None, "deposited"),
+        ]
+        assert all(
+            d["bt_amount"] is None and d["direct_amount"] is None
+            for d in application["disbursements"]
+        )
+        for amount in ("1200000", "300000", "250000", "2500000", "3000000"):
+            assert amount not in res.text, amount
+        # The call outcomes and notes are not amounts.
+        assert res.json()["calls"][0]["disposition"] == "number_not_exist"
+        assert res.json()["calls"][0]["notes"] is not None
+        _assert_no_intake(res.text)
+
+    # Notes hidden: the new outcomes stay, their notes go.
+    async with _agent_rules(("lead_history", "call_notes")):
+        res = await client.get(url, headers=_headers(world["token"]))
+        calls = res.json()["calls"]
+        assert {"not_connected", "number_not_exist"} <= {c["disposition"] for c in calls}
+        assert all(call["notes"] is None for call in calls)
+        assert "Tried after disbursal" not in res.text
+        assert res.json()["applications"][0]["disbursements"][0]["bt_amount"] == "1200000.00"
+
+
+async def test_round6_history_items_stay_with_the_introducing_agent(
+    client: AsyncClient,
+) -> None:
+    world = await _loans_history_world()
+    await _disbursed_with_intake(world)
+    url = f"/api/v1/agent/leads/{world['lead'].id}/history"
+    res = await client.get(url, headers=_headers(world["other_token"]))
+    assert res.status_code == 404
+    assert "Canara Bank" not in res.text
+
+    # The confined function itself: the owner gets the projected records,
+    # every other context gets nothing.
+    agent, other = world["agent"], await _other_agent_context()
+    owner = {
+        "app.role": "agent",
+        "app.auth_user_uuid": str(agent.auth_user_uuid),
+        "app.agent_profile_uuid": str(agent.id),
+        "app.business_line": "loans",
+    }
+    sql = "SELECT agent_lead_history(CAST(:id AS uuid))"
+    ((raw,),) = await _call_as(sql, {"id": str(world["lead"].id)}, owner)
+    history = json.loads(raw) if isinstance(raw, str) else raw
+    (application,) = history["applications"]
+    assert application["final_amount_pending"] is True
+    assert [set(item) for item in application["disbursements"]] == [_DISBURSEMENT_KEYS] * 2
+    _assert_no_intake(json.dumps(history))
+    for context in (other, {**owner, "app.business_line": "real_estate"}):
+        ((denied,),) = await _call_as(sql, {"id": str(world["lead"].id)}, context)
+        assert denied is None
+
+
+async def _other_agent_context() -> dict[str, str]:
+    async with _session() as db:
+        other = await _agent(db, "loans")
+        await db.commit()
+    return {
+        "app.role": "agent",
+        "app.auth_user_uuid": str(other.auth_user_uuid),
+        "app.agent_profile_uuid": str(other.id),
+        "app.business_line": "loans",
+    }
 
 
 async def test_lead_history_is_only_for_the_originating_agent(client: AsyncClient) -> None:

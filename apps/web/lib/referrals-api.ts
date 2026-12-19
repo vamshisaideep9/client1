@@ -10,6 +10,7 @@ import { apiRequest, type ApiResponse } from "@/lib/api/client";
 type Schemas = components["schemas"];
 export type MyReferral = Schemas["MyReferralResponse"];
 export type Referral = Schemas["ReferralRead"];
+export type ReferralDetail = Schemas["ReferralDetailRead"];
 
 export async function getMyReferral(): Promise<ApiResponse<MyReferral>> {
   return apiRequest<MyReferral>(`/api/v1/referrals/me`);
@@ -19,6 +20,11 @@ export async function listReferrals(): Promise<ApiResponse<Referral[]>> {
   const res = await apiRequest<Schemas["ReferralListResponse"]>(`/api/v1/referrals`);
   if (!res.ok) return res;
   return { ok: true, status: res.status, data: res.data.referrals };
+}
+
+/** One of the caller's own referrals with the referred lead, loan status and bonus date. */
+export async function getReferral(id: string): Promise<ApiResponse<ReferralDetail>> {
+  return apiRequest<ReferralDetail>(`/api/v1/referrals/${encodeURIComponent(id)}`);
 }
 
 export type ReferralEligibilitySummary = Schemas["EligibilitySummary"];

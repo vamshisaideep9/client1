@@ -7,9 +7,10 @@ may have moved with no local ledger row. This job periodically asks RazorpayX
 for the true state of stuck payouts and settles them through the idempotent
 settle path.
 
-LIVE-ONLY by construction: services.payments.reconcile_stuck_payouts returns
-immediately in mock mode (empty RAZORPAY_* creds), so on `main`/dev this job is a
-logged no-op with nothing to do. It only does real work on the `prod` branch.
+Gateway keys only: services.payments.reconcile_stuck_payouts returns
+immediately in mock mode (empty RAZORPAY_* creds), so without keys this job is a
+logged no-op. It does real work with RazorpayX test keys (the dev sandbox) or
+live keys, and never queries mock or training gateway ids.
 
 Idempotent: it reuses settle_from_webhook, which no-ops on an already-settled
 payout, so re-running (or racing a real webhook) can never double-emit a ledger

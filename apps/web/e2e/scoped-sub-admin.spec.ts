@@ -59,9 +59,16 @@ test("Main Admin can preview and save independent module grants", async ({ page,
   const finance = dialog.getByRole("group", { name: "Account Manager", exact: true });
   const media = dialog.getByRole("group", { name: "Media Sub Admin", exact: true });
   await finance.getByRole("checkbox", { name: "Loans", exact: true }).check();
+  const payroll = finance.getByRole("checkbox", { name: "Access employee payroll" });
+  await expect(payroll).not.toBeChecked();
+  await finance.getByRole("checkbox", { name: "Real Estate", exact: true }).check();
+  await expect(payroll).toHaveCount(2);
+  await expect(payroll.last()).not.toBeChecked();
+  await payroll.last().check();
   await media.getByRole("checkbox", { name: "Real Estate", exact: true }).check();
   await media.getByRole("checkbox", { name: "Edit", exact: true }).uncheck();
   await expect(dialog.getByText("Account Manager · Loans · View, Prepare payout requests", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Account Manager · Real Estate · View, Prepare payout requests, Access employee payroll", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Media Sub Admin · Real Estate · View", { exact: true })).toBeVisible();
   const saved = page.waitForRequest((request) => request.url().endsWith("/dashboard") && request.method() === "PUT");
   await dialog.getByRole("button", { name: "Activate with these grants" }).click();
@@ -69,11 +76,18 @@ test("Main Admin can preview and save independent module grants", async ({ page,
     status: "active", expected_version: 1,
     grants: [
       { assignment: "account_manager", business_line: "loans", actions: ["view", "prepare"] },
+      { assignment: "account_manager", business_line: "real_estate", actions: ["view", "prepare", "payroll"] },
       { assignment: "media_sub_admin", business_line: "real_estate", actions: ["view"] },
     ],
   });
   await expect(page.getByRole("dialog", { name: "Pending Reviewer" })).toHaveCount(0);
   await expect(page.getByText("Scoped access", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit access", exact: true }).click();
+  await expect(payroll.first()).not.toBeChecked();
+  await expect(payroll.last()).toBeChecked();
+  await payroll.last().uncheck();
+  await expect(dialog.getByText("Account Manager · Real Estate · View, Prepare payout requests", { exact: true })).toBeVisible();
 });
 
 test("a scoped Team Manager opens Products only with a Loans grant", async ({ page, context, baseURL }) => {

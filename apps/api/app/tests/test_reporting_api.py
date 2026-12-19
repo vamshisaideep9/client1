@@ -19,6 +19,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.security import create_access_token
+from app.tests.test_admin_hierarchy_api import _primary_admin
 from conftest import full_registration, unique_mobile
 
 
@@ -30,12 +31,6 @@ async def _auth_user_uuid(mobile: str) -> str:
             await db.execute(text("SELECT id FROM auth_users WHERE mobile = :m"), {"m": mobile})
         ).fetchone()
         return str(row[0])
-
-
-def _admin_token(uid: str) -> str:
-    return create_access_token(
-        {"sub": uid, "role": "admin", "business_line": "", "platform_scope": "true"}
-    )
 
 
 def _line_scoped_admin_token(uid: str) -> str:
@@ -77,9 +72,8 @@ def _employee_token(uid: str) -> str:
 
 
 async def _admin_headers(client: AsyncClient) -> dict[str, str]:
-    _, mobile = await full_registration(client)
-    uid = await _auth_user_uuid(mobile)
-    return {"Authorization": f"Bearer {_admin_token(uid)}"}
+    token, _, _ = await _primary_admin(client)
+    return {"Authorization": f"Bearer {token}"}
 
 
 async def _seed_lead(*, business_line: str, created_at: datetime) -> str:
@@ -386,6 +380,79 @@ async def test_report_filters_are_validated_and_reach_exports(client: AsyncClien
 
 
 @pytest.mark.asyncio
+async def test_report_filters_accept_repeated_values(client: AsyncClient) -> None:
+    """Round 4: several values per filter (repeated query params), each one
+    validated, at most 50, on the reports and their exports alike."""
+    headers = await _admin_headers(client)
+    d = _unique_day()
+    await _seed_lead(
+        business_line="loans", created_at=datetime(d.year, d.month, d.day, 8, 0, tzinfo=UTC)
+    )
+    base = f"date_from={d}&date_to={d}&business_line=loans"
+    reports = "/api/v1/admin/reports"
+
+    either = await client.get(
+        f"{reports}/leads?{base}&lead_source=agent&lead_source=direct", headers=headers
+    )
+    neither = await client.get(
+        f"{reports}/leads?{base}&lead_source=agent&lead_source=client", headers=headers
+    )
+    statuses = await client.get(
+        f"{reports}/leads?{base}&lead_status=new&lead_status=working", headers=headers
+    )
+    across = await client.get(
+        f"{reports}/leads?{base}&lead_status=new&lead_status=working&lead_source=agent",
+        headers=headers,
+    )
+    loans = await client.get(
+        f"{reports}/loans?{base}&loan_status=sanctioned&loan_status=disbursed"
+        f"&loan_type_id={uuid.uuid4()}&loan_type_id={uuid.uuid4()}",
+        headers=headers,
+    )
+    bad_element = await client.get(
+        f"{reports}/loans?{base}&loan_status=sanctioned&loan_status=maybe", headers=headers
+    )
+    bad_uuid = await client.get(
+        f"{reports}/loans?{base}&loan_type_id={uuid.uuid4()}&loan_type_id=not-a-uuid",
+        headers=headers,
+    )
+    too_many = await client.get(
+        f"{reports}/deals?{base}" + "&deal_status=new" * 51, headers=headers
+    )
+    fifty = await client.get(f"{reports}/deals?{base}" + "&deal_status=new" * 50, headers=headers)
+    export = await client.get(
+        f"{reports}/leads/export.xlsx?{base}&lead_source=agent&lead_source=direct",
+        headers=headers,
+    )
+
+    assert either.json()["summary"]["total_count"] == 1
+    assert neither.json()["summary"]["total_count"] == 0
+    assert statuses.json()["summary"]["total_count"] == 1
+    assert across.json()["summary"]["total_count"] == 0
+    assert loans.status_code == 200, loans.text
+    assert loans.json()["summary"]["total_count"] == 0
+    assert bad_element.status_code == 422
+    assert bad_uuid.status_code == 422
+    assert too_many.status_code == 422
+    assert fifty.status_code == 200, fifty.text
+    assert export.status_code == 200, export.text
+
+
+@pytest.mark.asyncio
+async def test_repeated_report_filters_do_not_open_reports_to_non_admins(
+    client: AsyncClient,
+) -> None:
+    _, mobile = await full_registration(client)
+    uid = await _auth_user_uuid(mobile)
+    multi = "&loan_status=sanctioned&loan_status=disbursed&lead_source=agent&lead_source=client"
+    for token_fn in (_client_token, _sub_admin_token, _line_scoped_admin_token, _telecaller_token):
+        headers = {"Authorization": f"Bearer {token_fn(uid)}"}
+        for route in ("/api/v1/admin/reports/loans", "/api/v1/admin/reports/loans/export"):
+            res = await client.get(f"{route}{_QS}{multi}", headers=headers)
+            assert res.status_code == 403, f"{token_fn.__name__} {route}: {res.text}"
+
+
+@pytest.mark.asyncio
 async def test_telecaller_options_are_admin_only_and_line_scoped(client: AsyncClient) -> None:
     from app.tests.test_telecaller_api import _seed_telecaller
 
@@ -567,9 +634,9 @@ async def test_export_clients_writes_audit_row(client: AsyncClient) -> None:
     import app.db.session as _session_mod
     from app.models.audit_log import AuditAction, AuditLog
 
-    _, admin_mobile = await full_registration(client)
-    admin_uid = await _auth_user_uuid(admin_mobile)
-    headers = {"Authorization": f"Bearer {_admin_token(admin_uid)}"}
+    token, admin_user_id, _ = await _primary_admin(client)
+    admin_uid = str(admin_user_id)
+    headers = {"Authorization": f"Bearer {token}"}
     await _seed_client_user()
 
     async with _session_mod.AsyncSessionLocal() as db:

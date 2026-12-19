@@ -35,7 +35,7 @@ from app.tests.test_admin_hierarchy_api import (
     _user_id,
 )
 from app.tests.test_agent_api import _agent_token
-from conftest import full_registration, unique_mobile
+from conftest import full_registration, unique_email, unique_mobile
 
 pytestmark = pytest.mark.asyncio
 
@@ -268,6 +268,23 @@ async def test_picker_and_assignment_skip_inactive_agents_and_other_lines(
         json={"expected_version": 0, "status": "active", "grants": [grant]},
     )
     assert response.status_code == 422, response.text
+    assert [(i["loc"], i["msg"]) for i in response.json()["detail"]] == [
+        (["body", "grants"], "Choose existing Agents in the assigned line.")
+    ]
+    response = await client.post(
+        "/api/v1/admin/users/create",
+        headers=_headers(main),
+        json={
+            "first_name": "Synthetic",
+            "last_name": "Manager",
+            "mobile": unique_mobile(),
+            "email": unique_email(),
+            "role": "sub_admin",
+            "sub_admin_grants": [grant],
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert [i["loc"] for i in response.json()["detail"]] == [["body", "sub_admin_grants"]]
 
     # ...and a Relationship Manager without a grant on the Agent's line is refused.
     response = await _assign(client, main, other_line.id, loans_rm["staff_id"])

@@ -53,21 +53,22 @@ export function productListHref(base: string, productId: string | null | undefin
 }
 
 /**
- * The list filters with the product preset, unless a product is already
- * chosen. A link's `?product=` wins over the caller's specialty.
+ * The product filter's default: the specialist's own product (none for a
+ * caller without a specialty). A link's `?product=` and the reader's own
+ * choice are read from the URL and win over it (`product=all` keeps the
+ * whole list after clearing "My product").
  */
-export function withDefaultProduct<T extends { loanTypeId: string }>(filters: T, productId: string | null): T {
-  if (!productId || filters.loanTypeId !== "all") return filters;
-  return { ...filters, loanTypeId: productId };
+export function defaultProductIds(specialtyId: string | null | undefined): string[] {
+  return specialtyId ? [specialtyId] : [];
 }
 
-/** Renames the product chip "My product" while it shows the caller's specialty. */
+/** Renames the product chip "My product" while it shows exactly the caller's specialty. */
 export function withMyProductChip(
   chips: readonly ActiveFilterChip[],
-  loanTypeId: string,
+  loanTypeIds: readonly string[],
   specialtyId: string | null | undefined,
 ): ActiveFilterChip[] {
-  if (!specialtyId || loanTypeId !== specialtyId) return [...chips];
+  if (!specialtyId || loanTypeIds.length !== 1 || loanTypeIds[0] !== specialtyId) return [...chips];
   return chips.map((chip) =>
     chip.id === "loanTypeId" ? { ...chip, label: chip.label.replace(/^Product:/, "My product:") } : chip,
   );

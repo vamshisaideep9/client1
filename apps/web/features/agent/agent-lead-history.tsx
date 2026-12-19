@@ -1,14 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { useWorkspaceRead } from "@/lib/use-workspace-read";
 import { Loader2 } from "lucide-react";
 
 import { DashboardPanel } from "@/features/dashboard/dashboard-ui";
 import { FetchError } from "@/features/dashboard/fetch-error";
+import { RecordRefText } from "@/features/dashboard/record-ref";
 import { StatusBadge } from "@/features/dashboard/status-badge";
 import { CallLogList } from "@/features/telecaller/telecaller-call-log";
 import { formatAppliedAt } from "@/features/telecaller/telecaller-requests";
-import { getAgentLeadHistory, type AgentLeadHistory } from "@/lib/agent-api";
+import { getAgentLeadHistory } from "@/lib/agent-api";
 import type { LeadActivity } from "@/lib/telecaller-api";
 
 import { humanizeStatus } from "./agent-earnings-filters";
@@ -17,12 +19,38 @@ import {
   hiddenFieldsNote,
   historyRequests,
   timelineLabel,
+  type HistoryDisbursement,
 } from "./agent-history-format";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "ready"; data: AgentLeadHistory }
-  | { status: "error"; error: string; code: number | null };
+/** Each disbursed loan of one application: type, bank, date, amounts and cheques. */
+function DisbursementList({ title, items }: { title: string; items: HistoryDisbursement[] }) {
+  return (
+    <div className="mt-2 border-t border-border pt-2">
+      <p className="text-xs font-medium text-text-primary">Disbursements</p>
+      <ul className="mt-1 space-y-2" aria-label={`Disbursements for ${title}`}>
+        {items.map((item) => (
+          <li key={item.key} className="text-xs text-text-secondary">
+            <p className="font-medium break-words text-text-primary">{item.title}</p>
+            {item.detail ? <p className="break-words">{item.detail}</p> : null}
+            {item.parts.map((part) => (
+              <p key={part.label} className="break-words">
+                {part.label}
+                {part.amount ? (
+                  <>
+                    {" "}
+                    <span className="font-medium tabular-nums text-text-primary">{part.amount}</span>
+                  </>
+                ) : null}
+                {" · "}
+                <span className={part.returned ? "font-medium text-destructive" : undefined}>{part.cheque}</span>
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * Everything that happened to a lead the Agent introduced (CS-022): what the
@@ -30,21 +58,7 @@ type LoadState =
  * request and call layout follows the Telecaller client history.
  */
 export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
-  const [state, setState] = React.useState<LoadState>({ status: "loading" });
-
-  const load = React.useCallback(async () => {
-    setState({ status: "loading" });
-    const res = await getAgentLeadHistory(leadId);
-    setState(
-      res.ok
-        ? { status: "ready", data: res.data }
-        : { status: "error", error: res.error, code: res.status },
-    );
-  }, [leadId]);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { state, retry: load } = useWorkspaceRead(() => getAgentLeadHistory(leadId), [leadId]);
 
   if (state.status === "error") {
     return (
@@ -96,11 +110,26 @@ export function AgentLeadHistorySection({ leadId }: { leadId: string }) {
               >
                 <div className="min-w-0">
                   <p className="font-medium break-words text-text-primary">{request.title}</p>
+                  <RecordRefText value={request.reference} className="block" />
                   <p className="text-xs text-text-secondary">
                     {HISTORY_KIND_LABEL[request.kind]} · {formatAppliedAt(request.at)}
                   </p>
                   {request.detail ? (
                     <p className="text-xs break-words text-text-secondary">{request.detail}</p>
+                  ) : null}
+                  {request.finalAmount ? (
+                    <p className="mt-1 text-text-secondary">
+                      Final loan amount{" "}
+                      <span className="font-semibold tabular-nums text-text-primary">{request.finalAmount}</span>
+                    </p>
+                  ) : null}
+                  {request.finalPending ? (
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Final loan amount awaiting confirmation
+                    </p>
+                  ) : null}
+                  {request.disbursements.length > 0 ? (
+                    <DisbursementList title={request.title} items={request.disbursements} />
                   ) : null}
                 </div>
                 <StatusBadge>{humanizeStatus(request.status)}</StatusBadge>

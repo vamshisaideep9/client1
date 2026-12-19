@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
 from PIL import Image
 from sqlalchemy import text
 
-from app.core.security import create_access_token
-from conftest import full_registration
+from app.tests.contest_support import main_admin_token
+from conftest import full_registration, legacy_staff_token
 
 
 async def _auth_user_uuid(mobile: str) -> str:
@@ -25,8 +26,8 @@ async def _auth_user_uuid(mobile: str) -> str:
         return str(row[0])
 
 
-def _token(uid: str, role: str) -> str:
-    return create_access_token(
+async def _token(uid: str, role: str) -> str:
+    return await legacy_staff_token(
         {"sub": uid, "role": role, "business_line": "both", "platform_scope": "true"}
     )
 
@@ -50,8 +51,8 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    sub_headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
-    admin_headers = {"Authorization": f"Bearer {_token(uid, 'admin')}"}
+    sub_headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
+    admin_headers = {"Authorization": f"Bearer {await main_admin_token()}"}
 
     upload = await client.post(
         "/api/v1/campaign-media/image-upload-url",
@@ -104,6 +105,43 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
     assert patched.json()["tags"] == ["journey", "client"]
     assert patched.json()["source_reference"] == "Commissioned campaign artwork"
 
+    website = "/api/v1/website-content"
+    options = await client.get(f"{website}/media-options", headers=admin_headers)
+    assert options.status_code == 200
+    assert body["id"] in {item["id"] for item in options.json()}
+    key = f"article/media-{uuid4().hex}"
+    document = f"{website}/documents/{key}"
+    publish = f"{website}/publish/{key}"
+    content = {"title": "Scheduled artwork", "body": "Article with reusable artwork."}
+    placement = {"asset_id": body["id"], "label": "Article artwork"}
+    draft = await client.put(
+        document,
+        headers=admin_headers,
+        json={
+            "expected_version": 0,
+            "content": {**content, "media": [placement]},
+        },
+    )
+    assert draft.status_code == 200, draft.text
+    published = await client.post(publish, headers=admin_headers, json={"expected_version": 1})
+    assert published.status_code == 200, published.text
+    current = await client.get("/api/v1/public/website-content/media/" + key)
+    assert current.json()[0]["label"] == "Article artwork"
+    blocked = await client.delete(f"/api/v1/campaign-media/{body['id']}", headers=sub_headers)
+    assert blocked.status_code == 409, blocked.text
+    draft = await client.put(
+        document,
+        headers=admin_headers,
+        json={
+            "expected_version": 2,
+            "content": content,
+        },
+    )
+    assert draft.status_code == 200
+    assert (
+        await client.post(publish, headers=admin_headers, json={"expected_version": 3})
+    ).status_code == 200
+
     offer = await client.post(
         "/api/v1/offers",
         json={
@@ -150,7 +188,7 @@ async def test_sub_admin_uploads_reusable_media_and_admin_has_no_library_access(
 async def test_media_metadata_patch_rejects_null_and_oversized_tags(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
+    headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
 
     missing = "00000000-0000-0000-0000-000000000001"
     assert (
@@ -176,7 +214,7 @@ async def test_media_metadata_patch_rejects_null_and_oversized_tags(client: Asyn
 async def test_non_campaign_role_cannot_read_media_library(client: AsyncClient) -> None:
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    client_headers = {"Authorization": f"Bearer {_token(uid, 'client')}"}
+    client_headers = {"Authorization": f"Bearer {await _token(uid, 'client')}"}
     response = await client.get("/api/v1/campaign-media", headers=client_headers)
     assert response.status_code == 403
 
@@ -207,7 +245,7 @@ async def test_failed_media_transaction_removes_untracked_public_object(
 
     _, mobile = await full_registration(client, lines=["loans"])
     uid = await _auth_user_uuid(mobile)
-    headers = {"Authorization": f"Bearer {_token(uid, 'sub_admin')}"}
+    headers = {"Authorization": f"Bearer {await _token(uid, 'sub_admin')}"}
     staging_key = "private/campaign-media/staging/11111111-1111-1111-1111-111111111111/fail.webp"
 
     with pytest.raises(RuntimeError, match="simulated audit transaction failure"):

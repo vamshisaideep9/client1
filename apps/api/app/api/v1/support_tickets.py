@@ -22,6 +22,7 @@ from app.schemas.support_tickets import (
     SupportTicketListResponse,
     SupportTicketRead,
 )
+from app.services.notification_links import support_ticket_href
 from app.services.notifications import emit_notification
 
 router = APIRouter()
@@ -32,7 +33,10 @@ async def list_tickets(
     current_user: CurrentUser = Depends(get_personal_user),
     db: AsyncSession = Depends(get_db),
 ) -> SupportTicketListResponse:
-    result = await db.execute(select(SupportTicket).order_by(SupportTicket.created_at.desc()))
+    query = select(SupportTicket).order_by(SupportTicket.created_at.desc())
+    if current_user.admin_grants is not None:
+        query = query.where(SupportTicket.auth_user_uuid == current_user.id)
+    result = await db.execute(query)
     tickets = result.scalars().all()
     return SupportTicketListResponse(
         tickets=[SupportTicketRead.model_validate(t, from_attributes=True) for t in tickets]
@@ -59,6 +63,6 @@ async def create_ticket(
         notification_type=NotificationType.SUPPORT_TICKET_RECEIVED,
         title="Support ticket received",
         body="We've received your ticket. Our team will get back to you soon.",
-        href="/dashboard/support",
+        href=support_ticket_href(ticket.id),
     )
     return SupportTicketRead.model_validate(ticket, from_attributes=True)
