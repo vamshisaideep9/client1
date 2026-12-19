@@ -6,6 +6,7 @@ import { registerTokenGetter, registerTokenRefresher } from "@/lib/api/client";
 import {
   isRefreshRejected,
   refresh as refreshSession,
+  sessionSubject,
   type AuthTokens,
   type StaffBusinessLine,
   type StaffFeature,
@@ -26,6 +27,25 @@ import { getMyReferral } from "@/lib/referrals-api";
 // console. Set on login, cleared on logout or a failed re-hydrate. It only gates
 // whether we bother probing; it is never trusted as proof of auth.
 const SESSION_HINT_KEY = "auth.session_hint";
+
+// Both comparison stores hydrate from shared browser keys when AppGuard opens.
+// Discard unowned legacy lists before either provider can read them.
+const COMPARE_OWNER_KEY = "dashboard:compare:owner";
+
+function setComparisonOwner(subject: string | null): void {
+  try {
+    const storage = window.localStorage;
+    if (subject && storage.getItem(COMPARE_OWNER_KEY) === subject) return;
+    storage.removeItem("dashboard:loans:compare");
+    storage.removeItem("dashboard:loans:compare:v2");
+    storage.removeItem("dashboard:re:compare");
+    if (subject) storage.setItem(COMPARE_OWNER_KEY, subject);
+    else storage.removeItem(COMPARE_OWNER_KEY);
+  } catch {
+    // Unavailable browser storage must not prevent sign-in or sign-out.
+  }
+}
+
 // Cookie mirror of the localStorage hint above, readable by middleware.ts
 // (localStorage isn't visible at the edge). Same non-authoritative trust
 // level: it only gates whether middleware bothers letting a request through
@@ -107,6 +127,7 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSessionState] = React.useState<Session | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [accountVersion, resetWorkspace] = React.useReducer((n: number) => n + 1, 0);
 
   // Ref mirror so the token getter always reads the latest token without being
   // re-registered on every session change.
@@ -123,6 +144,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const setSession = React.useCallback((tokens: AuthTokens) => {
+    const subject = sessionSubject(tokens.accessToken);
+    setComparisonOwner(subject);
+    // Remount only on an in-place account switch. Registration continues in
+    // the same form after the first sign-in, and token rotations keep drafts.
+    if (sessionRef.current && sessionSubject(sessionRef.current.accessToken) !== subject) {
+      resetWorkspace();
+    }
     setSessionState({
       accessToken: tokens.accessToken,
       role: tokens.role,
@@ -146,11 +174,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clear = React.useCallback(() => {
+    setComparisonOwner(null);
     setSessionState(null);
     setSessionHint(false);
     setEmailRequiredHint(false);
     rememberBookmarkedIds(null);
     rememberOwnReferralCode(null);
+  }, []);
+
+  // Drop the old tab's in-memory lists without clearing the new tab's session.
+  React.useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== COMPARE_OWNER_KEY && event.key !== null) return;
+      const current = sessionRef.current;
+      if (current && (!event.newValue || event.newValue !== sessionSubject(current.accessToken))) {
+        setSessionState(null);
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   // Cache a signed-in client's own referral code so public share buttons
@@ -245,7 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [session, isLoading, setSession, setEmailRequired, clear],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider key={accountVersion} value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
