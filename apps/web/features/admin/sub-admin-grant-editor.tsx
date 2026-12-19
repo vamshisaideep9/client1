@@ -11,6 +11,15 @@ import { ACCESS_LINES, ACTION_LABELS, ASSIGNMENTS, listSelectedRelationshipAgent
 const assignments = Object.keys(ASSIGNMENTS) as Assignment[];
 const lines = Object.keys(ACCESS_LINES) as AccessLine[];
 
+function newGrant(assignment: Assignment, line: AccessLine): SubAdminGrant {
+  return {
+    assignment,
+    business_line: line,
+    // Payroll requires a separate choice for each department.
+    actions: assignment === "account_manager" ? ["view", "prepare"] : ["view", ...ASSIGNMENTS[assignment].actions],
+  };
+}
+
 function AgentAssignments({ grant, onChange }: { grant: SubAdminGrant; onChange: (grant: SubAdminGrant) => void }) {
   const [query, setQuery] = React.useState("");
   const [options, setOptions] = React.useState<RelationshipAgent[]>([]);
@@ -137,7 +146,7 @@ export function SubAdminGrantEditor({ grants, onChange, disabled, error }: {
                 <div key={line}>
                   <label className="flex min-h-9 items-center gap-2 text-sm">
                     <input type="checkbox" checked={Boolean(grant)} {...fieldErrorProps(errorId, error)}
-                      onChange={(event) => save(assignment, line, event.target.checked ? { assignment, business_line: line, actions: ["view", ...ASSIGNMENTS[assignment].actions] } : undefined)} />
+                      onChange={(event) => save(assignment, line, event.target.checked ? newGrant(assignment, line) : undefined)} />
                     {ACCESS_LINES[line]}
                   </label>
                   {grant ? ASSIGNMENTS[assignment].actions.map((action) => (
